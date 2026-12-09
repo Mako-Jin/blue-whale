@@ -14,6 +14,7 @@ import {
   pushMergeGeometry,
   regSwap,
   reprojectBoxUV,
+  tintSignature,
 } from './city-assets';
 import { MAIN_HALL, PALACES, SIDE_HALLS } from './layout';
 
@@ -149,11 +150,27 @@ describe('materialSignature', () => {
     expect(a).not.toBe(b);
   });
 
+  it('只差颜色不算外观差异：调色签名相同，外观签名仍相同（否则全城一个色）', () => {
+    const a = mat('body_red', 0x8a2a2a);
+    const b = mat('body_red', 0x6a3a30);
+    expect(tintSignature(a)).toBe(tintSignature(b));
+    expect(materialSignature(a)).not.toBe(materialSignature(b));
+  });
+
   it('贴图不同必须拆开（否则两套贴图会互相顶掉）', () => {
     const a = mat('wall', 0xffffff);
     const b = mat('wall', 0xffffff);
     a.map = new THREE.Texture();
     expect(materialSignature(a)).not.toBe(materialSignature(b));
+  });
+
+  it('调色签名仍按粗糙度 / 贴图拆开（顶点色救不了这两样）', () => {
+    const std = (roughness: number) =>
+      new THREE.MeshStandardMaterial({ name: 'roof', color: 0x2f6b5f, roughness, metalness: 0.22 });
+    expect(tintSignature(std(0.42))).not.toBe(tintSignature(std(0.7)));
+    const mapped = std(0.42);
+    mapped.map = new THREE.Texture();
+    expect(tintSignature(std(0.42))).not.toBe(tintSignature(mapped));
   });
 });
 
@@ -193,15 +210,124 @@ describe('MergePool 跨文件合批', () => {
     expect(mesh.geometry.attributes.position.count).toBe(3 * box().attributes.position.count);
   });
 
-  it('不同色拆桶（每个殿的墙色 / 瓦色各自保留）', () => {
+  it('只差颜色：调色合批并成 1 个 mesh，颜色逐顶点带过去（每殿墙色仍各自保留）', () => {
     const root = new THREE.Group();
     const pool = createMergePool(root);
-    pushMergeGeometry(pool, mat('body_red', 0x8a2a2a), box(), 'hall-libu.glb');
-    pushMergeGeometry(pool, mat('body_red', 0x6a3a30), box(), 'hall-hubu.glb');
-    pushMergeGeometry(pool, mat('body_red', 0x9a4a40), box(), 'hall-xingtan.glb');
+    const colors = [0x8a2a2a, 0x6a3a30, 0x9a4a40];
+    for (const [i, c] of colors.entries()) {
+      pushMergeGeometry(pool, mat('body_red', c), box(), `hall-${i}.glb`);
+    }
     const stats = flushMergePool(pool);
-    expect(stats.meshes).toBe(3);
-    expect(stats.saved).toBe(0);
+
+    expect(stats.meshes).toBe(1);
+    expect(stats.before).toBe(3);
+    expect(stats.saved).toBe(2);
+    expect(stats.palettes).toBe(1);
+    expect(root.children).toHaveLength(1);
+
+    const mesh = root.children[0] as THREE.Mesh;
+    const m = mesh.material as THREE.MeshBasicMaterial;
+    expect(m.vertexColors).toBe(true);
+    // 材质自身必须是白色：颜色全在顶点里，否则两处相乘会两次变暗
+    expect(m.color.getHex()).toBe(0xffffff);
+    expect(mesh.userData.sources).toEqual(['hall-0.glb', 'hall-1.glb', 'hall-2.glb']);
+
+    /* 小件走 Float32（逐位一致）：顶点色写在 working 空间，与 `material.color`
+       同一串数值。逐段比对每个盒子的前 24 个顶点（BoxGeometry 一份 24 顶点） */
+    const attr = mesh.geometry.attributes.color;
+    expect(attr).toBeDefined();
+    expect(attr.array).toBeInstanceOf(Float32Array);
+    expect(attr.normalized).toBe(false);
+    const perBox = 24;
+    for (const [i, c] of colors.entries()) {
+      const want = new THREE.Color(c);
+      for (let v = 0; v < perBox; v++) {
+        const idx = i * perBox + v;
+        expect(attr.getX(idx)).toBeCloseTo(want.r, 6);
+        expect(attr.getY(idx)).toBeCloseTo(want.g, 6);
+        expect(attr.getZ(idx)).toBeCloseTo(want.b, 6);
+      }
+    }
+  });
+
+  it('大件（>4,096 顶点）走 8 位顶点色：一个顶点 3 字节而不是 12', () => {
+    const root = new THREE.Group();
+    const pool = createMergePool(root);
+    // 2,601 顶点 × 2 桶 = 5,202 > 4,096
+    const big = () => new THREE.PlaneGeometry(1, 1, 50, 50);
+    expect(big().attributes.position.count).toBe(2601);
+    pushMergeGeometry(pool, mat('roof', 0x2f6b5f), big(), 'a.glb');
+    pushMergeGeometry(pool, mat('roof', 0x4a6b8a), big(), 'b.glb');
+    const stats = flushMergePool(pool);
+    expect(stats.palettes).toBe(1);
+    expect(stats.meshes).toBe(1);
+
+    const mesh = root.children[0] as THREE.Mesh;
+    const attr = mesh.geometry.attributes.color;
+    expect(attr.array).toBeInstanceOf(Uint8Array);
+    expect(attr.normalized).toBe(true);
+    // 量化误差不超过半个步长（1/510 线性）
+    const want = new THREE.Color(0x2f6b5f);
+    expect(Math.abs(attr.getX(0) - want.r)).toBeLessThanOrEqual(1 / 510);
+    expect(Math.abs(attr.getY(0) - want.g)).toBeLessThanOrEqual(1 / 510);
+  });
+
+  it('带贴图的不调色合批（顶点色与贴图相乘会越合越暗）', () => {
+    const root = new THREE.Group();
+    const pool = createMergePool(root);
+    const tex = new THREE.Texture();
+    for (const c of [0x8a2a2a, 0x6a3a30]) {
+      const material = mat('wall', c);
+      material.map = tex;
+      pushMergeGeometry(pool, material, box(), `hall-${c}.glb`);
+    }
+    const stats = flushMergePool(pool);
+    expect(stats.palettes).toBe(0);
+    expect(stats.meshes).toBe(2);
+  });
+
+  it('只有一种颜色时不烤顶点色（多拷一份数组换不来 draw call）', () => {
+    const root = new THREE.Group();
+    const pool = createMergePool(root);
+    pushMergeGeometry(pool, mat('roof', 0x2f6b5f), box(), 'a.glb');
+    pushMergeGeometry(pool, mat('roof', 0x2f6b5f), box(), 'b.glb');
+    const stats = flushMergePool(pool);
+    expect(stats.palettes).toBe(0);
+    expect(stats.meshes).toBe(1);
+    const mesh = root.children[0] as THREE.Mesh;
+    expect(mesh.geometry.attributes.color).toBeUndefined();
+    expect((mesh.material as THREE.MeshBasicMaterial).vertexColors).toBe(false);
+  });
+
+  it('超过顶点预算的巨块不调色合批（顶点色是线性成本，省下的绘制数是常数）', () => {
+    const root = new THREE.Group();
+    const pool = createMergePool(root);
+    const big = () => new THREE.PlaneGeometry(1, 1, 50, 50);
+    for (let i = 0; i < 4; i++) {
+      pushMergeGeometry(pool, mat('roof', 0x2f6b5f + i * 0x010101), big(), `hall-${i}.glb`);
+    }
+    // 4 × 2,601 = 10,404 顶点，预算压到 4,000 就整组放弃
+    const stats = flushMergePool(pool, 4_000);
+    expect(stats.palettes).toBe(0);
+    expect(stats.meshes).toBe(4);
+    for (const child of root.children) {
+      const mesh = child as THREE.Mesh;
+      expect((mesh.material as THREE.MeshBasicMaterial).vertexColors).toBe(false);
+    }
+  });
+
+  it('几何自带顶点色时不调色合批（覆盖等于抹平原有的渐变）', () => {
+    const root = new THREE.Group();
+    const pool = createMergePool(root);
+    for (const c of [0x8a2a2a, 0x6a3a30]) {
+      const geo = box();
+      const n = geo.attributes.position.count;
+      geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(0.5), 3));
+      pushMergeGeometry(pool, mat('body_red', c), geo, `hall-${c}.glb`);
+    }
+    const stats = flushMergePool(pool);
+    expect(stats.palettes).toBe(0);
+    expect(stats.meshes).toBe(2);
   });
 
   it('同材质下几何形态不同：二次分组后各自合并，不硬并（硬并会返回 null 丢可见性）', () => {
@@ -236,7 +362,7 @@ describe('MergePool 跨文件合批', () => {
     pushMergeGeometry(pool, mat('stone', 0xffffff), box(), 'b.glb');
     flushMergePool(pool);
     const before = root.children.length;
-    expect(flushMergePool(pool)).toEqual({ meshes: 0, before: 0, saved: 0 });
+    expect(flushMergePool(pool)).toEqual({ meshes: 0, before: 0, saved: 0, palettes: 0 });
     expect(root.children).toHaveLength(before);
   });
 

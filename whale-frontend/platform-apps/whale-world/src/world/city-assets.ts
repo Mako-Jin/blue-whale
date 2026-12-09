@@ -13,8 +13,15 @@
  * GLTFLoader 每 load 一次就 new 一套材质——20 个殿文件各持一份 stone/gold/
  * column_red/door_dark，按「材质对象」分桶永远合不到一起。皇城 134 次绘制里
  * 约 120 次就来自这里（20 文件 × 6 材质）。改为按**外观签名 + 几何形态签名**
- * 跨文件分桶后，四类逐位相同的材质并成 4 个 mesh；`body_red` / `roof` 是每殿
- * 各染一色，签名不同自然拆桶（按名字并会把全城抹成一个色，且不报错）。</p>
+ * 跨文件分桶后，四类逐位相同的材质并成 4 个 mesh。</p>
+ *
+ * <p><b>调色合批</b>（P5.3 第十七片）：`body_red` / `roof` 每殿各染一色，「签名
+ * 相同才同桶」的规则让它们各占一次绘制（合批后殿身 15 次、屋顶 17 次）。但它们的
+ * 其余参数逐位相同、只差 `color`——把颜色烘成顶点色、材质换成白色
+ * `vertexColors`，颜色就不再是分桶依据：池里 36 桶并成 **6 个 mesh**（屋顶 17→1、
+ * 殿身 15→1）。代价是 0.45MB 顶点色 + 索引位宽 Uint16→Uint32（合计 +0.71MB，
+ * 城中 59.20 → 59.91MB）与提交三角 +2%（屋顶不再是 17 个可独立剔除的网格），
+ * 换来城中绘制 408 → 392——DC ≤400 目标线靠这一刀落地。</p>
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -173,8 +180,7 @@ function stripGroup(strip: THREE.Group, keep?: THREE.Object3D): void {
  * <p>「一个文件内按材质对象合批」不足以覆盖皇城：GLTFLoader 每次 load 都 new
  * 一套材质，20 个殿文件各持一份 stone/gold/column_red/door_dark，材质对象互不
  * 相同。实测这四类材质在 20 个文件里**参数逐位相同**（纯色、无贴图），按外观
- * 签名跨文件分桶可并成 4 个 mesh；`body_red` / `roof` 每殿各染一色，签名不同
- * 会自然拆桶。</p>
+ * 签名跨文件分桶可并成 4 个 mesh。</p>
  *
  * <p>代价是必须等整批文件到齐才合并（跨文件合并无法边到边合），所以
  * {@link mountSwapBatch} 留了兜底超时：某个 GLB 404 或挂住时，已到齐的殿不能
@@ -202,34 +208,94 @@ export interface MergePoolStats {
   before: number;
   /** 省下的 draw call */
   saved: number;
+  /** 调色合批用的组数（每组 = 若干「只差颜色」的桶并成 1 份顶点色材质） */
+  palettes: number;
 }
 
 const textureKey = (t?: THREE.Texture | null): string => (t ? t.uuid : '');
 
+/** {@link appearance} 里颜色所在的下标——调色签名要把它抠掉，单测钉住这个位置 */
+const TINT_SLOT = 2;
+
 /**
- * 材质外观签名：**参数不同就拆桶**。
+ * 材质外观拆成有序分量：**参数不同就拆桶**。
  *
  * <p>不能拿材质名当键：`body_red` / `roof` 在每个殿文件里同名但颜色各异，按名字
  * 并会把十二坊的墙色抹成同一种——不报错、不告警，只是"忽然全城一个色"。</p>
  */
-export function materialSignature(m: THREE.Material): string {
+function appearance(m: THREE.Material): string[] {
   const s = m as THREE.MeshStandardMaterial;
   return [
     m.type,
     m.name,
     s.color ? `#${s.color.getHexString()}` : '',
-    s.roughness ?? '',
-    s.metalness ?? '',
+    `${s.roughness ?? ''}`,
+    `${s.metalness ?? ''}`,
     s.emissive ? `#${s.emissive.getHexString()}` : '',
     m.transparent ? 't' : 'o',
-    m.opacity,
-    m.side,
-    m.alphaTest,
+    `${m.opacity}`,
+    `${m.side}`,
+    `${m.alphaTest}`,
     m.depthWrite ? 'w' : '',
     textureKey(s.map),
     textureKey(s.normalMap),
     textureKey(s.emissiveMap),
-  ].join('|');
+  ];
+}
+
+export function materialSignature(m: THREE.Material): string {
+  return appearance(m).join('|');
+}
+
+/**
+ * 调色签名：外观签名里**抠掉颜色**，用来找「只差一色」的一组桶。
+ *
+ * <p>`roof` 17 桶、`body_red` 15 桶（合批后仍是这么多次绘制）的参数逐位相同、
+ * 只差 `color`——把颜色烤进顶点色后它们能并成 1 份。贴在签名上的其余分量
+ * （粗糙度 / 金属度 / 自发光 / 贴图 / 混合方式）必须先一致，否则顶点色救不了。</p>
+ */
+export function tintSignature(m: THREE.Material): string {
+  const parts = appearance(m);
+  parts[TINT_SLOT] = '#';
+  return parts.join('|');
+}
+
+/** 顶点色只能救漫反射颜色，这些贴图一旦存在就不能靠顶点色合并 */
+const TINT_FORBIDDEN_MAPS = [
+  'map',
+  'alphaMap',
+  'aoMap',
+  'lightMap',
+  'emissiveMap',
+  'normalMap',
+  'bumpMap',
+  'roughnessMap',
+  'metalnessMap',
+  'specularMap',
+  'displacementMap',
+] as const;
+
+/**
+ * 这个材质能不能靠顶点色合批：**纯色、不透明、无任何贴图**。
+ *
+ * <p>贴图一存在，颜色就不是唯一变量了（贴图本身也带色相），烤顶点色会和贴图
+ * 相乘、越合越暗。半透明也排除：顶点色的 alpha 是另一条通路（`vertexAlphas`），
+ * 这里只烤 rgb，混了透明迟早出错。</p>
+ */
+function canTint(m: THREE.Material): boolean {
+  const s = m as THREE.MeshStandardMaterial & Record<string, unknown>;
+  if (!s.color || !('vertexColors' in s)) {
+    return false;
+  }
+  if (m.transparent || m.opacity < 1) {
+    return false;
+  }
+  for (const key of TINT_FORBIDDEN_MAPS) {
+    if (s[key]) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /**
@@ -249,7 +315,12 @@ export function createMergePool(parent: THREE.Object3D): MergePool {
 }
 
 /** 挂一个网格（合并与单体共用一套标志位，避免"合并后不投影"这类不对称）。 */
-function mount(pool: MergePool, geo: THREE.BufferGeometry, mat: THREE.Material, sources: string[]): void {
+function mount(
+  pool: MergePool,
+  geo: THREE.BufferGeometry,
+  mat: THREE.Material,
+  sources: string[],
+): void {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -286,48 +357,189 @@ export function pushMergeGeometry(
   pool.buckets.set(key, { material: mat, parts: [{ geo, source }] });
 }
 
-/** 把池子里的几何按桶合并上屏。幂等：重复调用不再挂第二遍。 */
-export function flushMergePool(pool: MergePool): MergePoolStats {
-  const stats: MergePoolStats = { meshes: 0, before: 0, saved: 0 };
+/**
+ * 调色合批的**顶点预算**：一组「只差颜色」的桶合计超过它就放弃调色合并。
+ *
+ * <p>这是个安全阀，不是当前的分界线。实测两组：`body_red` 全城 **768** 顶点、
+ * `roof` **116,754** 顶点，两组都合——屋顶 17 桶并成 1 次省 16 次绘制，代价是
+ * 顶点色 0.45MB + 索引位宽 Uint16→Uint32（合计 +0.71MB，城中 59.20 → 59.91MB）、
+ * 提交三角 +2%（逐殿视锥剔除换成整个皇城屋顶一起走）。再大的组就不划算：顶点色
+ * 4 字节/顶点是线性增长，而绘制数省下来的是常数。</p>
+ */
+export const TINT_VERTEX_BUDGET = 200_000;
+
+/**
+ * 走 Float32 顶点色的顶点上限：**小组（几百顶点）不用省这 3 倍显存**。
+ *
+ * <p>殿身色带 768 顶点，Float32 只花 9KB，换来颜色**逐位一致**（8 位量化在
+ * `#8f2f24` 的蓝通道最多偏 2.4/255）。屋顶 11.7 万顶点则相反：逐位一致要
+ * 1.34MB，8 位只要 0.45MB、色偏 ≤1.62/255（同一块面是常量色，没有色带）。</p>
+ */
+const TINT_FLOAT_MAX_VERTS = 4_096;
+
+/**
+ * 把颜色烤成顶点色属性。
+ *
+ * <p>写的是 `color` 的 working 分量（three 的顶点色不做色彩空间转换，而
+ * `material.color` 早已在 working 空间），所以「白色材质 × 顶点色」与原
+ * 「材质色」同源：`exact` 时逐位相同，否则只差量化步长。</p>
+ *
+ * @param exact 逐位一致（Float32）还是省显存（Uint8 归一化）
+ */
+function bakeTint(geo: THREE.BufferGeometry, color: THREE.Color, exact: boolean): void {
+  const count = geo.attributes.position.count;
+  if (exact) {
+    const arr = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      arr[i * 3] = color.r;
+      arr[i * 3 + 1] = color.g;
+      arr[i * 3 + 2] = color.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    return;
+  }
+  const arr = new Uint8Array(count * 3);
+  const q = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
+  const r = q(color.r);
+  const g = q(color.g);
+  const b = q(color.b);
+  for (let i = 0; i < count; i++) {
+    arr[i * 3] = r;
+    arr[i * 3 + 1] = g;
+    arr[i * 3 + 2] = b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(arr, 3, true));
+}
+
+type MergePart = { geo: THREE.BufferGeometry; source: string };
+
+/**
+ * 一份材质下的几何按形态二次分组、逐组合并上屏，返回真正挂出的网格数。
+ *
+ * <p>合并失败时原样逐个挂——`continue` 那种写法会静默丢可见性。</p>
+ */
+function mountGroup(pool: MergePool, material: THREE.Material, parts: MergePart[]): number {
+  let meshes = 0;
+  const groups = new Map<string, MergePart[]>();
+  for (const part of parts) {
+    const k = geometrySignature(part.geo);
+    const list = groups.get(k);
+    if (list) list.push(part);
+    else groups.set(k, [part]);
+  }
+  for (const [, list] of groups) {
+    const sources = [...new Set(list.map((p) => p.source))];
+    const geos = list.map((p) => p.geo);
+    if (geos.length < 2) {
+      // 单个不值得再拷一份合并
+      mount(pool, geos[0], material, sources);
+      meshes++;
+      continue;
+    }
+    let merged: THREE.BufferGeometry | null = null;
+    try {
+      merged = mergeGeometries(geos, false);
+    } catch {
+      merged = null;
+    }
+    if (!merged) {
+      // 属性差异导致并失败：原样逐个挂，绝不丢可见性
+      for (const g of geos) mount(pool, g, material, sources);
+      meshes += geos.length;
+      continue;
+    }
+    geos.forEach((g) => g.dispose());
+    mount(pool, merged, material, sources);
+    meshes++;
+  }
+  return meshes;
+}
+
+/**
+ * 调色合批：把「只差一色」的若干桶并成 1 份顶点色材质。
+ *
+ * <p>`roof` / `body_red` 是每殿各染一色，按外观签名只能各占一次绘制。把颜色
+ * 烤进顶点色、材质改成白色 `vertexColors` 后，这些桶就属于同一份材质了。</p>
+ */
+function flushTinted(pool: MergePool, list: MergeBucket[], stats: MergePoolStats): number {
+  const material = (list[0].material as THREE.MeshStandardMaterial).clone();
+  material.vertexColors = true;
+  // 白色 = 不改变顶点色（与 `setHex('#ffffff')` 不同，这里不做 sRGB→working 转换）
+  material.color.setRGB(1, 1, 1);
+  material.needsUpdate = true;
+  const parts: MergePart[] = [];
+  for (const bucket of list) {
+    for (const part of bucket.parts) {
+      parts.push(part);
+    }
+  }
+  const verts = parts.reduce((n, p) => n + p.geo.attributes.position.count, 0);
+  const exact = verts <= TINT_FLOAT_MAX_VERTS;
+  for (const bucket of list) {
+    const color = (bucket.material as THREE.MeshStandardMaterial).color;
+    for (const part of bucket.parts) {
+      bakeTint(part.geo, color, exact);
+    }
+  }
+  stats.before += parts.length;
+  const meshes = mountGroup(pool, material, parts);
+  stats.meshes += meshes;
+  return meshes;
+}
+
+/**
+ * 把池子里的几何按桶合并上屏。幂等：重复调用不再挂第二遍。
+ *
+ * @param tintBudget 调色合批的顶点上限，默认 {@link TINT_VERTEX_BUDGET}；
+ *        单测用它验「超预算的组不烤顶点色」，线上不需要改
+ */
+export function flushMergePool(pool: MergePool, tintBudget = TINT_VERTEX_BUDGET): MergePoolStats {
+  const stats: MergePoolStats = { meshes: 0, before: 0, saved: 0, palettes: 0 };
   if (pool.flushed) {
     return stats;
   }
   pool.flushed = true;
-  for (const [, bucket] of pool.buckets) {
+  const buckets = [...pool.buckets.values()];
+
+  /* ① 调色合批：只差颜色的桶先并成顶点色材质。
+     几何自带顶点色时跳过——覆盖等于把原有的颜色渐变抹平 */
+  const byTint = new Map<string, MergeBucket[]>();
+  for (const bucket of buckets) {
+    if (!canTint(bucket.material)) {
+      continue;
+    }
+    if (bucket.parts.some((p) => p.geo.attributes.color)) {
+      continue;
+    }
+    const key = tintSignature(bucket.material);
+    const list = byTint.get(key);
+    if (list) list.push(bucket);
+    else byTint.set(key, [bucket]);
+  }
+  const folded = new Set<MergeBucket>();
+  const vertsOf = (list: MergeBucket[]) =>
+    list.reduce((n, b) => n + b.parts.reduce((m, p) => m + p.geo.attributes.position.count, 0), 0);
+  for (const [, list] of byTint) {
+    if (list.length < 2) {
+      // 只有一种颜色：烤顶点色只是白拷一份数组
+      continue;
+    }
+    if (vertsOf(list) > tintBudget) {
+      // 超过预算的巨块不烤：顶点色是线性成本，省下的绘制数是常数
+      continue;
+    }
+    flushTinted(pool, list, stats);
+    for (const bucket of list) folded.add(bucket);
+    stats.palettes++;
+  }
+
+  /* ② 其余桶按材质签名合并 */
+  for (const bucket of buckets) {
+    if (folded.has(bucket)) {
+      continue;
+    }
     stats.before += bucket.parts.length;
-    // 同一材质下可能有属性形态不同的几何：按粗签名二次分组，再逐组合并
-    const groups = new Map<string, { geo: THREE.BufferGeometry; source: string }[]>();
-    for (const part of bucket.parts) {
-      const k = geometrySignature(part.geo);
-      const list = groups.get(k);
-      if (list) list.push(part);
-      else groups.set(k, [part]);
-    }
-    for (const [, list] of groups) {
-      const sources = [...new Set(list.map((p) => p.source))];
-      const geos = list.map((p) => p.geo);
-      if (geos.length < 2) {
-        // 单个不值得再拷一份合并
-        mount(pool, geos[0], bucket.material, sources);
-        stats.meshes++;
-        continue;
-      }
-      let merged: THREE.BufferGeometry | null = null;
-      try {
-        merged = mergeGeometries(geos, false);
-      } catch {
-        merged = null;
-      }
-      if (!merged) {
-        // 属性差异导致并失败：原样逐个挂，绝不丢可见性（`continue` 那种写法会静默消失）
-        for (const g of geos) mount(pool, g, bucket.material, sources);
-        stats.meshes += geos.length;
-        continue;
-      }
-      geos.forEach((g) => g.dispose());
-      mount(pool, merged, bucket.material, sources);
-      stats.meshes++;
-    }
+    stats.meshes += mountGroup(pool, bucket.material, bucket.parts);
   }
   stats.saved = stats.before - stats.meshes;
   return stats;
@@ -368,71 +580,71 @@ export function loadModelBatch(
       try {
         const src: { geo: THREE.BufferGeometry; mat: THREE.Material }[] = [];
         gltf.scene.updateMatrixWorld(true);
-      gltf.scene.traverse((o) => {
-        const mesh = o as THREE.Mesh;
-        if (!mesh.isMesh) {
+        gltf.scene.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (!mesh.isMesh) {
+            return;
+          }
+          // 把节点自身 TRS 烘进顶点：Blender 导出的 box 部件尺寸在节点 scale 上，
+          // 不烘的话合并后全部塌成 1³ 方块（石狮/门/窗曾因此消失）。
+          src.push({
+            geo: mesh.geometry.clone().applyMatrix4(mesh.matrixWorld),
+            mat: mesh.material as THREE.Material,
+          });
+        });
+        if (src.length === 0) {
+          // 空资产：没有可换的皮，程序化几何原样留着（finally 里会回调 onDone）
           return;
         }
-        // 把节点自身 TRS 烘进顶点：Blender 导出的 box 部件尺寸在节点 scale 上，
-        // 不烘的话合并后全部塌成 1³ 方块（石狮/门/窗曾因此消失）。
-        src.push({
-          geo: mesh.geometry.clone().applyMatrix4(mesh.matrixWorld),
-          mat: mesh.material as THREE.Material,
-        });
-      });
-      if (src.length === 0) {
-        // 空资产：没有可换的皮，程序化几何原样留着（finally 里会回调 onDone）
-        return;
-      }
-      for (const e of entries) {
-        if (e.strip) {
-          stripGroup(e.strip, e.keep);
-        }
-      }
-      const fileName = url.slice(url.lastIndexOf('/') + 1);
-      const pick = (m: THREE.Material) => {
-        if (!matMap) {
-          return m;
-        }
-        // GLB 材质名可能带 .001 这类 Blender 去重后缀
-        const key = (m.name || '').split('.')[0].toLowerCase();
-        return matMap[key] ?? m;
-      };
-      const byMat = pool ? null : new Map<THREE.Material, THREE.BufferGeometry[]>();
-      for (const e of entries) {
-        for (const s of src) {
-          const g = s.geo.clone().applyMatrix4(e.matrix);
-          if (uvMeters > 0) {
-            reprojectBoxUV(g, uvMeters);
+        for (const e of entries) {
+          if (e.strip) {
+            stripGroup(e.strip, e.keep);
           }
-          const mat = pick(s.mat);
-          if (pool) {
-            pushMergeGeometry(pool, mat, g, fileName);
-            continue;
-          }
-          const list = byMat!.get(mat);
-          if (list) list.push(g);
-          else byMat!.set(mat, [g]);
         }
-      }
-      // src 里的 geo 是 copy（每个实例又 clone 一次），没人再用——不释放就是泄漏
-      src.forEach((s) => s.geo.dispose());
-      if (byMat) {
-        for (const [mat, geos] of byMat) {
-          const merged = mergeGeometries(geos, false);
-          geos.forEach((g) => g.dispose());
-          if (!merged) {
-            continue;
+        const fileName = url.slice(url.lastIndexOf('/') + 1);
+        const pick = (m: THREE.Material) => {
+          if (!matMap) {
+            return m;
           }
-          const mesh = new THREE.Mesh(merged, mat);
-          mesh.castShadow = true;
-          mesh.receiveShadow = true;
-          // e2e 诊断：能认出合并网格来自哪个资产
-          mesh.name = fileName;
-          mesh.userData.sources = [fileName];
-          parent.add(mesh);
+          // GLB 材质名可能带 .001 这类 Blender 去重后缀
+          const key = (m.name || '').split('.')[0].toLowerCase();
+          return matMap[key] ?? m;
+        };
+        const byMat = pool ? null : new Map<THREE.Material, THREE.BufferGeometry[]>();
+        for (const e of entries) {
+          for (const s of src) {
+            const g = s.geo.clone().applyMatrix4(e.matrix);
+            if (uvMeters > 0) {
+              reprojectBoxUV(g, uvMeters);
+            }
+            const mat = pick(s.mat);
+            if (pool) {
+              pushMergeGeometry(pool, mat, g, fileName);
+              continue;
+            }
+            const list = byMat!.get(mat);
+            if (list) list.push(g);
+            else byMat!.set(mat, [g]);
+          }
         }
-      }
+        // src 里的 geo 是 copy（每个实例又 clone 一次），没人再用——不释放就是泄漏
+        src.forEach((s) => s.geo.dispose());
+        if (byMat) {
+          for (const [mat, geos] of byMat) {
+            const merged = mergeGeometries(geos, false);
+            geos.forEach((g) => g.dispose());
+            if (!merged) {
+              continue;
+            }
+            const mesh = new THREE.Mesh(merged, mat);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            // e2e 诊断：能认出合并网格来自哪个资产
+            mesh.name = fileName;
+            mesh.userData.sources = [fileName];
+            parent.add(mesh);
+          }
+        }
       } finally {
         onDone?.();
       }
