@@ -111,3 +111,30 @@ describe('事件型委托目标', () => {
     expect(quests.enter('shushu-hall')).toEqual([]);
   });
 });
+
+describe('农事委托链', () => {
+  it('老农发布，播种 / 浇水 / 收获 / 送茶楼四步可走通', () => {
+    memoryWindow();
+    const quests = createQuestSystem();
+    const id = 'tian-farm-harvest';
+
+    // 未接取时农事事件不推进
+    expect(quests.farm('plant')).toEqual([]);
+
+    quests.accept(id);
+    expect(quests.farm('plant')[0]?.label).toBe('在南郊农庄播下一畦种子');
+    expect(quests.farm('water')[0]?.label).toBe('给播下的菜畦浇一遍水');
+    expect(quests.farm('harvest')[0]?.label).toBe('等菜熟了再收一畦上来');
+    expect(quests.stateOf(id)).toBe('active');
+
+    const def = QUESTS.find((q) => q.id === id);
+    expect(def?.giver).toBe('farmer-tian');
+    const last = def?.steps[def.steps.length - 1];
+    expect(last?.kind).toBe('visit');
+    if (!last || last.kind !== 'visit') return;
+
+    const events = quests.tick(last.x, last.z);
+    expect(events.map((event) => event.kind)).toEqual(['step', 'ready']);
+    expect(quests.stateOf(id)).toBe('ready');
+  });
+});

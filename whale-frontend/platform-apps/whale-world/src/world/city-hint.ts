@@ -51,6 +51,8 @@ export interface HintState {
   incense: boolean;
   /** 脚下的菜畦下标（城外农庄；不在农庄为 null） */
   farm: number | null;
+  /** 站在农事册木牌前（城外农庄院门内侧） */
+  farmBoard: boolean;
 }
 
 export interface CityHintDeps {
@@ -86,6 +88,8 @@ export interface CityHintDeps {
   farmNearest?: (x: number, z: number) => number | null;
   /** 菜畦提示文案（题名 + 动作，已过词表；可选） */
   farmHint?: (index: number) => { title: string; action: string } | null;
+  /** 农事册木牌的落点（城外农庄；可选） */
+  farmBoard?: HintAnchor;
 }
 
 export interface CityHint {
@@ -125,6 +129,7 @@ export function createCityHint(deps: CityHintDeps): CityHint {
     lamp: false,
     incense: false,
     farm: null,
+    farmBoard: false,
   };
 
   /** 殿门当前开度（P4.1 自动开合，按玩家距离平滑） */
@@ -155,6 +160,7 @@ export function createCityHint(deps: CityHintDeps): CityHint {
     state.lamp = false;
     state.incense = false;
     state.farm = null;
+    state.farmBoard = false;
   };
 
   const update = (dt: number): void => {
@@ -189,6 +195,7 @@ export function createCityHint(deps: CityHintDeps): CityHint {
       state.mail = false;
       state.tea = false;
       state.farm = null;
+      state.farmBoard = false;
     } else {
       state.lamp = false;
       state.incense = false;
@@ -207,6 +214,10 @@ export function createCityHint(deps: CityHintDeps): CityHint {
       state.tea = pos.y > TEA_FLOOR_HEIGHT && Math.hypot(tea.x - pos.x, tea.z - pos.z) <= tea.radius;
       // 城外农庄：菜畦与城内提示分处两个区域，不会同点
       state.farm = deps.farmNearest ? deps.farmNearest(pos.x, pos.z) : null;
+      const board = deps.farmBoard;
+      state.farmBoard = board
+        ? Math.hypot(board.x - pos.x, board.z - pos.z) <= board.radius
+        : false;
     }
 
     const near = deps.portal();
@@ -230,6 +241,7 @@ export function createCityHint(deps: CityHintDeps): CityHint {
       teaTitle: state.tea ? ct('茶桌') : null,
       farmTitle: farm?.title ?? null,
       farmAction: farm?.action ?? null,
+      farmBoardTitle: state.farmBoard ? ct('农事册') : null,
       deskTitle: state.desk ? ct('耳房旧档') : null,
       lampTitle: state.lamp ? ct('灯架') : null,
       lampOn: deps.lightsOn(),

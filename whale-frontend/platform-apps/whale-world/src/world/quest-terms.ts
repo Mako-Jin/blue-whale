@@ -88,6 +88,22 @@ export const QUEST_TERMS: Record<string, string> = {
   在数枢殿内翻开公案屏风: 'Open the screen by the desk inside the Hall of the Pivot',
   到御道问卫临今夜门禁: 'Ask Wei Lin on the Imperial Way about tonight’s gate curfew',
 
+  // ---- 六 · 田伯的托付（南郊农庄老农田伯） ----
+  田伯的托付: 'Tian Bo’s Errand',
+  '农庄的菜畦空了大半，主公来得正好。替我种一畦、浇一遍水，等它熟了收上来；再送一篮到外城茶楼，那儿的茶博士等着新菜。':
+    'Most of the farm plots stand empty, and you come at the right time. Plant a plot for me, water it once, and harvest when it ripens; then take a basket to the Outer City tea house — the tea keeper there is waiting for fresh greens.',
+  '菜畦要种、要浇、要收，收了还得送去茶楼。农事急不得，也慢不得。':
+    'The plot must be planted, watered and harvested, and the greens carried to the tea house. Farm work cannot be rushed, nor can it wait.',
+  '菜都送到茶楼了？好，这一季总算没荒。':
+    'The greens reached the tea house? Good — this season is not wasted after all.',
+  '有劳主公。往后这农庄的收成，主公随时来取。':
+    'My thanks, my lord. From now on, come take the farm’s harvest whenever you like.',
+  '农庄的旧锄头 · 往后下地顺手些': 'The farm’s old hoe · easier work in the plots',
+  在南郊农庄播下一畦种子: 'Plant a plot at the Southern Farm',
+  给播下的菜畦浇一遍水: 'Water the planted plot once',
+  等菜熟了再收一畦上来: 'Wait for the crop to ripen and harvest a plot',
+  把新菜送到外城茶楼: 'Deliver the fresh greens to the Outer City tea house',
+
   // ---- 界面用词（委托卡、追踪面板、按钮） ----
   委托: 'Quest',
   可回禀: 'Ready',

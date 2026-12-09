@@ -37,6 +37,8 @@ export type KeyIntent =
   | { type: 'drink-tea' }
   /** 城外农庄菜畦播种 / 浇水 / 收获（E，茶桌之后、传送门之前） */
   | { type: 'farm-act' }
+  /** 城外农庄农事册木牌前查看粮仓与农事册（E，菜畦之后） */
+  | { type: 'read-farm-ledger' }
   /** 殿内耳房小案前翻旧档（E，屏风之后、灯架之前） */
   | { type: 'read-desk' }
   /** 殿内灯架前拨亮 / 拨暗（E，屏风之后） */
@@ -88,6 +90,8 @@ export interface KeyContext {
   hasNearbyTea?: boolean;
   /** 站在城外农庄菜畦前（E 用来播种 / 浇水 / 收获） */
   hasNearbyFarm?: boolean;
+  /** 站在农庄院门内侧的农事册木牌前（E 用来查看粮仓与农事册） */
+  hasNearbyFarmBoard?: boolean;
   /** 站在殿内耳房小案前（E 用来翻旧档） */
   hasNearbyDesk?: boolean;
   /** 站在殿内灯架前（E 用来拨亮 / 拨暗） */
@@ -162,6 +166,9 @@ export function resolveKeyIntents(ctx: KeyContext, code: string): KeyIntent[] {
     } else if (!ctx.indoor && ctx.hasNearbyFarm) {
       // 城外农庄菜畦：播种 / 浇水 / 收获；在城门外，与城内交互不重叠
       intents.push({ type: 'farm-act' });
+    } else if (!ctx.indoor && ctx.hasNearbyFarmBoard) {
+      // 农事册木牌：查看粮仓与农事册；与菜畦分处院门与田中两处
+      intents.push({ type: 'read-farm-ledger' });
     } else if (ctx.indoor && ctx.hasNearbyDesk) {
       // 耳房小案：翻看旧档；与灯架 / 香炉分处一室，不会同点
       intents.push({ type: 'read-desk' });
@@ -234,6 +241,7 @@ export interface KeyHandlers {
   openMail(): void;
   drinkTea(): void;
   farmAct(): void;
+  readFarmLedger(): void;
   readDesk(): void;
   toggleLamp(): void;
   toggleIncense(): void;
@@ -302,6 +310,9 @@ export function dispatchKeyIntents(
         break;
       case 'farm-act':
         handlers.farmAct();
+        break;
+      case 'read-farm-ledger':
+        handlers.readFarmLedger();
         break;
       case 'read-desk':
         handlers.readDesk();

@@ -37,6 +37,8 @@ export interface InteractionHintInput {
   farmTitle: string | null;
   /** 农事动作（播种 / 浇水 / 收获 / 等它长，已过词表） */
   farmAction?: string | null;
+  /** 农庄院门内侧农事册木牌的题名（已过词表） */
+  farmBoardTitle?: string | null;
   /** 殿内耳房小案的题名（已过词表） */
   deskTitle: string | null;
   /** 殿内灯架题名（已过词表） */
@@ -162,6 +164,16 @@ export function pickInteractionHint(input: InteractionHintInput): InteractionHin
       show: true,
       html: ctf('按 <b>E</b> 喝茶 · {title}', {
         title: `<span>${input.teaTitle}</span>`,
+      }),
+    };
+  }
+
+  /* 农庄院门内的农事册木牌：与菜畦同处城外，站位不重叠 */
+  if (input.farmBoardTitle) {
+    return {
+      show: true,
+      html: ctf('按 <b>E</b> 查看 · {title}', {
+        title: `<span>${input.farmBoardTitle}</span>`,
       }),
     };
   }

@@ -20,6 +20,7 @@
  * ========================================================================== */
 
 import { DISTRICTS } from './layout';
+import { TEA_HOUSE } from './tea-house';
 
 export type QuestState = 'available' | 'active' | 'ready' | 'done';
 
@@ -60,7 +61,18 @@ export interface QuestScreenStep extends QuestStepBase {
   nodeKey: string;
 }
 
-export type QuestStep = QuestVisitStep | QuestEnterStep | QuestTalkStep | QuestScreenStep;
+/** 在农庄做一次农事（播种 / 浇水 / 收获；位置只用来算 HUD 距离） */
+export interface QuestFarmStep extends QuestStepBase {
+  kind: 'farm';
+  action: 'plant' | 'water' | 'harvest';
+}
+
+export type QuestStep =
+  | QuestVisitStep
+  | QuestEnterStep
+  | QuestTalkStep
+  | QuestScreenStep
+  | QuestFarmStep;
 
 export interface QuestDef {
   id: string;
@@ -199,6 +211,29 @@ export const QUESTS: QuestDef[] = [
       { kind: 'talk', x: -3.2, z: 34, npc: 'guard-wei', label: '到御道问卫临今夜门禁' },
     ],
   },
+  {
+    id: 'tian-farm-harvest',
+    title: '田伯的托付',
+    giver: 'farmer-tian',
+    offer:
+      '农庄的菜畦空了大半，主公来得正好。替我种一畦、浇一遍水，等它熟了收上来；再送一篮到外城茶楼，那儿的茶博士等着新菜。',
+    remind: '菜畦要种、要浇、要收，收了还得送去茶楼。农事急不得，也慢不得。',
+    report: '菜都送到茶楼了？好，这一季总算没荒。',
+    done: '有劳主公。往后这农庄的收成，主公随时来取。',
+    reward: '农庄的旧锄头 · 往后下地顺手些',
+    steps: [
+      { kind: 'farm', action: 'plant', x: 0, z: 142, label: '在南郊农庄播下一畦种子' },
+      { kind: 'farm', action: 'water', x: 0, z: 142, label: '给播下的菜畦浇一遍水' },
+      { kind: 'farm', action: 'harvest', x: 0, z: 142, label: '等菜熟了再收一畦上来' },
+      {
+        kind: 'visit',
+        x: TEA_HOUSE.x,
+        z: TEA_HOUSE.z,
+        radius: 12,
+        label: '把新菜送到外城茶楼',
+      },
+    ],
+  },
 ];
 
 const SAVE_KEY = 'bww.quests.v1';
@@ -245,6 +280,8 @@ export interface QuestSystem {
   talk: (npcId: string) => QuestEvent[];
   /** 屏风事件：推进所有 target.nodeKey 相同的 screen 步骤 */
   screen: (nodeKey: string) => QuestEvent[];
+  /** 农事事件：推进所有 target.action 相同的 farm 步骤 */
+  farm: (action: 'plant' | 'water' | 'harvest') => QuestEvent[];
   /** 清空进度（调试 / 重置用） */
   reset: () => void;
   /** 供 e2e 断言的状态快照 */
@@ -419,6 +456,9 @@ export function createQuestSystem(defs: QuestDef[] = QUESTS): QuestSystem {
     },
     screen(nodeKey) {
       return advance((step) => step.kind === 'screen' && step.nodeKey === nodeKey);
+    },
+    farm(action) {
+      return advance((step) => step.kind === 'farm' && step.action === action);
     },
     reset() {
       for (const def of defs) {

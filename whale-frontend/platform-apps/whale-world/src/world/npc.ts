@@ -12,6 +12,7 @@ import type { AvatarHandle, AvatarParams } from './avatar';
 import type { NpcChatPersona } from './npcchat';
 import { DISTRICTS } from './layout';
 import { teaHousePoint } from './tea-house';
+import { FARM } from './farm-layout';
 
 export interface NpcDef {
   id: string;
@@ -357,6 +358,31 @@ const BASE_NPCS: NpcDef[] = [
       beard: true,
       height: 1.0,
       build: 0.98,
+    },
+  },
+  /* ---- 城外农庄（第一个游戏类）：老农站在门廊前，面向菜畦 ---- */
+  {
+    id: 'farmer-tian',
+    name: '田伯',
+    role: '老农',
+    place: '外城·南郊农庄',
+    brief:
+      '南郊农庄的老农：四季种什么、菜畦怎么浇、收成送到哪儿，他都门儿清；能指路去农庄与茶楼，也能说说城外的年景。',
+    route: [[FARM.house.x, FARM.house.z - FARM.house.d / 2 - 1.4]],
+    yaw: 0,
+    speed: 0,
+    lines: [
+      '地里的菜，一茬接一茬，急不得。',
+      '主公若得闲，替我看看那几畦。',
+      '菜要趁鲜送，茶楼那边还等着呢。',
+    ],
+    appearance: {
+      robe: '#6b5a3a',
+      hairStyle: 0,
+      accessory: 0,
+      beard: true,
+      height: 0.94,
+      build: 1.0,
     },
   },
 ];

@@ -151,7 +151,7 @@ import {
 import { createHallWarm } from './city-hall-warm';
 import { createCityWalk } from './city-walk';
 import { createFarm } from './farm';
-import { cropOf, cropForSeason } from './farm-crops';
+import { FARM_CROPS, cropOf, cropForSeason } from './farm-crops';
 import { FARM, nearestFarmPlot } from './farm-layout';
 import { growthOf, harvestPlot, plantPlot, plotActionOf, waterPlot } from './farm-plots';
 import { loadFarm, recordHarvest, saveFarm } from './farm-save';
@@ -1382,13 +1382,16 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     if (!plot) return;
     const now = Date.now();
     const action = plotActionOf(plot, now, world.season);
+    let done: 'plant' | 'water' | 'harvest' | null = null;
     if (action === 'plant') {
       const crop = cropForSeason(world.season);
       farmStore.plots[index] = plantPlot(plot, crop.id, now);
       showToast(ctf('播下{crop}', { crop: ct(crop.zh) }), ct('按 E 浇水，会早一点熟'));
+      done = 'plant';
     } else if (action === 'water') {
       farmStore.plots[index] = waterPlot(plot, now, world.season);
       showToast(ct('浇过水了'), ct('这一畦会早一点熟'));
+      done = 'water';
     } else if (action === 'harvest') {
       const result = harvestPlot(plot, now, world.season);
       if (!result) return;
@@ -1398,6 +1401,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         ctf('收获{crop} ×{n}', { crop: ct(result.crop.zh), n: result.amount }),
         first ? ct('新作物已记入农事册') : ct('已收入农庄粮仓'),
       );
+      done = 'harvest';
     } else {
       const crop = cropOf(plot.cropId);
       const growth = growthOf(plot, now, world.season);
@@ -1408,6 +1412,29 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     saveFarm(souvenirStorage, farmStore);
     farm.update(farmStore.plots, now, world.season);
+    // 农事事件推进委托链（播种 → 浇水 → 收获）；未接委托时状态机不动
+    if (done) questUi.applyEvents(quests.farm(done));
+  }
+
+  /** 农事册木牌：粮仓有货就报清单，没开张就明说还空着 */
+  function showFarmLedger(): void {
+    const parts: string[] = [];
+    for (const crop of FARM_CROPS) {
+      const count = farmStore.granary[crop.id] ?? 0;
+      if (count > 0) parts.push(`${ct(crop.zh)} ×${count}`);
+    }
+    if (parts.length === 0) {
+      showToast(ct('农事册'), ct('农事册还空着，收一茬就记一笔。'));
+      return;
+    }
+    showToast(
+      ct('农事册'),
+      ctf('粮仓：{list} · 农事册 {n}/{total}', {
+        list: parts.join(' · '),
+        n: farmStore.album.length,
+        total: FARM_CROPS.length,
+      }),
+    );
   }
 
   const keyHandlers: KeyHandlers = {
@@ -1448,6 +1475,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       showToast(ct('一盏新茶'), ct('临风坐下，看半城檐角'));
     },
     farmAct: () => handleFarmAct(),
+    readFarmLedger: () => showFarmLedger(),
     readDesk: () => {
       showToast(ct('耳房旧档'), ct('案上摊着一册未归档的旧抄，翻两页又合上。'));
     },
@@ -1531,6 +1559,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         hasNearbyMail: near.mail,
         hasNearbyTea: near.tea,
         hasNearbyFarm: near.farm !== null,
+        hasNearbyFarmBoard: near.farmBoard,
         hasNearbyDesk: near.desk,
         hasNearbyLamp: near.lamp,
         hasNearbyIncense: near.incense,
@@ -2028,6 +2057,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     screenTitleOf,
     farmNearest: (x, z) => nearestFarmPlot(x, z),
     farmHint: (index) => farmHintOf(index),
+    farmBoard: FARM.board,
   });
 
   const updateLabels = () => portalLabels.update();

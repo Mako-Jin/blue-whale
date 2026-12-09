@@ -44,6 +44,8 @@ const COLORS = {
   leafLight: 0x6a8a3a,
   straw: 0xc8a850,
   red: 0xa83a2a,
+  paper: 0xe8dcc0,
+  white: 0xf2eee2,
 } as const;
 
 /** 给几何刷一层顶点色（所有静态件最后合成一张 vertexColors 材质） */
@@ -182,11 +184,38 @@ export function createFarm(options: FarmOptions): Farm {
   tree(-27, 164, 1.2);
   tree(27, 164, 1.1);
   tree(-14, 160.5, 0.9);
+  // 东侧再添一株果树，鸡舍旁边不至于空着
+  tree(23.5, 158.5, 1.0);
 
-  box(0.16, 1.9, 0.16, COLORS.wood, 12, 0.95, 150);
-  box(1.3, 0.12, 0.12, COLORS.wood, 12, 1.45, 150);
-  box(0.34, 0.34, 0.34, COLORS.straw, 12, 1.9, 150);
-  box(0.66, 0.5, 0.1, COLORS.red, 12, 1.35, 150.1);
+  const sc = FARM.scarecrow;
+  box(0.16, 1.9, 0.16, COLORS.wood, sc.x, 0.95, sc.z);
+  box(1.3, 0.12, 0.12, COLORS.wood, sc.x, 1.45, sc.z);
+  box(0.34, 0.34, 0.34, COLORS.straw, sc.x, 1.9, sc.z);
+  box(0.66, 0.5, 0.1, COLORS.red, sc.x, 1.35, sc.z + 0.1);
+
+  /* ---------------------------------------------------------------- 农事册木牌（院门内侧） */
+  const bd = FARM.board;
+  box(0.12, 1.05, 0.12, COLORS.woodDark, bd.x - 0.45, 0.52, bd.z);
+  box(0.12, 1.05, 0.12, COLORS.woodDark, bd.x + 0.45, 0.52, bd.z);
+  box(1.1, 0.78, 0.1, COLORS.woodDark, bd.x, 1.16, bd.z);
+  box(0.92, 0.58, 0.04, COLORS.paper, bd.x, 1.16, bd.z - 0.07);
+  box(1.3, 0.08, 0.5, COLORS.thatch, bd.x, 1.6, bd.z);
+
+  /* ---------------------------------------------------------------- 鸡舍（氛围件） */
+  const cp = FARM.coop;
+  box(3.4, 0.1, 2.4, COLORS.stone, cp.x, 0.05, cp.z);
+  box(3, 1.2, 2, COLORS.wood, cp.x, 0.7, cp.z);
+  box(3.6, 0.18, 2.6, COLORS.thatch, cp.x, 1.38, cp.z);
+  box(0.8, 0.7, 0.06, COLORS.woodDark, cp.x, 0.48, cp.z - 1.02);
+  for (const [cx, cz] of [
+    [cp.x - 2.3, cp.z + 0.5],
+    [cp.x - 1.6, cp.z + 1.0],
+    [cp.x - 2.0, cp.z - 0.6],
+  ] as const) {
+    box(0.3, 0.26, 0.4, COLORS.white, cx, 0.15, cz);
+    box(0.16, 0.2, 0.16, COLORS.white, cx, 0.34, cz - 0.12);
+    box(0.08, 0.08, 0.1, COLORS.red, cx, 0.4, cz - 0.2);
+  }
 
   /* ---------------------------------------------------------------- 合并静态件 */
   const staticMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -261,6 +290,9 @@ export function createFarm(options: FarmOptions): Farm {
     { x: fence.maxX, z: FARM.center.z, hx: 0.35, hz: fence.maxZ - fence.minZ, kind: 'scenery' },
     { x: -frontCx, z: fence.minZ, hx: frontSeg / 2, hz: 0.35, kind: 'scenery' },
     { x: frontCx, z: fence.minZ, hx: frontSeg / 2, hz: 0.35, kind: 'scenery' },
+    // 农事册木牌与鸡舍：低矮但挡人，避免玩家从摆设中间穿过去
+    { x: bd.x, z: bd.z, hx: 0.65, hz: 0.35, kind: 'scenery' },
+    { x: cp.x, z: cp.z, hx: 1.9, hz: 1.4, kind: 'scenery' },
   ];
 
   return {

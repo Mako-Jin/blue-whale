@@ -258,6 +258,7 @@ export const CITY_TERMS: Record<string, string> = {
   苏婉: 'Su Wan',
   老栾: 'Lao Luan',
   韩五: 'Han Wu',
+  田伯: 'Tian Bo',
   御前侍卫: 'Imperial Guard',
   户部主事: 'Revenue Clerk',
   货郎: 'Peddler',
@@ -265,6 +266,7 @@ export const CITY_TERMS: Record<string, string> = {
   更夫: 'Night Watchman',
   门吏: 'Gatekeeper',
   乐坊琴师: 'Music House Luthier',
+  老农: 'Old Farmer',
   引路灵兽: 'Guide Spirit',
   '皇城·御道': 'Royal City · Imperial Way',
   '内城·户部': 'Inner City · Revenue',
@@ -273,6 +275,7 @@ export const CITY_TERMS: Record<string, string> = {
   '外城·更楼': 'Outer City · Drum Tower',
   '外城·正门': 'Outer City · Main Gate',
   '外城·乐坊戏台': 'Outer City · Music House Stage',
+  '外城·南郊农庄': 'Outer City · Southern Farm',
   全城: 'City-wide',
 
   // ---- 城民台词（走近时说的话，也是 AI 未接入时的兜底池）----
@@ -646,6 +649,9 @@ export const CITY_TERMS: Record<string, string> = {
   这一畦会早一点熟: 'This plot will ripen sooner.',
   新作物已记入农事册: 'New crop added to your farm journal.',
   已收入农庄粮仓: 'Stored in the farm granary.',
+  农事册: 'Farm Journal',
+  粮仓: 'Granary',
+  '农事册还空着，收一茬就记一笔。': 'The farm journal is empty. Harvest a plot to make the first entry.',
   '这一季不长，等换季吧': 'It will not grow this season. Wait for the next one.',
   '还在长，等它熟': 'Still growing. Let it ripen.',
 };
@@ -665,6 +671,8 @@ export const CITY_TEMPLATES: Record<string, string> = {
   // ---- 南郊农庄 ----
   '播下{crop}': 'Planted {crop}',
   '收获{crop} ×{n}': 'Harvested {crop} ×{n}',
+  '粮仓：{list} · 农事册 {n}/{total}': 'Granary: {list} · Journal {n}/{total}',
+  '按 <b>E</b> 查看 · {title}': 'Press <b>E</b> to inspect · {title}',
   '时节 · {season}': 'Season · {season}',
   '天象 · 自动': 'Sky · Auto',
   '时节 · 自动': 'Season · Auto',

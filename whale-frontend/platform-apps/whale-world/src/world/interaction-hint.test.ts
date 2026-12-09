@@ -77,6 +77,13 @@ describe('interaction-hint', () => {
     expect(pickInteractionHint(EMPTY)).toEqual({ show: false, html: '' });
   });
 
+  it('农庄院门内的农事册木牌提示查看', () => {
+    const hint = pickInteractionHint({ ...EMPTY, farmBoardTitle: '农事册' });
+    expect(hint.show).toBe(true);
+    expect(hint.html).toContain('查看');
+    expect(hint.html).toContain('农事册');
+  });
+
   it('学园阅读案提示翻阅，面板打开后改为收起；屏风仍然优先', () => {
     const read = pickInteractionHint({ ...EMPTY, classicTitle: '蓝鲸城志' });
     expect(read.show).toBe(true);
