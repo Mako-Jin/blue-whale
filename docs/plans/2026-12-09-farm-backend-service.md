@@ -212,7 +212,7 @@ infrastructure(persistence/client) 实现 domain.repository
 
 - ProTable：作物编码、中英文名、季、生长秒、产量、启用、排序、更新时间。
 - 新增/编辑弹窗：表单校验（编码 `[a-z][a-z0-9_]{1,31}`、颜色 `#RRGGBB`、waterBoost 0–0.9）与植株形态参数（株高/茎粗/叶数/叶宽/叶长/果实直径）。
-- 图标：复用 `uploadFile()`（`/file/v1/upload`）回填 `iconUrl`；世界端按形态参数渲染 3D，图标供管理端预览与列表。
+- 图标：在表单内直接上传图片（≤512KB，PNG/JPG/WebP），成功后回填 `/file/v1/{id}/preview`；文件预览接口要 `Authorization`，管理端用带 token 的 fetch 转 blob 展示，表格列同步显示缩略图。世界端仍按形态参数渲染 3D。
 - 启用/停用开关；删除为逻辑删。
 - `dynamicRoutes.tsx` 的 `COMPONENT_MAP` 增加 `'farm/crops'`。
 

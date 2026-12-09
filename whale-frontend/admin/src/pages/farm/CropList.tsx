@@ -15,10 +15,13 @@ import {
   Switch,
   Table,
   Tag,
+  Upload,
   type TableProps,
 } from 'antd';
 import { useEffect, useState } from 'react';
 import { FormModal, usePermission } from '@bluewhale/whale-ui';
+import { uploadFile } from '../../api/file';
+import { getToken } from '../../api/token';
 import {
   changeFarmCropEnabled,
   createFarmCrop,
@@ -47,6 +50,66 @@ function seasonLabel(season: number): string {
   return SEASON_OPTIONS.find((item) => item.value === season)?.label ?? '-';
 }
 
+/**
+ * 作物图标预览。
+ *
+ * <p>文件服务的预览接口需要 Authorization，`<img src>` 带不了头，所以站内
+ * `/file/v1/...` 地址先带 token 取 blob 再渲染；外部 http 地址直接显示。</p>
+ */
+function CropIcon({ url, size = 36 }: { url?: string | null; size?: number }) {
+  const [src, setSrc] = useState<string>();
+
+  useEffect(() => {
+    if (!url) {
+      setSrc(undefined);
+      return undefined;
+    }
+    if (!url.startsWith('/file/v1/')) {
+      setSrc(url);
+      return undefined;
+    }
+    let objectUrl: string | null = null;
+    let cancelled = false;
+    const token = getToken();
+    void fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        return response.blob();
+      })
+      .then((blob) => {
+        if (cancelled) {
+          return;
+        }
+        objectUrl = URL.createObjectURL(blob);
+        setSrc(objectUrl);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSrc(undefined);
+        }
+      });
+    return () => {
+      cancelled = true;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [url]);
+
+  if (!src) {
+    return <span style={{ color: '#bbb', fontSize: 12 }}>无</span>;
+  }
+  return (
+    <img
+      src={src}
+      alt="作物图标"
+      style={{ width: size, height: size, objectFit: 'contain', borderRadius: 4, background: '#fafafa' }}
+    />
+  );
+}
+
 export default function CropList() {
   const { message } = App.useApp();
   const { has } = usePermission();
@@ -58,6 +121,31 @@ export default function CropList() {
   const [editing, setEditing] = useState<FarmCropVO | null>(null);
   const [initial, setInitial] = useState<Partial<FarmCropInput>>();
   const [form] = Form.useForm<FarmCropInput>();
+  const iconUrl = Form.useWatch('iconUrl', form);
+  const canUpload = has('sys:file:upload');
+
+  /**
+   * 上传作物图标：限制图片类型与 512KB，成功后把文件预览地址写回 iconUrl。
+   *
+   * @param file 用户选择的文件
+   */
+  const uploadIcon = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      message.error('请上传图片文件');
+      return;
+    }
+    if (file.size > 512 * 1024) {
+      message.error('图标不能超过 512KB');
+      return;
+    }
+    try {
+      const uploaded = await uploadFile(file);
+      form.setFieldValue('iconUrl', `/file/v1/${uploaded.id}/preview`);
+      message.success('图标已上传');
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '图标上传失败');
+    }
+  };
 
   const showError = (error: unknown, fallback: string) => {
     message.error(error instanceof Error ? error.message : fallback);
@@ -166,6 +254,12 @@ export default function CropList() {
   };
 
   const columns: TableProps<FarmCropVO>['columns'] = [
+    {
+      title: '图标',
+      key: 'icon',
+      width: 64,
+      render: (_, row) => <CropIcon url={row.iconUrl} />,
+    },
     {
       title: '作物编码',
       dataIndex: 'cropCode',
@@ -396,8 +490,27 @@ export default function CropList() {
             <InputNumber min={0} max={1} step={0.05} style={{ width: '100%' }} />
           </Form.Item>
         </Space>
-        <Form.Item name="iconUrl" label="图标地址" extra="可空；先在文件管理上传，再回填访问地址">
-          <Input maxLength={512} placeholder="/file/v1/..." />
+        <Form.Item label="图标地址" extra="可空；站内文件地址需登录态预览，玩家端 3D 仍按形态参数渲染">
+          <Space.Compact style={{ width: '100%' }}>
+            <Form.Item name="iconUrl" noStyle>
+              <Input maxLength={512} placeholder="/file/v1/{id}/preview" />
+            </Form.Item>
+            {canUpload && (
+              <Upload
+                accept="image/png,image/jpeg,image/webp"
+                showUploadList={false}
+                beforeUpload={(file) => {
+                  void uploadIcon(file);
+                  return false;
+                }}
+              >
+                <Button>上传图片</Button>
+              </Upload>
+            )}
+          </Space.Compact>
+          <div style={{ marginTop: 8 }}>
+            <CropIcon url={iconUrl} size={48} />
+          </div>
         </Form.Item>
         <Form.Item name="description" label="说明">
           <Input.TextArea rows={2} maxLength={500} showCount />
