@@ -83,14 +83,6 @@ whale:
     auto-init: true
     module-scan-enabled: true
   im:
-    ws:
-      # 握手阶段允许的来源；生产同源部署可收紧为具体域名（ticket 为一次性凭证，不入 URL 日志）
-      allowed-origins: ${WHALE_IM_WS_ALLOWED_ORIGINS:*}
-      # 服务端建议心跳间隔（秒），客户端按其一半频率发送 ping 帧
-      heartbeat-seconds: ${WHALE_IM_WS_HEARTBEAT_SECONDS:30}
-      # WS ticket 有效期（秒）与在线状态 TTL（秒）
-      ticket-ttl-seconds: ${WHALE_IM_WS_TICKET_TTL_SECONDS:60}
-      presence-ttl-seconds: ${WHALE_IM_PRESENCE_TTL_SECONDS:90}
     # 消息撤回时限（秒）：自落库起算，超时不允许撤回
     recall-window-seconds: ${WHALE_IM_RECALL_WINDOW_SECONDS:120}
     # 群成员合法性校验：创建会话 / 添加群成员前经内网调用 whale-service-auth POST /user/internal/exists
@@ -135,13 +127,18 @@ whale:
       cron: ${WHALE_IM_CONSISTENCY_CRON:0 0 3 * * ?}
     # 实例标识：多实例部署时用于 WS 定向推送；K8s 建议注入 Pod 名
     instance-id: ${WHALE_IM_INSTANCE_ID:${random.uuid}}
-    # WebSocket 连接管理
+    # WebSocket 连接管理（握手 + 跨实例定向推送，两段曾各写一个 ws 块，YAML 重复键会让启动直接失败，
+    # 2026-12-09 合并为一个块；heartbeat / presence 两键只保留本处一份）
     ws:
+      # 握手阶段允许的来源；生产同源部署可收紧为具体域名（ticket 为一次性凭证，不入 URL 日志）
+      allowed-origins: ${WHALE_IM_WS_ALLOWED_ORIGINS:*}
+      # WS ticket 有效期（秒）
+      ticket-ttl-seconds: ${WHALE_IM_WS_TICKET_TTL_SECONDS:60}
       # 跨实例定向推送开关：单实例部署可关闭，省掉一次 Redis 订阅
       relay-enabled: ${WHALE_IM_WS_RELAY_ENABLED:true}
       # 用户 → 实例路由有效期（秒），必须大于客户端心跳间隔
       route-ttl-seconds: ${WHALE_IM_WS_ROUTE_TTL_SECONDS:120}
-      # 建议客户端心跳间隔（秒）
+      # 服务端建议心跳间隔（秒），客户端按其一半频率发送 ping 帧
       heartbeat-seconds: ${WHALE_IM_WS_HEARTBEAT_SECONDS:30}
       # 在线状态 TTL（秒）
       presence-ttl-seconds: ${WHALE_IM_WS_PRESENCE_TTL_SECONDS:90}
