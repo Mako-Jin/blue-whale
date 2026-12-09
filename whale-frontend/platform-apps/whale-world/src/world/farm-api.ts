@@ -54,6 +54,24 @@ export interface FarmServerState {
   crops: FarmServerCrop[];
 }
 
+/** 本地存档导入的单块菜畦 */
+export interface FarmImportPlot {
+  index: number;
+  cropCode: string;
+  /** 本地播种时间（epoch 毫秒） */
+  plantedAt: number;
+  /** 本地是否已浇水 */
+  watered: boolean;
+}
+
+/** 本地存档一次性导入请求 */
+export interface FarmImportPayload {
+  expectedVersion: number;
+  plots: FarmImportPlot[];
+  granary: Record<string, number>;
+  album: string[];
+}
+
 /** 收获结果 */
 export interface FarmServerHarvest {
   plotIndex: number;
@@ -132,6 +150,19 @@ export async function waterPlotRemote(
     method: 'POST',
     headers: headers(token),
     body: JSON.stringify({ expectedVersion }),
+  });
+  return parse<FarmServerState>(response);
+}
+
+/** 一次性导入本地旧存档（仅空白农场可用） */
+export async function importFarmState(
+  token: string,
+  payload: FarmImportPayload,
+): Promise<FarmServerState> {
+  const response = await fetch(`${BASE}/state/import`, {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify(payload),
   });
   return parse<FarmServerState>(response);
 }

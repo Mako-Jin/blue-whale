@@ -3,8 +3,10 @@ package com.bluewhale.farm.domain.model;
 import com.bluewhale.farm.domain.exception.FarmErrorCode;
 import lombok.Data;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -169,6 +171,98 @@ public class PlayerFarm {
         plot.setVersion(plot.getVersion() + 1);
         version += 1;
         return harvest;
+    }
+
+    /**
+     * 判断农场是否仍是一张白纸（用于允许一次本地存档导入）。
+     *
+     * @return 无作物、无粮仓、无农事册且版本为 1 时返回 {@code true}
+     */
+    public boolean isPristine() {
+        if (version != 1 || !granary.isEmpty() || !album.isEmpty()) {
+            return false;
+        }
+        for (Plot plot : plots) {
+            if (!plot.isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * 一次性导入本地旧存档。
+     *
+     * <p>只允许在空白农场上执行；非法下标、未知/停用作物与重复下标会被跳过。
+     * 生长按服务端当前季节折算，客户端上报的时间不作为权威。</p>
+     *
+     * @param legacyPlots 本地菜畦
+     * @param legacyGranary 本地粮仓
+     * @param legacyAlbum 本地农事册
+     * @param now 服务端当前时间
+     * @param season 服务端当前季节
+     */
+    public void importLegacy(List<LegacyPlot> legacyPlots, Map<String, Integer> legacyGranary,
+                             List<String> legacyAlbum, LocalDateTime now, int season) {
+        if (!isPristine()) {
+            throw FarmErrorCode.exception(FarmErrorCode.IMPORT_NOT_ALLOWED);
+        }
+        Set<Integer> used = new HashSet<>();
+        if (legacyPlots != null) {
+            for (LegacyPlot item : legacyPlots) {
+                importPlot(item, used, now, season);
+            }
+        }
+        if (legacyGranary != null) {
+            for (Map.Entry<String, Integer> entry : legacyGranary.entrySet()) {
+                Crop crop = catalog.get(entry.getKey());
+                Integer amount = entry.getValue();
+                if (crop != null && amount != null && amount > 0) {
+                    granary.merge(entry.getKey(), amount, Integer::sum);
+                }
+            }
+        }
+        if (legacyAlbum != null) {
+            for (String code : legacyAlbum) {
+                if (catalog.containsKey(code)) {
+                    album.add(code);
+                }
+            }
+        }
+        version += 1;
+    }
+
+    /**
+     * 导入单块菜畦，非法数据直接跳过。
+     *
+     * @param item 本地菜畦
+     * @param used 已导入下标
+     * @param now 服务端当前时间
+     * @param season 服务端当前季节
+     */
+    private void importPlot(LegacyPlot item, Set<Integer> used, LocalDateTime now, int season) {
+        if (item == null || item.getIndex() < 0 || item.getIndex() >= PLOT_COUNT
+                || !used.add(item.getIndex())) {
+            return;
+        }
+        Crop crop = catalog.get(item.getCropCode());
+        if (crop == null || !crop.isEnabled()) {
+            return;
+        }
+        Plot plot = plots.get(item.getIndex());
+        LocalDateTime plantedAt = item.getPlantedAt();
+        if (plantedAt == null || plantedAt.isAfter(now)) {
+            plantedAt = now;
+        }
+        plot.plant(crop, plantedAt);
+        if (item.isWatered()) {
+            plot.setWateredAt(now);
+        }
+        long elapsed = Math.max(0, Duration.between(plantedAt, now).toMillis());
+        long total = GrowthRule.totalMs(crop, item.isWatered());
+        plot.setGrowthMs(Math.min(total, Math.round(elapsed * GrowthRule.factor(crop, season))));
+        plot.setLastGrowAt(now);
+        plot.setVersion(plot.getVersion() + 1);
     }
 
     /**

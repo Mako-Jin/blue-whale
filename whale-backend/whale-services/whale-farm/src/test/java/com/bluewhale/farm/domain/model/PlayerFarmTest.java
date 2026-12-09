@@ -7,7 +7,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -124,6 +126,37 @@ class PlayerFarmTest {
         farm.plant(0, "qingcai", SPRING_TIME, Season.SPRING);
         BizException unripe = assertThrows(BizException.class, () -> farm.harvest(0));
         assertEquals(FarmErrorCode.NOT_RIPE, unripe.getCode());
+    }
+
+    @Test
+    @DisplayName("空白农场可一次性导入本地存档，非法项被跳过且不可重复导入")
+    void importLegacyShouldOnlyAcceptPristineFarm() {
+        LocalDateTime now = SPRING_TIME.plusSeconds(120);
+        List<LegacyPlot> legacy = List.of(
+                new LegacyPlot(0, "qingcai", SPRING_TIME, true),
+                new LegacyPlot(0, "qingcai", SPRING_TIME, false),
+                new LegacyPlot(99, "qingcai", SPRING_TIME, false),
+                new LegacyPlot(1, "unknown", SPRING_TIME, false),
+                new LegacyPlot(2, "qingcai", now.plusMinutes(1), false));
+
+        farm.importLegacy(legacy, Map.of("qingcai", 3), List.of("qingcai", "unknown"),
+                now, Season.SPRING);
+
+        assertEquals(2, farm.getVersion());
+        assertFalse(farm.getPlots().get(0).isEmpty());
+        assertTrue(farm.getPlots().get(0).getWateredAt() != null);
+        assertEquals(36_000, farm.getPlots().get(0).getGrowthMs());
+        assertTrue(farm.getPlots().get(0).ripe(cropAt(0)));
+        assertTrue(farm.getPlots().get(1).isEmpty());
+        assertFalse(farm.getPlots().get(2).isEmpty());
+        assertEquals(0, farm.getPlots().get(2).getGrowthMs());
+        assertEquals(3, farm.getGranary().get("qingcai"));
+        assertEquals(Set.of("qingcai"), farm.getAlbum());
+        assertFalse(farm.isPristine());
+
+        BizException exception = assertThrows(BizException.class,
+                () -> farm.importLegacy(legacy, Map.of(), List.of(), now, Season.SPRING));
+        assertEquals(FarmErrorCode.IMPORT_NOT_ALLOWED, exception.getCode());
     }
 
     @Test

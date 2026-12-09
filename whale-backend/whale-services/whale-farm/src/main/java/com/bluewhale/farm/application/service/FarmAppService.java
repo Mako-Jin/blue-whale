@@ -1,6 +1,7 @@
 package com.bluewhale.farm.application.service;
 
 import com.bluewhale.farm.application.command.CropSaveCommand;
+import com.bluewhale.farm.application.command.LegacyImportCommand;
 import com.bluewhale.farm.application.command.PlotActionCommand;
 import com.bluewhale.farm.application.command.PlotPlantCommand;
 import com.bluewhale.farm.application.view.CropView;
@@ -61,6 +62,15 @@ public interface FarmAppService {
      * @return 收获结果与最新状态
      */
     HarvestResultView harvest(Long userId, int index, PlotActionCommand command);
+
+    /**
+     * 一次性导入本地旧存档（仅空白农场可用）。
+     *
+     * @param userId 用户 ID
+     * @param command 导入命令
+     * @return 导入后的农场状态
+     */
+    FarmStateView importLegacy(Long userId, LegacyImportCommand command);
 
     /**
      * 管理端查询全部作物。

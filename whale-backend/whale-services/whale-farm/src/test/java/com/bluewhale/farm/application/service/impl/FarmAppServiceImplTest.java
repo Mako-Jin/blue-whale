@@ -2,6 +2,8 @@ package com.bluewhale.farm.application.service.impl;
 
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.farm.application.command.CropSaveCommand;
+import com.bluewhale.farm.application.command.ImportPlotCommand;
+import com.bluewhale.farm.application.command.LegacyImportCommand;
 import com.bluewhale.farm.application.command.PlotActionCommand;
 import com.bluewhale.farm.application.command.PlotPlantCommand;
 import com.bluewhale.farm.application.view.CropView;
@@ -21,6 +23,7 @@ import org.mockito.Mockito;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -175,6 +178,49 @@ class FarmAppServiceImplTest {
         assertTrue(result.isFirstTime());
         assertNull(result.getState().getPlots().get(0).getCropCode());
         assertEquals(2, result.getState().getGranary().get("qingcai"));
+    }
+
+    @Test
+    @DisplayName("本地存档导入映射 epoch 并落库")
+    void importLegacyShouldMapAndPersist() {
+        Crop crop = crop("qingcai", SEASON, true);
+        PlayerFarm farm = PlayerFarm.empty(7L);
+        when(cropRepository.listAll()).thenReturn(List.of(crop));
+        when(farmRepository.findByUserId(7L)).thenReturn(Optional.of(farm));
+        when(farmRepository.save(any(PlayerFarm.class), eq(1L))).thenReturn(true);
+
+        ImportPlotCommand plot = new ImportPlotCommand();
+        plot.setIndex(0);
+        plot.setCropCode("qingcai");
+        plot.setPlantedAt(System.currentTimeMillis() - 60_000);
+        plot.setWatered(true);
+        LegacyImportCommand command = new LegacyImportCommand();
+        command.setExpectedVersion(1L);
+        command.setPlots(List.of(plot));
+        command.setGranary(Map.of("qingcai", 4));
+        command.setAlbum(List.of("qingcai"));
+
+        FarmStateView state = service.importLegacy(7L, command);
+
+        assertEquals(2, state.getStateVersion());
+        assertEquals("qingcai", state.getPlots().get(0).getCropCode());
+        assertTrue(state.getPlots().get(0).isWatered());
+        assertEquals(4, state.getGranary().get("qingcai"));
+        verify(farmRepository).save(farm, 1L);
+    }
+
+    @Test
+    @DisplayName("已有进度的农场拒绝再次导入")
+    void importLegacyShouldRejectNonPristineFarm() {
+        PlayerFarm farm = plantedFarm(7L);
+        when(cropRepository.listAll()).thenReturn(List.of(crop("qingcai", SEASON, true)));
+        when(farmRepository.findByUserId(7L)).thenReturn(Optional.of(farm));
+
+        LegacyImportCommand command = new LegacyImportCommand();
+        command.setExpectedVersion(1L);
+        BizException exception = assertThrows(BizException.class,
+                () -> service.importLegacy(7L, command));
+        assertEquals(FarmErrorCode.IMPORT_NOT_ALLOWED, exception.getCode());
     }
 
     @Test

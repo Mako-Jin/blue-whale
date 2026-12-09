@@ -23,6 +23,8 @@ export interface FarmStore {
 }
 
 export const FARM_STORAGE_KEY = 'bww-farm';
+/** 本地存档是否已尝试迁移到服务端（避免每次轮询重复导入） */
+export const FARM_IMPORT_KEY = 'bww-farm-imported-v1';
 const FARM_VERSION = 1;
 
 /** 一块地都没种、粮仓为空的初始存档 */
@@ -64,6 +66,20 @@ export function saveFarm(storage: FarmStorage | null, store: FarmStore): void {
   } catch {
     // 隐私模式 / 配额满：本局照玩，只是不留档
   }
+}
+
+/**
+ * 本地存档是否有可迁移的农事进度。
+ *
+ * @param store 本地存档
+ * @returns 有种下的作物、粮仓有收成或农事册非空时为 true
+ */
+export function hasFarmProgress(store: FarmStore): boolean {
+  return (
+    store.plots.some((plot) => plot.cropId !== null) ||
+    Object.keys(store.granary).length > 0 ||
+    store.album.length > 0
+  );
 }
 
 /**

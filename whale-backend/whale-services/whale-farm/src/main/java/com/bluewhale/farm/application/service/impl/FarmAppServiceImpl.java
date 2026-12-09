@@ -1,6 +1,8 @@
 package com.bluewhale.farm.application.service.impl;
 
 import com.bluewhale.farm.application.command.CropSaveCommand;
+import com.bluewhale.farm.application.command.ImportPlotCommand;
+import com.bluewhale.farm.application.command.LegacyImportCommand;
 import com.bluewhale.farm.application.command.PlotActionCommand;
 import com.bluewhale.farm.application.command.PlotPlantCommand;
 import com.bluewhale.farm.application.service.FarmAppService;
@@ -11,6 +13,7 @@ import com.bluewhale.farm.application.view.HarvestResultView;
 import com.bluewhale.farm.domain.exception.FarmErrorCode;
 import com.bluewhale.farm.domain.model.Crop;
 import com.bluewhale.farm.domain.model.Harvest;
+import com.bluewhale.farm.domain.model.LegacyPlot;
 import com.bluewhale.farm.domain.model.PlayerFarm;
 import com.bluewhale.farm.domain.model.Season;
 import com.bluewhale.farm.domain.repository.CropRepository;
@@ -21,7 +24,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -115,6 +121,21 @@ public class FarmAppServiceImpl implements FarmAppService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public FarmStateView importLegacy(Long userId, LegacyImportCommand command) {
+        LocalDateTime now = LocalDateTime.now();
+        int season = Season.of(now);
+        List<Crop> crops = cropRepository.listAll();
+        PlayerFarm farm = requireFarm(userId, crops);
+        long expected = command.getExpectedVersion();
+        ensureVersion(farm, expected);
+        farm.importLegacy(toLegacyPlots(command.getPlots()), command.getGranary(),
+                command.getAlbum(), now, season);
+        persist(farm, expected);
+        return FarmViewAssembler.toStateView(farm, crops, now, season);
+    }
+
+    @Override
     public List<CropView> adminCrops() {
         return cropRepository.listAll().stream().map(FarmViewAssembler::toCropView).toList();
     }
@@ -181,6 +202,29 @@ public class FarmAppServiceImpl implements FarmAppService {
         });
         farm.attachCatalog(catalog);
         return farm;
+    }
+
+    /**
+     * 把导入命令映射为领域旧菜畦。
+     *
+     * @param commands 命令列表
+     * @return 领域旧菜畦
+     */
+    private List<LegacyPlot> toLegacyPlots(List<ImportPlotCommand> commands) {
+        if (commands == null) {
+            return List.of();
+        }
+        List<LegacyPlot> plots = new ArrayList<>(commands.size());
+        for (ImportPlotCommand command : commands) {
+            LocalDateTime plantedAt = null;
+            if (command.getPlantedAt() != null && command.getPlantedAt() > 0) {
+                plantedAt = LocalDateTime.ofInstant(Instant.ofEpochMilli(command.getPlantedAt()),
+                        ZoneId.systemDefault());
+            }
+            plots.add(new LegacyPlot(command.getIndex(), command.getCropCode(), plantedAt,
+                    command.isWatered()));
+        }
+        return plots;
     }
 
     /**

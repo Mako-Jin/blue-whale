@@ -1,6 +1,7 @@
 package com.bluewhale.farm.interfaces.controller;
 
 import com.bluewhale.common.core.result.Result;
+import com.bluewhale.farm.application.command.LegacyImportCommand;
 import com.bluewhale.farm.application.command.PlotActionCommand;
 import com.bluewhale.farm.application.command.PlotPlantCommand;
 import com.bluewhale.farm.application.service.FarmAppService;
@@ -101,5 +102,18 @@ public class FarmController {
                                              @Valid @RequestBody PlotActionCommand command,
                                              HttpServletRequest request) {
         return Result.ok(farmAppService.harvest(FarmUserContext.requireUser(request), index, command));
+    }
+
+    /**
+     * 一次性导入本地旧存档（仅空白农场可用，幂等由服务端版本与空白校验保证）。
+     *
+     * @param command 导入命令
+     * @param request 当前请求
+     * @return 导入后的农场状态
+     */
+    @PostMapping("/state/import")
+    public Result<FarmStateView> importLegacy(@Valid @RequestBody LegacyImportCommand command,
+                                              HttpServletRequest request) {
+        return Result.ok(farmAppService.importLegacy(FarmUserContext.requireUser(request), command));
     }
 }

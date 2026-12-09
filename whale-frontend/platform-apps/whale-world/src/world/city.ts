@@ -154,15 +154,23 @@ import { createFarm } from './farm';
 import { allCrops, cropOf, cropForSeason } from './farm-crops';
 import { FARM, nearestFarmPlot } from './farm-layout';
 import { growthOf, harvestPlot, plantPlot, plotActionOf, waterPlot, type PlotState } from './farm-plots';
-import { loadFarm, recordHarvest, saveFarm } from './farm-save';
+import {
+  FARM_IMPORT_KEY,
+  hasFarmProgress,
+  loadFarm,
+  recordHarvest,
+  saveFarm,
+} from './farm-save';
 import {
   FarmApiError,
   applyCropCatalog,
   fetchFarmState,
   harvestPlotRemote,
+  importFarmState,
   plantCrop as plantCropRemote,
   toFarmStore,
   waterPlotRemote,
+  type FarmImportPayload,
   type FarmServerState,
 } from './farm-api';
 import { NAV_BOUND, isWalkable } from './walkable';
@@ -1393,13 +1401,83 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     farm.update(farmStore.plots, Date.now(), currentSeason());
   }
 
+  /** 服务端农场是否仍是一张白纸（可接收本地旧存档） */
+  function isServerPristine(state: FarmServerState): boolean {
+    return (
+      Number(state.stateVersion) === 1 &&
+      state.plots.every((plot) => !plot.cropCode) &&
+      Object.keys(state.granary ?? {}).length === 0 &&
+      (state.album ?? []).length === 0
+    );
+  }
+
+  /** 把本地 bww-farm 存档整理成一次性导入请求；没有进度返回 null */
+  function legacyImportPayload(state: FarmServerState): FarmImportPayload | null {
+    if (!hasFarmProgress(farmStore)) return null;
+    const plots: FarmImportPayload['plots'] = [];
+    for (let i = 0; i < farmStore.plots.length; i += 1) {
+      const plot = farmStore.plots[i];
+      if (!plot.cropId) continue;
+      plots.push({
+        index: i,
+        cropCode: plot.cropId,
+        plantedAt: plot.plantedAt || Date.now(),
+        watered: plot.wateredAt != null,
+      });
+    }
+    return {
+      expectedVersion: Number(state.stateVersion),
+      plots,
+      granary: { ...farmStore.granary },
+      album: [...farmStore.album],
+    };
+  }
+
+  /**
+   * 首次登录把本地农事进度一次性迁移到服务端。
+   *
+   * <p>只在服务端空白、本地有进度且未迁移过时触发；失败不写标记，下一轮轮询重试。
+   * 服务端会忽略未知作物与非法下标，并把本地时间按服务端季节折算，避免改本地时钟催熟。</p>
+   */
+  async function maybeImportLegacy(
+    token: string,
+    state: FarmServerState,
+    quiet: boolean,
+  ): Promise<FarmServerState> {
+    const storage = souvenirStorage;
+    if (storage?.getItem(FARM_IMPORT_KEY)) return state;
+    if (!isServerPristine(state)) {
+      storage?.setItem(FARM_IMPORT_KEY, '1');
+      return state;
+    }
+    const payload = legacyImportPayload(state);
+    if (!payload) {
+      storage?.setItem(FARM_IMPORT_KEY, '1');
+      return state;
+    }
+    try {
+      const imported = await importFarmState(token, payload);
+      storage?.setItem(FARM_IMPORT_KEY, '1');
+      if (!quiet) showToast(ct('农庄已上云'), ct('本地农事进度已同步到服务端'));
+      return imported;
+    } catch {
+      // 导入失败（网络或并发首登）时重拉一次，避免把空白状态当成权威
+      try {
+        return await fetchFarmState(token);
+      } catch {
+        return state;
+      }
+    }
+  }
+
   /** 拉取服务端农场；无令牌或正在拉取时跳过，失败静默回退本地存档 */
   async function syncFarmFromServer(quiet: boolean): Promise<void> {
     const token = opts.getToken?.() ?? null;
     if (!token || farmSyncBusy) return;
     farmSyncBusy = true;
     try {
-      const state = await fetchFarmState(token);
+      const fetched = await fetchFarmState(token);
+      const state = await maybeImportLegacy(token, fetched, quiet);
       applyServerFarm(state);
     } catch {
       if (!quiet) showToast(ct('农庄'), ct('暂时连不上农庄服务，先按本地存档继续'));

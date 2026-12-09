@@ -166,10 +166,12 @@ infrastructure(persistence/client) 实现 domain.repository
 | POST | `/farm/v1/plots/{index}/plant` | body `{cropCode, expectedVersion}` |
 | POST | `/farm/v1/plots/{index}/water` | body `{expectedVersion}` |
 | POST | `/farm/v1/plots/{index}/harvest` | body `{expectedVersion}`，返回 `{cropCode, amount, firstTime, state}` |
+| POST | `/farm/v1/state/import` | 一次性导入本地旧存档（仅空白农场可用，版本须为 1） |
 
 错误码：
 - `FARM_PLOT_NOT_EMPTY` / `FARM_CROP_UNKNOWN` / `FARM_CROP_DISABLED` / `FARM_CROP_OUT_OF_SEASON`
 - `FARM_PLOT_EMPTY` / `FARM_ALREADY_WATERED` / `FARM_NOT_RIPE` / `FARM_VERSION_CONFLICT`（409）
+- `FARM_IMPORT_NOT_ALLOWED`（农场已有进度，不能重复导入本地存档）
 
 ### 管理端
 
@@ -269,5 +271,5 @@ infrastructure(persistence/client) 实现 domain.repository
 
 ## 11. 待确认（不阻塞本轮）
 
-- 首次登录是否把本地 `bww-farm` 进度迁移到服务端（建议做一次性导入）。
+- [x] 首次登录把本地 `bww-farm` 进度一次性迁移到服务端：`POST /farm/v1/state/import`，仅空白农场可用；服务端按当前季节折算生长，未知/停用作物与非法下标跳过，成功后写本地标记避免重复导入。
 - 是否需要跨玩家围观作物（建议 v2 通过 WS 只读广播）。

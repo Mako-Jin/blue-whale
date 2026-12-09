@@ -56,6 +56,9 @@ public final class FarmErrorCode {
     /** 作物编码已存在 */
     public static final int CROP_CODE_CONFLICT = 41902;
 
+    /** 农场已有进度，不能重复导入本地存档 */
+    public static final int IMPORT_NOT_ALLOWED = 41903;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(PLOT_INDEX_INVALID, "菜畦下标非法"),
@@ -71,7 +74,8 @@ public final class FarmErrorCode {
             Map.entry(CROP_PARAM_INVALID, "作物参数非法"),
             Map.entry(CROP_NOT_FOUND, "作物不存在或已删除"),
             Map.entry(VERSION_CONFLICT, "农场状态已被更新，请刷新后重试"),
-            Map.entry(CROP_CODE_CONFLICT, "作物编码已存在"));
+            Map.entry(CROP_CODE_CONFLICT, "作物编码已存在"),
+            Map.entry(IMPORT_NOT_ALLOWED, "农场已有进度，不能重复导入本地存档"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。
