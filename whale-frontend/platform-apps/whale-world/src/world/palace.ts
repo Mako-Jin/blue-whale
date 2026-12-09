@@ -189,6 +189,10 @@ export function createPalace(cfg: PalaceConfigLike, deps: PalaceDeps): THREE.Gro
   plaque.position.set(0, baseH + bodyH * 0.82, (d / 2) * scale + 0.32);
   g.add(plaque);
   g.userData.plaque = plaque; // 批量换模时保留（i18n 动态纹理）
+  /* 题字存在 mesh 上（P5.3 第廿一片殿匾图集用）：图集化要把每块匾画进分区，
+     必须知道它写的是什么。原先只有 plaqueTexture(name) 的闭包知道，合批后
+     闭包随单张贴图一起丢了；在这里留一份纯数据，不依赖任何闭包或纹理对象。 */
+  plaque.userData.plaqueText = name;
 
   return g;
 }

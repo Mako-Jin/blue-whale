@@ -174,6 +174,14 @@ ok(
   Boolean(palace) && palace.meshes <= PALACE_MESH_CEILING,
   `皇城网格数 ${palace?.meshes ?? '—'} ≤ ${PALACE_MESH_CEILING}（20 文件已跨文件合并）`,
 );
+/* 殿匾图集（P5.3 第廿一片）：图集生效时统计块数必须大于 0，且材质名是共享图集。
+   这块匾原先各占一次绘制（约 34 次），图集 + 合批后应只留 1 次。 */
+const atlas = await page.evaluate(() => window.__bwwPlaqueAtlas?.() ?? null);
+ok(
+  Boolean(atlas) && atlas.tiles > 0,
+  `殿匾已图集化（${atlas?.tiles ?? 0} 块 / ${atlas?.width ?? 0}×${atlas?.height ?? 0}，` +
+    `材质 ${atlas?.materialName ?? '—'}）`,
+);
 /* 人物合批（P5.3 第十六片）：**玩家身体**是最干净的样本——恒定可见、没有视锥进出、
   不随城民走位浮动。同料同组并完之后 29 → 22（眼 / 眉 / 发 / 下摆压边 / 交领各并一份），
    涨回 24 以上说明合并键退化了（例如某件换了独立材质，合不到一起）。 */

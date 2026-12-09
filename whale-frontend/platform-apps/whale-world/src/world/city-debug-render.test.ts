@@ -25,6 +25,7 @@ const PROBE_NAMES = [
   '__bwwScene',
   '__bwwAssets',
   '__bwwPlaques',
+  '__bwwPlaqueAtlas',
   '__bwwBudget',
 ];
 

@@ -25,6 +25,7 @@ import { fpsOf, type FrameStats } from './frame-policy';
 import { estimateSceneBudget, listSceneAssets, type AssetListing, type SceneBudget } from './scene-budget';
 import { dumpSubtree, sceneStats } from './scene-probe';
 import type { PlaqueLazyStats } from './plaque-lazy';
+import type { PlaqueAtlasStats } from './plaque-atlas';
 
 /** 画质档：与 `city.ts` 里的同名联合类型一致（low 直渲，mid/high 走后处理链） */
 export type RenderQuality = 'high' | 'mid' | 'low';
@@ -56,6 +57,8 @@ export interface RenderProbeDeps {
    * 串味；驱动句柄是每局的，读数跟着这一局走。</p>
    */
   plaqueLazy: () => PlaqueLazyStats;
+  /** 殿匾图集读数（P5.3 第廿一片）：合批后新增，供 e2e 核对块数与图集尺寸 */
+  plaqueAtlas?: () => PlaqueAtlasStats;
 }
 
 /**
@@ -271,6 +274,8 @@ export function installRenderProbes(target: ProbeTarget, deps: RenderProbeDeps):
      * 有匾的占位图没挂到任何网格上（合批吃掉或材质没进场景），那块匾会一直空着。</p>
      */
     __bwwPlaques: (): PlaqueLazyStats => deps.plaqueLazy(),
+    /** P5.3 第廿一片：殿匾图集——块数 / 图集尺寸 / 材质名，确认合批生效 */
+    __bwwPlaqueAtlas: (): PlaqueAtlasStats | null => deps.plaqueAtlas?.() ?? null,
     __bwwBudget: (namePart?: string): BudgetReply => {
       const root = namePart
         ? (deps.scene.children.find((c) => (c.name || '').includes(namePart)) ?? deps.scene)

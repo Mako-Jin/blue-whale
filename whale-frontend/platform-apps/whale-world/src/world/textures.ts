@@ -429,6 +429,47 @@ export function tuneSurfaces(root: THREE.Object3D): void {
 /** 匾额贴图的**设计坐标**（绘制代码一律按它写，实际像素按贴图档位缩） */
 export const PLAQUE_DESIGN = { w: 512, h: 200 } as const;
 
+/**
+ * 把一块漆地金字匾画到指定的 2D 上下文（设计坐标 PLAQUE_DESIGN，按 `scale` 缩放）。
+ *
+ * <p>抽出这一层是因为 P5.3 第廿一片的**殿匾图集**要在一张大 canvas 的某个分区里
+ * 画同样的匾。若图集另写一份绘制代码，字号/描边/渐变任何一处改了都会漂移，
+ * 而"图集里的匾"和"单张匾"看起来不一样是极难在截图里定位的缺陷。两条路径
+ * 共用本函数，图集只换 ctx 与平移量，绘制逐位一致。</p>
+ *
+ * @param ctx 目标 2D 上下文（单张匾是新 canvas，图集是大 canvas）
+ * @param text 题字
+ * @param ox 分区左上角 x（设计坐标）
+ * @param oy 分区左上角 y（设计坐标）
+ * @param sx 横向像素/设计像素（单张匾 = w/512）
+ * @param sy 纵向像素/设计像素（单张匾 = h/200；与 sx 可能差一个舍入，故分开传）
+ */
+export function paintPlaqueInto(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  ox: number,
+  oy: number,
+  sx: number,
+  sy: number,
+  bg = '#221a15',
+  fg = '#d8b45a',
+): void {
+  /* 用 setTransform 而非 save/translate/scale/restore：既有单测的 canvas stub
+     只实现了 setTransform（node 无真画布），图集与单张两条路径都必须能在它上跑。
+     e/f 是像素平移，ox/oy 传的正是分区左上角像素，缩放后 coords 仍按设计坐标写。 */
+  ctx.setTransform(sx, 0, 0, sy, ox, oy);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, PLAQUE_DESIGN.w, PLAQUE_DESIGN.h);
+  ctx.strokeStyle = fg;
+  ctx.lineWidth = 8;
+  ctx.strokeRect(12, 12, 488, 176);
+  ctx.fillStyle = fg;
+  ctx.font = 'bold 96px "Songti SC", "STSong", "SimSun", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 256, 106);
+}
+
 /* ==========================================================================
  * 匾额贴图懒建（P5.3 第九片；第十片把城门匾也接进同一本账）
  *
@@ -593,17 +634,16 @@ export function paintPlaqueTexture(
   if (!ctx) {
     throw new Error('plaqueTexture: 无法获取 2D 画布上下文');
   }
-  ctx.setTransform(w / PLAQUE_DESIGN.w, 0, 0, h / PLAQUE_DESIGN.h, 0, 0);
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, PLAQUE_DESIGN.w, PLAQUE_DESIGN.h);
-  ctx.strokeStyle = fg;
-  ctx.lineWidth = 8;
-  ctx.strokeRect(12, 12, 488, 176);
-  ctx.fillStyle = fg;
-  ctx.font = 'bold 96px "Songti SC", "STSong", "SimSun", serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, 256, 106);
+  paintPlaqueInto(
+    ctx,
+    text,
+    0,
+    0,
+    w / PLAQUE_DESIGN.w,
+    h / PLAQUE_DESIGN.h,
+    bg,
+    fg,
+  );
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;

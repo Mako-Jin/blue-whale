@@ -183,6 +183,7 @@ import { createCityAmbient } from './city-ambient';
 import { createCityWhale } from './city-whale';
 import { plaqueTexture, setPlaqueLazy } from './textures';
 import { createPlaqueLazy, type PlaqueLazyHandle } from './plaque-lazy';
+import { atlasizePlaques, type PlaqueAtlasHandle } from './plaque-atlas';
 import type { CharPanelHandle } from './charpanel';
 import type { AvatarParams } from './avatar';
 import type { NpcChatHandle } from './npcchat';
@@ -2475,6 +2476,13 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
      各殿坊屏风、业务页挂载、坊落位公式、页句柄分派与三件"晚到"句柄
      （影戏院幕布 / 舆图司地面舆图 / 观星台浑天仪）都在那边维护。 */
 
+  /* P5.3 第廿一片：殿匾图集化——必须在合批之前。把静立的殿匾面片 UV 重映射到
+     一张图集、材质统一成共享材质，合批随即把它们并成 1 个 mesh（30 次 → 1 次）。
+     题字/世界坐标/换模保留全部沿用原 mesh，程序化殿宇与 GLB 换模路径零改动。
+     放在语言订阅之前是为了让下面的 relabel 回调能直接引用它（声明先于使用）。 */
+  const plaqueAtlas: PlaqueAtlasHandle = atlasizePlaques(palaceGroup);
+  cleanups.push(plaqueAtlas.dispose);
+
   /**
    * 语言切换后只重绘文案并刷新数据层，不重建 3D / CSS3D 场景。
    *
@@ -2505,6 +2513,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       sayPanel?.relabel();
       dataHall?.relabel();
       glyphs.relabel();
+      plaqueAtlas.relabel(); // 殿匾图集：题字烤在图集里，换语言整张重画
       refreshToolbarLabels();
       updateHUD();
       minimap.redraw();
@@ -2619,6 +2628,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       contextLost: () => contextLost,
       pageHidden: () => document.hidden,
       plaqueLazy: () => plaqueLazy.stats(),
+      plaqueAtlas: () => plaqueAtlas.stats(),
     });
     /* 取景 / 相机 / 视角 / 射线探针（P5.2 第三十八片）：搬进 city-debug-camera.ts。
        `cam` 是同一个对象（改它就是改镜头），其余可变状态走 getter。 */
