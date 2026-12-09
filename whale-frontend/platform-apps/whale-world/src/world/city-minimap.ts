@@ -38,6 +38,8 @@ export interface CityMinimapDeps {
   incense: () => Point;
   /** 茶楼地标（没有传送门，单独补一枚） */
   teaHouse: Point;
+  /** 城外农庄地标（可选；有则一并画在城图上） */
+  farm?: Point;
   /** 词条翻译（地标「茶」） */
   text: (text: string) => string;
   portals: ReadonlyArray<Point & { color: number }>;
@@ -99,8 +101,11 @@ export function createCityMinimap(deps: CityMinimapDeps): CityMinimapHandle {
       }
       minimap?.render({
         player,
-        // 茶楼没有传送门，补一枚地标，玩家才知道外城还有这处可去
-        landmarks: [{ x: deps.teaHouse.x, z: deps.teaHouse.z, label: deps.text('茶') }],
+        // 茶楼与农庄没有传送门，补成地标，玩家才知道城外还有可去之处
+        landmarks: [
+          { x: deps.teaHouse.x, z: deps.teaHouse.z, label: deps.text('茶') },
+          ...(deps.farm ? [{ x: deps.farm.x, z: deps.farm.z, label: deps.text('农') }] : []),
+        ],
         portals: [...deps.portals],
         palaces: [...deps.palaces],
         npcs: [...deps.npcs()],

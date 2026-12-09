@@ -49,6 +49,8 @@ export interface HintState {
   desk: boolean;
   lamp: boolean;
   incense: boolean;
+  /** 脚下的菜畦下标（城外农庄；不在农庄为 null） */
+  farm: number | null;
 }
 
 export interface CityHintDeps {
@@ -80,6 +82,10 @@ export interface CityHintDeps {
   portal: () => { entry: PortalEntry | null; dist: number };
   /** 屏风题头：题头文字由屏风页写，取不到就退回通名（要读 DOM，故注入） */
   screenTitleOf: (screen: ScreenHandle | null) => string | null;
+  /** 最近的菜畦下标（城外农庄；可选，单测可不给） */
+  farmNearest?: (x: number, z: number) => number | null;
+  /** 菜畦提示文案（题名 + 动作，已过词表；可选） */
+  farmHint?: (index: number) => { title: string; action: string } | null;
 }
 
 export interface CityHint {
@@ -118,6 +124,7 @@ export function createCityHint(deps: CityHintDeps): CityHint {
     desk: false,
     lamp: false,
     incense: false,
+    farm: null,
   };
 
   /** 殿门当前开度（P4.1 自动开合，按玩家距离平滑） */
@@ -147,6 +154,7 @@ export function createCityHint(deps: CityHintDeps): CityHint {
     state.desk = false;
     state.lamp = false;
     state.incense = false;
+    state.farm = null;
   };
 
   const update = (dt: number): void => {
@@ -180,6 +188,7 @@ export function createCityHint(deps: CityHintDeps): CityHint {
       state.classic = false;
       state.mail = false;
       state.tea = false;
+      state.farm = null;
     } else {
       state.lamp = false;
       state.incense = false;
@@ -196,6 +205,8 @@ export function createCityHint(deps: CityHintDeps): CityHint {
       // 茶桌在二层：脚高接近露台才算，站在楼下不会误触发
       const tea = teaSpot();
       state.tea = pos.y > TEA_FLOOR_HEIGHT && Math.hypot(tea.x - pos.x, tea.z - pos.z) <= tea.radius;
+      // 城外农庄：菜畦与城内提示分处两个区域，不会同点
+      state.farm = deps.farmNearest ? deps.farmNearest(pos.x, pos.z) : null;
     }
 
     const near = deps.portal();
@@ -207,6 +218,7 @@ export function createCityHint(deps: CityHintDeps): CityHint {
 
     /* 优先级表见 interaction-hint.ts：屏风 > 殿门槛 > 传送门 > 城门楼，
        同层次命中就合并成一条，所以这里只负责"找最近"，不判顺序。 */
+    const farm = state.farm !== null ? (deps.farmHint?.(state.farm) ?? null) : null;
     const hint = pickInteractionHint({
       controlling: false,
       indoor: deps.indoor(),
@@ -216,6 +228,8 @@ export function createCityHint(deps: CityHintDeps): CityHint {
       mailTitle: state.mail ? ct('驿馆信匣') : null,
       mailOpen: state.mail && deps.mailOpen(),
       teaTitle: state.tea ? ct('茶桌') : null,
+      farmTitle: farm?.title ?? null,
+      farmAction: farm?.action ?? null,
       deskTitle: state.desk ? ct('耳房旧档') : null,
       lampTitle: state.lamp ? ct('灯架') : null,
       lampOn: deps.lightsOn(),

@@ -15,6 +15,7 @@
  * ========================================================================== */
 
 import { CITY_GEOMETRY } from './layout';
+import { FARM } from './farm-layout';
 import { LANDMARK_GATES, WALL_OPENINGS } from './landmarks';
 import { ct } from './city-terms';
 
@@ -52,8 +53,8 @@ export interface MinimapGeometry {
   gates: Array<{ nodeKey: string; name: string; x: number; z: number }>;
 }
 
-/** 城图显示范围：外城再留一圈余量（写死 100 时外城墙 110 会跑到画布外） */
-const HALF = CITY_GEOMETRY.outerWall + 10;
+/** 城图显示范围：外城再留一圈余量，并覆盖南郊农庄（最南 167 米） */
+const HALF = 175;
 const OUTER = CITY_GEOMETRY.outerWall;
 const INNER = CITY_GEOMETRY.innerWall;
 const IMPERIAL = CITY_GEOMETRY.royalWall;
@@ -135,6 +136,27 @@ export function createMinimap(canvas: HTMLCanvasElement): MinimapHandle {
       bctx.fillStyle = 'rgba(216, 180, 90, 0.9)';
       bctx.fillRect(toX(gate.x, s) - 1.6, toY(gate.z, s) - 1.6, 3.2, 3.2);
     }
+
+    /* 南郊农庄：城外第一个玩法节点，画一块田色并点一枚「农」字 */
+    bctx.fillStyle = 'rgba(111, 154, 69, 0.42)';
+    bctx.fillRect(
+      toX(FARM.fence.minX, s),
+      toY(FARM.fence.minZ, s),
+      toX(FARM.fence.maxX, s) - toX(FARM.fence.minX, s),
+      toY(FARM.fence.maxZ, s) - toY(FARM.fence.minZ, s),
+    );
+    bctx.strokeStyle = 'rgba(168, 201, 90, 0.75)';
+    bctx.lineWidth = 1;
+    bctx.strokeRect(
+      toX(FARM.fence.minX, s),
+      toY(FARM.fence.minZ, s),
+      toX(FARM.fence.maxX, s) - toX(FARM.fence.minX, s),
+      toY(FARM.fence.maxZ, s) - toY(FARM.fence.minZ, s),
+    );
+    bctx.fillStyle = 'rgba(232, 220, 192, 0.9)';
+    bctx.font = '10px "Songti SC", "SimSun", serif';
+    bctx.textAlign = 'center';
+    bctx.fillText(ct('农'), toX(FARM.center.x, s), toY(FARM.center.z, s) + 3.5);
 
     // 数枢殿
     bctx.fillStyle = 'rgba(255, 209, 102, 0.85)';

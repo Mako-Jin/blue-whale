@@ -75,6 +75,7 @@ export const CITY_NODE_LABELS: Record<string, CityNodeLabel> = {
   'guanxing-stage': { name: 'Observatory', sub: 'TWIN · Sky & twin' },
   'zhinang-stage': { name: 'Council of Advisors', sub: 'AGENT · Advisory' },
   'wenku-stage': { name: 'Archive Vault', sub: 'ARCHIVE · Archival' },
+  'nanjiao-farm': { name: 'Southern Farm', sub: 'FARM · Outside the south gate' },
 };
 
 /** 布局里的中文名（nodeKey → 中文名），用于组合解析与兜底 */
@@ -627,6 +628,26 @@ export const CITY_TERMS: Record<string, string> = {
   灯会起灯: 'Lantern Fair Begins',
   南御道: 'South Imperial Way',
   灯笼次第亮起: 'Lanterns Light Up',
+
+  // ---- 南郊农庄（城外首个游戏类）----
+  南郊农庄: 'Southern Farm',
+  农: 'Farm',
+  播种: 'Plant',
+  浇水: 'Water',
+  收获: 'Harvest',
+  等它长: 'Let it grow',
+  菜畦: 'Plot',
+  青菜: 'Greens',
+  西瓜: 'Watermelon',
+  稻谷: 'Rice',
+  萝卜: 'Radish',
+  '按 E 浇水，会早一点熟': 'Press E to water — it ripens sooner.',
+  浇过水了: 'Watered',
+  这一畦会早一点熟: 'This plot will ripen sooner.',
+  新作物已记入农事册: 'New crop added to your farm journal.',
+  已收入农庄粮仓: 'Stored in the farm granary.',
+  '这一季不长，等换季吧': 'It will not grow this season. Wait for the next one.',
+  '还在长，等它熟': 'Still growing. Let it ripen.',
 };
 
 /** 参数化整句（中文模板即键，`{name}` 为占位符） */
@@ -641,6 +662,9 @@ export const CITY_TEMPLATES: Record<string, string> = {
   '时节：{season}': 'Season: {season}',
   '时节：{season}（自动）': 'Season: {season} (auto)',
   '天象 · {weather}': 'Sky · {weather}',
+  // ---- 南郊农庄 ----
+  '播下{crop}': 'Planted {crop}',
+  '收获{crop} ×{n}': 'Harvested {crop} ×{n}',
   '时节 · {season}': 'Season · {season}',
   '天象 · 自动': 'Sky · Auto',
   '时节 · 自动': 'Season · Auto',

@@ -69,6 +69,8 @@ export interface NavPath {
 export interface NavGridOptions {
   /** 可走的绝对边界：|x|、|z| 都必须小于它（默认取自外层城墙） */
   bound: number;
+  /** 额外可行走判定（城外玩法区）：返回 false 的格子一律不可走 */
+  walkable?: (x: number, z: number) => boolean;
   /** 障碍膨胀半径（米） */
   radius?: number;
   /** 网格边长（米） */
@@ -273,6 +275,7 @@ export function createNavGrid(blockers: NavBlocker[], options: NavGridOptions): 
 
   /** 逐格标记：格子中心落在任一膨胀盒内即不可走 */
   const blocked = new Uint8Array(total);
+  const allow = options.walkable;
   for (let iz = 0; iz < size; iz += 1) {
     const cz = origin + (iz + 0.5) * cell;
     for (let ix = 0; ix < size; ix += 1) {
@@ -284,6 +287,8 @@ export function createNavGrid(blockers: NavBlocker[], options: NavGridOptions): 
           break;
         }
       }
+      // 城外玩法区：不在允许区内（河道 / 坡地 / 围栏外）同样不可走
+      if (!hit && allow && !allow(cx, cz)) hit = 1;
       blocked[iz * size + ix] = hit;
     }
   }
@@ -318,6 +323,15 @@ export function createNavGrid(blockers: NavBlocker[], options: NavGridOptions): 
     for (const box of boxes) {
       if (segmentHitsBox(a.x, a.z, b.x, b.z, box, CLEAR_PADDING)) {
         return false;
+      }
+    }
+    if (allow) {
+      /* 视线拉直也要沿允许区采样：否则会从桥廊直连到农庄两侧的坡地 */
+      const dist = Math.hypot(b.x - a.x, b.z - a.z);
+      const steps = Math.max(1, Math.ceil(dist / cell));
+      for (let i = 1; i < steps; i += 1) {
+        const t = i / steps;
+        if (!allow(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t)) return false;
       }
     }
     return true;

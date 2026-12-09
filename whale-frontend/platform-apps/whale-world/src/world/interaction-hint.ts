@@ -33,6 +33,10 @@ export interface InteractionHintInput {
   mailOpen?: boolean;
   /** 外城茶楼二层茶桌的题名（已过词表） */
   teaTitle: string | null;
+  /** 城外农庄菜畦的题名（已过词表） */
+  farmTitle: string | null;
+  /** 农事动作（播种 / 浇水 / 收获 / 等它长，已过词表） */
+  farmAction?: string | null;
   /** 殿内耳房小案的题名（已过词表） */
   deskTitle: string | null;
   /** 殿内灯架题名（已过词表） */
@@ -158,6 +162,17 @@ export function pickInteractionHint(input: InteractionHintInput): InteractionHin
       show: true,
       html: ctf('按 <b>E</b> 喝茶 · {title}', {
         title: `<span>${input.teaTitle}</span>`,
+      }),
+    };
+  }
+
+  /* 城外农庄菜畦：在城门外，与城内其余提示天然不重叠 */
+  if (input.farmTitle) {
+    return {
+      show: true,
+      html: ctf('按 <b>E</b> {action} · {title}', {
+        action: input.farmAction ?? ct('查看'),
+        title: `<span>${input.farmTitle}</span>`,
       }),
     };
   }

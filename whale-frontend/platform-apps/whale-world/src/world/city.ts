@@ -150,6 +150,12 @@ import {
 } from './city-hall-entries';
 import { createHallWarm } from './city-hall-warm';
 import { createCityWalk } from './city-walk';
+import { createFarm } from './farm';
+import { cropOf, cropForSeason } from './farm-crops';
+import { FARM, nearestFarmPlot } from './farm-layout';
+import { growthOf, harvestPlot, plantPlot, plotActionOf, waterPlot } from './farm-plots';
+import { loadFarm, recordHarvest, saveFarm } from './farm-save';
+import { NAV_BOUND, isWalkable } from './walkable';
 import { createCityTeleport } from './city-teleport';
 import { createCityNightShows } from './city-night-shows';
 import { createCityLampField } from './night-lamps';
@@ -808,6 +814,21 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   });
   cleanups.push(lanternFair.dispose);
 
+  /* ---- 南郊农庄（城外第一个游戏类）：静态件在 farm.ts 合并成 1 个 mesh，
+     32 块菜畦的苗情用 1 个 InstancedMesh；状态机与存档各自独立。 ---- */
+  const farmStore = loadFarm(souvenirStorage);
+  const farm = createFarm({
+    sign: (name) =>
+      new THREE.MeshBasicMaterial({
+        map: plaqueTexture(name),
+        toneMapped: false,
+        side: THREE.DoubleSide,
+      }),
+  });
+  scene.add(farm.group);
+  farm.update(farmStore.plots, Date.now(), world.season);
+  cleanups.push(farm.dispose);
+
   /* 阅读案前按 E 翻开《蓝鲸城志》，读完记入本地典籍存档。 */
   const classicPanel = mountClassicPanel(host, BLUE_WHALE_CHRONICLE, {
     x: academy.reading.x,
@@ -1086,6 +1107,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     lamp: () => interior.lampSpot(),
     incense: () => interior.incenseSpot(),
     teaHouse: TEA_HOUSE,
+    farm: { x: FARM.center.x, z: FARM.center.z },
     text: ct,
     portals: portals.map((p) => ({ x: p.x, z: p.z, color: p.color })),
     palaces: palaces.map((p) => ({ x: p.x, z: p.z })),
@@ -1332,7 +1354,62 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     open: (index) => dataHall?.open(index),
   });
 
-  /* 键盘意图的执行端：判定（优先级 / 互斥）与分发都在 ./input-keys，这里只把 25 个动作接到具体对象上 */
+  /* 键盘意图的执行端：判定（优先级 / 互斥）与分发都在 ./input-keys，这里只把 26 个动作接到具体对象上 */
+
+  /** 菜畦提示：题名用作物名，动作按当前状态取（空地播种 / 未浇浇水 / 熟收获） */
+  function farmHintOf(index: number): { title: string; action: string } | null {
+    const plot = farmStore.plots[index];
+    if (!plot) return null;
+    const now = Date.now();
+    const action = plotActionOf(plot, now, world.season);
+    const crop = cropOf(plot.cropId);
+    const verb =
+      action === 'plant'
+        ? ct('播种')
+        : action === 'water'
+          ? ct('浇水')
+          : action === 'harvest'
+            ? ct('收获')
+            : ct('等它长');
+    return { title: crop ? ct(crop.zh) : ct('菜畦'), action: verb };
+  }
+
+  /** 农事 E：空地播当季作物、未浇浇水、成熟收获；其余只给一句状态 */
+  function handleFarmAct(): void {
+    const index = hint.state().farm;
+    if (index === null) return;
+    const plot = farmStore.plots[index];
+    if (!plot) return;
+    const now = Date.now();
+    const action = plotActionOf(plot, now, world.season);
+    if (action === 'plant') {
+      const crop = cropForSeason(world.season);
+      farmStore.plots[index] = plantPlot(plot, crop.id, now);
+      showToast(ctf('播下{crop}', { crop: ct(crop.zh) }), ct('按 E 浇水，会早一点熟'));
+    } else if (action === 'water') {
+      farmStore.plots[index] = waterPlot(plot, now, world.season);
+      showToast(ct('浇过水了'), ct('这一畦会早一点熟'));
+    } else if (action === 'harvest') {
+      const result = harvestPlot(plot, now, world.season);
+      if (!result) return;
+      farmStore.plots[index] = result.plot;
+      const first = recordHarvest(farmStore, result.crop.id, result.amount);
+      showToast(
+        ctf('收获{crop} ×{n}', { crop: ct(result.crop.zh), n: result.amount }),
+        first ? ct('新作物已记入农事册') : ct('已收入农庄粮仓'),
+      );
+    } else {
+      const crop = cropOf(plot.cropId);
+      const growth = growthOf(plot, now, world.season);
+      showToast(
+        crop ? ct(crop.zh) : ct('菜畦'),
+        growth.paused ? ct('这一季不长，等换季吧') : ct('还在长，等它熟'),
+      );
+    }
+    saveFarm(souvenirStorage, farmStore);
+    farm.update(farmStore.plots, now, world.season);
+  }
+
   const keyHandlers: KeyHandlers = {
     walk: (code) => keys.add(code),
     blur: (target) => {
@@ -1370,6 +1447,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     drinkTea: () => {
       showToast(ct('一盏新茶'), ct('临风坐下，看半城檐角'));
     },
+    farmAct: () => handleFarmAct(),
     readDesk: () => {
       showToast(ct('耳房旧档'), ct('案上摊着一册未归档的旧抄，翻两页又合上。'));
     },
@@ -1452,6 +1530,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         hasNearbyClassic: near.classic,
         hasNearbyMail: near.mail,
         hasNearbyTea: near.tea,
+        hasNearbyFarm: near.farm !== null,
         hasNearbyDesk: near.desk,
         hasNearbyLamp: near.lamp,
         hasNearbyIncense: near.incense,
@@ -1726,6 +1805,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /* 茶楼楼身 / 柜台 / 露台栏杆 / 楼梯扶手：带高度区间，二层玩家可跨过楼身。
      寻路网格建在 BLOCKERS 之后，地面层的茶楼仍会被当成障碍绕开。 */
   BLOCKERS.push(...teaHouse.blockers);
+  /* 农舍 / 水井 / 围栏：农庄在城外，和城内障碍互不影响 */
+  BLOCKERS.push(...farm.blockers);
 
   /* ==========================================================================
    * 14.5 殿内（S9）：每座殿都能走进去
@@ -1801,13 +1882,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     player,
     indoor: () => indoorSession.active(),
   });
-  /* 自动寻路的场景侧装配见 city-walk.ts（寻路边界必须与 updatePlayer 的 clamp
-     取同一个数 OUTER - 4；落点水膜抬 12cm 才压得过三层路面——两条理由写在那儿）。
+  /* 自动寻路的场景侧装配见 city-walk.ts（寻路边界与 walkable 判定和
+     updatePlayer 同源；落点水膜抬 12cm 才压得过三层路面——两条理由写在那儿）。
      这里只注入玩家、提示与场景句柄，行走状态机与算路各自有单测。 */
   const walk = createCityWalk({
     scene,
     blockers: BLOCKERS,
-    bound: OUTER - 4,
+    bound: NAV_BOUND,
+    walkable: isWalkable,
     toast: showToast,
     playerPos: () => ({ x: player.pos.x, z: player.pos.z }),
     playerSpeed: () => player.speed,
@@ -1944,6 +2026,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     postMail: () => postStation.mail,
     portal: () => ({ entry: portalFocus.nearest(), dist: portalFocus.nearestDist() }),
     screenTitleOf,
+    farmNearest: (x, z) => nearestFarmPlot(x, z),
+    farmHint: (index) => farmHintOf(index),
   });
 
   const updateLabels = () => portalLabels.update();
@@ -1995,6 +2079,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /* 帧诊断与阴影节流的策略在 frame-policy.ts（有单测）：这里只持有状态并接线。 */
   const frameStats = createFrameStats();
   const shadowRefresh = createShadowRefresh(0, 0, 66);
+  /** 农庄苗情秒级刷新：实例矩阵与颜色不必每帧上传 */
+  let farmTick = 0;
 
   function animate() {
     rafId = requestAnimationFrame(animate);
@@ -2066,6 +2152,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     classicPanel.tick(player.pos.x, player.pos.z);
     // 寄信面板同样走远合上；回信每秒查一次到期，避免每帧读本地存档
     mailPanel.tick(player.pos.x, player.pos.z);
+    // 农庄苗情每秒刷一次；离线生长靠时间戳，不靠这里的累加
+    farmTick += dt;
+    if (farmTick >= 1) {
+      farmTick = 0;
+      farm.update(farmStore.plots, Date.now(), world.season);
+    }
     // 灯会起灯与驿信回信收口到 city-ambient.ts（P5.2 第二十九片）：当晚只提示一次、
     // 回信每秒查一次，两条时间口径与中心点半径都在那边。
     ambient.update(dt);

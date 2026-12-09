@@ -15,6 +15,7 @@
  * 都依赖 y=0 平面，改地形只许动城外权重 out 的部分。</p>
  */
 import type { GroundKind } from './audio';
+import { FARM } from './farm-layout';
 import { CITY_GEOMETRY } from './layout';
 import { moatCarve } from './moat';
 
@@ -101,6 +102,12 @@ export function terrainHeight(x: number, z: number): number {
   }
   // ④ 护城河：外墙外的方形水濠（参数与渲染共用 moat.ts 的 MOAT）
   h -= moatCarve(x, z);
+  /* ⑤ 农庄台地（城外首个玩法节点）：围栏范围内解析压平到 0，
+     外沿 3 米过渡；落点拾取、角色脚高与作物台面共用 y=0 平面。 */
+  const { halfX, halfZ } = FARM.terrace;
+  const farmX = 1 - smooth(Math.abs(x - FARM.center.x), halfX, halfX + 3);
+  const farmZ = 1 - smooth(Math.abs(z - FARM.center.z), halfZ, halfZ + 3);
+  h *= 1 - farmX * farmZ;
   return h;
 }
 

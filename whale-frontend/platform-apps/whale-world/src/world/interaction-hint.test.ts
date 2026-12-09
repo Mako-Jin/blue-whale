@@ -9,6 +9,7 @@ const EMPTY: InteractionHintInput = {
   classicTitle: null,
   mailTitle: null,
   teaTitle: null,
+  farmTitle: null,
   deskTitle: null,
   lampTitle: null,
   incenseTitle: null,

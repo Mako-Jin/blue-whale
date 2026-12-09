@@ -42,8 +42,10 @@ export interface CityWalkDeps {
   scene: WalkSceneSink;
   /** 全城碰撞盒：外墙 / 坊墙 / 殿身与家具，寻路按它膨胀 */
   blockers: NavBlocker[];
-  /** 可走绝对边界：与 updatePlayer 的 clamp 同源 */
+  /** 可走绝对边界：与 updatePlayer 的 clamp 同源（城外玩法区另用 walkable 判） */
   bound: number;
+  /** 额外可行走判定：城外桥廊 / 农庄地块；不给则退回方形边界 */
+  walkable?: (x: number, z: number) => boolean;
   toast: (title: string, sub?: string) => void;
   /** 玩家当前位置（每帧读，不缓存） */
   playerPos: () => WalkPoint;
@@ -75,7 +77,7 @@ export interface CityWalk {
  * 建场那一刻。</p>
  */
 export function createCityWalk(deps: CityWalkDeps): CityWalk {
-  const nav = createNavGrid(deps.blockers, { bound: deps.bound });
+  const nav = createNavGrid(deps.blockers, { bound: deps.bound, walkable: deps.walkable });
   const autoWalk = createAutoWalkState();
 
   const marker = createWalkMarker();

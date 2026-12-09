@@ -35,6 +35,8 @@ export type KeyIntent =
   | { type: 'compose-mail' }
   /** 外城茶楼二层茶桌前喝一盏茶（E，信匣之后、传送门之前） */
   | { type: 'drink-tea' }
+  /** 城外农庄菜畦播种 / 浇水 / 收获（E，茶桌之后、传送门之前） */
+  | { type: 'farm-act' }
   /** 殿内耳房小案前翻旧档（E，屏风之后、灯架之前） */
   | { type: 'read-desk' }
   /** 殿内灯架前拨亮 / 拨暗（E，屏风之后） */
@@ -84,6 +86,8 @@ export interface KeyContext {
   hasNearbyMail?: boolean;
   /** 站在茶楼二层茶桌前（E 用来喝一盏茶） */
   hasNearbyTea?: boolean;
+  /** 站在城外农庄菜畦前（E 用来播种 / 浇水 / 收获） */
+  hasNearbyFarm?: boolean;
   /** 站在殿内耳房小案前（E 用来翻旧档） */
   hasNearbyDesk?: boolean;
   /** 站在殿内灯架前（E 用来拨亮 / 拨暗） */
@@ -155,6 +159,9 @@ export function resolveKeyIntents(ctx: KeyContext, code: string): KeyIntent[] {
     } else if (!ctx.indoor && ctx.hasNearbyTea) {
       // 茶楼二层茶桌：喝一盏茶；与信匣分处两区，仍然让位给屏风与典籍
       intents.push({ type: 'drink-tea' });
+    } else if (!ctx.indoor && ctx.hasNearbyFarm) {
+      // 城外农庄菜畦：播种 / 浇水 / 收获；在城门外，与城内交互不重叠
+      intents.push({ type: 'farm-act' });
     } else if (ctx.indoor && ctx.hasNearbyDesk) {
       // 耳房小案：翻看旧档；与灯架 / 香炉分处一室，不会同点
       intents.push({ type: 'read-desk' });
@@ -226,6 +233,7 @@ export interface KeyHandlers {
   readClassic(): void;
   openMail(): void;
   drinkTea(): void;
+  farmAct(): void;
   readDesk(): void;
   toggleLamp(): void;
   toggleIncense(): void;
@@ -291,6 +299,9 @@ export function dispatchKeyIntents(
         break;
       case 'drink-tea':
         handlers.drinkTea();
+        break;
+      case 'farm-act':
+        handlers.farmAct();
         break;
       case 'read-desk':
         handlers.readDesk();

@@ -32,6 +32,7 @@ import {
 } from './movement';
 import { wrapYaw, type CameraMode } from './orbit';
 import type { SeatController } from './seat';
+import { isWalkable, slideWalkable } from './walkable';
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -233,10 +234,12 @@ export function createCityMovement(options: CityMovementOptions): CityMovementHa
      */
     const sub = substepsFor(dx, dz);
     for (let i = 0; i < sub; i += 1) {
+      const prevX = player.pos.x;
+      const prevZ = player.pos.z;
       player.pos.x += dx / sub;
       player.pos.z += dz / sub;
 
-      // 城墙与建筑边界（简单推挤；freeRoam 为截图/探针用，正常玩法恒为城内钳位）
+      // 城墙与建筑边界（推挤；freeRoam 为截图/探针用，正常玩法按可行走域）
       if (indoor.active()) {
         /* 殿内不套城池钳位（厅在 z=600，套上会被一帧拖回城外），
            改用室内墙盒推挤。地板高度是厅的局部 0，即驻地 y。 */
@@ -244,10 +247,18 @@ export function createCityMovement(options: CityMovementOptions): CityMovementHa
         resolveCollide(indoor.blockers(), player.pos, interiorOriginY, PLAYER_RADIUS);
         player.pos.y = interiorOriginY;
       } else {
-        const lim = freeRoam() ? 1e4 : outer - 4;
-        player.pos.x = clamp(player.pos.x, -lim, lim);
-        player.pos.z = clamp(player.pos.z, -lim, lim);
+        if (!freeRoam()) {
+          /* 城外玩法区用「城内 + 桥廊 + 农庄」的并集判定（见 walkable.ts）：
+             越界先单轴滑行，撞墙推挤后再兜一次，避免被推到河里或坡上。 */
+          const next = slideWalkable(prevX, prevZ, player.pos.x, player.pos.z, outer - 4);
+          player.pos.x = next.x;
+          player.pos.z = next.z;
+        }
         collide(player.pos, player.pos.y);
+        if (!freeRoam() && !isWalkable(player.pos.x, player.pos.z, outer - 4)) {
+          player.pos.x = prevX;
+          player.pos.z = prevZ;
+        }
         /* 茶楼台阶 / 露台优先，范围外回退地形高度（P4.2 可上楼） */
         player.pos.y = groundHeight(player.pos.x, player.pos.z);
       }

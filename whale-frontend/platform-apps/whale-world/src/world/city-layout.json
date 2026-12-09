@@ -1088,6 +1088,19 @@
         "halfZ": 4.5
       },
       "sortNo": 36
+    },
+    {
+      "nodeKey": "nanjiao-farm",
+      "parentKey": "outer-city",
+      "nodeType": "SCENERY",
+      "name": "南郊农庄",
+      "x": 0,
+      "z": 149,
+      "y": 0,
+      "w": 60,
+      "d": 36,
+      "modelKey": "scenery-nanjiao-farm",
+      "sortNo": 37
     }
   ]
 }
