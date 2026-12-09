@@ -163,12 +163,13 @@ export function resolveKeyIntents(ctx: KeyContext, code: string): KeyIntent[] {
     } else if (!ctx.indoor && ctx.hasNearbyTea) {
       // 茶楼二层茶桌：喝一盏茶；与信匣分处两区，仍然让位给屏风与典籍
       intents.push({ type: 'drink-tea' });
+    } else if (!ctx.indoor && ctx.hasNearbyFarmBoard) {
+      // 农事册木牌：查看粮仓与农事册；与菜畦分处院门与田中两处
+      // 与 interaction-hint 的优先级保持一致：两者都在半径内时，提示写的是木牌
+      intents.push({ type: 'read-farm-ledger' });
     } else if (!ctx.indoor && ctx.hasNearbyFarm) {
       // 城外农庄菜畦：播种 / 浇水 / 收获；在城门外，与城内交互不重叠
       intents.push({ type: 'farm-act' });
-    } else if (!ctx.indoor && ctx.hasNearbyFarmBoard) {
-      // 农事册木牌：查看粮仓与农事册；与菜畦分处院门与田中两处
-      intents.push({ type: 'read-farm-ledger' });
     } else if (ctx.indoor && ctx.hasNearbyDesk) {
       // 耳房小案：翻看旧档；与灯架 / 香炉分处一室，不会同点
       intents.push({ type: 'read-desk' });
