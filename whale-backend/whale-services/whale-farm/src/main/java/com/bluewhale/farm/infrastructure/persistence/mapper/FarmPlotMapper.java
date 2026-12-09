@@ -34,7 +34,9 @@ public interface FarmPlotMapper extends BaseMapper<FarmPlotEntity> {
      * @return 更新行数
      */
     @Update("UPDATE fm_plot SET deleted = 0, crop_code = #{cropCode}, planted_at = #{plantedAt},"
-            + " watered_at = #{wateredAt}, growth_ms = #{growthMs}, last_grow_at = #{lastGrowAt},"
+            + " watered_at = #{wateredAt}, stolen_amount = #{stolenAmount}, stolen_by = #{stolenBy},"
+            + " helped_watered_at = #{helpedWateredAt}, helped_watered_by = #{helpedWateredBy},"
+            + " growth_ms = #{growthMs}, last_grow_at = #{lastGrowAt},"
             + " version = #{version}, update_time = NOW() WHERE id = #{id}")
     int restore(FarmPlotEntity entity);
 }

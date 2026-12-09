@@ -12,8 +12,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -76,6 +78,10 @@ class PlayerFarmRepositoryImplTest {
         plot.setCropCode("qingcai");
         plot.setPlantedAt(LocalDateTime.now());
         plot.setVersion(2L);
+        plot.setStolenAmount(1);
+        plot.setStolenBy(5L);
+        plot.setHelpedWateredAt(LocalDateTime.now());
+        plot.setHelpedWateredBy(6L);
         farm.getPlots().set(3, plot);
 
         assertTrue(repository.save(farm, 1L));
@@ -84,6 +90,48 @@ class PlayerFarmRepositoryImplTest {
         verify(plotMapper, never()).insert(any(FarmPlotEntity.class));
         assertEquals(88L, captor.getValue().getId());
         assertEquals("qingcai", captor.getValue().getCropCode());
+        assertEquals(1, captor.getValue().getStolenAmount());
+        assertEquals(5L, captor.getValue().getStolenBy());
+        assertNotNull(captor.getValue().getHelpedWateredAt());
+        assertEquals(6L, captor.getValue().getHelpedWateredBy());
         assertEquals(88L, plot.getId());
+    }
+
+    @Test
+    @DisplayName("读取菜畦时映射偷取与帮浇字段")
+    void shouldMapMultiplayerPlotFields() {
+        FarmProfileEntity profile = new FarmProfileEntity();
+        profile.setId(100L);
+        profile.setVersion(3L);
+        when(profileMapper.selectOne(any())).thenReturn(profile);
+        FarmPlotEntity row = new FarmPlotEntity();
+        row.setId(88L);
+        row.setUserId(9L);
+        row.setPlotIndex(0);
+        row.setCropCode("qingcai");
+        row.setPlantedAt(LocalDateTime.now());
+        row.setStolenAmount(1);
+        row.setStolenBy(5L);
+        row.setHelpedWateredAt(LocalDateTime.now());
+        row.setHelpedWateredBy(6L);
+        when(plotMapper.selectList(any())).thenReturn(List.of(row));
+
+        PlayerFarm farm = repository.findByUserId(9L).orElseThrow();
+        Plot plot = farm.getPlots().get(0);
+
+        assertEquals(1, plot.getStolenAmount());
+        assertEquals(5L, plot.getStolenBy());
+        assertNotNull(plot.getHelpedWateredAt());
+        assertEquals(6L, plot.getHelpedWateredBy());
+    }
+
+    @Test
+    @DisplayName("邻居列表返回仓储查到的玩家 ID")
+    void shouldListRecentUserIds() {
+        FarmProfileEntity profile = new FarmProfileEntity();
+        profile.setUserId(9L);
+        when(profileMapper.selectList(any())).thenReturn(List.of(profile));
+
+        assertEquals(List.of(9L), repository.listRecentUserIds(7L, 8));
     }
 }

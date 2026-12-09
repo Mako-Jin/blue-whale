@@ -8,6 +8,8 @@ import com.bluewhale.farm.application.service.FarmAppService;
 import com.bluewhale.farm.application.view.CropView;
 import com.bluewhale.farm.application.view.FarmStateView;
 import com.bluewhale.farm.application.view.HarvestResultView;
+import com.bluewhale.farm.application.view.NeighborView;
+import com.bluewhale.farm.application.view.PublicFarmStateView;
 import com.bluewhale.farm.interfaces.support.FarmUserContext;
 import com.bluewhale.farm.interfaces.sse.SseFarmEventPublisher;
 import jakarta.servlet.http.HttpServletRequest;
@@ -76,6 +78,30 @@ public class FarmController {
     @GetMapping("/state")
     public Result<FarmStateView> state(HttpServletRequest request) {
         return Result.ok(farmAppService.state(FarmUserContext.requireUser(request)));
+    }
+
+    /**
+     * 同租户可参观的邻居列表（排除自己，按最近活跃倒序，最多 8 个）。
+     *
+     * @param request 当前请求
+     * @return 邻居列表
+     */
+    @GetMapping("/neighbors")
+    public Result<List<NeighborView>> neighbors(HttpServletRequest request) {
+        return Result.ok(farmAppService.neighbors(FarmUserContext.requireUser(request)));
+    }
+
+    /**
+     * 只读围观其他玩家的农庄。
+     *
+     * @param playerId 被围观玩家 ID
+     * @param request 当前请求
+     * @return 围观状态（不含粮仓与农事册）
+     */
+    @GetMapping("/players/{playerId}/state")
+    public Result<PublicFarmStateView> playerState(@PathVariable Long playerId,
+                                                   HttpServletRequest request) {
+        return Result.ok(farmAppService.publicState(FarmUserContext.requireUser(request), playerId));
     }
 
     /**

@@ -25,6 +25,12 @@ public class PlotStateView {
     /** 是否已浇水 */
     private boolean watered;
 
+    /** 本次种植累计被偷份数 */
+    private int stolenAmount;
+
+    /** 是否已有访客帮浇 */
+    private boolean helpedWatered;
+
     /** 已累计生长毫秒 */
     private long growthMs;
 

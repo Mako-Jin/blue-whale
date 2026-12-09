@@ -2,6 +2,7 @@ package com.bluewhale.farm.application.support;
 
 import com.bluewhale.farm.application.view.CropView;
 import com.bluewhale.farm.application.view.FarmStateView;
+import com.bluewhale.farm.application.view.PublicFarmStateView;
 import com.bluewhale.farm.domain.model.Crop;
 import com.bluewhale.farm.domain.model.PlayerFarm;
 import com.bluewhale.farm.domain.model.Season;
@@ -69,6 +70,34 @@ class FarmViewAssemblerTest {
         assertEquals(1, view.getCrops().size());
         assertEquals(3, view.getGranary().get("luobo"));
         assertEquals(List.of("luobo"), view.getAlbum());
+    }
+
+    @Test
+    @DisplayName("围观视图只暴露菜畦与版本，不含粮仓与农事册")
+    void publicStateViewShouldHidePrivateState() {
+        LocalDateTime now = LocalDateTime.of(2026, 12, 9, 12, 0);
+        Crop winter = crop("luobo", true, Season.WINTER);
+        PlayerFarm farm = PlayerFarm.empty(12L);
+        farm.setVersion(5);
+        farm.attachCatalog(Map.of("luobo", winter));
+        farm.getPlots().get(0).plant(winter, now.minusSeconds(30));
+        farm.getPlots().get(0).setGrowthMs(30_000);
+        farm.getPlots().get(0).setLastGrowAt(now);
+        farm.getPlots().get(0).setStolenAmount(1);
+        farm.getPlots().get(0).setHelpedWateredAt(now);
+        farm.getGranary().put("luobo", 3);
+        farm.getAlbum().add("luobo");
+
+        PublicFarmStateView view = FarmViewAssembler.toPublicStateView(
+                farm, List.of(winter), now, Season.WINTER);
+
+        assertEquals(12L, view.getPlayerId());
+        assertEquals(5, view.getStateVersion());
+        assertEquals(Season.WINTER, view.getSeason());
+        assertEquals(PlayerFarm.PLOT_COUNT, view.getPlots().size());
+        assertEquals(1, view.getPlots().get(0).getStolenAmount());
+        assertTrue(view.getPlots().get(0).isHelpedWatered());
+        assertEquals(1, view.getCrops().size());
     }
 
     @Test

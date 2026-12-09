@@ -47,8 +47,14 @@ public final class FarmErrorCode {
     /** 作物参数非法 */
     public static final int CROP_PARAM_INVALID = 41011;
 
+    /** 不能访问或操作自己的农庄 */
+    public static final int OWN_FARM_NOT_ALLOWED = 41012;
+
     /** 作物不存在 */
     public static final int CROP_NOT_FOUND = 41401;
+
+    /** 对方还没有农庄 */
+    public static final int FARM_NOT_FOUND = 41402;
 
     /** 农场版本冲突（并发操作同一农场） */
     public static final int VERSION_CONFLICT = 41901;
@@ -72,7 +78,9 @@ public final class FarmErrorCode {
             Map.entry(ALREADY_RIPE, "作物已经成熟，直接收获吧"),
             Map.entry(CROP_CODE_INVALID, "作物编码非法（小写字母开头，可含数字与下划线，长度 2-32）"),
             Map.entry(CROP_PARAM_INVALID, "作物参数非法"),
+            Map.entry(OWN_FARM_NOT_ALLOWED, "不能访问自己的农庄，请直接回家"),
             Map.entry(CROP_NOT_FOUND, "作物不存在或已删除"),
+            Map.entry(FARM_NOT_FOUND, "对方还没有农庄"),
             Map.entry(VERSION_CONFLICT, "农场状态已被更新，请刷新后重试"),
             Map.entry(CROP_CODE_CONFLICT, "作物编码已存在"),
             Map.entry(IMPORT_NOT_ALLOWED, "农场已有进度，不能重复导入本地存档"));

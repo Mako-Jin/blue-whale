@@ -11,6 +11,8 @@ import com.bluewhale.farm.application.support.FarmViewAssembler;
 import com.bluewhale.farm.application.view.CropView;
 import com.bluewhale.farm.application.view.FarmStateView;
 import com.bluewhale.farm.application.view.HarvestResultView;
+import com.bluewhale.farm.application.view.NeighborView;
+import com.bluewhale.farm.application.view.PublicFarmStateView;
 import com.bluewhale.farm.domain.exception.FarmErrorCode;
 import com.bluewhale.farm.domain.model.Crop;
 import com.bluewhale.farm.domain.model.Harvest;
@@ -45,6 +47,9 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class FarmAppServiceImpl implements FarmAppService {
 
+    /** 邻居列表最多返回人数 */
+    private static final int NEIGHBOR_LIMIT = 8;
+
     private final CropRepository cropRepository;
 
     private final PlayerFarmRepository farmRepository;
@@ -70,6 +75,38 @@ public class FarmAppServiceImpl implements FarmAppService {
             farmRepository.updateGrowth(farm);
         }
         return FarmViewAssembler.toStateView(farm, crops, now, season);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PublicFarmStateView publicState(Long viewerId, Long playerId) {
+        if (playerId == null) {
+            throw FarmErrorCode.exception(FarmErrorCode.FARM_NOT_FOUND);
+        }
+        if (playerId.equals(viewerId)) {
+            throw FarmErrorCode.exception(FarmErrorCode.OWN_FARM_NOT_ALLOWED);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        int season = Season.of(now);
+        List<Crop> crops = cropRepository.listAll();
+        PlayerFarm farm = farmRepository.findByUserId(playerId)
+                .orElseThrow(() -> FarmErrorCode.exception(FarmErrorCode.FARM_NOT_FOUND));
+        farm.attachCatalog(catalogOf(crops));
+        // 只读围观：生长在内存里推进到当前时刻，不写回主人的生长字段
+        farm.refresh(now, season);
+        return FarmViewAssembler.toPublicStateView(farm, crops, now, season);
+    }
+
+    @Override
+    public List<NeighborView> neighbors(Long userId) {
+        List<Long> playerIds = farmRepository.listRecentUserIds(userId, NEIGHBOR_LIMIT);
+        List<NeighborView> neighbors = new ArrayList<>(playerIds.size());
+        for (Long playerId : playerIds) {
+            NeighborView view = new NeighborView();
+            view.setPlayerId(playerId);
+            neighbors.add(view);
+        }
+        return neighbors;
     }
 
     @Override
@@ -192,10 +229,6 @@ public class FarmAppServiceImpl implements FarmAppService {
      * @return 玩家农场（不存在时建立空档案）
      */
     private PlayerFarm requireFarm(Long userId, List<Crop> crops) {
-        Map<String, Crop> catalog = new LinkedHashMap<>();
-        for (Crop crop : crops) {
-            catalog.put(crop.getCropCode(), crop);
-        }
         PlayerFarm farm = farmRepository.findByUserId(userId).orElseGet(() -> {
             PlayerFarm created = PlayerFarm.empty(userId);
             try {
@@ -207,8 +240,22 @@ public class FarmAppServiceImpl implements FarmAppService {
                         .orElseThrow(() -> FarmErrorCode.exception(FarmErrorCode.VERSION_CONFLICT));
             }
         });
-        farm.attachCatalog(catalog);
+        farm.attachCatalog(catalogOf(crops));
         return farm;
+    }
+
+    /**
+     * 把作物列表转成以编码为键的目录。
+     *
+     * @param crops 作物列表
+     * @return 作物目录
+     */
+    private Map<String, Crop> catalogOf(List<Crop> crops) {
+        Map<String, Crop> catalog = new LinkedHashMap<>();
+        for (Crop crop : crops) {
+            catalog.put(crop.getCropCode(), crop);
+        }
+        return catalog;
     }
 
     /**

@@ -2,6 +2,7 @@ package com.bluewhale.farm.domain.repository;
 
 import com.bluewhale.farm.domain.model.PlayerFarm;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -41,4 +42,13 @@ public interface PlayerFarmRepository {
      * @param farm 农场
      */
     void updateGrowth(PlayerFarm farm);
+
+    /**
+     * 查询同租户内最近活跃的其他玩家（按档案更新时间倒序）。
+     *
+     * @param excludeUserId 需要排除的玩家（通常是当前用户）
+     * @param limit 最多返回条数
+     * @return 玩家 ID 列表
+     */
+    List<Long> listRecentUserIds(Long excludeUserId, int limit);
 }

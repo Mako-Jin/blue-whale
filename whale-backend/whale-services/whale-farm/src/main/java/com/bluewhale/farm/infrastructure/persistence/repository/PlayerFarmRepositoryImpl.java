@@ -112,6 +112,23 @@ public class PlayerFarmRepositoryImpl implements PlayerFarmRepository {
         }
     }
 
+    @Override
+    public List<Long> listRecentUserIds(Long excludeUserId, int limit) {
+        int bounded = Math.max(1, Math.min(limit, 50));
+        List<FarmProfileEntity> profiles = profileMapper.selectList(
+                new LambdaQueryWrapper<FarmProfileEntity>()
+                        .ne(FarmProfileEntity::getUserId, excludeUserId)
+                        .orderByDesc(FarmProfileEntity::getUpdateTime)
+                        .last("LIMIT " + bounded));
+        List<Long> userIds = new ArrayList<>(profiles.size());
+        for (FarmProfileEntity profile : profiles) {
+            if (profile.getUserId() != null) {
+                userIds.add(profile.getUserId());
+            }
+        }
+        return userIds;
+    }
+
     /**
      * 同步一块菜畦：新种插入、收获删除、其余更新。
      *
@@ -173,6 +190,10 @@ public class PlayerFarmRepositoryImpl implements PlayerFarmRepository {
         entity.setCropCode(plot.getCropCode());
         entity.setPlantedAt(plot.getPlantedAt());
         entity.setWateredAt(plot.getWateredAt());
+        entity.setStolenAmount(plot.getStolenAmount());
+        entity.setStolenBy(plot.getStolenBy());
+        entity.setHelpedWateredAt(plot.getHelpedWateredAt());
+        entity.setHelpedWateredBy(plot.getHelpedWateredBy());
         entity.setGrowthMs(plot.getGrowthMs());
         entity.setLastGrowAt(plot.getLastGrowAt());
         entity.setVersion(plot.getVersion());
@@ -193,6 +214,10 @@ public class PlayerFarmRepositoryImpl implements PlayerFarmRepository {
         plot.setCropCode(entity.getCropCode());
         plot.setPlantedAt(entity.getPlantedAt());
         plot.setWateredAt(entity.getWateredAt());
+        plot.setStolenAmount(entity.getStolenAmount() == null ? 0 : entity.getStolenAmount());
+        plot.setStolenBy(entity.getStolenBy());
+        plot.setHelpedWateredAt(entity.getHelpedWateredAt());
+        plot.setHelpedWateredBy(entity.getHelpedWateredBy());
         plot.setGrowthMs(entity.getGrowthMs() == null ? 0 : entity.getGrowthMs());
         plot.setLastGrowAt(entity.getLastGrowAt());
         plot.setVersion(entity.getVersion() == null ? 0 : entity.getVersion());

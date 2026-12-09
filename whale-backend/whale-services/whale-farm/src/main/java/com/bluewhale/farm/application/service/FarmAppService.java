@@ -7,6 +7,8 @@ import com.bluewhale.farm.application.command.PlotPlantCommand;
 import com.bluewhale.farm.application.view.CropView;
 import com.bluewhale.farm.application.view.FarmStateView;
 import com.bluewhale.farm.application.view.HarvestResultView;
+import com.bluewhale.farm.application.view.NeighborView;
+import com.bluewhale.farm.application.view.PublicFarmStateView;
 
 import java.util.List;
 
@@ -32,6 +34,23 @@ public interface FarmAppService {
      * @return 农场状态
      */
     FarmStateView state(Long userId);
+
+    /**
+     * 只读围观其他玩家的农庄（不含粮仓与农事册）。
+     *
+     * @param viewerId 当前访问者 ID
+     * @param playerId 被围观玩家 ID
+     * @return 围观视图
+     */
+    PublicFarmStateView publicState(Long viewerId, Long playerId);
+
+    /**
+     * 同租户可参观的邻居列表（排除自己，按最近活跃倒序）。
+     *
+     * @param userId 当前用户 ID
+     * @return 邻居列表
+     */
+    List<NeighborView> neighbors(Long userId);
 
     /**
      * 播种。

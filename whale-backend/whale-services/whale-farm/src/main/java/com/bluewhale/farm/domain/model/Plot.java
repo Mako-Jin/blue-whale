@@ -28,6 +28,18 @@ public class Plot {
     /** 浇水时间；未浇水为 {@code null} */
     private LocalDateTime wateredAt;
 
+    /** 本次种植累计被偷份数 */
+    private int stolenAmount;
+
+    /** 最近偷取访客 ID；未发生偷取为 {@code null} */
+    private Long stolenBy;
+
+    /** 访客帮浇时间；未帮浇为 {@code null} */
+    private LocalDateTime helpedWateredAt;
+
+    /** 帮浇访客 ID；未帮浇为 {@code null} */
+    private Long helpedWateredBy;
+
     /** 已累计生长毫秒 */
     private long growthMs;
 
@@ -127,6 +139,10 @@ public class Plot {
         this.cropCode = crop.getCropCode();
         this.plantedAt = now;
         this.wateredAt = null;
+        this.stolenAmount = 0;
+        this.stolenBy = null;
+        this.helpedWateredAt = null;
+        this.helpedWateredBy = null;
         this.growthMs = 0;
         this.lastGrowAt = now;
     }
@@ -147,6 +163,10 @@ public class Plot {
         this.cropCode = null;
         this.plantedAt = null;
         this.wateredAt = null;
+        this.stolenAmount = 0;
+        this.stolenBy = null;
+        this.helpedWateredAt = null;
+        this.helpedWateredBy = null;
         this.growthMs = 0;
         this.lastGrowAt = null;
     }

@@ -3,6 +3,7 @@ package com.bluewhale.farm.application.support;
 import com.bluewhale.farm.application.view.CropView;
 import com.bluewhale.farm.application.view.FarmStateView;
 import com.bluewhale.farm.application.view.PlotStateView;
+import com.bluewhale.farm.application.view.PublicFarmStateView;
 import com.bluewhale.farm.domain.model.Crop;
 import com.bluewhale.farm.domain.model.GrowthRule;
 import com.bluewhale.farm.domain.model.PlayerFarm;
@@ -76,6 +77,49 @@ public final class FarmViewAssembler {
     public static FarmStateView toStateView(PlayerFarm farm, List<Crop> crops,
                                             LocalDateTime now, int season) {
         Map<String, Crop> byCode = new LinkedHashMap<>();
+        List<CropView> enabled = collectCrops(crops, byCode);
+        FarmStateView view = new FarmStateView();
+        view.setServerTime(now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli());
+        view.setSeason(season);
+        view.setStateVersion(farm.getVersion());
+        view.setPlots(toPlotViews(farm, byCode, season));
+        view.setGranary(new LinkedHashMap<>(farm.getGranary()));
+        view.setAlbum(new ArrayList<>(farm.getAlbum()));
+        view.setCrops(enabled);
+        return view;
+    }
+
+    /**
+     * 农场转只读围观视图（不含粮仓与农事册）。
+     *
+     * @param farm 被围观农场
+     * @param crops 作物目录（含停用，供已种作物渲染）
+     * @param now 服务端当前时间
+     * @param season 服务端判定的季节
+     * @return 围观视图
+     */
+    public static PublicFarmStateView toPublicStateView(PlayerFarm farm, List<Crop> crops,
+                                                        LocalDateTime now, int season) {
+        Map<String, Crop> byCode = new LinkedHashMap<>();
+        List<CropView> enabled = collectCrops(crops, byCode);
+        PublicFarmStateView view = new PublicFarmStateView();
+        view.setPlayerId(farm.getUserId());
+        view.setServerTime(now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli());
+        view.setSeason(season);
+        view.setStateVersion(farm.getVersion());
+        view.setPlots(toPlotViews(farm, byCode, season));
+        view.setCrops(enabled);
+        return view;
+    }
+
+    /**
+     * 建立作物编码索引并挑出已启用作物。
+     *
+     * @param crops 作物目录
+     * @param byCode 输出：编码 → 作物
+     * @return 已启用作物视图
+     */
+    private static List<CropView> collectCrops(List<Crop> crops, Map<String, Crop> byCode) {
         List<CropView> enabled = new ArrayList<>();
         for (Crop crop : crops) {
             byCode.put(crop.getCropCode(), crop);
@@ -83,19 +127,23 @@ public final class FarmViewAssembler {
                 enabled.add(toCropView(crop));
             }
         }
+        return enabled;
+    }
+
+    /**
+     * 展开 32 块菜畦。
+     *
+     * @param farm 农场
+     * @param byCode 编码 → 作物
+     * @param season 当前季节
+     * @return 菜畦视图列表
+     */
+    private static List<PlotStateView> toPlotViews(PlayerFarm farm, Map<String, Crop> byCode, int season) {
         List<PlotStateView> plots = new ArrayList<>(PlayerFarm.PLOT_COUNT);
         for (Plot plot : farm.getPlots()) {
             plots.add(toPlotView(plot, byCode.get(plot.getCropCode()), season));
         }
-        FarmStateView view = new FarmStateView();
-        view.setServerTime(now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli());
-        view.setSeason(season);
-        view.setStateVersion(farm.getVersion());
-        view.setPlots(plots);
-        view.setGranary(new LinkedHashMap<>(farm.getGranary()));
-        view.setAlbum(new ArrayList<>(farm.getAlbum()));
-        view.setCrops(enabled);
-        return view;
+        return plots;
     }
 
     /**
@@ -114,6 +162,8 @@ public final class FarmViewAssembler {
         view.setPlantedAt(epoch(plot.getPlantedAt()));
         view.setWateredAt(epoch(plot.getWateredAt()));
         view.setWatered(watered);
+        view.setStolenAmount(plot.getStolenAmount());
+        view.setHelpedWatered(plot.getHelpedWateredAt() != null);
         view.setGrowthMs(plot.getGrowthMs());
         view.setTotalMs(crop == null ? 0 : GrowthRule.totalMs(crop, watered));
         view.setProgress(plot.progress(crop));

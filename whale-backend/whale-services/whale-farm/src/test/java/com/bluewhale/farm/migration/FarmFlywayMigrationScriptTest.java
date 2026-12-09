@@ -72,6 +72,20 @@ class FarmFlywayMigrationScriptTest {
         }
     }
 
+    @Test
+    @DisplayName("V3 联机迁移包含菜畦互动列与两张日志表")
+    void multiplayerMigrationShouldAddInteractionColumnsAndLogs() throws IOException {
+        String sql = Files.readString(MIGRATION_DIR.resolve("V3__multiplayer_visit.sql"),
+                StandardCharsets.UTF_8);
+        for (String column : List.of("stolen_amount", "stolen_by",
+                "helped_watered_at", "helped_watered_by")) {
+            assertTrue(sql.contains(column), "V3 缺少列：" + column);
+        }
+        for (String table : List.of("fm_steal_log", "fm_help_log")) {
+            assertTrue(sql.contains("CREATE TABLE IF NOT EXISTS " + table), "V3 缺少日志表：" + table);
+        }
+    }
+
     /**
      * 列出迁移脚本并按文件名字典序返回。
      *

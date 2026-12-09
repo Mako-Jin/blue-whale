@@ -10,6 +10,8 @@ import com.bluewhale.farm.application.event.FarmEventPublisher;
 import com.bluewhale.farm.application.view.CropView;
 import com.bluewhale.farm.application.view.FarmStateView;
 import com.bluewhale.farm.application.view.HarvestResultView;
+import com.bluewhale.farm.application.view.NeighborView;
+import com.bluewhale.farm.application.view.PublicFarmStateView;
 import com.bluewhale.farm.domain.exception.FarmErrorCode;
 import com.bluewhale.farm.domain.model.Crop;
 import com.bluewhale.farm.domain.model.PlayerFarm;
@@ -93,6 +95,56 @@ class FarmAppServiceImplTest {
         assertEquals(1, state.getStateVersion());
         assertEquals(PlayerFarm.PLOT_COUNT, state.getPlots().size());
         verify(farmRepository).insert(any(PlayerFarm.class));
+    }
+
+    @Test
+    @DisplayName("围观其他玩家农庄返回只读视图且不建立档案")
+    void publicStateShouldReturnOtherFarm() {
+        PlayerFarm farm = plantedFarm(9L);
+        farm.setVersion(4);
+        when(cropRepository.listAll()).thenReturn(List.of(crop("qingcai", SEASON, true)));
+        when(farmRepository.findByUserId(9L)).thenReturn(Optional.of(farm));
+
+        PublicFarmStateView view = service.publicState(7L, 9L);
+
+        assertEquals(9L, view.getPlayerId());
+        assertEquals(4, view.getStateVersion());
+        assertEquals(PlayerFarm.PLOT_COUNT, view.getPlots().size());
+        assertEquals("qingcai", view.getPlots().get(0).getCropCode());
+        verify(farmRepository, never()).insert(any(PlayerFarm.class));
+    }
+
+    @Test
+    @DisplayName("不能围观自己的农庄")
+    void publicStateShouldRejectSelf() {
+        BizException exception = assertThrows(BizException.class,
+                () -> service.publicState(7L, 7L));
+        assertEquals(FarmErrorCode.OWN_FARM_NOT_ALLOWED, exception.getCode());
+        verify(farmRepository, never()).findByUserId(anyLong());
+    }
+
+    @Test
+    @DisplayName("对方没有农庄时返回 41402")
+    void publicStateShouldRejectMissingFarm() {
+        when(cropRepository.listAll()).thenReturn(List.of());
+        when(farmRepository.findByUserId(9L)).thenReturn(Optional.empty());
+
+        BizException exception = assertThrows(BizException.class,
+                () -> service.publicState(7L, 9L));
+        assertEquals(FarmErrorCode.FARM_NOT_FOUND, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("邻居列表按最近活跃返回并排除自己")
+    void neighborsShouldQueryRecentProfiles() {
+        when(farmRepository.listRecentUserIds(7L, 8)).thenReturn(List.of(9L, 10L));
+
+        List<NeighborView> neighbors = service.neighbors(7L);
+
+        assertEquals(2, neighbors.size());
+        assertEquals(9L, neighbors.get(0).getPlayerId());
+        assertEquals(10L, neighbors.get(1).getPlayerId());
+        verify(farmRepository).listRecentUserIds(7L, 8);
     }
 
     @Test

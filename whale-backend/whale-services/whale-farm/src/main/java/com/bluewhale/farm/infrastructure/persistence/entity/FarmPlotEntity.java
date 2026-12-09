@@ -34,6 +34,18 @@ public class FarmPlotEntity extends BaseEntity {
     /** 浇水时间 */
     private LocalDateTime wateredAt;
 
+    /** 本次种植累计被偷份数 */
+    private Integer stolenAmount;
+
+    /** 最近偷取访客 ID */
+    private Long stolenBy;
+
+    /** 访客帮浇时间 */
+    private LocalDateTime helpedWateredAt;
+
+    /** 帮浇访客 ID */
+    private Long helpedWateredBy;
+
     /** 已累计生长毫秒 */
     private Long growthMs;
 
