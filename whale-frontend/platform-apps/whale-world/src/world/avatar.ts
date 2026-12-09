@@ -11,6 +11,7 @@
  * ========================================================================== */
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export type HairStyle = 0 | 1 | 2;
 export type Accessory = 0 | 1 | 2;
@@ -129,6 +130,79 @@ export function releaseAvatarGeometryPool(): void {
   geoPool.clear();
 }
 
+/* ==========================================================================
+ * 人物合批（P5.3 第十六片）
+ *
+ * <p>`__bwwDrawCalls()` 把城中绘制数拆开之后，人物三类（城民 / 幻影 / 玩家）占
+ * 差不多一半，而**一个人身上就是 29 次绘制**：一颗眼珠、一根眉毛都各占一次。
+ * 这是 `MeshStandardMaterial` 的硬口径——**一次绘制只能配一个材质**，所以要把
+ * 29 降下来，只有两条路：把同材质的件并成一份几何（本片），或者把颜色烤进顶点
+ * 属性改成单材质（那会让 25 个人各持一份几何，+2.5MB，不做）。</p>
+ *
+ * <p>合并发生在一个**刚性组内部**（root / 躯干 / 每条腿 / 每条手臂 / 头）。组是
+ * 走路的动画单位：腿转 `rotation.x`、头转 `rotation.y`，跨组合并等于把动画焊死。</p>
+ *
+ * <p>难点是**合并把位置烘进顶点**。眼眉间距带脸宽 F，直接烘就等于"每个脸宽一份
+ * 几何"，25 个人能烘出 20 多份、回到 3MB。所以 F 这类**连续**参数从几何里拆出去：
+ * 顶点按 F=1 烘死，F 挂到合并件的 `mesh.scale.x`，全城共用同一份。代价是那几个
+ * 件（眼 / 鼻 / 眉 / 发髻）的**横向尺寸**跟着脸宽走 ±12%（宽度差最多 7mm）。
+ * 体型 B 只有 8 档、池里本来就有一份，因此不进缩放——横向缩放会连胶囊体两端的
+ * 半球高度一起改掉，瘦子当场矮 3cm（这条被 `__compare` 的顶点云对照抓过）。</p>
+ * ========================================================================== */
+
+/** 合并件里的一个子件：几何 + 它在组内的局部变换（尺寸按 B=1 / F=1 给） */
+interface PartSpec {
+  geometry: THREE.BufferGeometry;
+  position?: readonly [number, number, number];
+  rotation?: readonly [number, number, number];
+  scale?: readonly [number, number, number];
+  castShadow?: boolean;
+}
+
+const partPos = new THREE.Vector3();
+const partQuat = new THREE.Quaternion();
+const partEuler = new THREE.Euler();
+const partScale = new THREE.Vector3();
+const partMatrix = new THREE.Matrix4();
+
+/**
+ * 把若干同材质的子件并成一个 Mesh（几何进共享池，参数由调用方挂 `mesh.scale`）。
+ *
+ * @param key 合并件的名字，进资产报表（`avatar/head-skin@bww-npcs`）
+ * @param parts 子件表；几何按**中性参数**建，局部变换在这里烘进顶点
+ */
+function mergedPart(key: string, material: THREE.Material, parts: readonly PartSpec[]): THREE.Mesh {
+  const geometry = pooledGeo(key, () => {
+    const geos: THREE.BufferGeometry[] = [];
+    for (const part of parts) {
+      const geo = part.geometry.clone();
+      partEuler.set(...(part.rotation ?? [0, 0, 0]));
+      partQuat.setFromEuler(partEuler);
+      partPos.set(...(part.position ?? [0, 0, 0]));
+      partScale.set(...(part.scale ?? [1, 1, 1]));
+      partMatrix.compose(partPos, partQuat, partScale);
+      geo.applyMatrix4(partMatrix);
+      geos.push(geo);
+    }
+    const merged = mergeGeometries(geos, false);
+    /* 临时副本用完即弃：不释放的话每建一个人就漏一份子件几何 */
+    geos.forEach((geo) => geo.dispose());
+    if (!merged) {
+      /* 属性集合不一致（例如有人给某个件加了 uv2）就会返回 null。这里**不静默降级**：
+         少半个身子比报错更难查——建人发生在首帧之前，报错会直接打断场景装配。 */
+      throw new Error(`avatar merge failed: ${key}`);
+    }
+    merged.name = key;
+    return merged;
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  /* 故意不给 mesh 命名：资产报表的"归属"取最近的**具名**祖先，给合并件命名
+     会把一个身体拆成六个归属（avatar/hair:0、avatar/gold-trim…），报表反而更碎。
+     认件看 `geometry.name` 就够。 */
+  mesh.castShadow = parts.some((part) => part.castShadow);
+  return mesh;
+}
+
 function disposeTree(root: THREE.Object3D) {
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
@@ -200,7 +274,10 @@ function buildBody(p: AvatarParams): Built {
 
   /* ---- 下裳（裙摆） ----
      半径跟着体型 B 走，所以键里带上 B：全城只有 8 个不同的 B，
-     收敛成 8 份裙摆而不是 25 份 */
+     收敛成 8 份裙摆而不是 25 份。
+     **不把 B 挪到 mesh.scale 上**：卡普苏尔（上身的胶囊体）两端是半球，横向缩放
+     会连"半球在纵向多高"一起改掉，瘦子当场矮 3cm。按 B 建几何是逐顶点精确的，
+     而且这 8 档本来就是池里既有的一份，没多花显存 */
   const bKey = B.toFixed(3);
   const skirt = new THREE.Mesh(
     pooledGeo(
@@ -213,25 +290,26 @@ function buildBody(p: AvatarParams): Built {
   skirt.castShadow = true;
   root.add(skirt);
 
-  // 下摆压边
-  const hem = new THREE.Mesh(
-    pooledGeo(`avatar/hem:${bKey}`, () => new THREE.TorusGeometry(0.6 * B, 0.04, 6, 20)),
-    goldMat,
-  );
-  hem.rotation.x = Math.PI / 2;
-  hem.position.y = 0.56;
-  root.add(hem);
-
-  /* ---- 腰带 + 佩饰 ---- */
-  const belt = new THREE.Mesh(
-    pooledGeo(
-      `avatar/belt:${bKey}`,
-      () => new THREE.CylinderGeometry(0.4 * B, 0.4 * B, 0.14, 16),
-    ),
-    goldMat,
-  );
-  belt.position.y = 1.44;
-  root.add(belt);
+  /* 下摆压边 + 腰带：同一份金料、同一个刚性组，并成一次绘制（原来各占一次）。
+     位置一在下摆一在腰上，都是定值，可以烘进顶点；半径随 B，跟裙摆同口径分档 */
+  const goldTrim = mergedPart(`avatar/gold-trim:${bKey}`, goldMat, [
+    {
+      geometry: pooledGeo(
+        `avatar/hem:${bKey}`,
+        () => new THREE.TorusGeometry(0.6 * B, 0.04, 6, 20),
+      ),
+      position: [0, 0.56, 0],
+      rotation: [Math.PI / 2, 0, 0],
+    },
+    {
+      geometry: pooledGeo(
+        `avatar/belt:${bKey}`,
+        () => new THREE.CylinderGeometry(0.4 * B, 0.4 * B, 0.14, 16),
+      ),
+      position: [0, 1.44, 0],
+    },
+  ]);
+  root.add(goldTrim);
 
   if (p.accessory === 1) {
     const jade = new THREE.Mesh(
@@ -259,14 +337,22 @@ function buildBody(p: AvatarParams): Built {
   torsoMesh.castShadow = true;
   torso.add(torsoMesh);
 
-  // 交领（V 字衣领）
+  /* 交领（V 字衣领）：左右两片同材质、同刚性组，并成一次绘制。
+     位置是定值（±0.09 / 1.86 / 0.26），不随 B、F 变，所以全城共用一份 */
   const lapelGeo = pooledGeo('avatar/lapel', () => new THREE.BoxGeometry(0.4, 0.09, 0.05));
-  for (const s of [-1, 1]) {
-    const lapel = new THREE.Mesh(lapelGeo, robeDark);
-    lapel.position.set(s * 0.09, 1.86, 0.26);
-    lapel.rotation.z = s * 0.62;
-    torso.add(lapel);
-  }
+  const lapels = mergedPart('avatar/lapels', robeDark, [
+    {
+      geometry: lapelGeo,
+      position: [-0.09, 1.86, 0.26],
+      rotation: [0, 0, -0.62],
+    },
+    {
+      geometry: lapelGeo,
+      position: [0.09, 1.86, 0.26],
+      rotation: [0, 0, 0.62],
+    },
+  ]);
+  torso.add(lapels);
   root.add(torso);
 
   /* ---- 手臂 ---- */
@@ -311,36 +397,33 @@ function buildBody(p: AvatarParams): Built {
   const head = new THREE.Group();
   head.position.y = 2.5;
 
-  // 头骨球 24×18 = 19.8KB：全城最大的一张，25 个人共用一份
-  const skull = new THREE.Mesh(
-    pooledGeo('avatar/skull', () => new THREE.SphereGeometry(0.28, 24, 18)),
-    skinMat,
-  );
-  skull.scale.set(F, 1.06, 0.96);
-  skull.castShadow = true;
-  head.add(skull);
+  /* 头骨球 + 鼻：同一份肤色料、同一个刚性组 → 一次绘制（原来各一次）。
+     全城最大的一张几何（24×18）也终于不再是被二十几个网格各引用一份的"两份账"。
+     脸宽 F 走 mesh.scale.x：球本来就按 F 横压，3.2cm 的鼻子跟着 ±12% 看不出来 */
+  const headSkin = mergedPart('avatar/head-skin', skinMat, [
+    {
+      geometry: pooledGeo('avatar/skull', () => new THREE.SphereGeometry(0.28, 24, 18)),
+      scale: [1, 1.06, 0.96],
+      castShadow: true,
+    },
+    {
+      geometry: pooledGeo('avatar/nose', () => new THREE.ConeGeometry(0.032, 0.09, 8)),
+      position: [0, -0.03, 0.262],
+      rotation: [Math.PI / 2, 0, 0],
+    },
+  ]);
+  headSkin.scale.x = F;
+  head.add(headSkin);
 
-  // 眼
+  /* 眼：左右两只并成一次绘制。位置按 F=1 烘死，眼距靠 mesh.scale.x 还原 */
   const eyeGeo = pooledGeo('avatar/eye', () => new THREE.SphereGeometry(0.03, 10, 8));
-  const browGeo = pooledGeo('avatar/brow', () => new THREE.BoxGeometry(0.1, 0.018, 0.02));
-  for (const s of [-1, 1]) {
-    const eye = new THREE.Mesh(eyeGeo, darkMat);
-    eye.position.set(s * 0.078 * F, 0.02, 0.252);
-    head.add(eye);
-    const brow = new THREE.Mesh(browGeo, hairMat);
-    brow.position.set(s * 0.085 * F, 0.095, 0.252);
-    brow.rotation.z = s * 0.12;
-    head.add(brow);
-  }
+  const eyes = mergedPart('avatar/eyes', darkMat, [
+    { geometry: eyeGeo, position: [-0.078, 0.02, 0.252] },
+    { geometry: eyeGeo, position: [0.078, 0.02, 0.252] },
+  ]);
+  eyes.scale.x = F;
+  head.add(eyes);
 
-  // 鼻 + 唇
-  const nose = new THREE.Mesh(
-    pooledGeo('avatar/nose', () => new THREE.ConeGeometry(0.032, 0.09, 8)),
-    skinMat,
-  );
-  nose.position.set(0, -0.03, 0.262);
-  nose.rotation.x = Math.PI / 2;
-  head.add(nose);
   const lip = new THREE.Mesh(
     pooledGeo('avatar/lip', () => new THREE.BoxGeometry(0.09, 0.016, 0.02)),
     mat('#a05a52', 0.8),
@@ -348,29 +431,64 @@ function buildBody(p: AvatarParams): Built {
   lip.position.set(0, -0.11, 0.248);
   head.add(lip);
 
-  // 发（三种）：发帽只盖到额头以上，不能糊住脸
+  /* 发：发帽 + 眉毛 + 发髻/披肩/垂发（+ 胡须）同料同组 → 原来 3–7 次，现在 1 次。
+     发帽只盖到额头以上，不能糊住脸；球冠角两档，键带发式与胡须就够全城共用。
+     **发髻/后发/胡须现在也跟着脸宽缩放了**（原先不缩，1.5cm 级）：它们本来就长在
+     头上，宽脸配原宽发髻反而贴不上——这次一并对齐，代价是并成一次绘制 */
+  const browGeo = pooledGeo('avatar/brow', () => new THREE.BoxGeometry(0.1, 0.018, 0.02));
   const capTheta = p.hairStyle === 1 ? 0.29 : 0.33;
-  const cap = new THREE.Mesh(
-    pooledGeo(
-      // 球冠角只有两档（hairStyle 1 与其余），键带上它就够
-      `avatar/hair-cap:${capTheta}`,
-      () =>
-        new THREE.SphereGeometry(0.292, 24, 18, 0, Math.PI * 2, 0, Math.PI * capTheta),
-    ),
+  const hairParts: PartSpec[] = [
+    {
+      geometry: pooledGeo(
+        // 球冠角只有两档（hairStyle 1 与其余），键带上它就够
+        `avatar/hair-cap:${capTheta}`,
+        () => new THREE.SphereGeometry(0.292, 24, 18, 0, Math.PI * 2, 0, Math.PI * capTheta),
+      ),
+      scale: [1, 1.05, 0.98],
+      position: [0, 0.02, 0],
+    },
+    { geometry: browGeo, position: [-0.085, 0.095, 0.252], rotation: [0, 0, -0.12] },
+    { geometry: browGeo, position: [0.085, 0.095, 0.252], rotation: [0, 0, 0.12] },
+  ];
+  if (p.hairStyle === 0) {
+    // 束发：脑后发髻（金簪另算——金料与发料不同）
+    hairParts.push({
+      geometry: pooledGeo('avatar/hair-bun', () => new THREE.SphereGeometry(0.13, 14, 12)),
+      position: [0, 0.27, -0.09],
+    });
+  } else if (p.hairStyle === 1) {
+    // 长发：披肩 + 两侧垂发
+    hairParts.push({
+      geometry: pooledGeo('avatar/hair-back', () => new THREE.CapsuleGeometry(0.16, 0.46, 4, 10)),
+      position: [0, -0.26, -0.19],
+      scale: [1.15, 1, 0.55],
+    });
+    const strandGeo = pooledGeo(
+      'avatar/hair-strand',
+      () => new THREE.CapsuleGeometry(0.055, 0.4, 4, 8),
+    );
+    hairParts.push(
+      { geometry: strandGeo, position: [-0.25, -0.14, 0.01] },
+      { geometry: strandGeo, position: [0.25, -0.14, 0.01] },
+    );
+  }
+  if (p.beard) {
+    hairParts.push({
+      geometry: pooledGeo('avatar/beard', () => new THREE.ConeGeometry(0.085, 0.2, 10)),
+      position: [0, -0.3, 0.15],
+      rotation: [Math.PI, 0, 0],
+    });
+  }
+  const hair = mergedPart(
+    `avatar/hair:${p.hairStyle}${p.beard ? ':beard' : ''}`,
     hairMat,
+    hairParts,
   );
-  cap.scale.set(F, 1.05, 0.98);
-  cap.position.y = 0.02;
-  head.add(cap);
+  hair.scale.x = F;
+  head.add(hair);
 
   if (p.hairStyle === 0) {
-    // 束发：脑后发髻 + 金簪
-    const bun = new THREE.Mesh(
-      pooledGeo('avatar/hair-bun', () => new THREE.SphereGeometry(0.13, 14, 12)),
-      hairMat,
-    );
-    bun.position.set(0, 0.27, -0.09);
-    head.add(bun);
+    // 束发的金簪
     const pin = new THREE.Mesh(
       pooledGeo('avatar/hair-pin', () => new THREE.CylinderGeometry(0.016, 0.016, 0.42, 6)),
       goldMat,
@@ -378,26 +496,8 @@ function buildBody(p: AvatarParams): Built {
     pin.position.set(0, 0.29, -0.09);
     pin.rotation.z = Math.PI / 2;
     head.add(pin);
-  } else if (p.hairStyle === 1) {
-    // 长发：披肩 + 两侧垂发
-    const backHair = new THREE.Mesh(
-      pooledGeo('avatar/hair-back', () => new THREE.CapsuleGeometry(0.16, 0.46, 4, 10)),
-      hairMat,
-    );
-    backHair.position.set(0, -0.26, -0.19);
-    backHair.scale.set(1.15, 1, 0.55);
-    head.add(backHair);
-    const strandGeo = pooledGeo(
-      'avatar/hair-strand',
-      () => new THREE.CapsuleGeometry(0.055, 0.4, 4, 8),
-    );
-    for (const s of [-1, 1]) {
-      const strand = new THREE.Mesh(strandGeo, hairMat);
-      strand.position.set(s * 0.25 * F, -0.14, 0.01);
-      head.add(strand);
-    }
-  } else {
-    // 冠：金冠 + 顶珠
+  } else if (p.hairStyle === 2) {
+    // 冠：金冠 + 顶珠（两种料，各一次绘制）
     const crown = new THREE.Mesh(
       pooledGeo('avatar/crown', () => new THREE.CylinderGeometry(0.19, 0.23, 0.17, 12)),
       goldMat,
@@ -410,16 +510,6 @@ function buildBody(p: AvatarParams): Built {
     );
     bead.position.y = 0.4;
     head.add(bead);
-  }
-
-  if (p.beard) {
-    const beard = new THREE.Mesh(
-      pooledGeo('avatar/beard', () => new THREE.ConeGeometry(0.085, 0.2, 10)),
-      hairMat,
-    );
-    beard.position.set(0, -0.3, 0.15);
-    beard.rotation.x = Math.PI;
-    head.add(beard);
   }
 
   root.add(head);

@@ -14,8 +14,8 @@
  *   <li><b>对账</b>：`total` 与 `renderer.info.render.calls` 的差要稳定且小——
  *       这个差是本模型没算的那几趟（天空/后处理全屏 pass），差得多了说明模型漏了东西，
  *       读数就不能当真；</li>
- *   <li><b>回归门线</b>：`total` 不得超过 {@link DC_CEILING}（当前实测 570~600，
- *       留一档余量；城民走位会让它在 585±15 内浮动）；</li>
+ *   <li><b>回归门线</b>：`total` 不得超过 {@link DC_CEILING}（出生点视角实测 405~430，
+ *       站在人多的街口会更高——城民走位与联机人数都算在内，所以门线留到 620）；</li>
  *   <li><b>可归因</b>：条目之和必须等于 `total`（内部自洽），否则表不能用来下刀。</li>
  * </ol>
  *
@@ -23,7 +23,8 @@
  */
 import { chromium } from '@playwright/test';
 
-const BASE = (process.env.BASE || 'http://127.0.0.1:8125/world/') + '?debug=1&guest=1&weather=clear';
+const BASE =
+  (process.env.BASE || 'http://127.0.0.1:8125/world/') + '?debug=1&guest=1&weather=clear';
 /** 回归门线：实测 570~600（城民走位浮动），留余量到 620。`DC_CEILING=` 可覆盖（负向验证用） */
 const DC_CEILING = Number(process.env.DC_CEILING || 620);
 /** 与 `renderer.info` 的允许差额：天空球 + 后处理全屏 pass 是模型外的固定几趟 */
@@ -40,7 +41,10 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.addInitScript(() => {
-  localStorage.setItem('bww.avatar.v1', JSON.stringify({ name: '账', robe: '#3f8fce', beard: false }));
+  localStorage.setItem(
+    'bww.avatar.v1',
+    JSON.stringify({ name: '账', robe: '#3f8fce', beard: false }),
+  );
 });
 await page.goto(BASE, { waitUntil: 'load', timeout: 120_000 });
 await page.waitForFunction(() => window.__bwwPerf?.().frames > 25, null, { timeout: 180_000 });
@@ -99,13 +103,27 @@ ok(
   Boolean(palace) && palace.meshes <= PALACE_MESH_CEILING,
   `皇城网格数 ${palace?.meshes ?? '—'} ≤ ${PALACE_MESH_CEILING}（20 文件已跨文件合并）`,
 );
+/* 人物合批（P5.3 第十六片）：**玩家身体**是最干净的样本——恒定可见、没有视锥进出、
+  不随城民走位浮动。同料同组并完之后 29 → 22（眼 / 眉 / 发 / 下摆压边 / 交领各并一份），
+   涨回 24 以上说明合并键退化了（例如某件换了独立材质，合不到一起）。 */
+const player = a1.entries.find((e) => e.name === 'bww-avatar');
+const PLAYER_DC_CEILING = Number(process.env.PLAYER_DC_CEILING || 23);
+ok(
+  Boolean(player) && player.draws <= PLAYER_DC_CEILING,
+  `玩家身体绘制 ${player?.draws ?? '—'} ≤ ${PLAYER_DC_CEILING}（人物合批未退化）`,
+);
 ok(errors.length === 0, `无 pageerror（实际 ${errors.length} 条）`);
 
 console.log(
   failures.length === 0
-    ? `归因验收 全部通过（城中 ${a1.total} 次绘制，人物三类 ${(a1.entries
-        .filter((e) => e.name.startsWith('bww-npc') || e.name.startsWith('bww-avatar') || e.name.startsWith('bww-peer'))
-        .reduce((s, e) => s + e.draws, 0))} 次）`
+    ? `归因验收 全部通过（城中 ${a1.total} 次绘制，人物三类 ${a1.entries
+        .filter(
+          (e) =>
+            e.name.startsWith('bww-npc') ||
+            e.name.startsWith('bww-avatar') ||
+            e.name.startsWith('bww-peer'),
+        )
+        .reduce((s, e) => s + e.draws, 0)} 次）`
     : `FAIL ${failures.length} 项：${failures.join(' | ')}`,
 );
 await browser.close();
