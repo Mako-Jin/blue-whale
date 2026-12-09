@@ -343,6 +343,12 @@ class FarmAppServiceImplTest {
         command.setYieldAmount(2);
         command.setLeafColor("#6f9a45");
         command.setRipeColor("#a8c95a");
+        command.setPlantHeight(0.45);
+        command.setStemWidth(0.05);
+        command.setLeafCount(4);
+        command.setLeafWidth(0.14);
+        command.setLeafLength(0.32);
+        command.setFruitSize(0.0);
         return command;
     }
 }

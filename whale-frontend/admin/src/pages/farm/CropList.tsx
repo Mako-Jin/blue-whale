@@ -85,6 +85,12 @@ export default function CropList() {
       yieldAmount: 2,
       leafColor: '#6f9a45',
       ripeColor: '#a8c95a',
+      plantHeight: 0.55,
+      stemWidth: 0.07,
+      leafCount: 3,
+      leafWidth: 0.16,
+      leafLength: 0.38,
+      fruitSize: 0,
       enabled: true,
       sortNo: rows.length + 1,
     });
@@ -103,6 +109,12 @@ export default function CropList() {
       yieldAmount: record.yieldAmount,
       leafColor: record.leafColor,
       ripeColor: record.ripeColor,
+      plantHeight: record.plantHeight,
+      stemWidth: record.stemWidth,
+      leafCount: record.leafCount,
+      leafWidth: record.leafWidth,
+      leafLength: record.leafLength,
+      fruitSize: record.fruitSize,
       iconUrl: record.iconUrl ?? undefined,
       enabled: record.enabled,
       sortNo: record.sortNo,
@@ -205,6 +217,17 @@ export default function CropList() {
           <span title="苗期" style={{ width: 14, height: 14, background: row.leafColor, display: 'inline-block' }} />
           <span title="成熟" style={{ width: 14, height: 14, background: row.ripeColor, display: 'inline-block' }} />
         </Space>
+      ),
+    },
+    {
+      title: '植株形态',
+      key: 'form',
+      width: 150,
+      render: (_, row) => (
+        <span style={{ color: '#666' }}>
+          {row.plantHeight}m · {row.leafCount}叶
+          {row.fruitSize > 0 ? ` · 果${row.fruitSize}m` : ''}
+        </span>
       ),
     },
     {
@@ -343,6 +366,34 @@ export default function CropList() {
             style={{ flex: 1 }}
           >
             <Input maxLength={7} placeholder="#a8c95a" />
+          </Form.Item>
+        </Space>
+        <Space size={12} style={{ display: 'flex' }}>
+          <Form.Item name="plantHeight" label="株高（米）" rules={[{ required: true }]} style={{ flex: 1 }}>
+            <InputNumber min={0.2} max={2} step={0.05} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="stemWidth" label="茎粗（米）" rules={[{ required: true }]} style={{ flex: 1 }}>
+            <InputNumber min={0.02} max={0.2} step={0.01} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="leafCount" label="叶片数" rules={[{ required: true }]} style={{ flex: 1 }}>
+            <InputNumber min={1} max={8} style={{ width: '100%' }} />
+          </Form.Item>
+        </Space>
+        <Space size={12} style={{ display: 'flex' }}>
+          <Form.Item name="leafWidth" label="叶宽（米）" rules={[{ required: true }]} style={{ flex: 1 }}>
+            <InputNumber min={0.05} max={0.6} step={0.01} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="leafLength" label="叶长（米）" rules={[{ required: true }]} style={{ flex: 1 }}>
+            <InputNumber min={0.1} max={1} step={0.05} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item
+            name="fruitSize"
+            label="果实直径（米）"
+            rules={[{ required: true }]}
+            extra="0 表示不结果"
+            style={{ flex: 1 }}
+          >
+            <InputNumber min={0} max={1} step={0.05} style={{ width: '100%' }} />
           </Form.Item>
         </Space>
         <Form.Item name="iconUrl" label="图标地址" extra="可空；先在文件管理上传，再回填访问地址">

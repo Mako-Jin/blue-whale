@@ -44,6 +44,24 @@ public class CropEntity extends BaseEntity {
     /** 成熟颜色 */
     private String ripeColor;
 
+    /** 植株高度（米） */
+    private Double plantHeight;
+
+    /** 茎粗（米） */
+    private Double stemWidth;
+
+    /** 叶片数量 */
+    private Integer leafCount;
+
+    /** 叶宽（米） */
+    private Double leafWidth;
+
+    /** 叶长（米） */
+    private Double leafLength;
+
+    /** 果实直径（米，0 表示无果实） */
+    private Double fruitSize;
+
     /** 图标地址 */
     private String iconUrl;
 

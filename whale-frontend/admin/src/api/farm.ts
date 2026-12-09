@@ -23,6 +23,18 @@ export interface FarmCropVO {
   yieldAmount: number;
   leafColor: string;
   ripeColor: string;
+  /** 植株高度（米） */
+  plantHeight: number;
+  /** 茎粗（米） */
+  stemWidth: number;
+  /** 叶片数量 */
+  leafCount: number;
+  /** 叶宽（米） */
+  leafWidth: number;
+  /** 叶长（米） */
+  leafLength: number;
+  /** 果实直径（米，0 表示无果实） */
+  fruitSize: number;
   /** 苗期颜色整数 0xRRGGBB */
   leaf: number;
   /** 成熟颜色整数 0xRRGGBB */
@@ -46,6 +58,18 @@ export interface FarmCropInput {
   yieldAmount: number;
   leafColor: string;
   ripeColor: string;
+  /** 植株高度（米） */
+  plantHeight: number;
+  /** 茎粗（米） */
+  stemWidth: number;
+  /** 叶片数量 */
+  leafCount: number;
+  /** 叶宽（米） */
+  leafWidth: number;
+  /** 叶长（米） */
+  leafLength: number;
+  /** 果实直径（米，0 表示无果实） */
+  fruitSize: number;
   iconUrl?: string;
   enabled?: boolean;
   sortNo?: number;

@@ -91,6 +91,12 @@ public class CropRepositoryImpl implements CropRepository {
         crop.setYieldAmount(entity.getYieldAmount() == null ? 0 : entity.getYieldAmount());
         crop.setLeafColor(entity.getLeafColor());
         crop.setRipeColor(entity.getRipeColor());
+        crop.setPlantHeight(entity.getPlantHeight() == null ? 0.55 : entity.getPlantHeight());
+        crop.setStemWidth(entity.getStemWidth() == null ? 0.07 : entity.getStemWidth());
+        crop.setLeafCount(entity.getLeafCount() == null ? 3 : entity.getLeafCount());
+        crop.setLeafWidth(entity.getLeafWidth() == null ? 0.16 : entity.getLeafWidth());
+        crop.setLeafLength(entity.getLeafLength() == null ? 0.38 : entity.getLeafLength());
+        crop.setFruitSize(entity.getFruitSize() == null ? 0.0 : entity.getFruitSize());
         crop.setIconUrl(entity.getIconUrl());
         crop.setEnabled(entity.getEnabled() != null && entity.getEnabled() == 1);
         crop.setSortNo(entity.getSortNo() == null ? 0 : entity.getSortNo());
@@ -116,6 +122,12 @@ public class CropRepositoryImpl implements CropRepository {
         entity.setYieldAmount(crop.getYieldAmount());
         entity.setLeafColor(crop.getLeafColor());
         entity.setRipeColor(crop.getRipeColor());
+        entity.setPlantHeight(crop.getPlantHeight());
+        entity.setStemWidth(crop.getStemWidth());
+        entity.setLeafCount(crop.getLeafCount());
+        entity.setLeafWidth(crop.getLeafWidth());
+        entity.setLeafLength(crop.getLeafLength());
+        entity.setFruitSize(crop.getFruitSize());
         entity.setIconUrl(crop.getIconUrl());
         entity.setEnabled(crop.isEnabled() ? 1 : 0);
         entity.setSortNo(crop.getSortNo());

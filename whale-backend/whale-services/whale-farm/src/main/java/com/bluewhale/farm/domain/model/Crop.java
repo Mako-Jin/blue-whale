@@ -42,6 +42,24 @@ public class Crop {
     /** 成熟颜色（#RRGGBB） */
     private String ripeColor;
 
+    /** 植株高度（米） */
+    private double plantHeight;
+
+    /** 茎粗（米） */
+    private double stemWidth;
+
+    /** 叶片数量 */
+    private int leafCount;
+
+    /** 叶宽（米） */
+    private double leafWidth;
+
+    /** 叶长（米） */
+    private double leafLength;
+
+    /** 果实直径（米，0 表示无果实） */
+    private double fruitSize;
+
     /** 图标地址（可空） */
     private String iconUrl;
 

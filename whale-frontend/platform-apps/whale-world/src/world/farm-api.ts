@@ -20,6 +20,13 @@ export interface FarmServerCrop {
   yieldAmount: number;
   leafColor: string;
   ripeColor: string;
+  /** 植株形态参数（米/片），缺省前端按内置兜底 */
+  plantHeight?: number;
+  stemWidth?: number;
+  leafCount?: number;
+  leafWidth?: number;
+  leafLength?: number;
+  fruitSize?: number;
   leaf: number;
   ripe: number;
   iconUrl?: string | null;
@@ -205,6 +212,12 @@ export function applyCropCatalog(crops: readonly FarmServerCrop[]): void {
       yield: Number(crop.yieldAmount),
       leaf: Number(crop.leaf),
       ripe: Number(crop.ripe),
+      plantHeight: Number(crop.plantHeight ?? 0.55),
+      stemWidth: Number(crop.stemWidth ?? 0.07),
+      leafCount: Number(crop.leafCount ?? 3),
+      leafWidth: Number(crop.leafWidth ?? 0.16),
+      leafLength: Number(crop.leafLength ?? 0.38),
+      fruitSize: Number(crop.fruitSize ?? 0),
       iconUrl: crop.iconUrl ?? null,
     };
   });

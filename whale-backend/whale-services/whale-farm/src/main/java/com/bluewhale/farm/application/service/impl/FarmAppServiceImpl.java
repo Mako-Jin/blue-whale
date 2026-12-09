@@ -282,6 +282,12 @@ public class FarmAppServiceImpl implements FarmAppService {
         crop.setYieldAmount(command.getYieldAmount());
         crop.setLeafColor(command.getLeafColor());
         crop.setRipeColor(command.getRipeColor());
+        crop.setPlantHeight(command.getPlantHeight());
+        crop.setStemWidth(command.getStemWidth());
+        crop.setLeafCount(command.getLeafCount());
+        crop.setLeafWidth(command.getLeafWidth());
+        crop.setLeafLength(command.getLeafLength());
+        crop.setFruitSize(command.getFruitSize());
         crop.setIconUrl(StringUtils.hasText(command.getIconUrl()) ? command.getIconUrl().trim() : null);
         crop.setDescription(StringUtils.hasText(command.getDescription())
                 ? command.getDescription().trim() : null);

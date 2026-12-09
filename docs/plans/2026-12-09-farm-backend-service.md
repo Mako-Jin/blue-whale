@@ -130,6 +130,10 @@ infrastructure(persistence/client) 实现 domain.repository
 | water_boost | DECIMAL(3,2) | 0.40 |
 | yield | INT | 一次收成 |
 | leaf_color / ripe_color | VARCHAR(7) | `#RRGGBB` |
+| plant_height / stem_width | DECIMAL(4,2) | 株高 / 茎粗（米） |
+| leaf_count | TINYINT | 叶片数量 1–8 |
+| leaf_width / leaf_length | DECIMAL(4,2) | 叶宽 / 叶长（米） |
+| fruit_size | DECIMAL(4,2) | 果实直径（米，0=无果实） |
 | icon_url | VARCHAR(512) | 可空 |
 | enabled | TINYINT | 1/0 |
 | sort_no | INT | 排序 |
@@ -191,7 +195,8 @@ infrastructure(persistence/client) 实现 domain.repository
 - 无 token（游客）→ 保持现有 `bww-farm` 本地模式，功能不退化。
 - 有 token → 启动时拉 `/farm/v1/crops` + `/farm/v1/state`；动作改调后端，409 自动重拉。
 - 轮询：15 秒 + `visibilitychange`/`focus` 时刷新；页面隐藏不轮询。
-- 作物目录动态合并：服务端 `cropCode` 取代本地 `FARM_CROPS`，颜色/名称/生长参数来自服务端；未知旧作物回退本地表。
+- 作物目录动态合并：服务端 `cropCode` 取代本地 `FARM_CROPS`，颜色/名称/生长参数/形态参数来自服务端；未知旧作物回退本地表。
+- 参数化 3D：`farm.ts` 按 `plantHeight/stemWidth/leafCount/leafWidth/leafLength` 生成每作物一份几何并各自实例化，`fruitSize>0` 的作物成熟时挂共享果实实例；新增作物无需发版。
 - 本地区块状态仅作离线降级，登录后不再作为权威。
 
 需要改的点：
@@ -204,8 +209,8 @@ infrastructure(persistence/client) 实现 domain.repository
 新增 `whale-frontend/admin/src/api/farm.ts` + `src/pages/farm/CropList.tsx`：
 
 - ProTable：作物编码、中英文名、季、生长秒、产量、启用、排序、更新时间。
-- 新增/编辑弹窗：表单校验（编码 `[a-z][a-z0-9_]{1,31}`、颜色 `#RRGGBB`、waterBoost 0–0.9）。
-- 图标：复用 `uploadFile()`（`/file/v1/upload`）回填 `iconUrl`；世界端本轮用叶色/熟色渲染，图标供管理端预览与后续贴图。
+- 新增/编辑弹窗：表单校验（编码 `[a-z][a-z0-9_]{1,31}`、颜色 `#RRGGBB`、waterBoost 0–0.9）与植株形态参数（株高/茎粗/叶数/叶宽/叶长/果实直径）。
+- 图标：复用 `uploadFile()`（`/file/v1/upload`）回填 `iconUrl`；世界端按形态参数渲染 3D，图标供管理端预览与列表。
 - 启用/停用开关；删除为逻辑删。
 - `dynamicRoutes.tsx` 的 `COMPONENT_MAP` 增加 `'farm/crops'`。
 

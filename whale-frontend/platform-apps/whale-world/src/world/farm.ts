@@ -2,18 +2,19 @@
  * 南郊农庄场景（第一个游戏类的几何层）。
  *
  * <p>全部程序化几何：农舍、围栏、院门、水井、田埂、稻草人与 32 块菜畦。
- * 静态件按顶点色合并成 **1 个 mesh**（1 次绘制），作物用 **1 个 InstancedMesh**
- * 表示 32 块地的苗情——成熟度只改实例缩放与颜色，不重建网格。这样新增
- * 农庄只占约 2 个 draw call，城中仍有性能余量。</p>
+ * 静态件按顶点色合并成 **1 个 mesh**（1 次绘制），作物按**形态参数**生成几何，
+ * 每种作物一个 InstancedMesh（容量 32 块地），另有一个共享的果实 InstancedMesh。
+ * 成熟度只改实例缩放与颜色，不重建网格；未出现的作物不占绘制。</p>
  *
- * <p>作物颜色：空地缩放为 0；苗期用作物叶色、成熟用果实色。季候停长时
- * 视觉不变（生长状态由 farm-plots.ts 推）。</p>
+ * <p>作物外观：管理员在作物目录里配置株高 / 茎粗 / 叶数 / 叶宽 / 叶长 / 果实直径，
+ * 前端按参数程序化生成，新增作物无需发版。空地缩放为 0；苗期用叶色，成熟时
+ * 另挂果实（果实直径 0 表示不结果）。</p>
  */
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Blocker } from './collision';
-import { cropOf } from './farm-crops';
+import { cropOf, type CropDef } from './farm-crops';
 import { FARM, FARM_PLOT_POSITIONS } from './farm-layout';
 import { FARM_PLOT_COUNT, growthOf, type PlotState } from './farm-plots';
 
@@ -244,39 +245,89 @@ export function createFarm(options: FarmOptions): Farm {
   group.add(sign);
 
   /* ---------------------------------------------------------------- 作物实例 */
-  const cropGeo = createCropGeometry();
+  /* 参数化 3D：每种作物按形态参数生成一份几何，各自一个 InstancedMesh（容量 32）。
+     作物目录由服务端动态注入，几何按需惰性构建并缓存；果实用一个共享球体
+     InstancedMesh，按各作物的果实直径缩放，未配置果实的作物不产生实例。 */
+  const cropsGroup = new THREE.Group();
+  cropsGroup.name = 'farm-crops';
+  group.add(cropsGroup);
+
   const cropMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  const crops = new THREE.InstancedMesh(cropGeo, cropMat, FARM_PLOT_COUNT);
-  crops.name = 'farm-crops';
-  crops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  crops.frustumCulled = false;
-  group.add(crops);
+  const plantMeshes = new Map<string, THREE.InstancedMesh>();
+  const plantGeos = new Map<string, THREE.BufferGeometry>();
+  const fruitGeo = new THREE.SphereGeometry(0.5, 10, 8);
+  const fruits = new THREE.InstancedMesh(fruitGeo, cropMat, FARM_PLOT_COUNT);
+  fruits.name = 'farm-fruits';
+  fruits.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  fruits.frustumCulled = false;
+  fruits.castShadow = true;
+  fruits.count = 0;
+  cropsGroup.add(fruits);
 
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
 
+  /** 取（或按参数构建）某作物的植株实例网格 */
+  const plantMeshOf = (crop: CropDef): THREE.InstancedMesh => {
+    const existing = plantMeshes.get(crop.id);
+    if (existing) return existing;
+    const geo = createCropGeometry(crop);
+    const mesh = new THREE.InstancedMesh(geo, cropMat, FARM_PLOT_COUNT);
+    mesh.name = `farm-crop-${crop.id}`;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    mesh.castShadow = true;
+    mesh.count = 0;
+    // instanceColor 在首次 setColorAt 时才创建，先建出来供后续逐帧写入
+    mesh.setColorAt(0, color.setHex(0xffffff));
+    plantGeos.set(crop.id, geo);
+    plantMeshes.set(crop.id, mesh);
+    cropsGroup.add(mesh);
+    return mesh;
+  };
+
   const update = (plots: readonly PlotState[], now: number, season: number): void => {
+    const used = new Map<string, number>();
+    let fruitCount = 0;
     for (let i = 0; i < FARM_PLOT_COUNT; i += 1) {
       const plot = plots[i];
       const point = FARM_PLOT_POSITIONS[i];
       const crop = cropOf(plot?.cropId ?? null);
       const growth = plot ? growthOf(plot, now, season) : null;
       const stage = growth?.stage ?? 'empty';
-      const scale = stage === 'empty' ? 0 : stage === 'seed' ? 0.3 : stage === 'sprout' ? 0.68 : 1;
+      if (!crop || stage === 'empty') continue;
+      const scale = stage === 'seed' ? 0.3 : stage === 'sprout' ? 0.68 : 1;
+      const mesh = plantMeshOf(crop);
+      const slot = used.get(crop.id) ?? 0;
       dummy.position.set(point.x, 0.14, point.z);
       dummy.rotation.set(0, i * 0.9, 0);
       dummy.scale.setScalar(scale);
       dummy.updateMatrix();
-      crops.setMatrixAt(i, dummy.matrix);
-      if (crop) {
-        color.setHex(stage === 'ripe' ? crop.ripe : crop.leaf);
-      } else {
-        color.setHex(0xffffff);
+      mesh.setMatrixAt(slot, dummy.matrix);
+      // 有果实的作物成熟靠果实表达；无果实的作物沿用「成熟整株换熟色」的老观感
+      mesh.setColorAt(
+        slot,
+        color.setHex(stage === 'ripe' && crop.fruitSize <= 0 ? crop.ripe : crop.leaf),
+      );
+      used.set(crop.id, slot + 1);
+      if (stage === 'ripe' && crop.fruitSize > 0) {
+        dummy.position.set(point.x, 0.14 + crop.plantHeight, point.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(crop.fruitSize);
+        dummy.updateMatrix();
+        fruits.setMatrixAt(fruitCount, dummy.matrix);
+        fruits.setColorAt(fruitCount, color.setHex(crop.ripe));
+        fruitCount += 1;
       }
-      crops.setColorAt(i, color);
     }
-    crops.instanceMatrix.needsUpdate = true;
-    if (crops.instanceColor) crops.instanceColor.needsUpdate = true;
+    for (const [id, mesh] of plantMeshes) {
+      mesh.count = used.get(id) ?? 0;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+    fruits.count = fruitCount;
+    fruits.instanceMatrix.needsUpdate = true;
+    if (fruits.instanceColor) fruits.instanceColor.needsUpdate = true;
   };
 
   /* 初始一帧按空地铺开，避免 InstancedMesh 首帧全堆在原点 */
@@ -303,31 +354,48 @@ export function createFarm(options: FarmOptions): Farm {
       if (merged) merged.dispose();
       else for (const geo of geos) geo.dispose();
       staticMaterial.dispose();
-      cropGeo.dispose();
       cropMat.dispose();
-      crops.dispose();
+      plantMeshes.forEach((mesh) => mesh.dispose());
+      plantGeos.forEach((geo) => geo.dispose());
+      fruitGeo.dispose();
+      fruits.dispose();
       sign.geometry.dispose();
     },
   };
 }
 
-/** 一株作物的低模几何：一根茎 + 三片叶，合并成单几何供实例化 */
-function createCropGeometry(): THREE.BufferGeometry {
+/**
+ * 按作物形态参数生成一株低模几何：一根茎 + N 片叶，合并成单几何供实例化。
+ *
+ * @param crop 作物定义（株高 / 茎粗 / 叶数 / 叶宽 / 叶长，单位米）
+ * @returns 合并后的几何
+ */
+function createCropGeometry(crop: CropDef): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  const stem = new THREE.BoxGeometry(0.07, 0.55, 0.07);
-  stem.translate(0, 0.28, 0);
+  const height = Math.max(0.2, crop.plantHeight);
+  const stemWidth = Math.max(0.02, crop.stemWidth);
+  const stem = new THREE.BoxGeometry(stemWidth, height, stemWidth);
+  stem.translate(0, height / 2, 0);
   parts.push(stem);
-  for (let i = 0; i < 3; i += 1) {
-    const leafGeo = new THREE.BoxGeometry(0.38, 0.05, 0.16);
-    leafGeo.translate(0.16, 0.42 + i * 0.06, 0);
-    leafGeo.rotateY((i * Math.PI * 2) / 3);
+
+  const count = Math.max(1, Math.min(8, Math.round(crop.leafCount)));
+  const leafWidth = Math.max(0.05, crop.leafWidth);
+  const leafLength = Math.max(0.1, crop.leafLength);
+  for (let i = 0; i < count; i += 1) {
+    const leafGeo = new THREE.BoxGeometry(leafLength, 0.04, leafWidth);
+    // 叶片从茎向外伸：先平移半长，再绕茎旋转分布，最后抬到茎上的不同高度
+    leafGeo.translate(leafLength / 2 + stemWidth / 2, 0, 0);
+    leafGeo.rotateY((i * Math.PI * 2) / count);
+    const t = count === 1 ? 0.7 : 0.35 + (0.6 * i) / (count - 1);
+    leafGeo.translate(0, height * t, 0);
     parts.push(leafGeo);
   }
+
   const merged = mergeGeometries(parts, false);
   for (const part of parts) part.dispose();
   if (merged) return merged;
   // 理论上不会走到；保留一个兜底茎，避免返回 null
-  const fallback = new THREE.BoxGeometry(0.07, 0.55, 0.07);
-  fallback.translate(0, 0.28, 0);
+  const fallback = new THREE.BoxGeometry(stemWidth, height, stemWidth);
+  fallback.translate(0, height / 2, 0);
   return fallback;
 }

@@ -25,7 +25,19 @@ export interface CropDef {
   leaf: number;
   /** 成熟颜色 */
   ripe: number;
-  /** 管理端上传的图标地址（可空；3D 端本轮仍按颜色渲染） */
+  /** 植株高度（米） */
+  plantHeight: number;
+  /** 茎粗（米） */
+  stemWidth: number;
+  /** 叶片数量 */
+  leafCount: number;
+  /** 叶宽（米） */
+  leafWidth: number;
+  /** 叶长（米） */
+  leafLength: number;
+  /** 果实直径（米，0 表示无果实） */
+  fruitSize: number;
+  /** 管理端上传的图标地址（可空；3D 端按形态参数渲染） */
   iconUrl?: string | null;
 }
 
@@ -40,6 +52,12 @@ export const FARM_CROPS: readonly CropDef[] = [
     yield: 2,
     leaf: 0x6f9a45,
     ripe: 0xa8c95a,
+    plantHeight: 0.45,
+    stemWidth: 0.05,
+    leafCount: 4,
+    leafWidth: 0.14,
+    leafLength: 0.32,
+    fruitSize: 0,
   },
   {
     id: 'xigua',
@@ -51,6 +69,12 @@ export const FARM_CROPS: readonly CropDef[] = [
     yield: 1,
     leaf: 0x4f8a3d,
     ripe: 0x3f7f34,
+    plantHeight: 0.35,
+    stemWidth: 0.08,
+    leafCount: 5,
+    leafWidth: 0.28,
+    leafLength: 0.55,
+    fruitSize: 0.55,
   },
   {
     id: 'daogu',
@@ -62,6 +86,12 @@ export const FARM_CROPS: readonly CropDef[] = [
     yield: 3,
     leaf: 0x7a9a3a,
     ripe: 0xd8b84a,
+    plantHeight: 0.95,
+    stemWidth: 0.05,
+    leafCount: 6,
+    leafWidth: 0.1,
+    leafLength: 0.62,
+    fruitSize: 0,
   },
   {
     id: 'luobo',
@@ -73,6 +103,12 @@ export const FARM_CROPS: readonly CropDef[] = [
     yield: 2,
     leaf: 0x5f8b4a,
     ripe: 0xe8d8c8,
+    plantHeight: 0.55,
+    stemWidth: 0.06,
+    leafCount: 5,
+    leafWidth: 0.16,
+    leafLength: 0.42,
+    fruitSize: 0,
   },
 ];
 

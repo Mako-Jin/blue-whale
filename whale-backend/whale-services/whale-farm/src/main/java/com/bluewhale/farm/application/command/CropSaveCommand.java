@@ -67,6 +67,42 @@ public class CropSaveCommand {
     @Pattern(regexp = "^#[0-9a-fA-F]{6}$", message = "颜色须为 #RRGGBB")
     private String ripeColor;
 
+    /** 植株高度（米） */
+    @NotNull(message = "植株高度不能为空")
+    @DecimalMin(value = "0.2", message = "植株高度取值为 0.2-2.0 米")
+    @DecimalMax(value = "2.0", message = "植株高度取值为 0.2-2.0 米")
+    private Double plantHeight;
+
+    /** 茎粗（米） */
+    @NotNull(message = "茎粗不能为空")
+    @DecimalMin(value = "0.02", message = "茎粗取值为 0.02-0.20 米")
+    @DecimalMax(value = "0.20", message = "茎粗取值为 0.02-0.20 米")
+    private Double stemWidth;
+
+    /** 叶片数量 */
+    @NotNull(message = "叶片数量不能为空")
+    @Min(value = 1, message = "叶片数量取值为 1-8")
+    @Max(value = 8, message = "叶片数量取值为 1-8")
+    private Integer leafCount;
+
+    /** 叶宽（米） */
+    @NotNull(message = "叶宽不能为空")
+    @DecimalMin(value = "0.05", message = "叶宽取值为 0.05-0.60 米")
+    @DecimalMax(value = "0.60", message = "叶宽取值为 0.05-0.60 米")
+    private Double leafWidth;
+
+    /** 叶长（米） */
+    @NotNull(message = "叶长不能为空")
+    @DecimalMin(value = "0.10", message = "叶长取值为 0.10-1.00 米")
+    @DecimalMax(value = "1.00", message = "叶长取值为 0.10-1.00 米")
+    private Double leafLength;
+
+    /** 果实直径（米，0 表示无果实） */
+    @NotNull(message = "果实直径不能为空")
+    @DecimalMin(value = "0", message = "果实直径取值为 0-1.00 米")
+    @DecimalMax(value = "1.00", message = "果实直径取值为 0-1.00 米")
+    private Double fruitSize;
+
     /** 图标地址 */
     @Size(max = 512, message = "图标地址最多 512 个字符")
     private String iconUrl;

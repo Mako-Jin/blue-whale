@@ -47,6 +47,12 @@ public final class FarmViewAssembler {
         view.setYieldAmount(crop.getYieldAmount());
         view.setLeafColor(crop.getLeafColor());
         view.setRipeColor(crop.getRipeColor());
+        view.setPlantHeight(crop.getPlantHeight());
+        view.setStemWidth(crop.getStemWidth());
+        view.setLeafCount(crop.getLeafCount());
+        view.setLeafWidth(crop.getLeafWidth());
+        view.setLeafLength(crop.getLeafLength());
+        view.setFruitSize(crop.getFruitSize());
         view.setLeaf(crop.leafRgb());
         view.setRipe(crop.ripeRgb());
         view.setIconUrl(crop.getIconUrl());
