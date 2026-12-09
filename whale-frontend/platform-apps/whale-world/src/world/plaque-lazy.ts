@@ -127,7 +127,13 @@ export function createPlaqueLazy(
 
   const unmatched = Math.max(0, total - slots.length);
   if (unmatched > 0) {
-    console.warn(`[plaque-lazy] ${unmatched}/${total} 块匾的占位图没挂到任何网格上，它们会一直空着`);
+    const claimed = new Set(slots.map((s) => s.placeholder));
+    const lostTexts = [...pending.entries()]
+      .filter(([tex]) => !claimed.has(tex))
+      .map(([, info]) => info.text);
+    console.warn(
+      `[plaque-lazy] ${unmatched}/${total} 块匾的占位图没挂到任何网格上，它们会一直空着：${lostTexts.join('、')}`,
+    );
   }
 
   const near2 = near * near;

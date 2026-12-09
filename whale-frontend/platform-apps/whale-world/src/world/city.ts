@@ -2551,8 +2551,16 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   // 合批统计是排障信息：只在 ?debug=1 时打，正常进城不刷屏
   if (debugMode) console.warn('[world] static batch:', JSON.stringify(batchStats));
   /* 匾额懒建驱动（P5.3 第九/十片）：必须在合批之后收集——合批会并掉同材质网格，先收集
-     会拿到不在场景里的 mesh。`cityGroup` 带 4 座外城门的金字面片（`plaque.ts` 那条链）。 */
-  const plaqueLazy: PlaqueLazyHandle = createPlaqueLazy([cityGroup, palaceGroup, outerDecorGroup, districtGroup]);
+     会拿到不在场景里的 mesh。`cityGroup` 带 4 座外城门的金字面片（`plaque.ts` 那条链）。
+     `farm.group` 直接挂 scene、不在四大容器里，但院门牌走 `plaqueTexture('南郊农庄')`
+     登记了占位图；漏掉它那块匾会永远停在占位（unmatched 报警）。 */
+  const plaqueLazy: PlaqueLazyHandle = createPlaqueLazy([
+    cityGroup,
+    palaceGroup,
+    outerDecorGroup,
+    districtGroup,
+    farm.group,
+  ]);
   /* 起手相位 = 此刻的本地时间（原先写死 0.34≈08:10）。世界状态初始化时已取过一次，
      这里在建城（可能耗时一两秒）后再取一次，避免表在加载期就落后。 */
   world.time = dayFractionOf(new Date());
