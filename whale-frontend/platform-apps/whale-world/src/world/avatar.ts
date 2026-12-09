@@ -150,7 +150,8 @@ export function releaseAvatarGeometryPool(): void {
  * 半球高度一起改掉，瘦子当场矮 3cm（这条被 `__compare` 的顶点云对照抓过）。</p>
  * ========================================================================== */
 
-/** 合并件里的一个子件：几何 + 它在组内的局部变换（尺寸按 B=1 / F=1 给） */
+/** 合并件里的一个子件：几何 + 它在组内的局部变换。
+ *  几何按**实体参数**建（体型 B 分档烘进半径、脸宽 F 归一），局部变换在这里烘进顶点 */
 interface PartSpec {
   geometry: THREE.BufferGeometry;
   position?: readonly [number, number, number];
