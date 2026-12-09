@@ -23,6 +23,10 @@ export interface PlotState {
   serverProgress?: number;
   /** 服务端模式下是否因非当季停长 */
   serverPaused?: boolean;
+  /** 服务端模式下本轮种植是否已被访客帮浇 */
+  helpedWatered?: boolean;
+  /** 服务端模式下本轮种植累计被偷份数（围观/主人收获扣减用） */
+  stolenAmount?: number;
 }
 
 export type PlotStage = 'empty' | 'seed' | 'sprout' | 'ripe';

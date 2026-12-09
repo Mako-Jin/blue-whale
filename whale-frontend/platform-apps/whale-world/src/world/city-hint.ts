@@ -241,7 +241,7 @@ export function createCityHint(deps: CityHintDeps): CityHint {
       teaTitle: state.tea ? ct('茶桌') : null,
       farmTitle: farm?.title ?? null,
       farmAction: farm?.action ?? null,
-      farmBoardTitle: state.farmBoard ? ct('农事册') : null,
+      farmBoardTitle: state.farmBoard ? ct('农庄') : null,
       deskTitle: state.desk ? ct('耳房旧档') : null,
       lampTitle: state.lamp ? ct('灯架') : null,
       lampOn: deps.lightsOn(),

@@ -65,6 +65,11 @@ whale:
   # 农庄不启用 i18n SDK 自动建表，错误文案使用服务内中文兜底
   i18n:
     enabled: false
+  farm:
+    visit:
+      # 联机互动的每日限额（按访客维度统计），可用环境变量覆盖
+      steal-daily-limit: ${FARM_STEAL_DAILY_LIMIT:20}
+      help-water-daily-limit: ${FARM_HELP_WATER_DAILY_LIMIT:50}
 
 mybatis-plus:
   configuration:

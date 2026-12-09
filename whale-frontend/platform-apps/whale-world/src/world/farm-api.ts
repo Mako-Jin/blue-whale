@@ -42,12 +42,38 @@ export interface FarmServerPlot {
   plantedAt: number | null;
   wateredAt: number | null;
   watered: boolean;
+  /** 本轮种植累计被偷份数 */
+  stolenAmount?: number;
+  /** 本轮种植是否已有访客帮浇 */
+  helpedWatered?: boolean;
   growthMs: number;
   totalMs: number;
   progress: number;
   stage: string;
   paused: boolean;
   ripe: boolean;
+}
+
+/** 可参观的邻居（服务端暂只返回玩家 ID） */
+export interface FarmServerNeighbor {
+  playerId: number | string;
+}
+
+/** 其他玩家农庄的只读围观状态（不含粮仓与农事册） */
+export interface FarmServerPublicState {
+  playerId: number | string;
+  serverTime: number;
+  season: number | string;
+  stateVersion: number | string;
+  plots: FarmServerPlot[];
+  crops: FarmServerCrop[];
+}
+
+/** 偷菜结果 */
+export interface FarmServerSteal {
+  cropCode: string;
+  amount: number | string;
+  state: FarmServerPublicState;
 }
 
 /** 服务端农场完整状态 */
@@ -130,6 +156,51 @@ function headers(token: string): Record<string, string> {
 export async function fetchFarmState(token: string): Promise<FarmServerState> {
   const response = await fetch(`${BASE}/state`, { headers: headers(token) });
   return parse<FarmServerState>(response);
+}
+
+/** 拉取同租户可参观的邻居（服务端已排除自己，最多 8 个） */
+export async function fetchFarmNeighbors(token: string): Promise<FarmServerNeighbor[]> {
+  const response = await fetch(`${BASE}/neighbors`, { headers: headers(token) });
+  return parse<FarmServerNeighbor[]>(response);
+}
+
+/** 只读围观其他玩家的农庄 */
+export async function fetchPlayerFarm(
+  token: string,
+  playerId: number,
+): Promise<FarmServerPublicState> {
+  const response = await fetch(`${BASE}/players/${playerId}/state`, { headers: headers(token) });
+  return parse<FarmServerPublicState>(response);
+}
+
+/** 帮邻居的菜畦浇水（携带对方农场的期望版本） */
+export async function helpWaterNeighbor(
+  token: string,
+  playerId: number,
+  index: number,
+  expectedVersion: number,
+): Promise<FarmServerPublicState> {
+  const response = await fetch(`${BASE}/players/${playerId}/plots/${index}/water`, {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify({ expectedVersion }),
+  });
+  return parse<FarmServerPublicState>(response);
+}
+
+/** 偷邻居一畦成熟的菜（固定 1 份） */
+export async function stealFromNeighbor(
+  token: string,
+  playerId: number,
+  index: number,
+  expectedVersion: number,
+): Promise<FarmServerSteal> {
+  const response = await fetch(`${BASE}/players/${playerId}/plots/${index}/steal`, {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify({ expectedVersion }),
+  });
+  return parse<FarmServerSteal>(response);
 }
 
 /** 播种 */
@@ -292,8 +363,24 @@ export function applyCropCatalog(crops: readonly FarmServerCrop[]): void {
  * @returns 地块、粮仓与农事册
  */
 export function toFarmStore(state: FarmServerState): FarmStore {
+  return {
+    plots: toPlotStates(state.plots),
+    granary: { ...state.granary },
+    album: [...state.album],
+  };
+}
+
+/**
+ * 服务端菜畦列表映射为本地渲染用地块数组（自带服务端苗情快照）。
+ *
+ * <p>主人状态与围观状态共用这一份映射，保证「偷取/帮浇」字段两边都能渲染。</p>
+ *
+ * @param items 服务端菜畦列表
+ * @returns 32 块规整后的地块
+ */
+export function toPlotStates(items: readonly FarmServerPlot[]): PlotState[] {
   const plots = emptyPlots();
-  for (const item of state.plots) {
+  for (const item of items) {
     if (item.index < 0 || item.index >= plots.length) continue;
     const stage = toStage(item.stage);
     const plot: PlotState = {
@@ -303,14 +390,12 @@ export function toFarmStore(state: FarmServerState): FarmStore {
       serverStage: stage,
       serverProgress: Number(item.progress) || 0,
       serverPaused: item.paused,
+      helpedWatered: item.helpedWatered === true,
+      stolenAmount: Number(item.stolenAmount) || 0,
     };
     plots[item.index] = plot;
   }
-  return {
-    plots,
-    granary: { ...state.granary },
-    album: [...state.album],
-  };
+  return plots;
 }
 
 function toStage(stage: string): PlotStage {

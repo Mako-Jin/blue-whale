@@ -13,6 +13,7 @@ import com.bluewhale.farm.application.view.HarvestResultView;
 import com.bluewhale.farm.application.view.NeighborView;
 import com.bluewhale.farm.application.view.PublicFarmStateView;
 import com.bluewhale.farm.application.view.StealResultView;
+import com.bluewhale.farm.config.FarmVisitProperties;
 import com.bluewhale.farm.domain.exception.FarmErrorCode;
 import com.bluewhale.farm.domain.model.Crop;
 import com.bluewhale.farm.domain.model.PlayerFarm;
@@ -63,6 +64,8 @@ class FarmAppServiceImplTest {
 
     private FarmEventPublisher eventPublisher;
 
+    private FarmVisitProperties visitProperties;
+
     private FarmAppServiceImpl service;
 
     /**
@@ -74,7 +77,9 @@ class FarmAppServiceImplTest {
         farmRepository = Mockito.mock(PlayerFarmRepository.class);
         visitRepository = Mockito.mock(FarmVisitRepository.class);
         eventPublisher = Mockito.mock(FarmEventPublisher.class);
-        service = new FarmAppServiceImpl(cropRepository, farmRepository, visitRepository, eventPublisher);
+        visitProperties = new FarmVisitProperties();
+        service = new FarmAppServiceImpl(cropRepository, farmRepository, visitRepository,
+                eventPublisher, visitProperties);
     }
 
     @Test
@@ -244,6 +249,29 @@ class FarmAppServiceImplTest {
         assertEquals(FarmErrorCode.STEAL_LIMIT_REACHED, exception.getCode());
         verify(visitRepository, never()).tryRecordSteal(anyLong(), anyLong(), anyInt(),
                 any(), any(), anyInt());
+    }
+
+    @Test
+    @DisplayName("每日限额按配置项生效而非固定常量")
+    void visitsShouldHonorConfiguredDailyLimits() {
+        visitProperties.setStealDailyLimit(3);
+        PlayerFarm owner = ripeFarm(9L);
+        when(cropRepository.listAll()).thenReturn(List.of(crop("qingcai", SEASON, true)));
+        when(farmRepository.findByUserId(9L)).thenReturn(Optional.of(owner));
+        when(visitRepository.countSteals(eq(7L), any(LocalDateTime.class))).thenReturn(3);
+
+        BizException exception = assertThrows(BizException.class,
+                () -> service.steal(7L, 9L, 0, actionCommand(1L)));
+        assertEquals(FarmErrorCode.STEAL_LIMIT_REACHED, exception.getCode());
+
+        visitProperties.setHelpWaterDailyLimit(2);
+        PlayerFarm growing = plantedFarm(9L);
+        when(farmRepository.findByUserId(9L)).thenReturn(Optional.of(growing));
+        when(visitRepository.countHelps(eq(7L), any(LocalDateTime.class))).thenReturn(2);
+
+        BizException help = assertThrows(BizException.class,
+                () -> service.helpWater(7L, 9L, 0, actionCommand(1L)));
+        assertEquals(FarmErrorCode.HELP_LIMIT_REACHED, help.getCode());
     }
 
     @Test

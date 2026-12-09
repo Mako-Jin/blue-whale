@@ -14,6 +14,7 @@ import com.bluewhale.farm.application.view.HarvestResultView;
 import com.bluewhale.farm.application.view.NeighborView;
 import com.bluewhale.farm.application.view.PublicFarmStateView;
 import com.bluewhale.farm.application.view.StealResultView;
+import com.bluewhale.farm.config.FarmVisitProperties;
 import com.bluewhale.farm.domain.exception.FarmErrorCode;
 import com.bluewhale.farm.domain.model.Crop;
 import com.bluewhale.farm.domain.model.Harvest;
@@ -53,12 +54,6 @@ public class FarmAppServiceImpl implements FarmAppService {
     /** 邻居列表最多返回人数 */
     private static final int NEIGHBOR_LIMIT = 8;
 
-    /** 每访客每日帮浇上限 */
-    private static final int DAILY_HELP_LIMIT = 50;
-
-    /** 每访客每日偷菜上限 */
-    private static final int DAILY_STEAL_LIMIT = 20;
-
     private final CropRepository cropRepository;
 
     private final PlayerFarmRepository farmRepository;
@@ -66,6 +61,8 @@ public class FarmAppServiceImpl implements FarmAppService {
     private final FarmVisitRepository visitRepository;
 
     private final FarmEventPublisher eventPublisher;
+
+    private final FarmVisitProperties visitProperties;
 
     @Override
     public List<CropView> playerCrops(Integer season) {
@@ -133,7 +130,8 @@ public class FarmAppServiceImpl implements FarmAppService {
         ensureVersion(farm, expected);
         farm.refresh(now, season);
         farm.helpWater(index, visitorId, now);
-        if (visitRepository.countHelps(visitorId, startOfDay(now)) >= DAILY_HELP_LIMIT) {
+        if (visitRepository.countHelps(visitorId, startOfDay(now))
+                >= visitProperties.getHelpWaterDailyLimit()) {
             throw FarmErrorCode.exception(FarmErrorCode.HELP_LIMIT_REACHED);
         }
         Plot plot = farm.requirePlot(index);
@@ -160,7 +158,8 @@ public class FarmAppServiceImpl implements FarmAppService {
         if (ownerFarm.stealableAmount(index) <= 0) {
             throw FarmErrorCode.exception(FarmErrorCode.NOTHING_TO_STEAL);
         }
-        if (visitRepository.countSteals(visitorId, startOfDay(now)) >= DAILY_STEAL_LIMIT) {
+        if (visitRepository.countSteals(visitorId, startOfDay(now))
+                >= visitProperties.getStealDailyLimit()) {
             throw FarmErrorCode.exception(FarmErrorCode.STEAL_LIMIT_REACHED);
         }
         Plot plot = ownerFarm.requirePlot(index);
