@@ -13,13 +13,16 @@ import com.bluewhale.farm.application.view.FarmStateView;
 import com.bluewhale.farm.application.view.HarvestResultView;
 import com.bluewhale.farm.application.view.NeighborView;
 import com.bluewhale.farm.application.view.PublicFarmStateView;
+import com.bluewhale.farm.application.view.StealResultView;
 import com.bluewhale.farm.domain.exception.FarmErrorCode;
 import com.bluewhale.farm.domain.model.Crop;
 import com.bluewhale.farm.domain.model.Harvest;
 import com.bluewhale.farm.domain.model.LegacyPlot;
 import com.bluewhale.farm.domain.model.PlayerFarm;
+import com.bluewhale.farm.domain.model.Plot;
 import com.bluewhale.farm.domain.model.Season;
 import com.bluewhale.farm.domain.repository.CropRepository;
+import com.bluewhale.farm.domain.repository.FarmVisitRepository;
 import com.bluewhale.farm.domain.repository.PlayerFarmRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
@@ -50,9 +53,17 @@ public class FarmAppServiceImpl implements FarmAppService {
     /** 邻居列表最多返回人数 */
     private static final int NEIGHBOR_LIMIT = 8;
 
+    /** 每访客每日帮浇上限 */
+    private static final int DAILY_HELP_LIMIT = 50;
+
+    /** 每访客每日偷菜上限 */
+    private static final int DAILY_STEAL_LIMIT = 20;
+
     private final CropRepository cropRepository;
 
     private final PlayerFarmRepository farmRepository;
+
+    private final FarmVisitRepository visitRepository;
 
     private final FarmEventPublisher eventPublisher;
 
@@ -107,6 +118,75 @@ public class FarmAppServiceImpl implements FarmAppService {
             neighbors.add(view);
         }
         return neighbors;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public PublicFarmStateView helpWater(Long visitorId, Long ownerId, int index,
+                                         PlotActionCommand command) {
+        ensureNotSelf(visitorId, ownerId);
+        LocalDateTime now = LocalDateTime.now();
+        int season = Season.of(now);
+        List<Crop> crops = cropRepository.listAll();
+        PlayerFarm farm = requireOtherFarm(ownerId, crops);
+        long expected = command.getExpectedVersion();
+        ensureVersion(farm, expected);
+        farm.refresh(now, season);
+        farm.helpWater(index, visitorId, now);
+        if (visitRepository.countHelps(visitorId, startOfDay(now)) >= DAILY_HELP_LIMIT) {
+            throw FarmErrorCode.exception(FarmErrorCode.HELP_LIMIT_REACHED);
+        }
+        Plot plot = farm.requirePlot(index);
+        if (!visitRepository.tryRecordHelp(ownerId, visitorId, index,
+                plot.getCropCode(), plot.getPlantedAt())) {
+            throw FarmErrorCode.exception(FarmErrorCode.ALREADY_HELPED_WATERED);
+        }
+        persist(farm, expected);
+        eventPublisher.publish(ownerId, farm.getVersion());
+        return FarmViewAssembler.toPublicStateView(farm, crops, now, season);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public StealResultView steal(Long visitorId, Long ownerId, int index, PlotActionCommand command) {
+        ensureNotSelf(visitorId, ownerId);
+        LocalDateTime now = LocalDateTime.now();
+        int season = Season.of(now);
+        List<Crop> crops = cropRepository.listAll();
+        PlayerFarm ownerFarm = requireOtherFarm(ownerId, crops);
+        long expected = command.getExpectedVersion();
+        ensureVersion(ownerFarm, expected);
+        ownerFarm.refresh(now, season);
+        if (ownerFarm.stealableAmount(index) <= 0) {
+            throw FarmErrorCode.exception(FarmErrorCode.NOTHING_TO_STEAL);
+        }
+        if (visitRepository.countSteals(visitorId, startOfDay(now)) >= DAILY_STEAL_LIMIT) {
+            throw FarmErrorCode.exception(FarmErrorCode.STEAL_LIMIT_REACHED);
+        }
+        Plot plot = ownerFarm.requirePlot(index);
+        if (!visitRepository.tryRecordSteal(ownerId, visitorId, index,
+                plot.getCropCode(), plot.getPlantedAt(), 1)) {
+            throw FarmErrorCode.exception(FarmErrorCode.ALREADY_STOLEN);
+        }
+        int amount = ownerFarm.steal(index, visitorId);
+        persist(ownerFarm, expected);
+
+        // 访客所得进入自己的粮仓，不计入农事册；访客农场用刚读到的版本保存，
+        // 冲突时整个事务回滚，避免「主人被偷了、访客没收到」。
+        PlayerFarm visitorFarm = requireFarm(visitorId, crops);
+        long visitorVersion = visitorFarm.getVersion();
+        visitorFarm.getGranary().merge(plot.getCropCode(), amount, Integer::sum);
+        visitorFarm.setVersion(visitorVersion + 1);
+        persist(visitorFarm, visitorVersion);
+
+        eventPublisher.publish(ownerId, ownerFarm.getVersion());
+        eventPublisher.publish(visitorId, visitorFarm.getVersion());
+
+        StealResultView view = new StealResultView();
+        view.setCropCode(plot.getCropCode());
+        view.setAmount(amount);
+        view.setState(FarmViewAssembler.toPublicStateView(ownerFarm, crops, now, season));
+        return view;
     }
 
     @Override
@@ -242,6 +322,45 @@ public class FarmAppServiceImpl implements FarmAppService {
         });
         farm.attachCatalog(catalogOf(crops));
         return farm;
+    }
+
+    /**
+     * 加载其他玩家的农场（不自动建档）。
+     *
+     * @param playerId 玩家 ID
+     * @param crops 作物目录
+     * @return 玩家农场
+     */
+    private PlayerFarm requireOtherFarm(Long playerId, List<Crop> crops) {
+        PlayerFarm farm = farmRepository.findByUserId(playerId)
+                .orElseThrow(() -> FarmErrorCode.exception(FarmErrorCode.FARM_NOT_FOUND));
+        farm.attachCatalog(catalogOf(crops));
+        return farm;
+    }
+
+    /**
+     * 校验操作对象不是自己。
+     *
+     * @param visitorId 当前访客 ID
+     * @param ownerId 目标玩家 ID
+     */
+    private void ensureNotSelf(Long visitorId, Long ownerId) {
+        if (ownerId == null) {
+            throw FarmErrorCode.exception(FarmErrorCode.FARM_NOT_FOUND);
+        }
+        if (ownerId.equals(visitorId)) {
+            throw FarmErrorCode.exception(FarmErrorCode.OWN_FARM_NOT_ALLOWED);
+        }
+    }
+
+    /**
+     * 当天零点（用于每日次数统计）。
+     *
+     * @param now 当前时间
+     * @return 当天零点
+     */
+    private LocalDateTime startOfDay(LocalDateTime now) {
+        return now.toLocalDate().atStartOfDay();
     }
 
     /**

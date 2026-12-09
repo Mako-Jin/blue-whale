@@ -165,7 +165,7 @@ public final class FarmViewAssembler {
         view.setStolenAmount(plot.getStolenAmount());
         view.setHelpedWatered(plot.getHelpedWateredAt() != null);
         view.setGrowthMs(plot.getGrowthMs());
-        view.setTotalMs(crop == null ? 0 : GrowthRule.totalMs(crop, watered));
+        view.setTotalMs(crop == null ? 0 : GrowthRule.totalMs(crop, watered, plot.helpedWatered()));
         view.setProgress(plot.progress(crop));
         view.setStage(plot.stage(crop));
         view.setPaused(plot.paused(crop, season));

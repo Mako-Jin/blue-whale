@@ -75,7 +75,7 @@ public class Plot {
         long elapsed = Math.max(0, Duration.between(from, now).toMillis());
         double factor = GrowthRule.factor(crop, season);
         if (elapsed > 0 && factor > 0) {
-            long total = GrowthRule.totalMs(crop, wateredAt != null);
+            long total = GrowthRule.totalMs(crop, wateredAt != null, helpedWatered());
             growthMs = Math.min(total, growthMs + Math.round(elapsed * factor));
         }
         lastGrowAt = now;
@@ -88,7 +88,7 @@ public class Plot {
      * @return 累计生长达到总时长时返回 {@code true}
      */
     public boolean ripe(Crop crop) {
-        return crop != null && growthMs >= GrowthRule.totalMs(crop, wateredAt != null);
+        return crop != null && growthMs >= GrowthRule.totalMs(crop, wateredAt != null, helpedWatered());
     }
 
     /**
@@ -101,7 +101,7 @@ public class Plot {
         if (crop == null) {
             return 0;
         }
-        long total = GrowthRule.totalMs(crop, wateredAt != null);
+        long total = GrowthRule.totalMs(crop, wateredAt != null, helpedWatered());
         return Math.min(1, (double) growthMs / total);
     }
 
@@ -115,7 +115,7 @@ public class Plot {
         if (crop == null) {
             return "empty";
         }
-        return GrowthRule.stage(growthMs, GrowthRule.totalMs(crop, wateredAt != null));
+        return GrowthRule.stage(growthMs, GrowthRule.totalMs(crop, wateredAt != null, helpedWatered()));
     }
 
     /**
@@ -154,6 +154,26 @@ public class Plot {
      */
     public void water(LocalDateTime now) {
         this.wateredAt = now;
+    }
+
+    /**
+     * 是否已有访客帮浇。
+     *
+     * @return 帮浇过返回 {@code true}
+     */
+    public boolean helpedWatered() {
+        return helpedWateredAt != null;
+    }
+
+    /**
+     * 记录一次访客帮浇。
+     *
+     * @param visitorId 访客 ID
+     * @param now 帮浇时间
+     */
+    public void helpWater(Long visitorId, LocalDateTime now) {
+        this.helpedWateredAt = now;
+        this.helpedWateredBy = visitorId;
     }
 
     /**

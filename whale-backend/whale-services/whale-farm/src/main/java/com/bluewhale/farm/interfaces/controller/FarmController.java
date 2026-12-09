@@ -10,6 +10,7 @@ import com.bluewhale.farm.application.view.FarmStateView;
 import com.bluewhale.farm.application.view.HarvestResultView;
 import com.bluewhale.farm.application.view.NeighborView;
 import com.bluewhale.farm.application.view.PublicFarmStateView;
+import com.bluewhale.farm.application.view.StealResultView;
 import com.bluewhale.farm.interfaces.support.FarmUserContext;
 import com.bluewhale.farm.interfaces.sse.SseFarmEventPublisher;
 import jakarta.servlet.http.HttpServletRequest;
@@ -102,6 +103,42 @@ public class FarmController {
     public Result<PublicFarmStateView> playerState(@PathVariable Long playerId,
                                                    HttpServletRequest request) {
         return Result.ok(farmAppService.publicState(FarmUserContext.requireUser(request), playerId));
+    }
+
+    /**
+     * 帮忙浇水。
+     *
+     * @param playerId 被帮浇玩家 ID
+     * @param index 菜畦下标
+     * @param command 携带对方农场的期望版本
+     * @param request 当前请求
+     * @return 帮浇后的围观状态
+     */
+    @PostMapping("/players/{playerId}/plots/{index}/water")
+    public Result<PublicFarmStateView> helpWater(@PathVariable Long playerId,
+                                                 @PathVariable int index,
+                                                 @Valid @RequestBody PlotActionCommand command,
+                                                 HttpServletRequest request) {
+        return Result.ok(farmAppService.helpWater(
+                FarmUserContext.requireUser(request), playerId, index, command));
+    }
+
+    /**
+     * 偷菜（固定 1 份）。
+     *
+     * @param playerId 被偷玩家 ID
+     * @param index 菜畦下标
+     * @param command 携带对方农场的期望版本
+     * @param request 当前请求
+     * @return 偷取结果与对方最新围观状态
+     */
+    @PostMapping("/players/{playerId}/plots/{index}/steal")
+    public Result<StealResultView> steal(@PathVariable Long playerId,
+                                         @PathVariable int index,
+                                         @Valid @RequestBody PlotActionCommand command,
+                                         HttpServletRequest request) {
+        return Result.ok(farmAppService.steal(
+                FarmUserContext.requireUser(request), playerId, index, command));
     }
 
     /**

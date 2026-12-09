@@ -118,6 +118,59 @@ class PlayerFarmTest {
     }
 
     @Test
+    @DisplayName("帮浇减半加速，每块地只能帮浇一次且成熟后拒绝")
+    void helpWaterShouldSpeedUpOnce() {
+        farm.plant(0, "qingcai", SPRING_TIME, Season.SPRING);
+        farm.helpWater(0, 2002L, SPRING_TIME);
+        assertTrue(farm.getPlots().get(0).helpedWatered());
+        assertEquals(2002L, farm.getPlots().get(0).getHelpedWateredBy());
+        assertEquals(48_000, GrowthRule.totalMs(cropAt(0), false, true));
+
+        BizException duplicate = assertThrows(BizException.class,
+                () -> farm.helpWater(0, 2003L, SPRING_TIME.plusSeconds(1)));
+        assertEquals(FarmErrorCode.ALREADY_HELPED_WATERED, duplicate.getCode());
+
+        farm.plant(1, "qingcai", SPRING_TIME, Season.SPRING);
+        farm.refresh(SPRING_TIME.plusMinutes(1), Season.SPRING);
+        BizException ripe = assertThrows(BizException.class,
+                () -> farm.helpWater(1, 2002L, SPRING_TIME.plusMinutes(1)));
+        assertEquals(FarmErrorCode.ALREADY_RIPE, ripe.getCode());
+    }
+
+    @Test
+    @DisplayName("偷菜固定 1 份且主人至少保留 1 份，收获按被偷量扣减")
+    void stealShouldKeepOneForOwner() {
+        farm.plant(0, "qingcai", SPRING_TIME, Season.SPRING);
+        farm.refresh(SPRING_TIME.plusSeconds(60), Season.SPRING);
+        assertEquals(1, farm.stealableAmount(0));
+        assertEquals(1, farm.steal(0, 2002L));
+        assertEquals(1, farm.getPlots().get(0).getStolenAmount());
+        assertEquals(2002L, farm.getPlots().get(0).getStolenBy());
+        assertEquals(0, farm.stealableAmount(0));
+
+        BizException noMore = assertThrows(BizException.class,
+                () -> farm.steal(0, 2003L));
+        assertEquals(FarmErrorCode.NOTHING_TO_STEAL, noMore.getCode());
+
+        Harvest harvest = farm.harvest(0);
+        assertEquals(1, harvest.getAmount());
+    }
+
+    @Test
+    @DisplayName("产量为 1 的作物不可偷")
+    void singleYieldCropShouldNotBeStealable() {
+        Crop single = crop("single", Season.SPRING, 60, 0.4, 1);
+        farm.attachCatalog(Map.of("single", single));
+        farm.plant(0, "single", SPRING_TIME, Season.SPRING);
+        farm.refresh(SPRING_TIME.plusSeconds(60), Season.SPRING);
+
+        assertEquals(0, farm.stealableAmount(0));
+        BizException exception = assertThrows(BizException.class,
+                () -> farm.steal(0, 2002L));
+        assertEquals(FarmErrorCode.NOTHING_TO_STEAL, exception.getCode());
+    }
+
+    @Test
     @DisplayName("未成熟不能收获，空地不能收获")
     void harvestShouldRejectUnripeAndEmpty() {
         BizException empty = assertThrows(BizException.class, () -> farm.harvest(0));

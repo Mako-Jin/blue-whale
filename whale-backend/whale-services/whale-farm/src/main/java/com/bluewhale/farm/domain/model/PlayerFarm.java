@@ -149,6 +149,68 @@ public class PlayerFarm {
     }
 
     /**
+     * 访客帮忙浇水：仅生长中的菜畦，每块地每次种植只接受一次帮浇。
+     *
+     * @param index 菜畦下标
+     * @param visitorId 访客 ID
+     * @param now 帮浇时间
+     */
+    public void helpWater(int index, Long visitorId, LocalDateTime now) {
+        Plot plot = requirePlot(index);
+        if (plot.isEmpty()) {
+            throw FarmErrorCode.exception(FarmErrorCode.PLOT_EMPTY);
+        }
+        Crop crop = requireCrop(plot.getCropCode());
+        if (plot.ripe(crop)) {
+            throw FarmErrorCode.exception(FarmErrorCode.ALREADY_RIPE);
+        }
+        if (plot.helpedWatered()) {
+            throw FarmErrorCode.exception(FarmErrorCode.ALREADY_HELPED_WATERED);
+        }
+        plot.helpWater(visitorId, now);
+        plot.setVersion(plot.getVersion() + 1);
+        version += 1;
+    }
+
+    /**
+     * 计算某块地可被偷走的份数（扣除已偷量并为主人保留至少 1 份）。
+     *
+     * @param index 菜畦下标
+     * @return 可偷份数；产量为 1 或已被偷到保底时返回 0
+     */
+    public int stealableAmount(int index) {
+        Plot plot = requirePlot(index);
+        if (plot.isEmpty()) {
+            throw FarmErrorCode.exception(FarmErrorCode.PLOT_EMPTY);
+        }
+        Crop crop = requireCrop(plot.getCropCode());
+        if (!plot.ripe(crop)) {
+            throw FarmErrorCode.exception(FarmErrorCode.NOT_RIPE);
+        }
+        return Math.max(0, crop.getYieldAmount() - plot.getStolenAmount() - 1);
+    }
+
+    /**
+     * 访客偷走 1 份成熟作物。
+     *
+     * @param index 菜畦下标
+     * @param visitorId 访客 ID
+     * @return 实际偷取份数（固定 1）
+     */
+    public int steal(int index, Long visitorId) {
+        int amount = stealableAmount(index);
+        if (amount <= 0) {
+            throw FarmErrorCode.exception(FarmErrorCode.NOTHING_TO_STEAL);
+        }
+        Plot plot = plots.get(index);
+        plot.setStolenAmount(plot.getStolenAmount() + 1);
+        plot.setStolenBy(visitorId);
+        plot.setVersion(plot.getVersion() + 1);
+        version += 1;
+        return 1;
+    }
+
+    /**
      * 收获成熟作物，粮仓累加、农事册首次收录。
      *
      * @param index 菜畦下标
@@ -163,7 +225,8 @@ public class PlayerFarm {
         if (!plot.ripe(crop)) {
             throw FarmErrorCode.exception(FarmErrorCode.NOT_RIPE);
         }
-        int amount = crop.getYieldAmount();
+        // 被访客偷走的部分不再归主人，收获时从产量里扣除
+        int amount = Math.max(0, crop.getYieldAmount() - plot.getStolenAmount());
         granary.merge(crop.getCropCode(), amount, Integer::sum);
         boolean firstTime = album.add(crop.getCropCode());
         Harvest harvest = new Harvest(index, crop.getCropCode(), amount, firstTime);
@@ -259,7 +322,7 @@ public class PlayerFarm {
             plot.setWateredAt(now);
         }
         long elapsed = Math.max(0, Duration.between(plantedAt, now).toMillis());
-        long total = GrowthRule.totalMs(crop, item.isWatered());
+        long total = GrowthRule.totalMs(crop, item.isWatered(), false);
         plot.setGrowthMs(Math.min(total, Math.round(elapsed * GrowthRule.factor(crop, season))));
         plot.setLastGrowAt(now);
         plot.setVersion(plot.getVersion() + 1);

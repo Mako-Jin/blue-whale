@@ -12,12 +12,14 @@ import com.bluewhale.farm.application.view.FarmStateView;
 import com.bluewhale.farm.application.view.HarvestResultView;
 import com.bluewhale.farm.application.view.NeighborView;
 import com.bluewhale.farm.application.view.PublicFarmStateView;
+import com.bluewhale.farm.application.view.StealResultView;
 import com.bluewhale.farm.domain.exception.FarmErrorCode;
 import com.bluewhale.farm.domain.model.Crop;
 import com.bluewhale.farm.domain.model.PlayerFarm;
 import com.bluewhale.farm.domain.model.Plot;
 import com.bluewhale.farm.domain.model.Season;
 import com.bluewhale.farm.domain.repository.CropRepository;
+import com.bluewhale.farm.domain.repository.FarmVisitRepository;
 import com.bluewhale.farm.domain.repository.PlayerFarmRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -36,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -56,6 +59,8 @@ class FarmAppServiceImplTest {
 
     private PlayerFarmRepository farmRepository;
 
+    private FarmVisitRepository visitRepository;
+
     private FarmEventPublisher eventPublisher;
 
     private FarmAppServiceImpl service;
@@ -67,8 +72,9 @@ class FarmAppServiceImplTest {
     void setUp() {
         cropRepository = Mockito.mock(CropRepository.class);
         farmRepository = Mockito.mock(PlayerFarmRepository.class);
+        visitRepository = Mockito.mock(FarmVisitRepository.class);
         eventPublisher = Mockito.mock(FarmEventPublisher.class);
-        service = new FarmAppServiceImpl(cropRepository, farmRepository, eventPublisher);
+        service = new FarmAppServiceImpl(cropRepository, farmRepository, visitRepository, eventPublisher);
     }
 
     @Test
@@ -145,6 +151,111 @@ class FarmAppServiceImplTest {
         assertEquals(9L, neighbors.get(0).getPlayerId());
         assertEquals(10L, neighbors.get(1).getPlayerId());
         verify(farmRepository).listRecentUserIds(7L, 8);
+    }
+
+    @Test
+    @DisplayName("帮浇成功后记录日志、保存主人并推送新版本")
+    void helpWaterShouldRecordLogAndPublish() {
+        PlayerFarm farm = plantedFarm(9L);
+        farm.setVersion(4);
+        when(cropRepository.listAll()).thenReturn(List.of(crop("qingcai", SEASON, true)));
+        when(farmRepository.findByUserId(9L)).thenReturn(Optional.of(farm));
+        when(farmRepository.save(any(PlayerFarm.class), eq(4L))).thenReturn(true);
+        when(visitRepository.countHelps(eq(7L), any(LocalDateTime.class))).thenReturn(0);
+        when(visitRepository.tryRecordHelp(eq(9L), eq(7L), eq(0), eq("qingcai"),
+                any(LocalDateTime.class))).thenReturn(true);
+
+        PublicFarmStateView view = service.helpWater(7L, 9L, 0, actionCommand(4L));
+
+        assertTrue(view.getPlots().get(0).isHelpedWatered());
+        assertEquals(5, view.getStateVersion());
+        verify(visitRepository).tryRecordHelp(eq(9L), eq(7L), eq(0), eq("qingcai"),
+                any(LocalDateTime.class));
+        verify(eventPublisher).publish(9L, 5L);
+    }
+
+    @Test
+    @DisplayName("帮浇达到每日上限返回 41017")
+    void helpWaterShouldRejectWhenDailyLimitReached() {
+        PlayerFarm farm = plantedFarm(9L);
+        when(cropRepository.listAll()).thenReturn(List.of(crop("qingcai", SEASON, true)));
+        when(farmRepository.findByUserId(9L)).thenReturn(Optional.of(farm));
+        when(visitRepository.countHelps(eq(7L), any(LocalDateTime.class))).thenReturn(50);
+
+        BizException exception = assertThrows(BizException.class,
+                () -> service.helpWater(7L, 9L, 0, actionCommand(1L)));
+        assertEquals(FarmErrorCode.HELP_LIMIT_REACHED, exception.getCode());
+        verify(visitRepository, never()).tryRecordHelp(anyLong(), anyLong(), anyInt(),
+                any(), any());
+    }
+
+    @Test
+    @DisplayName("偷菜成功后主人扣减、访客粮仓增加并双端推送")
+    void stealShouldDeductOwnerAndRewardVisitor() {
+        PlayerFarm owner = ripeFarm(9L);
+        owner.setVersion(6);
+        PlayerFarm visitor = PlayerFarm.empty(7L);
+        when(cropRepository.listAll()).thenReturn(List.of(crop("qingcai", SEASON, true)));
+        when(farmRepository.findByUserId(9L)).thenReturn(Optional.of(owner));
+        when(farmRepository.findByUserId(7L)).thenReturn(Optional.of(visitor));
+        when(farmRepository.save(any(PlayerFarm.class), eq(6L))).thenReturn(true);
+        when(farmRepository.save(visitor, 1L)).thenReturn(true);
+        when(visitRepository.countSteals(eq(7L), any(LocalDateTime.class))).thenReturn(0);
+        when(visitRepository.tryRecordSteal(eq(9L), eq(7L), eq(0), eq("qingcai"),
+                any(LocalDateTime.class), eq(1))).thenReturn(true);
+
+        StealResultView result = service.steal(7L, 9L, 0, actionCommand(6L));
+
+        assertEquals("qingcai", result.getCropCode());
+        assertEquals(1, result.getAmount());
+        assertEquals(1, result.getState().getPlots().get(0).getStolenAmount());
+        assertEquals(1, visitor.getGranary().get("qingcai"));
+        assertEquals(2, visitor.getVersion());
+        verify(eventPublisher).publish(9L, 7L);
+        verify(eventPublisher).publish(7L, 2L);
+    }
+
+    @Test
+    @DisplayName("重复偷同一块地返回 41014")
+    void stealShouldRejectDuplicateLog() {
+        PlayerFarm owner = ripeFarm(9L);
+        when(cropRepository.listAll()).thenReturn(List.of(crop("qingcai", SEASON, true)));
+        when(farmRepository.findByUserId(9L)).thenReturn(Optional.of(owner));
+        when(visitRepository.countSteals(eq(7L), any(LocalDateTime.class))).thenReturn(0);
+        when(visitRepository.tryRecordSteal(eq(9L), eq(7L), eq(0), eq("qingcai"),
+                any(LocalDateTime.class), eq(1))).thenReturn(false);
+
+        BizException exception = assertThrows(BizException.class,
+                () -> service.steal(7L, 9L, 0, actionCommand(1L)));
+        assertEquals(FarmErrorCode.ALREADY_STOLEN, exception.getCode());
+        verify(farmRepository, never()).save(any(PlayerFarm.class), anyLong());
+    }
+
+    @Test
+    @DisplayName("偷菜达到每日上限返回 41016")
+    void stealShouldRejectWhenDailyLimitReached() {
+        PlayerFarm owner = ripeFarm(9L);
+        when(cropRepository.listAll()).thenReturn(List.of(crop("qingcai", SEASON, true)));
+        when(farmRepository.findByUserId(9L)).thenReturn(Optional.of(owner));
+        when(visitRepository.countSteals(eq(7L), any(LocalDateTime.class))).thenReturn(20);
+
+        BizException exception = assertThrows(BizException.class,
+                () -> service.steal(7L, 9L, 0, actionCommand(1L)));
+        assertEquals(FarmErrorCode.STEAL_LIMIT_REACHED, exception.getCode());
+        verify(visitRepository, never()).tryRecordSteal(anyLong(), anyLong(), anyInt(),
+                any(), any(), anyInt());
+    }
+
+    @Test
+    @DisplayName("不能给自己帮浇或偷菜")
+    void visitActionsShouldRejectSelf() {
+        BizException help = assertThrows(BizException.class,
+                () -> service.helpWater(7L, 7L, 0, actionCommand(1L)));
+        assertEquals(FarmErrorCode.OWN_FARM_NOT_ALLOWED, help.getCode());
+
+        BizException steal = assertThrows(BizException.class,
+                () -> service.steal(7L, 7L, 0, actionCommand(1L)));
+        assertEquals(FarmErrorCode.OWN_FARM_NOT_ALLOWED, steal.getCode());
     }
 
     @Test
@@ -330,6 +441,19 @@ class FarmAppServiceImplTest {
         farm.attachCatalog(java.util.Map.of("qingcai", crop("qingcai", SEASON, true)));
         farm.getPlots().get(0).plant(crop("qingcai", SEASON, true), LocalDateTime.now());
         farm.getPlots().get(0).setId(11L);
+        farm.getPlots().get(0).setLastGrowAt(LocalDateTime.now());
+        return farm;
+    }
+
+    /**
+     * 构造一块已成熟作物的农场。
+     *
+     * @param userId 用户 ID
+     * @return 农场
+     */
+    private PlayerFarm ripeFarm(Long userId) {
+        PlayerFarm farm = plantedFarm(userId);
+        farm.getPlots().get(0).setGrowthMs(999_999);
         farm.getPlots().get(0).setLastGrowAt(LocalDateTime.now());
         return farm;
     }

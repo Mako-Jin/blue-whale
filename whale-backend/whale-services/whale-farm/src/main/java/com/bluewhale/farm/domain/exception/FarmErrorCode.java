@@ -50,6 +50,21 @@ public final class FarmErrorCode {
     /** 不能访问或操作自己的农庄 */
     public static final int OWN_FARM_NOT_ALLOWED = 41012;
 
+    /** 没有可偷的收成 */
+    public static final int NOTHING_TO_STEAL = 41013;
+
+    /** 这块地本次种植已经偷过了 */
+    public static final int ALREADY_STOLEN = 41014;
+
+    /** 这块地本次种植已经帮浇过了 */
+    public static final int ALREADY_HELPED_WATERED = 41015;
+
+    /** 今日偷菜次数已用完 */
+    public static final int STEAL_LIMIT_REACHED = 41016;
+
+    /** 今日帮浇次数已用完 */
+    public static final int HELP_LIMIT_REACHED = 41017;
+
     /** 作物不存在 */
     public static final int CROP_NOT_FOUND = 41401;
 
@@ -79,6 +94,11 @@ public final class FarmErrorCode {
             Map.entry(CROP_CODE_INVALID, "作物编码非法（小写字母开头，可含数字与下划线，长度 2-32）"),
             Map.entry(CROP_PARAM_INVALID, "作物参数非法"),
             Map.entry(OWN_FARM_NOT_ALLOWED, "不能访问自己的农庄，请直接回家"),
+            Map.entry(NOTHING_TO_STEAL, "没有可偷的收成"),
+            Map.entry(ALREADY_STOLEN, "这块地你已经偷过了"),
+            Map.entry(ALREADY_HELPED_WATERED, "这块地已经帮浇过了"),
+            Map.entry(STEAL_LIMIT_REACHED, "今日偷菜次数已用完"),
+            Map.entry(HELP_LIMIT_REACHED, "今日帮浇次数已用完"),
             Map.entry(CROP_NOT_FOUND, "作物不存在或已删除"),
             Map.entry(FARM_NOT_FOUND, "对方还没有农庄"),
             Map.entry(VERSION_CONFLICT, "农场状态已被更新，请刷新后重试"),

@@ -9,6 +9,7 @@ import com.bluewhale.farm.application.view.FarmStateView;
 import com.bluewhale.farm.application.view.HarvestResultView;
 import com.bluewhale.farm.application.view.NeighborView;
 import com.bluewhale.farm.application.view.PublicFarmStateView;
+import com.bluewhale.farm.application.view.StealResultView;
 
 import java.util.List;
 
@@ -51,6 +52,28 @@ public interface FarmAppService {
      * @return 邻居列表
      */
     List<NeighborView> neighbors(Long userId);
+
+    /**
+     * 访客帮忙浇水。
+     *
+     * @param visitorId 当前访客 ID
+     * @param ownerId 被帮浇玩家 ID
+     * @param index 菜畦下标
+     * @param command 携带被帮浇农场的期望版本
+     * @return 帮浇后被帮浇农场的最新围观状态
+     */
+    PublicFarmStateView helpWater(Long visitorId, Long ownerId, int index, PlotActionCommand command);
+
+    /**
+     * 访客偷菜（固定 1 份，主人至少保留 1 份）。
+     *
+     * @param visitorId 当前访客 ID
+     * @param ownerId 被偷玩家 ID
+     * @param index 菜畦下标
+     * @param command 携带被偷农场的期望版本
+     * @return 偷取结果与被偷农场的最新围观状态
+     */
+    StealResultView steal(Long visitorId, Long ownerId, int index, PlotActionCommand command);
 
     /**
      * 播种。

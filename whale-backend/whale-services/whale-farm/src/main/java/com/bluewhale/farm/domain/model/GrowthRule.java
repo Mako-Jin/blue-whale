@@ -24,12 +24,19 @@ public final class GrowthRule {
     /**
      * 计算一株作物从播种到成熟所需的总毫秒数。
      *
+     * <p>主人浇水按 {@code 1 - waterBoost} 缩短；访客帮浇在此基础上再乘
+     * {@code 1 - waterBoost / 2}（力度减半，避免一次帮浇直接催熟）。</p>
+     *
      * @param crop 作物
-     * @param watered 是否已浇水
+     * @param watered 主人是否已浇水
+     * @param helpedWatered 是否有访客帮浇
      * @return 所需总毫秒数（至少 1）
      */
-    public static long totalMs(Crop crop, boolean watered) {
+    public static long totalMs(Crop crop, boolean watered, boolean helpedWatered) {
         double factor = watered ? 1 - crop.getWaterBoost() : 1;
+        if (helpedWatered) {
+            factor *= 1 - crop.getWaterBoost() / 2;
+        }
         return Math.max(1L, Math.round(crop.growMs() * factor));
     }
 
