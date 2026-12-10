@@ -1,6 +1,7 @@
 package com.bluewhale.mail.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.bluewhale.mail.config.MailProperties;
 import com.bluewhale.mail.entity.MailAccount;
 import com.bluewhale.mail.entity.MailFolder;
@@ -212,10 +213,12 @@ public class MailSyncServiceImpl implements MailSyncService {
      */
     private int persist(MailAccount account, MailFolder folder, FetchResult result, List<MailRule> inboxRules) {
         long uidValidity = result.uidValidity();
-        if (uidValidity > 0 && folder.getUidValidity() != null && folder.getUidValidity() != uidValidity) {
-            // UIDVALIDITY 变化意味着服务器侧 UID 空间已重建，旧位点不可信。
-            // M0 不自动清库（会与逻辑删除的唯一键冲突），只重置位点并告警，由运维决定是否重建索引。
-            log.warn("IMAP UIDVALIDITY 已变化，需重建索引: accountId={}, folder={}, old={}, new={}",
+        boolean uidRebuilt = uidValidity > 0 && folder.getUidValidity() != null
+                && folder.getUidValidity() != uidValidity;
+        if (uidRebuilt) {
+            // UIDVALIDITY 变化意味着服务器侧 UID 空间已重建，旧位点不可信；
+            // 同一 UID 现在可能对应另一封邮件，必须用新快照覆盖旧内容，不能当成「已存在」跳过
+            log.warn("IMAP UIDVALIDITY 已变化，将覆盖复用 UID 的邮件内容: accountId={}, folder={}, old={}, new={}",
                     account.getId(), folder.getFolderCode(), folder.getUidValidity(), uidValidity);
             folder.setLastUid(0L);
         }
@@ -227,7 +230,11 @@ public class MailSyncServiceImpl implements MailSyncService {
             maxUid = Math.max(maxUid, mail.uid());
             MailMessage existing = findByUid(account.getId(), folder.getId(), mail.uid());
             if (existing != null) {
-                syncFlags(existing, mail);
+                if (uidRebuilt) {
+                    refreshReused(existing, mail, uidValidity);
+                } else {
+                    syncFlags(existing, mail);
+                }
                 continue;
             }
             if (isDuplicateByMessageId(account.getId(), mail.messageId())) {
@@ -317,6 +324,57 @@ public class MailSyncServiceImpl implements MailSyncService {
         existing.setSeen(seen);
         existing.setFlagged(flagged);
         messageMapper.updateById(existing);
+    }
+
+    /**
+     * 覆盖被复用的 UID 上的旧邮件内容。
+     *
+     * <p>UIDVALIDITY 变化后，同一 UID 可能指向一封完全不同的邮件。此时若按常规只同步
+     * 已读/星标，旧主题、旧正文与旧附件标记会挂在新邮件上，出现「串号」。
+     * 正文缓存属于旧邮件，必须一并清空（用 UpdateWrapper 显式写 null，
+     * {@code updateById} 会忽略 null 字段）。</p>
+     *
+     * @param existing 已入库的旧邮件
+     * @param mail 服务器上的新快照
+     * @param uidValidity 新的 UIDVALIDITY
+     */
+    private void refreshReused(MailMessage existing, FetchedMail mail, long uidValidity) {
+        existing.setUidValidity(uidValidity);
+        existing.setMessageId(mail.messageId());
+        existing.setSubject(mail.subject());
+        existing.setFromAddr(mail.fromAddr());
+        existing.setFromName(mail.fromName());
+        existing.setToAddrs(mail.toAddrs());
+        existing.setCcAddrs(mail.ccAddrs());
+        existing.setSentTime(mail.sentTime() == null ? LocalDateTime.now() : mail.sentTime());
+        existing.setReceivedTime(LocalDateTime.now());
+        existing.setSizeBytes(mail.sizeBytes());
+        existing.setHasAttachment(looksLikeAttachment(mail.contentType()) ? 1 : 0);
+        existing.setSeen(mail.seen() ? 1 : 0);
+        existing.setFlagged(mail.flagged() ? 1 : 0);
+        existing.setPreview(null);
+        existing.setBodyText(null);
+        existing.setBodyHtml(null);
+        messageMapper.update(null, new LambdaUpdateWrapper<MailMessage>()
+                .eq(MailMessage::getId, existing.getId())
+                .set(MailMessage::getUidValidity, existing.getUidValidity())
+                .set(MailMessage::getMessageId, existing.getMessageId())
+                .set(MailMessage::getSubject, existing.getSubject())
+                .set(MailMessage::getFromAddr, existing.getFromAddr())
+                .set(MailMessage::getFromName, existing.getFromName())
+                .set(MailMessage::getToAddrs, existing.getToAddrs())
+                .set(MailMessage::getCcAddrs, existing.getCcAddrs())
+                .set(MailMessage::getSentTime, existing.getSentTime())
+                .set(MailMessage::getReceivedTime, existing.getReceivedTime())
+                .set(MailMessage::getSizeBytes, existing.getSizeBytes())
+                .set(MailMessage::getHasAttachment, existing.getHasAttachment())
+                .set(MailMessage::getSeen, existing.getSeen())
+                .set(MailMessage::getFlagged, existing.getFlagged())
+                .set(MailMessage::getPreview, null)
+                .set(MailMessage::getBodyText, null)
+                .set(MailMessage::getBodyHtml, null));
+        // 内容与位置都可能变化，索引必须重建，否则仍会按旧主题/正文命中
+        searchService.index(existing);
     }
 
     /**
