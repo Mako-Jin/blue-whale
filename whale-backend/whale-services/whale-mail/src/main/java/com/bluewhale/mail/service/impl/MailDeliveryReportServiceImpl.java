@@ -71,6 +71,7 @@ public class MailDeliveryReportServiceImpl implements MailDeliveryReportService 
 
     @Override
     public int ingest(MailAccount account, MailFolder folder, MailMessage notify) {
+        // UID 为负数是本地写入的已发送副本，服务器上不存在，无法回源解析
         if (notify == null || notify.getUid() == null || notify.getUid() <= 0) {
             return 0;
         }

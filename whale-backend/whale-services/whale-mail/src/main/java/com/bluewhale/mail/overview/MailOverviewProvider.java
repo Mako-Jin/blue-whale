@@ -50,14 +50,17 @@ public class MailOverviewProvider implements OverviewProvider {
     /** 权限码：读信（邮件列表与退信回执都用它，与 2D 后台一致） */
     private static final String MESSAGE_PERMISSION = "sys:mail:message:list";
 
+    /** 邮箱服务版本化前缀：升级 v2 时只改这一处，避免入口分散漂移 */
+    private static final String API_PREFIX = "/mail/v1";
+
     /** 邮件列表接口（网关不剥 /mail 前缀；服务端按当前用户取默认账号） */
-    private static final String MESSAGE_PAGE_PATH = "/mail/v1/message/page";
+    private static final String MESSAGE_PAGE_PATH = API_PREFIX + "/message/page";
 
     /** 邮箱账号清单接口（2D 里是 list 不是 page，别照抄其他殿的 page） */
-    private static final String ACCOUNT_LIST_PATH = "/mail/v1/account/list";
+    private static final String ACCOUNT_LIST_PATH = API_PREFIX + "/account/list";
 
     /** 退信回执接口 */
-    private static final String BOUNCE_PAGE_PATH = "/mail/v1/delivery/report/page";
+    private static final String BOUNCE_PAGE_PATH = API_PREFIX + "/delivery/report/page";
 
     /** 邮驿统计口径 */
     private final MailOverviewStatsService statsService;

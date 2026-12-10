@@ -36,8 +36,8 @@ public class MailFileClient {
     /** 内网 multipart 上传路径 */
     private static final String UPLOAD_PATH = "/file/v1/internal/upload";
 
-    /** 内网内容流路径模板 */
-    private static final String CONTENT_URI_TEMPLATE = "/file/v1/internal/%d/content";
+    /** 内网内容流路径模板（占位符由 RestClient 统一展开，避免手工拼接绝对 URL） */
+    private static final String CONTENT_URI_TEMPLATE = "/file/v1/internal/{fileId}/content";
 
     /** multipart 文件字段名 */
     private static final String PARAM_FILE = "file";
@@ -56,8 +56,6 @@ public class MailFileClient {
 
     private final RestClient restClient;
 
-    private final String baseUrl;
-
     private final long maxAttachmentBytes;
 
     /**
@@ -74,8 +72,6 @@ public class MailFileClient {
                 .baseUrl(file.getBaseUrl())
                 .requestFactory(factory)
                 .build();
-        String base = file.getBaseUrl();
-        this.baseUrl = base != null && base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
         this.maxAttachmentBytes = file.getMaxAttachmentBytes();
     }
 
@@ -128,7 +124,7 @@ public class MailFileClient {
     public byte[] download(Long fileId) {
         try {
             byte[] content = restClient.get()
-                    .uri(baseUrl + String.format(CONTENT_URI_TEMPLATE, fileId))
+                    .uri(CONTENT_URI_TEMPLATE, fileId)
                     .header(HEADER_TENANT, tenantHeader())
                     .retrieve()
                     .body(byte[].class);

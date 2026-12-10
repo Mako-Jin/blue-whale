@@ -205,8 +205,9 @@ public class MailFolderServiceImpl implements MailFolderService {
     /**
      * 下线服务器上已消失的自定义文件夹
      *
-     * <p>系统文件夹不在此列：服务器短时不可用时探测结果为空，若一并下线，用户会看到
-     * 「收件箱不见了」这种比同步失败严重得多的故障。</p>
+     * <p>系统文件夹不在此列：服务器短时不可用时 {@code listFolders} 会直接抛异常、
+     * 整轮探测中止，不会以空列表进入本方法；但即使探测真的返回空，也绝不把系统文件夹
+     * 当成已消失——那会让用户看到「收件箱不见了」这种比同步失败严重得多的故障。</p>
      *
      * <p>下线时把 {@code imap_name} 改名并置删除标记，一条语句完成：唯一键
      * {@code uk_tenant_account_imap} 不看 {@code deleted} 列，不释放名字的话，

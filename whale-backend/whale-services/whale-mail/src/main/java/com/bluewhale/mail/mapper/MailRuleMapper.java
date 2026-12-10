@@ -2,13 +2,13 @@ package com.bluewhale.mail.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.bluewhale.mail.entity.MailRule;
-import org.apache.ibatis.annotations.Mapper;
 
 /**
  * 收信规则 Mapper。
  *
+ * <p>不标注 {@code @Mapper}：由 starter 的 {@code @MapperScan("com.bluewhale.**.mapper")} 统一扫描。</p>
+ *
  * @author BlueWhale
  */
-@Mapper
 public interface MailRuleMapper extends BaseMapper<MailRule> {
 }

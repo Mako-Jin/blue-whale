@@ -533,7 +533,10 @@ public class MailImapSupport {
                     declared, null));
             return;
         }
-        byte[] bytes = part.getInputStream().readAllBytes();
+        byte[] bytes;
+        try (InputStream stream = part.getInputStream()) {
+            bytes = stream.readAllBytes();
+        }
         if (maxBytes > 0 && bytes.length > maxBytes) {
             out.add(new FetchedAttachment(fileName, part.getContentType(), contentIdOf(part), inline,
                     bytes.length, null));

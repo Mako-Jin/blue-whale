@@ -111,16 +111,14 @@ public class MailProperties {
          */
         private boolean likeFallback = true;
 
-        /** Lucene 索引目录（多实例需指向共享卷，否则各实例只看得到自己写的那部分） */
-        private String indexDir = "./data/mail-index";
-
         /**
-         * 索引提交间隔（毫秒，仅 lucene 引擎生效）。
+         * Lucene 索引目录。
          *
-         * <p>提交由定时任务驱动而非逐条 fsync：同步一万封时逐条提交会产生一万次落盘。
-         * 这里只做配置声明，实际节奏由 {@code @Scheduled} 的同名占位符控制。</p>
+         * <p>Lucene 引擎只支持单实例（{@code IndexWriter} 独占目录写锁）；
+         * 索引提交间隔由 Lucene 实现上的 {@code @Scheduled} 占位符直接读取
+         * {@code whale.mail.search.commit-interval-millis}，这里不再声明同名字段。</p>
          */
-        private long commitIntervalMillis = 30_000L;
+        private String indexDir = "./data/mail-index";
     }
 
     /**

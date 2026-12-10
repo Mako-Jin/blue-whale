@@ -100,6 +100,8 @@ public class MailOverviewStatsService {
            万一脏数据让差值为负（同一行同时命中两个条件），夹到 0 而不是让
            柱图出现负数——负数的柱子在屏幕上会画到基线以下。 */
         long fresh = Math.max(0L, syncEnabled - never - overdue);
+        /* used_bytes * 100 走不了索引，靠 mail_account 表规模小（万级）兜底；
+           若账号量显著增长，应改为写入配额时维护一个 quota_warn 标记列。 */
         long quotaTight = count(accountMapper.selectCount(new LambdaQueryWrapper<MailAccount>()
                 .gt(MailAccount::getQuotaBytes, 0L)
                 .apply("used_bytes * 100 >= quota_bytes * {0}", QUOTA_WARN_PERCENT)));
