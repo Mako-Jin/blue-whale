@@ -141,7 +141,11 @@ public class MailcowClient {
     }
 
     /**
-     * 判断邮箱是否已存在
+     * 判断邮箱是否已存在。
+     *
+     * <p>Mailcow 的查询端点返回的是数组，且对不存在的邮箱通常返回 200 + 空数组而不是 404，
+     * 因此必须按响应体判空；只把 404 当「不存在」会让「空数组」被误判为存在，
+     * 代开流程会永久卡在「地址已存在」。</p>
      *
      * @param email 完整邮箱地址
      * @return 存在返回 true
@@ -151,13 +155,13 @@ public class MailcowClient {
             return false;
         }
         try {
-            restClient.get()
+            List<Map<String, Object>> response = restClient.get()
                     .uri(String.format(PATH_GET_MAILBOX, email))
                     .header(HEADER_API_KEY, config.getApiKey())
                     .retrieve()
-                    .body(new ParameterizedTypeReference<Map<String, Object>>() {
+                    .body(new ParameterizedTypeReference<List<Map<String, Object>>>() {
                     });
-            return true;
+            return response != null && !response.isEmpty();
         } catch (RestClientResponseException e) {
             // 404 表示不存在；其它状态码不能当成「不存在」，否则会重复创建
             if (e.getStatusCode().value() == 404) {

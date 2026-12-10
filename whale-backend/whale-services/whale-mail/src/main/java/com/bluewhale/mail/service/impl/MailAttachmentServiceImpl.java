@@ -17,6 +17,7 @@ import com.bluewhale.mail.support.FetchedAttachment;
 import com.bluewhale.mail.support.MailImapSupport;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -53,6 +54,12 @@ public class MailAttachmentServiceImpl implements MailAttachmentService {
     /** 内联资源标记：否 */
     private static final int INLINE_NO = 0;
 
+    /** 并发登记锁分片数：按 messageId 取模，避免同一封邮件被并发打开时重复下载与重复插入 */
+    private static final int INGEST_LOCK_STRIPES = 64;
+
+    /** 分片锁（进程内）；跨实例的重复登记由唯一键兜底 */
+    private final Object[] ingestLocks = createLocks();
+
     private final MailAttachmentMapper attachmentMapper;
 
     private final MailMessageMapper messageMapper;
@@ -67,6 +74,22 @@ public class MailAttachmentServiceImpl implements MailAttachmentService {
 
     @Override
     public List<MailAttachment> ensureIngested(MailMessage message, MailAccount account, MailFolder folder) {
+        // 同一封邮件的详情请求串行化：双击/并发打开会各下载一遍并各插一行，
+        // 锁内二次查询能命中先完成的那次登记
+        synchronized (ingestLock(message == null ? null : message.getId())) {
+            return doEnsureIngested(message, account, folder);
+        }
+    }
+
+    /**
+     * 登记附件（调用方已持有该邮件的登记锁）
+     *
+     * @param message 邮件
+     * @param account 账号
+     * @param folder 实际所在文件夹
+     * @return 附件列表
+     */
+    private List<MailAttachment> doEnsureIngested(MailMessage message, MailAccount account, MailFolder folder) {
         List<MailAttachment> existing = listByMessage(message.getId());
         if (!existing.isEmpty()) {
             return existing;
@@ -88,6 +111,7 @@ public class MailAttachmentServiceImpl implements MailAttachmentService {
         }
         long totalLimit = properties.getFile().getMaxTotalAttachmentBytes();
         long accumulated = 0L;
+        boolean duplicated = false;
         List<MailAttachment> saved = new ArrayList<>(fetched.size());
         for (FetchedAttachment item : fetched) {
             Long fileId = null;
@@ -104,11 +128,41 @@ public class MailAttachmentServiceImpl implements MailAttachmentService {
                 log.warn("附件超出单封总量上限，仅登记元信息: messageId={}, fileName={}", message.getId(),
                         item.fileName());
             }
-            saved.add(insert(message.getId(), fileId, item, size));
+            try {
+                saved.add(insert(message.getId(), fileId, item, size));
+            } catch (DuplicateKeyException e) {
+                // 跨实例并发登记时唯一键兜底：另一实例已写入同一附件，跳过即可
+                duplicated = true;
+                log.debug("附件已被并发登记，跳过: messageId={}, fileName={}", message.getId(), item.fileName());
+            }
         }
         message.setHasAttachment(1);
         messageMapper.updateById(message);
-        return saved;
+        return duplicated ? listByMessage(message.getId()) : saved;
+    }
+
+    /**
+     * 取按邮件ID分片的登记锁
+     *
+     * @param messageId 邮件ID
+     * @return 锁对象
+     */
+    private Object ingestLock(Long messageId) {
+        int index = messageId == null ? 0 : Math.floorMod(messageId, INGEST_LOCK_STRIPES);
+        return ingestLocks[index];
+    }
+
+    /**
+     * 初始化分片锁
+     *
+     * @return 锁数组
+     */
+    private static Object[] createLocks() {
+        Object[] locks = new Object[INGEST_LOCK_STRIPES];
+        for (int i = 0; i < locks.length; i++) {
+            locks[i] = new Object();
+        }
+        return locks;
     }
 
     @Override

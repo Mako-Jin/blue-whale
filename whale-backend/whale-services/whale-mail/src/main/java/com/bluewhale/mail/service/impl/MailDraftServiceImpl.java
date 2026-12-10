@@ -53,6 +53,9 @@ public class MailDraftServiceImpl implements MailDraftService {
             if (draft == null) {
                 throw new BizException(ErrorCode.NOT_FOUND, "mail.draft.not-found", "草稿不存在");
             }
+            // 先校验草稿真实归属，再比对请求账号：否则他人草稿会命中 account-mismatch，
+            // 从错误文案上暴露「该草稿ID存在但不属于你」
+            accountService.requireOwned(draft.getAccountId(), userId);
             if (!Objects.equals(draft.getAccountId(), request.getAccountId())) {
                 throw new BizException(ErrorCode.PARAM_ERROR, "mail.draft.account-mismatch", "草稿归属账号与请求不一致");
             }

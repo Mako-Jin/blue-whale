@@ -380,7 +380,8 @@ public class MailMessageServiceImpl implements MailMessageService {
      * @param userId 当前用户ID
      * @return 邮件实体
      */
-    private MailMessage requireMessage(Long id, Long userId) {        MailMessage message = messageMapper.selectById(id);
+    private MailMessage requireMessage(Long id, Long userId) {
+        MailMessage message = messageMapper.selectById(id);
         if (message == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "mail.message.not-found", "邮件不存在");
         }
