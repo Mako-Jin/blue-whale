@@ -26,6 +26,14 @@ public class MailAccount extends BaseEntity {
 
     private static final long serialVersionUID = 1L;
 
+    /**
+     * 租户ID（行级隔离）。
+     *
+     * <p>写入时由租户插件填充；定时同步需要跨租户扫描账号，再按此值切换
+     * {@code TenantContext}，因此实体上显式保留读出口。</p>
+     */
+    private Long tenantId;
+
     /** 平台用户ID（whale-auth sys_user.id） */
     private Long userId;
 

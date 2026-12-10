@@ -19,6 +19,7 @@ import com.bluewhale.mail.service.MailSyncService;
 import com.bluewhale.mail.support.FetchedMail;
 import com.bluewhale.mail.support.FetchResult;
 import com.bluewhale.mail.support.MailImapSupport;
+import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.mail.vo.MailFolderSyncVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -47,9 +48,6 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class MailSyncServiceImpl implements MailSyncService {
-
-    /** 账号启用状态 */
-    private static final int STATUS_ENABLED = 1;
 
     /** 系统文件夹类型 */
     private static final String FOLDER_TYPE_SYSTEM = "SYSTEM";
@@ -88,16 +86,21 @@ public class MailSyncServiceImpl implements MailSyncService {
 
     @Override
     public int syncAll() {
-        List<MailAccount> accounts = accountMapper.selectList(new LambdaQueryWrapper<MailAccount>()
-                .eq(MailAccount::getStatus, STATUS_ENABLED)
-                .eq(MailAccount::getSyncEnabled, 1));
+        // 定时线程没有请求租户上下文：先忽略租户拦截器取全量账号，
+        // 再逐账号切换 TenantContext，保证读写落在账号自己的租户下
+        List<MailAccount> accounts = accountMapper.selectSyncTargetsAcrossTenants();
         int total = 0;
         for (MailAccount account : accounts) {
+            Long previous = TenantContext.get();
             try {
+                TenantContext.set(account.getTenantId() == null
+                        ? TenantContext.DEFAULT_TENANT_ID : account.getTenantId());
                 total += doSync(account);
             } catch (Exception e) {
                 // 单账号失败不影响其余账号；连续失败应由监控告警而非重试风暴兜底
                 log.warn("邮箱同步失败: accountId={}, reason={}", account.getId(), e.getMessage());
+            } finally {
+                TenantContext.set(previous);
             }
         }
         return total;

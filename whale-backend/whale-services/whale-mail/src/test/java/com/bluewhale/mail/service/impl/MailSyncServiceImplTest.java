@@ -1,6 +1,7 @@
 package com.bluewhale.mail.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.mail.config.MailProperties;
 import com.bluewhale.mail.entity.MailAccount;
 import com.bluewhale.mail.entity.MailFolder;
@@ -129,5 +130,28 @@ class MailSyncServiceImplTest {
         verify(messageMapper).update(isNull(), any(LambdaUpdateWrapper.class));
         verify(messageMapper, never()).insert(any(MailMessage.class));
         verify(searchService).index(existing);
+    }
+
+    @Test
+    @DisplayName("定时同步逐账号切换租户上下文并在结束后恢复")
+    void shouldSwitchTenantPerAccountAndRestore() {
+        MailAccount account = new MailAccount();
+        account.setId(1L);
+        account.setTenantId(7L);
+        when(accountMapper.selectSyncTargetsAcrossTenants()).thenReturn(List.of(account));
+        when(folderService.syncFromServer(account)).thenReturn(new MailFolderSyncVO());
+        when(folderMapper.selectList(any())).thenReturn(List.of());
+        when(ruleService.loadEnabled(1L)).thenReturn(List.of());
+        when(accountMapper.updateById(any(MailAccount.class))).thenReturn(1);
+
+        TenantContext.set(99L);
+        try {
+            service.syncAll();
+            // 同步在账号租户下完成，结束后必须恢复调用前的上下文
+            assertEquals(99L, TenantContext.get());
+            verify(accountMapper).updateById(account);
+        } finally {
+            TenantContext.set(null);
+        }
     }
 }
