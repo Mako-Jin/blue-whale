@@ -44,6 +44,9 @@ public class MailcowClient {
     /** 查询单个邮箱 */
     private static final String PATH_GET_MAILBOX = "/api/v1/get/mailbox/%s";
 
+    /** 查询 Mailcow 版本（启动连通性探测用，只读且轻量） */
+    private static final String PATH_GET_VERSION = "/api/v1/get/status/version";
+
     /** API Key 请求头 */
     private static final String HEADER_API_KEY = "X-API-Key";
 
@@ -62,6 +65,9 @@ public class MailcowClient {
     /** HTTP 客户端；未配置基址时为 null */
     private final RestClient restClient;
 
+    /** 启动探测专用客户端：超时更短，避免慢网络拖住启动；未配置基址时为 null */
+    private final RestClient probeClient;
+
     /**
      * 按集成配置构建客户端
      *
@@ -71,14 +77,23 @@ public class MailcowClient {
         this.config = properties.getMailcow();
         if (!StringUtils.hasText(config.getBaseUrl())) {
             this.restClient = null;
+            this.probeClient = null;
             return;
         }
+        String baseUrl = trimTrailingSlash(config.getBaseUrl());
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(config.getConnectTimeoutMillis());
         factory.setReadTimeout(config.getReadTimeoutMillis());
         this.restClient = InternalTokenSupport.builder()
-                .baseUrl(trimTrailingSlash(config.getBaseUrl()))
+                .baseUrl(baseUrl)
                 .requestFactory(factory)
+                .build();
+        SimpleClientHttpRequestFactory probeFactory = new SimpleClientHttpRequestFactory();
+        probeFactory.setConnectTimeout(config.getVerifyTimeoutMillis());
+        probeFactory.setReadTimeout(config.getVerifyTimeoutMillis());
+        this.probeClient = InternalTokenSupport.builder()
+                .baseUrl(baseUrl)
+                .requestFactory(probeFactory)
                 .build();
     }
 
@@ -89,6 +104,34 @@ public class MailcowClient {
      */
     public boolean isEnabled() {
         return config.isEnabled() && restClient != null && StringUtils.hasText(config.getApiKey());
+    }
+
+    /**
+     * 探测 Mailcow 连通性并返回版本号。
+     *
+     * <p>启动时调用，用来把「配置看起来对」变成「确实连得上」：只读端点、开销小，
+     * 且能区分 Key 无效（401/403）与网络/证书问题。</p>
+     *
+     * @return Mailcow 版本；响应缺少版本字段时返回 {@code unknown}
+     */
+    public String probe() {
+        requireEnabled();
+        try {
+            Map<String, Object> response = probeClient.get()
+                    .uri(PATH_GET_VERSION)
+                    .header(HEADER_API_KEY, config.getApiKey())
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<Map<String, Object>>() {
+                    });
+            Object version = response == null ? null : response.get("version");
+            return version == null ? "unknown" : String.valueOf(version);
+        } catch (RestClientResponseException e) {
+            throw new BizException(ErrorCode.SYSTEM_ERROR, "mail.mailcow.probe-failed",
+                    "Mailcow 连通性探测失败：HTTP " + e.getStatusCode().value(), e.getStatusCode().value());
+        } catch (RuntimeException e) {
+            throw new BizException(ErrorCode.SYSTEM_ERROR, "mail.mailcow.probe-failed",
+                    "Mailcow 连通性探测失败：" + e.getMessage());
+        }
     }
 
     /**

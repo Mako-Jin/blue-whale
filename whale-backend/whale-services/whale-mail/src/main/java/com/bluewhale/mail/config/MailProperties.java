@@ -195,5 +195,14 @@ public class MailProperties {
 
         /** 读取超时（毫秒） */
         private int readTimeoutMillis = 10_000;
+
+        /** 启动时是否探测 Mailcow 可达（仅 enabled=true 时生效） */
+        private boolean verifyOnStartup = true;
+
+        /** 探测失败是否阻止启动；默认 false，避免拖垮读信与搜索等不依赖 Mailcow 的能力 */
+        private boolean failFast = false;
+
+        /** 启动探测的建连与读取超时（毫秒） */
+        private int verifyTimeoutMillis = 3_000;
     }
 }

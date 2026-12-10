@@ -808,7 +808,7 @@ Mailcow 自身也没有“局域网/公网”模式开关——它只认监听�
 - 日志只记录 baseUrl 的 host 与版本，**不记录 API Key，也不打印完整响应体**。
 - 自签场景只允许通过 `-Djavax.net.ssl.trustStore` 信任证书，禁止 TrustAll 或关闭校验。
 
-**后续实施位置**
+**实施位置**
 
 - `MailProperties.Mailcow` 增加 `verifyOnStartup` / `failFast` / `verifyTimeoutMillis`。
 - `MailcowClient` 增加 `probe()`，复用现有超时与错误分类。

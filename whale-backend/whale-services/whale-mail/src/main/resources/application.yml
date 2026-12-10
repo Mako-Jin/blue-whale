@@ -127,3 +127,8 @@ whale:
       quota-mb: ${WHALE_MAIL_MAILCOW_QUOTA_MB:2048}
       connect-timeout-millis: ${WHALE_MAIL_MAILCOW_CONNECT_TIMEOUT_MS:3000}
       read-timeout-millis: ${WHALE_MAIL_MAILCOW_READ_TIMEOUT_MS:10000}
+      # 启动时探测 Mailcow 是否可达：仅 enabled=true 时执行，避免带病上线
+      verify-on-startup: ${WHALE_MAIL_MAILCOW_VERIFY_ON_STARTUP:true}
+      # 探测失败是否阻止启动：生产强依赖代开时设为 true；默认 false，不拖垮读信与搜索
+      fail-fast: ${WHALE_MAIL_MAILCOW_FAIL_FAST:false}
+      verify-timeout-millis: ${WHALE_MAIL_MAILCOW_VERIFY_TIMEOUT_MS:3000}

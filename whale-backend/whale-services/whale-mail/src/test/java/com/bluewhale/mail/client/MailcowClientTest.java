@@ -13,6 +13,7 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -52,6 +53,17 @@ class MailcowClientTest {
             } else {
                 response = new Response(200, "[]");
             }
+            byte[] bytes = response.body().getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(response.status(), bytes.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(bytes);
+            }
+        });
+        server.createContext("/api/v1/get/status/version", exchange -> {
+            Response response = API_KEY.equals(exchange.getRequestHeaders().getFirst("X-API-Key"))
+                    ? new Response(200, "{\"version\":\"2026-11\"}")
+                    : new Response(401, "{}");
             byte[] bytes = response.body().getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
             exchange.sendResponseHeaders(response.status(), bytes.length);
@@ -106,6 +118,43 @@ class MailcowClientTest {
     void shouldReturnFalseWhenDisabled() {
         properties.getMailcow().setEnabled(false);
         assertFalse(client.exists("full@example.com"));
+    }
+
+    @Test
+    @DisplayName("启动探测返回 Mailcow 版本")
+    void shouldProbeVersion() {
+        assertEquals("2026-11", client.probe());
+    }
+
+    @Test
+    @DisplayName("Key 无效时探测抛业务异常")
+    void shouldFailProbeWithWrongKey() {
+        MailcowClient wrongKeyClient = new MailcowClient(newProperties("wrong-key"));
+
+        assertThrows(BizException.class, wrongKeyClient::probe);
+    }
+
+    @Test
+    @DisplayName("未启用时探测直接拒绝")
+    void shouldRejectProbeWhenDisabled() {
+        properties.getMailcow().setEnabled(false);
+
+        assertThrows(BizException.class, () -> client.probe());
+    }
+
+    /**
+     * 构造指向本地服务的配置
+     *
+     * @param apiKey API Key
+     * @return 配置
+     */
+    private MailProperties newProperties(String apiKey) {
+        MailProperties props = new MailProperties();
+        MailProperties.Mailcow config = props.getMailcow();
+        config.setEnabled(true);
+        config.setApiKey(apiKey);
+        config.setBaseUrl("http://127.0.0.1:" + server.getAddress().getPort() + "/");
+        return props;
     }
 
     /**
