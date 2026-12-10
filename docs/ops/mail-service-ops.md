@@ -659,6 +659,8 @@ curl -sS -o /dev/null -w "%{http_code}\n" https://mail.example.com/
 | `false` | `true` | mail 具备能力但无人触发；仅手工调 `/mail/internal/provision` 可开 |
 | `true` | `true` | 新人入职自动开邮箱（还需 `BASE_URL/API_KEY/DOMAIN/协议端点`齐全） |
 
+> LAN/公网场景如何取值、启动时是否做联通性探测，见 §15.5。
+
 ### 15.3 联调步骤（按序，前一步不过不做下一步）
 
 **① DNS / PTR 验收**
@@ -757,6 +759,61 @@ docker compose exec postfix-mailcow postqueue -p   # 队列应为空
 | 发出后进垃圾箱 | DNS/PTR/SPF/DKIM/DMARC 未全 PASS | `mail-deliverability-check.ps1` |
 | 平台列表有信、正文空白 | 正文未回填或 `imap_folder_id` 错位 | §14.2、打开详情触发回源 |
 | 搜索无结果 | 正文未回填；单字查询未走兜底 | `GET /mail/search/status` |
+
+### 15.5 网络环境与启动联通性校验
+
+**结论：不新增 `network-env` / `deployment-mode` 参数。** 是否代开仍由
+`WHALE_MAIL_MAILCOW_ENABLED` 单一开关决定；LAN 还是公网由部署方据此赋值。
+另外新增「启动时探测 Mailcow 是否可达」的校验，用事实代替环境推断。
+
+Mailcow 自身也没有“局域网/公网”模式开关——它只认监听端口、防火墙和 DNS；
+`SKIP_LETS_ENCRYPT`、`SKIP_IP_CHECK` 分别管证书签发与外部 IP 检查，不是网络环境开关。
+
+**为什么不做网络环境参数**
+
+1. 应用无法可靠判断自己在 LAN 还是公网：同一实例可能私网访问 Mailcow，也可能经 VPN 访问公网。
+2. `env=lan|public` 与 `enabled` 会形成两个真相源，出现 `enabled=true` 但 `env=lan` 时还要额外裁决。
+3. 真正决定行为的是 `BASE_URL` 能否连通、API Key 是否有效，这可以启动时直接探测，不需要推断。
+
+**取值建议**
+
+| 场景 | `ENABLED` | `BASE_URL` | 证书 | 启动探测 | `FAIL_FAST` |
+|---|---|---|---|---|---|
+| 纯内网，不做平台代开 | `false` | 空 | — | 跳过 | — |
+| 内网自建 Mailcow，且要代开 | `true` | `https://mail.lan.internal` | 自签 + 显式 truststore | 开 | `false` |
+| 公网 Mailcow（生产） | `true` | `https://mail.example.com` | 公网证书 | 开 | `true` |
+
+**启动探测规则（新增配置）**
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `WHALE_MAIL_MAILCOW_VERIFY_ON_STARTUP` | `true` | 仅 `ENABLED=true` 时执行 |
+| `WHALE_MAIL_MAILCOW_FAIL_FAST` | `false` | 探测失败是否阻止启动 |
+| `WHALE_MAIL_MAILCOW_VERIFY_TIMEOUT_MS` | `3000` | 探测超时，避免拖慢启动 |
+
+- 探测接口：`GET /api/v1/get/status/version`（只读、轻量，带 `X-API-Key`）。
+- 触发时机：`ApplicationReadyEvent`，只探一次，不做启动期重试风暴。
+- 结果处理：
+
+| 探测结果 | 日志 | `FAIL_FAST=true` | `FAIL_FAST=false` |
+|---|---|---|---|
+| 2xx | INFO：host + Mailcow 版本 | 继续启动 | 继续启动 |
+| 401 / 403 | ERROR：Key 无效或权限不足 | 启动失败 | 标记代开不可用，其余功能正常 |
+| TLS 证书错误 | ERROR：证书不受信，需 truststore | 启动失败 | 同上 |
+| DNS / 连接超时 | ERROR：网络不可达 | 启动失败 | 同上 |
+| 参数缺项 | WARN：列出缺失项 | 启动失败 | 保持 `DISABLED` |
+
+- 默认 `FAIL_FAST=false`：Mailcow 不可达不应拖垮读历史、搜索等不依赖 Mailcow 的能力；
+  生产若强依赖自动代开，显式设为 `true`，让配置错误在发布阶段暴露。
+- 日志只记录 baseUrl 的 host 与版本，**不记录 API Key，也不打印完整响应体**。
+- 自签场景只允许通过 `-Djavax.net.ssl.trustStore` 信任证书，禁止 TrustAll 或关闭校验。
+
+**后续实施位置**
+
+- `MailProperties.Mailcow` 增加 `verifyOnStartup` / `failFast` / `verifyTimeoutMillis`。
+- `MailcowClient` 增加 `probe()`，复用现有超时与错误分类。
+- 新增 `MailcowStartupVerifier`（`ApplicationRunner`），仅 `ENABLED=true` 时执行。
+- 单测覆盖：关闭开关不探测、2xx 通过、401/超时按 `FAIL_FAST` 分支、日志不出现 Key。
 
 ---
 
