@@ -81,7 +81,7 @@ whale:
     # 工作项 key 序列（M2 使用）；首版仅登记配置口径，不启用 Redis
     item-seq:
       key-prefix: whale:pm:itemseq
-    # M5 可选集成：站内通知（默认关闭，开启后指派/评论/流转经 whale-im 内网接口投递）
+    # M5 可选集成：站内通知（默认关闭，开启后指派/评论/流转经 whale-service-im 内网接口投递）
     notify:
       enabled: ${PM_NOTIFY_ENABLED:false}
       im-url: ${PM_NOTIFY_IM_URL:http://127.0.0.1:8091}

@@ -34,7 +34,7 @@
 4. **会话续期闭环**：401 → 单飞刷新（并发合并同一次请求）→ 原请求重放一次 → 仍 401 清态抛出；下载/SSE 同口径；登录/刷新路径不触发续期。
 5. **破坏性变更兼容**：`RefreshRequest`/`LogoutRequest` 删除，`LoginResponse` 不含 refreshToken——grep 确认前端/脚本 0 处消费旧字段；e2e `tenant-switch` 改从响应体取 accessToken；smoke 走 `SMOKE_PASSWORD` 环境变量（批B）不受影响。
 6. **首登改密闭环（消费批B）**：登录响应 `mustChangePassword=true` → 6 个带登录页应用渲染不可关闭弹窗 → `PUT /user/{id}/password`（≥12 位三类字符）→ 尽力 logout 清刷新 Cookie → 回登录页重登；持久约束由后端 T-03 负责。
-7. **偏离点（已登记）**：logout 缺 refresh Cookie 严格 401（不静默成功）；switch 不加 CSRF（凭 Bearer access 鉴权，Cookie 仅作令牌来源）；5 个子应用令牌改 qiankun host-props 注入（基座内存化后的必要补充，复用 whale-im 既有模式）。
+7. **偏离点（已登记）**：logout 缺 refresh Cookie 严格 401（不静默成功）；switch 不加 CSRF（凭 Bearer access 鉴权，Cookie 仅作令牌来源）；5 个子应用令牌改 qiankun host-props 注入（基座内存化后的必要补充，复用 whale-service-im 既有模式）。
 8. **遗留**：`admin/src/api/generated/auth-schema.d.ts` 为 OpenAPI 生成产物仍含 refreshToken（无引用），后端启动后 `pnpm --filter whale-admin openapi:types` 重生成消除；Cookie 下发/CSRF 403/静默续期/首登改密的实机验证与 Playwright 实跑待 B-01/B-02。
 
 ## 四、验证记录

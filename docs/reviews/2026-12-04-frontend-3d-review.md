@@ -30,7 +30,7 @@
     ```
   - `ct()` 只做词表查找，未做 HTML 转义（`city-terms.ts:659-675`，查不到即返回原文）。
   - 昵称来源：`net.ts:362` `name: String(item.name ?? '过客')`，来自 WS 下行帧。
-  - 服务端仅 `trim` + 截断 24 字符，不校验字符集（`whale-im/.../world/WorldChannelService.java:463-469`）。
+  - 服务端仅 `trim` + 截断 24 字符，不校验字符集（`whale-service-im/.../world/WorldChannelService.java:463-469`）。
   - 反例：同项目的 `npcchat.ts:85-91` 已明确「先转义再套标签」，说明口径存在但不统一。
 - **影响**：任意已登录用户把昵称设为 `<svg/onload=alert(1)>`（21 字符，未超 24 限制），同场景其他玩家的页面即执行脚本；属于多租户系统中的存储型 XSS。
 - **修复建议**

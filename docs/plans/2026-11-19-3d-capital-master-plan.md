@@ -1341,7 +1341,7 @@
   + 一张**近七日消息量**柱图（七根，逐日 COUNT）+ 三条告警（待确认 / 近七日运行失败
   WARNING；静默会话 INFO；另有今日无消息、无机器人绑定、空库三条条件提示）
   + 一个入口（会话列表）。新建 `ImOverviewStats / StatsService / Provider`
-  （whale-services/whale-im，:8091，容器 bw-im）。
+  （whale-services/whale-service-im，:8091，容器 bw-im）。
 - **口径**：会话三态按 `type` 各 count；今日活跃/静默都按 `last_active_at`
   （静默只数"动过又停了"的，`last_active_at IS NULL` 的空壳不算）；消息只数
   `status=1`（撤回的不算）；机器人两笔账 = `WAITING_CONFIRM` 全量 + 近七日 `FAILED`；
@@ -1362,7 +1362,7 @@
   降级 stale）；city-smoke 传送门 **17→18**；回归邮驿 56、清议堂 56、影戏院 60、
   乐坊 59 全绿；tsc / lint / check:overview / check-city-layout 通过；八项门禁 8/8 rc=0
   （api-path-drift 1571 处调用全命中）。
-- 改了 whale-im 与 whale-monitor 的 yml，**部署时两座容器都要重建镜像**。
+- 改了 whale-service-im 与 whale-monitor 的 yml，**部署时两座容器都要重建镜像**。
 
 **S7 第六批交付说明（2026-11-23，T7.6 舆图司 / map，地面舆图纹理）**
 

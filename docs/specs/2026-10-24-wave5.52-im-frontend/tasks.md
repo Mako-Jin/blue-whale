@@ -4,10 +4,10 @@
 
 ## T1 子应用骨架
 
-- [x] 1.1 新建 `whale-frontend/platform-apps/whale-im/{package.json,tsconfig.json,index.html,src/{main.tsx,index.css,vite-env.d.ts,public-path.ts}}`（对齐 whale-oa 模板，端口 8107 / base `/im`）
+- [x] 1.1 新建 `whale-frontend/platform-apps/whale-service-im/{package.json,tsconfig.json,index.html,src/{main.tsx,index.css,vite-env.d.ts,public-path.ts}}`（对齐 whale-oa 模板，端口 8107 / base `/im`）
 - [x] 1.2 `vite.config.ts`：qiankun 插件 + `/im` REST/WS 代理 + `Accept: text/html` 旁路
 - [x] 1.3 `src/platform/host.ts`、`src/api/{token.ts,client.ts,im.ts,file.ts}` 落地（契约见 spec §二/§四）
-- [x] 验证：`pnpm -C frontend --filter whale-im build` 成功
+- [x] 验证：`pnpm -C frontend --filter whale-service-im build` 成功
 
 ## T2 实时通道
 
@@ -30,7 +30,7 @@
 - [x] 4.2 `AgentTracePanel`（工具折叠、citations 跳转/复制、👍/👎 本地反馈、耗时/降级标记）
 - [x] 4.3 `ConfirmationCard`（按 `permission` 与 `sys:im:chat` 判定、过期禁用、确认/拒绝调用 `/im/agent-runs/{id}/confirm`）
 - [x] 4.4 后端 `ImAgentChatService.handleConfirm` 卡片 JSON 增补 `runId`；同步受影响单测断言
-- [x] 验证：`whale-im` 后端单测全绿 + Checkstyle 0
+- [x] 验证：`whale-service-im` 后端单测全绿 + Checkstyle 0
 
 ## T5 成员面板
 
@@ -39,7 +39,7 @@
 
 ## T6 基座接入
 
-- [x] 6.1 `qiankun/apps.ts` 注册 whale-im 并注入 `getToken/getPermissions`
+- [x] 6.1 `qiankun/apps.ts` 注册 whale-service-im 并注入 `getToken/getPermissions`
 - [x] 6.2 `router/menu.ts` + `router/routes.tsx` 新增「消息」入口与 `/im` 路由
 - [x] 6.3 `MainLayout` 图标 + 未读 `Badge`；新增 `hooks/useImUnread.ts`（30s 轮询 + 聚焦刷新，失败静默）
 - [x] 6.4 基座 `vite.config.ts` 网关前缀补 `/im`
@@ -47,9 +47,9 @@
 ## T7 质量门禁与文档
 
 - [x] 7.1 `pnpm lint` EXIT=0；`pnpm build` 全 workspace 成功
-- [x] 7.2 `whale-im/src` 无 `console.`
-- [x] 7.3 更新规划 §七/§八（T19 前记录前端完成）、devlog 新增一节、`docs/reviews/2026-10-24-wave5.52-m5-whale-im-frontend.md`
-- [x] 7.4 提交并推送 Gitee `origin/main`（`feat(im): 补齐 whale-im 前端子应用`）
+- [x] 7.2 `whale-service-im/src` 无 `console.`
+- [x] 7.3 更新规划 §七/§八（T19 前记录前端完成）、devlog 新增一节、`docs/reviews/2026-10-24-wave5.52-m5-whale-service-im-frontend.md`
+- [x] 7.4 提交并推送 Gitee `origin/main`（`feat(im): 补齐 whale-service-im 前端子应用`）
 
 ## 完成判定
 

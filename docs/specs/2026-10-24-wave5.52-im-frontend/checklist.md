@@ -2,7 +2,7 @@
 
 > 对应 spec：`docs/specs/2026-10-24-wave5.52-im-frontend/spec.md`
 
-- [x] 子应用 `whale-im` 可构建：8107 / base `/im`，qiankun 生命周期完整
+- [x] 子应用 `whale-service-im` 可构建：8107 / base `/im`，qiankun 生命周期完整
 - [x] `/im` 同时作为路由与 API 前缀时可刷新：vite 与基座均按 `Accept: text/html` 旁路
 - [x] 跨源鉴权可用：基座 props 注入登录态，`getToken/getPermissions` 解析顺序正确
 - [x] 文件上传/预览/下载带 Bearer：multipart 不走 JSON 客户端，图片用 objectURL
@@ -21,8 +21,8 @@
 - [x] 成员面板：角色标识、群主/管理员增删成员、非群主退群二次确认、BOT 信息
 - [x] 基座：`apps.ts` 注册、菜单「消息」、`im/*` 路由、`/im` 网关前缀
 - [x] 基座未读角标：30s 轮询 + 聚焦刷新，无权限或失败静默为 0
-- [x] 日志规范：`createLogger('whale-im › ...')`，`whale-im/src` 无 `console.`
-- [x] `pnpm --filter whale-im --filter @bluewhale/whale-platform lint` EXIT=0（0 warning）
+- [x] 日志规范：`createLogger('whale-service-im › ...')`，`whale-service-im/src` 无 `console.`
+- [x] `pnpm --filter whale-service-im --filter @bluewhale/whale-platform lint` EXIT=0（0 warning）
 - [x] `pnpm build` 全 workspace 19/19 成功
-- [x] `whale-im` 后端单测 113 例全绿且 Checkstyle 0
+- [x] `whale-service-im` 后端单测 113 例全绿且 Checkstyle 0
 - [x] 规划 §七/§八、devlog、review 已更新

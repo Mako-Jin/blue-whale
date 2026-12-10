@@ -8,7 +8,7 @@
  *      peers 直接来自服务端，本地模拟自动停用；
  *   3) 连接失败按退避重试，重试期间继续用本地模拟，不阻塞用户。
  *
- * 协议（与 whale-im `WorldFrames` 一一对应）：
+ * 协议（与 whale-service-im `WorldFrames` 一一对应）：
  *   上行 world.join    { type, sceneKey, name, robe, x, z, yaw }   进场景一次
  *   上行 world.frame   { type, sceneKey, x, z, yaw, speed }        10Hz，仅位置朝向
  *   下行 world.snapshot{ sceneKey, selfId, peers[] }               兴趣区内全量（120m）

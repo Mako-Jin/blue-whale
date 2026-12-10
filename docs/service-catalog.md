@@ -105,7 +105,7 @@
 | 14 | `whale-ops-alert` | whale-ops | `whale-ops/whale-ops-alert` | **9103** | `/alert/**` | ✅ `lb://whale-ops-alert` | **`bluewhale_alert`**（已建库） | `WhaleAlertApplication` | 告警通知 | 可启动 |
 | 15 | `whale-config` | whale-registry | `whale-registry/whale-config` | **9201** | `/config/**` | ✅ `lb://whale-config`（Wave 5.73 F-05 解冻恢复） | **`bluewhale_config`**（4 表：`config_item`/`config_item_history`/`audit_log`/`api_log`） | `WhaleConfigApplication` | 业务配置管理：配置项 CRUD（租户内键唯一）、版本历史、一键回滚（回滚产生新版本）；与 Nacos 互补——Nacos 管服务装配配置，本服务管业务应用配置 | **已运行**（Wave 5.73 解冻，本地起服验证通过） |
 | 16 | `whale-agent` | whale-services | `whale-services/whale-agent` | **8090** | `/agent/**` | ✅ `lb://whale-agent` | **`bluewhale_agent`**（6 表，已建） | `WhaleAgentApplication` | 平台与项目知识 Agent（Lucene 检索 + 事实层 + 问答编排） | **已运行**（已在 Nacos 注册，Wave 5.47） |
-| 17 | `whale-im` | whale-services | `whale-services/whale-im` | **8091** | `/im/**`、`/im/ws` | ✅ `lb://whale-im` / `lb:ws://whale-im` | **`bluewhale_im`**（5 表，**规划**） | `WhaleImApplication` | 自研 WebIM：会话/消息/已读/在线/机器人会话；WS ticket 鉴权 | **规划**（Wave 5.52） |
+| 17 | `whale-service-im` | whale-services | `whale-services/whale-service-im` | **8091** | `/im/**`、`/im/ws` | ✅ `lb://whale-service-im` / `lb:ws://whale-service-im` | **`bluewhale_im`**（5 表，**规划**） | `WhaleImApplication` | 自研 WebIM：会话/消息/已读/在线/机器人会话；WS ticket 鉴权 | **规划**（Wave 5.52） |
 | 18 | `whale-archive` | whale-services | `whale-services/whale-archive` | **8093** | `/archive/**` | ✅ `lb://whale-archive` | **`bluewhale_archive`**（6 表，脚本已就绪） | `WhaleArchiveApplication` | 档案服务：门类/规则/条目/档号/快照/检索；只读拉取工作流已通过实例与表单附件；**文件下载与在线预览 / 播放**（两者均经 `whale-service-file` 内网流式代理、不整体缓冲，Range 200 / 206 / 416，下载支持断点续传） | **可启动**（Wave 5.53 M1 底座完成 + 2026-11-01 在线预览增量，未起服） |
 | 19 | `whale-ai`（Python / FastAPI） | ——（`ai/` 独立树，**不进 Maven reactor**） | `ai/whale-ai` | **8092** | 无（**仅内网**，不注册网关、不注册 Nacos） | ❌ 不配（由 `whale-agent` 内网调用） | 无（记忆存 Redis `whale:ai:memory:*`） | `main:app`（uvicorn） | LangChain/LangGraph 编排、工具循环、确认态；**不持业务库凭据** | **骨架已落地**（Wave 5.52 T10；pytest 待 Python 3.11/3.12 环境） |
 | 20 | `whale-pm` | whale-apps | `whale-apps/whale-pm` | **9005** | `/pm/**` | ✅ 已配路由（2026-10-25） | **`bluewhale_pm`**（**15 张表**：V1 基线 13 张 = `pm_project`/`pm_project_member`/`pm_status`/`pm_transition`/`pm_work_item`/`pm_work_item_link`/`pm_comment`/`pm_attachment`/`pm_activity`/`pm_sprint`/`pm_board`/`pm_board_column` + `api_log`；V2 补审计 1〔`audit_log`〕（V1 基线未含），均幂等 `IF NOT EXISTS` 建表） | `WhalePmApplication` | 项目管理（对标 Jira/禅道）：项目空间/成员/状态流转（M1）、工作项（M2）、迭代看板（M3）、报表（M4）、站内通知 + 工作流审批（M5，默认关闭） | **可启动**（Wave 5.55 M1–M5 完成；未起服） |
@@ -152,8 +152,8 @@
 | `whale-assistant` | `Path=/assistant/**` | `lb://whale-assistant` | whale-assistant | ✅ 已配（Wave 6.01；**不配 `StripPrefix`**，内网 `/assistant/internal/**` 由 internal-deny 403；服务可启动） |
 | `whale-iot` | `Path=/iot/**` | `lb://whale-iot` | whale-iot | ✅ 已配（Wave 6.02；**不配 `StripPrefix`**，内网 `/iot/internal/**` 由 internal-deny 403；服务可启动，M3 已落地） |
 | `whale-twin` | `Path=/twin/**` | `lb://whale-twin` | whale-twin | ✅ 已配（Wave 6.03；**不配 `StripPrefix`**，内网 `/twin/internal/**` 由 internal-deny 403；M0–M3 与 Wave 6.04–6.11 已落地，实机 healthy） |
-| `whale-im` | `Path=/im/**`（**排除** `/im/ws`） | `lb://whale-im` | whale-im | 🟡 规划（Wave 5.52；**不配 `StripPrefix`**） |
-| `whale-im-ws` | `Path=/im/ws` | `lb:ws://whale-im` | whale-im | 🟡 规划（Wave 5.52；保留 `Upgrade`/`Connection` 头，鉴权走 60s 一次性 ticket） |
+| `whale-service-im` | `Path=/im/**`（**排除** `/im/ws`） | `lb://whale-service-im` | whale-service-im | 🟡 规划（Wave 5.52；**不配 `StripPrefix`**） |
+| `whale-service-im-ws` | `Path=/im/ws` | `lb:ws://whale-service-im` | whale-service-im | 🟡 规划（Wave 5.52；保留 `Upgrade`/`Connection` 头，鉴权走 60s 一次性 ticket） |
 | `whale-archive` | `Path=/archive/**` | `lb://whale-archive` | whale-archive | ✅ 已配（Wave 5.53 M1；**不配 `StripPrefix`**，内网 `/archive/internal/**` 由 internal-deny 403） |
 | `whale-forum` | `Path=/forum/**` | `lb://whale-forum` | whale-forum | 🟡 规划（Wave 6.43；**不配 `StripPrefix`**，内网 `/forum/internal/**` 由 internal-deny 403） |
 | whale-erp | `Path=/erp/**` | `lb://whale-erp` | whale-erp | ✅ 已配（2026-10-25） |
@@ -192,7 +192,7 @@
 | 9 | whale-form-designer | `whale-frontend/platform-apps/whale-form-designer` | `whale-form-designer` | 独立 SPA（拖拽式表单设计器） | **8002** | `/` | 直连网关 8080，非 qiankun 子应用 |
 | 10 | whale-workflow-designer | `whale-frontend/platform-apps/whale-workflow-designer` | `whale-workflow-designer` | 独立 SPA（工作流设计器 + 发起 + 待办） | **8003** | `/` | 直连网关 8080，非 qiankun 子应用 |
 | 11 | whale-agent | `whale-frontend/platform-apps/whale-agent` | `whale-agent` | 独立 SPA（知识问答工作台） | **8004** | `/` | 直连网关 8080，非 qiankun 子应用（Wave 5.47） |
-| 12 | whale-im | `whale-frontend/platform-apps/whale-im` | `whale-im` | qiankun **子应用**（即时通讯 + 蓝鲸助手） | **8107** | `/im` | 微应用名 `whale-im`（Wave 5.52 规划）；`/im` 同时为 API 前缀，沿用 `Accept: text/html` 旁路 |
+| 12 | whale-service-im | `whale-frontend/platform-apps/whale-service-im` | `whale-service-im` | qiankun **子应用**（即时通讯 + 蓝鲸助手） | **8107** | `/im` | 微应用名 `whale-service-im`（Wave 5.52 规划）；`/im` 同时为 API 前缀，沿用 `Accept: text/html` 旁路 |
 | 13 | whale-pm | `whale-frontend/platform-apps/whale-pm` | `whale-pm` | qiankun **子应用**（项目管理） | **8108** | `/pm` | 微应用名 `whale-pm`（Wave 5.55；M4 交付页面） |
 | 14 | whale-contract | `whale-frontend/platform-apps/whale-contract` | `whale-contract` | qiankun **子应用**（合同管理：列表 + 详情/版本/流程） | **8109** | `/contract` | 微应用名 `whale-contract`（Wave 5.61 M1） |
 | 15 | whale-doc | `whale-frontend/platform-apps/whale-doc` | `whale-doc` | qiankun **子应用**（在线文档/Wiki：空间、页面树、TipTap 协作编辑器、评论/版本/附件、回收站、模板、分享、AI 面板） | **8110** | `/doc` | 微应用名 `whale-doc`（Wave 5.74 M1–M5 已交付；lint/build 通过） |
@@ -259,7 +259,7 @@
 | **8088** | `whale-iot` | 后端 | IoT 设备联网平台（Wave 6.02 M0–M3，可启动） |
 | **8089** | `whale-twin` | 后端 | 数字孪生平台（Wave 6.03 M0–M3 + 6.04–6.11，已实机起服） |
 | **8090** | `whale-agent` | 后端 | 知识 Agent |
-| **8091** | `whale-im` | 后端 | WebIM（规划） |
+| **8091** | `whale-service-im` | 后端 | WebIM（规划） |
 | **8092** | `whale-ai` | 后端（Python） | LangChain 智能体（仅内网，规划） |
 | **8093** | `whale-archive` | 后端 | 档案服务（Wave 5.53 M1，可启动） |
 | **8094** | `whale-message` | 后端 | 统一消息服务（Wave 5.68 M0 + 5.70 M1，可启动） |
@@ -274,7 +274,7 @@
 | **8104** | `whale-ops` | 前端（运维端） | 独立 SPA |
 | **8105** | `whale-mes` | 前端（子应用） | base `/mes` |
 | **8106** | `whale-pdm` | 前端（子应用） | base `/pdm` |
-| **8107** | `whale-im` | 前端（子应用） | base `/im`（规划） |
+| **8107** | `whale-service-im` | 前端（子应用） | base `/im`（规划） |
 | **8108** | `whale-pm` | 前端（子应用） | base `/pm`（Wave 5.55 M4） |
 | **8109** | `whale-contract` | 前端（子应用） | base `/contract`（Wave 5.61 M1） |
 | **8110** | `whale-doc` | 前端（子应用） | base `/doc`（Wave 5.74 M1 骨架，已接入基座菜单与 qiankun） |
@@ -319,7 +319,7 @@
 | 前端（任意） | 网关 | `http://<host>:8080/<一级前缀>/...` | 唯一对外入口，不再直连业务服务 |
 | 网关 | 各后端服务 | `lb://whale-<域>` | Nacos 服务发现，服务名 = `spring.application.name` |
 | 任意后端服务 | `whale-service-auth` | `lb://whale-service-auth` 或 SDK `whale-auth-sdk` | 包 `com.bluewhale.auth.sdk` |
-| `whale-im` | `whale-service-auth` | `POST /user/v1/internal/exists`（Nacos 直连，不经网关） | 群成员 / 单聊对方合法性校验（存在且启用）；网关已列入 `internal-deny`，外部访问 403 |
+| `whale-service-im` | `whale-service-auth` | `POST /user/v1/internal/exists`（Nacos 直连，不经网关） | 群成员 / 单聊对方合法性校验（存在且启用）；网关已列入 `internal-deny`，外部访问 403 |
 | 任意后端服务 | `whale-file` | `lb://whale-file` | —— |
 | `whale-doc`（规划） | `whale-file` | `POST /file/internal/upload`、`GET /file/internal/{id}/content` | 附件/图片上传与代理读取；桶 `whale-doc`（Nacos 直连，不经网关） |
 | `whale-mall` | `whale-pay` | `POST /pay/v1/internal/order`、`/order/{no}/pay`、`/order/{no}/cancel`、`POST /pay/v1/internal/refund`（Nacos 直连，不经网关） | 支付单归属 `whale-pay`：mall 创建支付单（金额=订单应付，按单号幂等）、发起支付、取消联动、整单退款；全链路 M1 已落地 |
@@ -329,7 +329,7 @@
 | `whale-doc`（规划） | `whale-workflow` | `/workflow/**` + 回调 | M3 发布审批；`businessKey=doc:{pageId}:v{revision}` |
 | `whale-doc`（规划） | `whale-archive` | `POST /archive/internal/items` | M3 发布页快照入档；`sourceType=DOC_PAGE` |
 | `whale-agent`（规划） | `whale-doc` | `GET /doc/internal/page/changes`、`GET /doc/internal/page/{id}` | M4 DOC 知识源增量采集；只读公开已发布页面 |
-| `whale-im` | `whale-agent` | `lb://whale-agent`（`POST /agent/chat`，SSE） | 机器人问答；透传 `X-User-Id` / `X-Permission-Codes`（Wave 5.52 规划） |
+| `whale-service-im` | `whale-agent` | `lb://whale-agent`（`POST /agent/chat`，SSE） | 机器人问答；透传 `X-User-Id` / `X-Permission-Codes`（Wave 5.52 规划） |
 | `whale-agent` | `whale-ai` | `http://<内网>:8092/v1/agent/*`（`WHALE_AI_BASE_URL`） | LangChain 编排；**不经网关、不注册 Nacos**（Wave 5.52 规划） |
 
 ---
@@ -362,8 +362,8 @@
 | `PROMETHEUS_HOST_PORT` / `ALERTMANAGER_HOST_PORT` / `GRAFANA_HOST_PORT` | 可观测性端口 | `9090` / `9093` / `3000` | compose `bw-prometheus` / `bw-alertmanager` / `bw-grafana` |
 | `PROMETHEUS_RETENTION` | 指标保留期 | `15d` | compose `bw-prometheus` |
 | `GRAFANA_ADMIN_PASSWORD` | Grafana 管理员口令 | `admin`（仅供本机） | compose `bw-grafana` |
-| `REDIS_HOST` / `REDIS_PORT` | Redis | `127.0.0.1` / `6379` | whale-service-gateway、whale-service-auth、**whale-im**（seq/ticket/presence） |
-| `MYSQL_USER` / `MYSQL_PASSWORD` | 库账号 | 见各 yml | whale-service-auth、whale-audit、**whale-im**、**whale-message** |
+| `REDIS_HOST` / `REDIS_PORT` | Redis | `127.0.0.1` / `6379` | whale-service-gateway、whale-service-auth、**whale-service-im**（seq/ticket/presence） |
+| `MYSQL_USER` / `MYSQL_PASSWORD` | 库账号 | 见各 yml | whale-service-auth、whale-audit、**whale-service-im**、**whale-message** |
 | `WHALE_CONFIG_ENC_KEY` | 配置密文 `ENC(...)` 解密密钥（REQ-SEC-020）；至少 16 字符，生产必须由密钥管理系统注入 | 空（存在密文则启动失败） | 引入 `whale-config-crypto` 的服务（auth 已接入，其余按阶段铺开） |
 | `WHALE_AUTH_PASSWORD_MAX_AGE_DAYS` / `WARN_DAYS` | 全局口令有效期 / 提前提醒天数（REQ-SEC-023） | `90` / `7` | whale-service-auth；租户可用 `PUT /tenant/v1/password-policy` 覆盖（1–365 天） |
 | `WHALE_AUTH_PASSWORD_HISTORY_SIZE` / `MIN_LENGTH` | 历史口令保留条数 / 最小长度（REQ-SEC-021） | `5` / `12` | whale-service-auth |
@@ -372,7 +372,7 @@
 | `WHALE_MESSAGE_MOCK` | 消息外部通道 mock 开关 | `true` | whale-message（生产接入真实渠道时置 `false`） |
 | `WHALE_MESSAGE_EMAIL_ENABLED` / `WHALE_MESSAGE_EMAIL_FROM` | 邮件渠道 | `false` / 空 | whale-message |
 | `WHALE_MESSAGE_SMS_ENABLED` / `WHALE_MESSAGE_SMS_URL` | 短信渠道（部署侧网关） | `false` / 空 | whale-message |
-| `WHALE_MESSAGE_IM_ENABLED` / `WHALE_MESSAGE_IM_BASE_URL` | IM 渠道（内网 whale-im） | `false` / 空 | whale-message |
+| `WHALE_MESSAGE_IM_ENABLED` / `WHALE_MESSAGE_IM_BASE_URL` | IM 渠道（内网 whale-service-im） | `false` / 空 | whale-message |
 | `WHALE_AI_BASE_URL` | Python 智能体内网地址 | `http://127.0.0.1:8092` | whale-agent（Wave 5.52） |
 | `WHALE_AGENT_QA_ENGINE` | 问答引擎开关 | `legacy` | whale-agent（`legacy`/`langchain`） |
 | `WHALE_DOC_COLLAB_ENABLED` | 文档实时协作开关（M2） | `false` | whale-doc；关闭时回退 revision 乐观锁 |

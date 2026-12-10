@@ -11,10 +11,10 @@
 - [x] 三个接口均加 `@AuditLog`，confirm 的 `targetId` 为 `confirmationId`
 - [x] Python `/v1/tools` 暴露 `platform_op`（L2、`sys:ai:ops:*`）
 - [x] Python `/v1/agent/confirm` 代理 Java 并透传身份头
-- [x] whale-im 收到 `confirm` 事件落 `CARD` 消息并置 `WAITING_CONFIRM`
-- [x] whale-im 确认接口校验会话成员并按结果回写 run 与消息
+- [x] whale-service-im 收到 `confirm` 事件落 `CARD` 消息并置 `WAITING_CONFIRM`
+- [x] whale-service-im 确认接口校验会话成员并按结果回写 run 与消息
 - [x] whale-agent 单测全绿 + Checkstyle 0
-- [x] whale-im 单测全绿 + Checkstyle 0
+- [x] whale-service-im 单测全绿 + Checkstyle 0
 - [x] Python `compileall` + `pytest` 全绿
 - [x] 规划、devlog、检查报告已更新
 - [x] 提交并推送 Gitee `origin/main`

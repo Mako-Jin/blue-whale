@@ -43,9 +43,9 @@ import static org.mockito.Mockito.when;
 
 /**
  * IM 回执链路集成测试：以真实的回执受理、状态聚合与回调排队实现，
- * 模拟 whale-im 上报的 {@code clientMsgId} 回执，校验匹配、状态推进与回调入队。
+ * 模拟 whale-service-im 上报的 {@code clientMsgId} 回执，校验匹配、状态推进与回调入队。
  *
- * <p>覆盖链路后半段：whale-im → 消息服务回执接口 → 投递记录 → 逻辑消息状态 → 回调任务。</p>
+ * <p>覆盖链路后半段：whale-service-im → 消息服务回执接口 → 投递记录 → 逻辑消息状态 → 回调任务。</p>
  *
  * @author BlueWhale
  */

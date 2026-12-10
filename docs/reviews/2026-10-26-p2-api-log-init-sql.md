@@ -1,6 +1,6 @@
 # P2 api_log 建表纳入各服务 init.sql（2026-10-26）
 
-> 来源：[2026-10-25 Wave 5.55 部署验证](2026-10-25-wave5.55-deployment-verification.md) 遗留第 3 条：「`api_log` 建表未纳入 `whale-im` 等服务的 `init.sql`，本轮手工补建，建议统一收敛」。
+> 来源：[2026-10-25 Wave 5.55 部署验证](2026-10-25-wave5.55-deployment-verification.md) 遗留第 3 条：「`api_log` 建表未纳入 `whale-service-im` 等服务的 `init.sql`，本轮手工补建，建议统一收敛」。
 
 ## 一、问题
 

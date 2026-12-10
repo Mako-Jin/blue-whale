@@ -106,7 +106,7 @@
 - `mvn -o -pl whale-services/whale-agent -am test`（全模块）→ **exit=0**（含全部单测、ArchUnit、Checkstyle 门禁）。
 - `mvn -o -pl whale-services/whale-agent -am test -Dtest=AgentArchitectureTest,FactStoreServiceTest,AgentFactControllerTest,FileKnowledgeSyncServiceTest -Dsurefire.failIfNoSpecifiedTests=false` → **exit=0**（首轮 26 例仅 1 例 Mockito 匹配器用法错误，修正后全绿）。
 - `mvn -o -pl whale-services/whale-archive -am test -Dtest=ArchiveArchitectureTest,ArchiveItemServiceTest` → **exit=0**。
-- `mvn -o -pl whale-services/whale-im -am test -Dtest=ImConversationControllerTest,ImMessageSendServiceTest,ImArchitectureTest` → **exit=0**。
+- `mvn -o -pl whale-services/whale-service-im -am test -Dtest=ImConversationControllerTest,ImMessageSendServiceTest,ImArchitectureTest` → **exit=0**。
 - `py -3.12 -m pip install mypy` 首轮失败（`files.pythonhosted.org` 读超时），长超时重试成功；`mypy 2.4.1` 全量检查 `--ignore-missing-imports` → **exit=0**，故 T-17 由基线转阻断。
 - `code-quality.yml` / `security-scan.yml` 经 `js-yaml` 解析 → **YAML OK**。
 - Playwright Chromium 下载仍在后台运行，`ms-playwright` 目前仅有 `.links/__dirlock`，B-09 仍阻塞。

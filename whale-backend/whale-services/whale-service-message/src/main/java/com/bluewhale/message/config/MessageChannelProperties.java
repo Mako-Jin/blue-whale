@@ -101,10 +101,10 @@ public class MessageChannelProperties {
     }
 
     /**
-     * IM 渠道配置（内网调用 whale-im）
+     * IM 渠道配置（内网调用 whale-service-im）
      *
      * <p>回执协议：消息服务以 {@code msg-<消息ID>-<用户ID>} 作为 {@code clientMsgId} 投递，
-     * whale-im 的送达/已读回执按该字段回传，上报时填入 {@code providerMessageId}。</p>
+     * whale-service-im 的送达/已读回执按该字段回传，上报时填入 {@code providerMessageId}。</p>
      */
     @Data
     public static class Im {
@@ -112,7 +112,7 @@ public class MessageChannelProperties {
         /** 是否启用 */
         private boolean enabled;
 
-        /** whale-im 基础地址，如 http://127.0.0.1:8091 */
+        /** whale-service-im 基础地址，如 http://127.0.0.1:8091 */
         private String baseUrl;
 
         /** 超时（毫秒） */

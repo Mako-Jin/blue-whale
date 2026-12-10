@@ -27,7 +27,7 @@
 - **Inputs**
   - 用户 2026-10-28 范围决策（真实实名/意愿供应商短期不接入；短信/消息统一服务；Gitee Go 不做；合同沙箱与凭据仅 mock）
   - 仓库证据：`whale-backend/whale-apps`（contract/erp/mes/oa/pdm/pm）、`whale-backend/whale-services`（agent/archive/file/form/gateway/im/job/pay/auth/workflow）、`whale-backend/whale-ops`（alert/audit/monitor）
-  - 现有消息能力：`whale-alert`（EMAIL/SMS/Webhook/去重/静默）、`whale-im`（聊天会话/消息/已读/在线/机器人）、Portal（待办/公告）
+  - 现有消息能力：`whale-alert`（EMAIL/SMS/Webhook/去重/静默）、`whale-service-im`（聊天会话/消息/已读/在线/机器人）、Portal（待办/公告）
   - 现有供应商相关能力：仅合同域「相对方」与电子签渠道；无 CRM/SRM/供应商主数据模块
 - **Summary**
   - 供应商管理不应放入 CRM；CRM 与 SRM 是两个不同的 Bounded Context。
@@ -37,7 +37,7 @@
 - **Assumptions**
   - 当前没有真实实名/意愿、CA/TSA、短信、邮件、合同供应商账号，且短期不会具备（用户明确确认）。
   - 系统内部消息/站内信只需要“可查询的投递记录”，不要求即时聊天语义。
-  - IM 聊天历史与会话状态继续由 `whale-im` 独占。
+  - IM 聊天历史与会话状态继续由 `whale-service-im` 独占。
 - **Decisions**
   1. **不新增 `whale-crm` 承载供应商管理**；CRM 仅在出现客户/联系人/商机/销售漏斗需求时立项。
   2. 供应商管理优先落在 ERP 供应商主数据或独立 `whale-srm`；合同域「相对方」继续作为合同签署视角的引用，不复制供应商主数据。
@@ -54,7 +54,7 @@
 - **Evidence**
   - `docs/service-catalog.md`：现有 21 个后端服务，无 CRM/SRM/消息中台。
   - `whale-backend/whale-ops/whale-alert/.../AlertNotifyServiceImpl.java`：告警域自带 EMAIL/SMS/Webhook，证明通道能力存在但服务于告警，不是通用消息中心。
-  - `whale-backend/whale-services/whale-im/.../ImInternalController.java`：IM 已有内网站内通知入口，但语义是机器人会话投递，不承担模板/偏好/多渠道路由。
+  - `whale-backend/whale-services/whale-service-im/.../ImInternalController.java`：IM 已有内网站内通知入口，但语义是机器人会话投递，不承担模板/偏好/多渠道路由。
   - `whale-backend/whale-common/whale-spring-boot-starter/.../MybatisPlusConfig.java`：租户插件全表默认隔离，新增消息表可直接复用。
 - **Open Questions**
   - `whale-srm` 是否单独立项，还是先扩展现有 ERP 供应商主数据？需要采购/供应链业务确认主数据归属与编码规则。
@@ -99,7 +99,7 @@
 | 归属 | 能力 |
 |---|---|
 | `whale-message` | 消息模板、变量渲染、渠道选择、幂等键、投递记录、失败隔离、mock 模式、后续重试/偏好 |
-| `whale-im` | 会话、聊天消息、已读游标、在线状态、WebSocket、机器人会话；**不承担**模板/多渠道路由 |
+| `whale-service-im` | 会话、聊天消息、已读游标、在线状态、WebSocket、机器人会话；**不承担**模板/多渠道路由 |
 | `whale-alert` | 告警规则、指纹去重、静默、Alertmanager 入站；可作为消息中心的生产者，但告警语义不迁移 |
 | Portal/业务应用 | 待办、公告、业务状态；消息中心只负责“送达”，不拥有业务状态 |
 
@@ -110,7 +110,7 @@
 | `INAPP` | 落 `msg_record`，供查询/后续 Portal 拉取 | 增加已读状态、未读计数 |
 | `EMAIL` | `mock=true` 时 `MOCKED`；配置 `spring.mail.*` 后走 JavaMail | SMTP 账号、模板审核、退信处理 |
 | `SMS` | `mock=true` 时 `MOCKED`；否则 POST 部署侧统一 HTTP 网关 | 供应商签名算法放网关，平台不持 AccessKey |
-| `IM` | `mock=true` 时 `MOCKED`；否则 POST `whale-im /im/internal/notify` | 群发、机器人模板、送达回执 |
+| `IM` | `mock=true` 时 `MOCKED`；否则 POST `whale-service-im /im/internal/notify` | 群发、机器人模板、送达回执 |
 
 ### 3.3 M0 数据模型
 

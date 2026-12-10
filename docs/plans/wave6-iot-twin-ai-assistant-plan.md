@@ -11,7 +11,7 @@
 |---|---|---|
 | IoT / MQTT | 无任何基础设施。仅 MES 有设备台账 + 采集 15 表（`whale-mes`，SSE 推送） | **从零规划**，中间件需新增 MQTT Broker |
 | 数字孪生 | `whale-frontend/shared-packages/whale-common-three`（three ^0.169）已建但**零消费方、未做渲染验收**；`whale-scene`(8097) 2D 导航已落地、3D 增强未启动 | **挂点已预留**，前后端均在其上扩展 |
-| AI 助手 | `whale-agent`(8090, 知识检索) + `whale-ai`(8092, Python/LangGraph 编排，仅内网) + `whale-im`(8091, 机器人会话) 三层已就位 | **不另起炉灶**，在此骨架上演进为多助手平台 |
+| AI 助手 | `whale-agent`(8090, 知识检索) + `whale-ai`(8092, Python/LangGraph 编排，仅内网) + `whale-service-im`(8091, 机器人会话) 三层已就位 | **不另起炉灶**，在此骨架上演进为多助手平台 |
 | 接入范式 | 网关 `lb://` 不 StripPrefix、内网 `/**/internal/**` + `X-Internal-Token`、一服务一库 `bluewhale_<域>`、Flyway、ArchUnit、service-catalog 登记 | 三平台全部沿用，无例外 |
 
 ---

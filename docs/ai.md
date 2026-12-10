@@ -25,4 +25,4 @@
 
 - 前端工作台：`whale-frontend/platform-apps/whale-agent`（8004）。
 - MCP / IDE 接入：[ops/agent-mcp.md](ops/agent-mcp.md)。
-- IM 机器人：`whale-im` 会话内调 `POST /agent/chat`（SSE），透传 `X-User-Id` / `X-Permission-Codes`。
+- IM 机器人：`whale-service-im` 会话内调 `POST /agent/chat`（SSE），透传 `X-User-Id` / `X-Permission-Codes`。

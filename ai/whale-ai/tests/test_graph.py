@@ -18,7 +18,7 @@ HITS: list[dict[str, Any]] = [
         "endLine": 20,
         "kind": "doc",
         "title": "服务目录",
-        "snippet": "whale-im 8091",
+        "snippet": "whale-service-im 8091",
         "score": 1.5,
     },
     {

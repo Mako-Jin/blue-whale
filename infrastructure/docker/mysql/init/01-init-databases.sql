@@ -146,7 +146,7 @@ CREATE DATABASE IF NOT EXISTS bluewhale_video
   DEFAULT CHARACTER SET utf8mb4
   DEFAULT COLLATE utf8mb4_unicode_ci;
 
--- ---- 即时通讯（whale-im：表由服务启动时 Flyway 建立） ----
+-- ---- 即时通讯（whale-service-im：表由服务启动时 Flyway 建立） ----
 CREATE DATABASE IF NOT EXISTS bluewhale_im
   DEFAULT CHARACTER SET utf8mb4
   DEFAULT COLLATE utf8mb4_unicode_ci;

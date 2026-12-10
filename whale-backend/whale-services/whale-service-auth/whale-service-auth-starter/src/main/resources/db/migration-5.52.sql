@@ -7,8 +7,8 @@
 -- 说明     : 本脚本幂等（NOT EXISTS 幂等插入 按唯一键去重；UPDATE 仅补空属性）。
 --            · (104) sys:ai:data:read —— whale-agent 只读数据通道
 --            · (105) sys:ai:ops:form    —— 智能体平台写操作确认令牌所需权限
---            · (120) sys:im:chat        —— whale-im 全类 @RequirePermission("sys:im:chat")
---            菜单项待前端 whale-im 子应用（8107）落地后再登记，避免指向 404；
+--            · (120) sys:im:chat        —— whale-service-im 全类 @RequirePermission("sys:im:chat")
+--            菜单项待前端 whale-service-im 子应用（8107）落地后再登记，避免指向 404；
 --            super_admin 默认拥有全部权限，其余角色由授权界面分配。
 -- =====================================================================
 

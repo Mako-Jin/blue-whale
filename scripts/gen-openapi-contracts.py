@@ -151,7 +151,7 @@ CONTRACTS: dict[str, dict] = {
     },
     "im": {
         "port": 8091,
-        "outputs": ["whale-frontend/platform-apps/whale-im/src/api/generated/im-schema.d.ts"],
+        "outputs": ["whale-frontend/platform-apps/whale-service-im/src/api/generated/im-schema.d.ts"],
     },
     "mail": {
         "port": 8099,

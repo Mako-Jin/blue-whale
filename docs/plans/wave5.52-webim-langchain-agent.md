@@ -22,20 +22,20 @@
 
 ```text
 浏览器
-├─ whale-platform 基座 (8000) ──qiankun──> whale-im 子应用 (8107, base /im)
+├─ whale-platform 基座 (8000) ──qiankun──> whale-service-im 子应用 (8107, base /im)
 ├─ whale-agent 工作台 (8004, 独立 SPA，保留)
 └─ whale-admin (8001) / whale-ops (8104)
         │ HTTPS + WSS
 ┌───────▼─────────────────────────────────────────────────────────┐
 │ whale-gateway 8080：JWT 鉴权 / 黑名单 / 限流 / TraceId            │
-│  ├─ /im/**      → lb://whale-im      (REST，复用现有路由机制)      │
-│  ├─ /im/ws      → lb:ws://whale-im   (WebSocket 升级)            │
+│  ├─ /im/**      → lb://whale-service-im      (REST，复用现有路由机制)      │
+│  ├─ /im/ws      → lb:ws://whale-service-im   (WebSocket 升级)            │
 │  ├─ /agent/**   → lb://whale-agent   (现有 SSE 问答)             │
 │  └─ 既有服务路由                                                   │
 └───────┬─────────────────────────────────────────────────────────┘
         │
 ┌───────▼──────────────┐       内部 HTTP        ┌──────────────────┐
-│ whale-im 8091        │ ────────────────────> │ whale-agent 8090 │
+│ whale-service-im 8091        │ ────────────────────> │ whale-agent 8090 │
 │ bluewhale_im (5 表)  │  机器人消息 / SSE 转发  │ RAG + 事实 + 工具 │
 │ Redis：在线/未读/ticket│                        └────────┬─────────┘
 │ 附件 → whale-file    │                                 │ 内部 HTTP
@@ -57,11 +57,11 @@
 
 | 服务 | 端口 | 对外前缀 | 库 | 说明 |
 |---|---|---|---|---|
-| `whale-im`（Java / Spring Boot） | **8091** | `/im/**`、`/im/ws` | `bluewhale_im` | IM 核心：会话、消息、已读、在线、机器人 |
+| `whale-service-im`（Java / Spring Boot） | **8091** | `/im/**`、`/im/ws` | `bluewhale_im` | IM 核心：会话、消息、已读、在线、机器人 |
 | `whale-ai`（Python / FastAPI） | **8092** | 不注册网关（仅内网调用） | 无（Redis 记忆） | LangChain/LangGraph 编排、工具循环、确认态 |
-| `whale-im` 前端 | **8107** | base `/im` | —— | qiankun 子应用，复用 `@bluewhale/whale-ui` |
+| `whale-service-im` 前端 | **8107** | base `/im` | —— | qiankun 子应用，复用 `@bluewhale/whale-ui` |
 
-- 路由新增 2 条：`Path=/im/**`（REST）与 `Path=/im/ws`（`lb:ws://whale-im`，需保留 `Upgrade`/`Connection` 头）。
+- 路由新增 2 条：`Path=/im/**`（REST）与 `Path=/im/ws`（`lb:ws://whale-service-im`，需保留 `Upgrade`/`Connection` 头）。
 - 端口落在既有分段：8091/8092 属「8081–8099 核心服务」，8107 属「8101–8199 子应用」。
 - 命名遵循 `REQ-ARCH-004`：库 `bluewhale_im`、Redis key `whale:im:*`、Java 包 `com.bluewhale.im`。
 
@@ -109,7 +109,7 @@
 ### 5.5 机器人接入
 
 - 用户与「蓝鲸助手」的 `BOT` 会话；群聊中 `@蓝鲸助手` 触发（同一条消息只触发一次）。
-- `whale-im` 收到请求 → 调用 `whale-agent POST /agent/chat`（透传 `X-User-Id` / `X-Permission-Codes`）→ 将 SSE 的 `meta/delta/done/error` 转成 WS 帧 `agent.meta/agent.delta/agent.done/agent.error`。
+- `whale-service-im` 收到请求 → 调用 `whale-agent POST /agent/chat`（透传 `X-User-Id` / `X-Permission-Codes`）→ 将 SSE 的 `meta/delta/done/error` 转成 WS 帧 `agent.meta/agent.delta/agent.done/agent.error`。
 - 回答落库为 `sender_type=BOT` 的 assistant 消息；`im_agent_run.tool_trace_json` 保存引用与工具轨迹。
 - 失败/超时（默认 120s）落系统提示，不阻塞会话。
 
@@ -149,7 +149,7 @@ intent ──> retrieve(knowledge/facts) ──> think ──> tools ──> ver
 
 1. 模型返回 `tool_call(platform_op, args)` → 智能体**不执行**，生成 `WAITING_CONFIRM` 与 `confirmation_id`。
 2. `whale-agent` 生成确认卡片：操作名、参数摘要、影响范围、所需权限码、有效期 5 分钟。
-3. `whale-im` 渲染卡片；用户点「确认执行」→ `POST /im/agent-runs/{id}/confirm`。
+3. `whale-service-im` 渲染卡片；用户点「确认执行」→ `POST /im/agent-runs/{id}/confirm`。
 4. `whale-agent` 校验：同一用户、权限码、未过期、未使用 → 调用目标业务服务 → 回写结果与审计。
 5. 拒绝/超时 → 卡片置灰，明确提示“未执行”，不重复下发。
 
@@ -164,12 +164,12 @@ intent ──> retrieve(knowledge/facts) ──> think ──> tools ──> ver
 
 ## 七、前端设计
 
-- 新增 `whale-frontend/platform-apps/whale-im`（8107，base `/im`），qiankun 子应用；`vite.config.ts` 走既有 `Accept: text/html` 旁路，避免 `/im` API 与路由冲突。
+- 新增 `whale-frontend/platform-apps/whale-service-im`（8107，base `/im`），qiankun 子应用；`vite.config.ts` 走既有 `Accept: text/html` 旁路，避免 `/im` API 与路由冲突。
 - 布局：左侧会话列表（未读红点、搜索）、中间消息流（文本/Markdown/图片/文件/确认卡片）、右侧成员/机器人信息。
 - 机器人消息：流式打字、引用角标（点击跳到文档行）、工具轨迹折叠、👍/👎 反馈、确认按钮。
 - 基座导航新增「消息」入口与全局未读角标；权限码 `sys:im:*` 接入 `PermissionProvider`。
-- 日志统一使用 `createLogger('whale-im › ...')`，不直接使用 `console`。
-- **实现状态（2026-10-24，T18b 完成）**：`whale-frontend/platform-apps/whale-im` 已落地（8107 / base `/im`，qiankun），三层布局、WS 实时通道、机器人流式/轨迹/确认卡片与成员面板齐备；基座「消息」菜单、`/im` 路由、未读角标（后于 2026-10-24 改为 WS 全局未读通道，见 §11.3）与 `sys:im:chat` 权限接入完成，`/im` 走 `Accept: text/html` 旁路；子应用与基座 lint 0 warning、全 workspace build 19/19。
+- 日志统一使用 `createLogger('whale-service-im › ...')`，不直接使用 `console`。
+- **实现状态（2026-10-24，T18b 完成）**：`whale-frontend/platform-apps/whale-service-im` 已落地（8107 / base `/im`，qiankun），三层布局、WS 实时通道、机器人流式/轨迹/确认卡片与成员面板齐备；基座「消息」菜单、`/im` 路由、未读角标（后于 2026-10-24 改为 WS 全局未读通道，见 §11.3）与 `sys:im:chat` 权限接入完成，`/im` 走 `Accept: text/html` 旁路；子应用与基座 lint 0 warning、全 workspace build 19/19。
 
 ## 八、阶段计划与任务
 
@@ -180,7 +180,7 @@ intent ──> retrieve(knowledge/facts) ──> think ──> tools ──> ver
 
 ### M1 IM 核心
 
-- [x] T2 `whale-im` 模块骨架（端口/库/配置/启动类/Nacos）（2026-10-24 完成，构建 + Checkstyle 通过）
+- [x] T2 `whale-service-im` 模块骨架（端口/库/配置/启动类/Nacos）（2026-10-24 完成，构建 + Checkstyle 通过）
 - [x] T3 5 张表 DDL + 幂等迁移脚本（2026-10-24 完成，`db/init.sql` `CREATE TABLE IF NOT EXISTS`；建库执行留待联调）
 - [x] T4 会话与消息 REST（含 `clientMsgId` 幂等、游标分页）（2026-10-24 完成，27 用例全绿 + Checkstyle 0，见 devlog §七）
 - [x] T5 WebSocket 通道 + ticket 鉴权 + 心跳 + 在线状态（2026-10-24 完成，51 用例全绿 + Checkstyle 0，见 devlog §八）
@@ -202,14 +202,14 @@ intent ──> retrieve(knowledge/facts) ──> think ──> tools ──> ver
 ### M4 平台操作
 
 - [x] T14 `data_query` 只读数据通道（白名单视图 + SQL 守卫 + 脱敏）（2026-10-24 完成：`DataQueryGuard`/`DataMasker`/`DataQueryService` + `/agent/tools/data-query`（`sys:ai:data:read`）；Java 79 例全绿 + Checkstyle 0，Python 35 例通过；默认关闭，见 devlog §十七）
-- [x] T15 `platform_op` 工具 + 确认卡片 + 一次性确认令牌（2026-10-24 完成：`PlatformOperationCatalog` 仅登记 `form.definition.create`，`agent_operation` 表 + `PlatformOpService` 条件更新一次性令牌（5 分钟、绑用户），`/agent/tools/platform-op` 与 `/agent/ops/{id}/confirm|reject`；Python `platform_op`（L2、`sys:ai:ops:*`）+ `/v1/agent/confirm` 代理；whale-im 落 `CARD` 消息 + `WAITING_CONFIRM` + `/im/agent-runs/{id}/confirm`；Java 89 + 106 例全绿、Checkstyle 0，Python 39 例通过；默认关闭，见 devlog §十八）
-- [x] T16 审计落库与轨迹展示（2026-10-24 完成：`agent_operation` 增 `target/confirmed_by/result_code/elapsed_ms` 并在确认/拒绝时回写，whale-agent `audit_log` 按 `confirmation_id`（`target_id`）追溯；whale-im 新增 `audit_log` DDL 与 `POST /im/agent-runs/{id}/confirm` 审计，新增 `GET /im/agent-runs/{id}` 返回状态/工具/引用/确认/耗时；89 + 109 例全绿、Checkstyle 0，见 devlog §十九）
+- [x] T15 `platform_op` 工具 + 确认卡片 + 一次性确认令牌（2026-10-24 完成：`PlatformOperationCatalog` 仅登记 `form.definition.create`，`agent_operation` 表 + `PlatformOpService` 条件更新一次性令牌（5 分钟、绑用户），`/agent/tools/platform-op` 与 `/agent/ops/{id}/confirm|reject`；Python `platform_op`（L2、`sys:ai:ops:*`）+ `/v1/agent/confirm` 代理；whale-service-im 落 `CARD` 消息 + `WAITING_CONFIRM` + `/im/agent-runs/{id}/confirm`；Java 89 + 106 例全绿、Checkstyle 0，Python 39 例通过；默认关闭，见 devlog §十八）
+- [x] T16 审计落库与轨迹展示（2026-10-24 完成：`agent_operation` 增 `target/confirmed_by/result_code/elapsed_ms` 并在确认/拒绝时回写，whale-agent `audit_log` 按 `confirmation_id`（`target_id`）追溯；whale-service-im 新增 `audit_log` DDL 与 `POST /im/agent-runs/{id}/confirm` 审计，新增 `GET /im/agent-runs/{id}` 返回状态/工具/引用/确认/耗时；89 + 109 例全绿、Checkstyle 0，见 devlog §十九）
 
 ### M5 加固与验收
 
-- [x] T17 限流、敏感内容遮蔽、异常降级（2026-10-24 完成：whale-im 按用户分钟级限流（Redis 计数、超限落提示、Redis 故障放行）+ `AgentTraceMasker` 对工具轨迹/引用键值与密钥赋值脱敏；whale-agent 错误信息落库前复用 `SensitiveContentMasker`；既有超时/异常降级保持；89 + 113 例全绿、Checkstyle 0，见 devlog §二十）
-- [x] T18 前端 build/lint、后端单测、Python pytest、Checkstyle（2026-10-24 完成：`pnpm lint` EXIT=0，`pnpm build` 18/18 成功；whale-agent 89 例、whale-im 113 例全绿且 Checkstyle 0；`compileall` 通过、pytest 39 passed（当时用 TEMP `langgraph` 替身，现已由项目 `.venv`/Python 3.12.15 + 真实 `langgraph` 复验，见 devlog §二十一、§二十五）
-- [x] T18b 补齐 `whale-im` 前端子应用与基座接入（2026-10-24 完成：8107 / base `/im`，三层布局 + WS ticket/心跳/重连补拉 + 机器人流式/工具轨迹/引用/确认卡片 + 成员面板；基座「消息」菜单、`/im` 路由、未读角标与 `sys:im:chat` 接入；lint 0 warning、build 19/19、whale-im 113 例全绿 + Checkstyle 0；见 devlog §二十二）
+- [x] T17 限流、敏感内容遮蔽、异常降级（2026-10-24 完成：whale-service-im 按用户分钟级限流（Redis 计数、超限落提示、Redis 故障放行）+ `AgentTraceMasker` 对工具轨迹/引用键值与密钥赋值脱敏；whale-agent 错误信息落库前复用 `SensitiveContentMasker`；既有超时/异常降级保持；89 + 113 例全绿、Checkstyle 0，见 devlog §二十）
+- [x] T18 前端 build/lint、后端单测、Python pytest、Checkstyle（2026-10-24 完成：`pnpm lint` EXIT=0，`pnpm build` 18/18 成功；whale-agent 89 例、whale-service-im 113 例全绿且 Checkstyle 0；`compileall` 通过、pytest 39 passed（当时用 TEMP `langgraph` 替身，现已由项目 `.venv`/Python 3.12.15 + 真实 `langgraph` 复验，见 devlog §二十一、§二十五）
+- [x] T18b 补齐 `whale-service-im` 前端子应用与基座接入（2026-10-24 完成：8107 / base `/im`，三层布局 + WS ticket/心跳/重连补拉 + 机器人流式/工具轨迹/引用/确认卡片 + 成员面板；基座「消息」菜单、`/im` 路由、未读角标与 `sys:im:chat` 接入；lint 0 warning、build 19/19、whale-service-im 113 例全绿 + Checkstyle 0；见 devlog §二十二）
 - [x] T19 实机联调与验收记录（devlog + review）（2026-10-24 完成：本机原生中间件 + 网关链路，实机脚本 51 例全 PASS（17 API / 9 实时 / 14 数据与写操作 / 11 机器人），前端子应用渲染与实时收发浏览器验证通过，三模块 294 例单测 + Checkstyle 0、pytest 39 passed、lint/build EXIT=0；见 devlog §二十四与 [T19 验收记录](../reviews/2026-10-24-wave5.52-m5-t19-acceptance.md)）
 
 ## 九、验收口径

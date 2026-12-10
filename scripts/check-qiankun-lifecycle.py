@@ -40,6 +40,9 @@ PLATFORM_REGISTRY = APPS_DIR / "whale-platform" / "src" / "qiankun" / "apps.ts"
 # 目录名 → 期望的基座激活前缀默认由名字推导（whale-oa → /oa），以下为手工例外
 SLUG_OVERRIDES: dict[str, str] = {
     "whale-platform": "",  # 基座自身不是子应用
+    # 服务/目录名改为 whale-service-im，但 /im 是网关 Path=/im/** 的转发前缀
+    # （网关不剥前缀，前端路径必须等于后端类前缀），改名不改 URL，故显式钉住。
+    "whale-service-im": "/im",
 }
 
 # 不是子应用的应用（基座/工具库），跳过检查

@@ -24,9 +24,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * IM 渠道适配器集成测试：用本地 HTTP 服务模拟 whale-im 内网入口，校验投递协议与回执标识绑定。
+ * IM 渠道适配器集成测试：用本地 HTTP 服务模拟 whale-service-im 内网入口，校验投递协议与回执标识绑定。
  *
- * <p>覆盖链路起点：消息服务 → whale-im 的 {@code /im/v1/internal/notify} 请求体
+ * <p>覆盖链路起点：消息服务 → whale-service-im 的 {@code /im/v1/internal/notify} 请求体
  * （{@code clientMsgId}、{@code tenantId}）与 {@code providerMessageId} 回写。</p>
  *
  * @author BlueWhale

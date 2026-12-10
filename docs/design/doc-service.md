@@ -19,7 +19,7 @@
 ### 1.2 不负责
 
 - 不存储文件字节、不做对象存储生命周期/配额（归 `whale-file`）。
-- 不做 IM 会话、已读、在线状态（归 `whale-im`）。
+- 不做 IM 会话、已读、在线状态（归 `whale-service-im`）。
 - 不做知识问答编排与向量检索（归 `whale-agent` / `whale-ai`）。
 - 不替代 Office 在线编辑、电子表格、白板、邮件。
 - M1 不做多人实时协作、不做匿名公开站点、不做跨租户发布。
@@ -49,7 +49,7 @@
 | `whale-file` | 上游（支撑域） | `POST /file/internal/upload` 上传，`GET /file/internal/{id}/content` 读取；桶 `whale-doc` |
 | `whale-doc` | 核心域 | 本上下文，独占 `bluewhale_doc` |
 | `whale-agent` | 下游（支撑域） | 消费已发布公开页面的变更流，建立知识索引；不反向修改文档 |
-| `whale-message` / `whale-im` | 下游（通用域） | 评论提及、审批待办的站内通知；失败不回滚文档事务 |
+| `whale-message` / `whale-service-im` | 下游（通用域） | 评论提及、审批待办的站内通知；失败不回滚文档事务 |
 | `whale-workflow` | 下游/上游（通用域） | M3 发布审批；`businessKey=doc:{pageId}:v{revision}`，回调推进发布 |
 | `whale-archive` | 下游（通用域） | M3/M4 归档已发布页面快照，按 `(sourceType,sourceId)` 幂等 |
 | `whale-audit` | 下游（通用域） | 写操作审计；审计不记录正文，只记录页面 ID、标题、版本号 |
@@ -647,7 +647,7 @@ void requireManage(Long spaceId, Long userId);
 
 **安全前置（已落地）**：`whale-doc` 桶已作为默认值加入 `whale.agent.knowledge.excluded-buckets`（可通过 `WHALE_AGENT_KNOWLEDGE_EXCLUDED_BUCKETS` 覆盖），文件知识同步不会采集私有空间附件；文档只通过 DOC 变更流索引已发布公开正文。
 
-**文件知识桶策略（W5.75 补丁）**：文件采集改为 **default-deny 白名单**，只有命中 `whale.agent.knowledge.included-buckets`（`WHALE_AGENT_KNOWLEDGE_INCLUDED_BUCKETS`，默认 `bluewhale,whale-archive`，前缀匹配）且不在 `excluded-buckets` 中的桶才会入库；未命中、桶名缺失或白名单置空一律置 `SKIPPED`（`lastError=文件桶未纳入知识库白名单`）。这样个人/部门桶（如 `oa-*`、`whale-im`）默认不会进入同租户全员可检索的公开知识池；新增知识库桶需显式配置。
+**文件知识桶策略（W5.75 补丁）**：文件采集改为 **default-deny 白名单**，只有命中 `whale.agent.knowledge.included-buckets`（`WHALE_AGENT_KNOWLEDGE_INCLUDED_BUCKETS`，默认 `bluewhale,whale-archive`，前缀匹配）且不在 `excluded-buckets` 中的桶才会入库；未命中、桶名缺失或白名单置空一律置 `SKIPPED`（`lastError=文件桶未纳入知识库白名单`）。这样个人/部门桶（如 `oa-*`、`whale-service-im`）默认不会进入同租户全员可检索的公开知识池；新增知识库桶需显式配置。
 
 **归属人隔离（方案 B）**：白名单桶内的普通文件在索引时写入 `owner_id`（上传者），BM25 与向量检索统一附加「无归属人（公共知识）或归属人 == 当前用户」过滤（`/agent/search` 取网关 `X-User-Id`，`/agent/chat` 取会话所属用户）；档案知识按密级权限码共享，不写归属人；内网 `/agent/tools` 不设归属人，仅见公共知识。升级后需 `POST /agent/knowledge/rebuild` 回填历史索引的归属人字段。
 
@@ -670,7 +670,7 @@ void requireManage(Long spaceId, Long userId);
 
 - 评论提及、审批待办、空间成员变更：`POST /message/v1/internal/send`，显式传 `tenantId`；`idempotencyKey` 建议 `doc:{event}:{id}:{userId}`；INAPP 渠道。
 - 页面正文 `@user` 提及只在保存时解析并生成通知，不阻塞保存；通知失败只告警。
-- 与 `whale-im` 的会话跳转由消息模板携带 `url`，文档服务不直接写 IM 会话。
+- 与 `whale-service-im` 的会话跳转由消息模板携带 `url`，文档服务不直接写 IM 会话。
 
 ### 8.4 工作流（whale-workflow）
 

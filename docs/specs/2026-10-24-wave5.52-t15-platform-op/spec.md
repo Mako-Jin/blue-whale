@@ -8,7 +8,7 @@
 |---|---|
 | 权限注解 | `@RequirePermission` 仅支持精确匹配 + `super_admin`，无通配符（`RequirePermissionInterceptor`） |
 | whale-agent | 无 Redis；有 Java 11 `HttpClient` 与 Jackson 静态 `ObjectMapper` 用法（`LangchainChatService`） |
-| whale-im | 有 Redis；`im_message.content_type` 支持 `CARD`；`im_agent_run` 已有 `status`、`tool_trace_json`、`confirmation_json` |
+| whale-service-im | 有 Redis；`im_message.content_type` 支持 `CARD`；`im_agent_run` 已有 `status`、`tool_trace_json`、`confirmation_json` |
 | Python | 工具全部回调 Java；`/v1/agent/confirm` 当前为 501 占位 |
 | 目标写操作 | `whale-form`（8084）`POST /form/definition`，权限码 `sys:form:add`，请求体 `FormDefinitionSaveRequest`（`code`/`name` 必填） |
 | 前端 | 无 WebIM 前端，T15 只做后端与卡片数据，不新增页面 |
@@ -17,7 +17,7 @@
 
 - 新增 1 个 L2 写操作 `form.definition.create`（建表单定义），必须人工确认后执行。
 - 新增确认令牌表 `agent_operation`，5 分钟有效、一次性、绑定用户。
-- 新增 Java 确认/拒绝接口与 Python 代理；whale-im 收到 `confirm` 事件后落 CARD 消息并提供确认接口。
+- 新增 Java 确认/拒绝接口与 Python 代理；whale-service-im 收到 `confirm` 事件后落 CARD 消息并提供确认接口。
 - 不实现：其他写操作（发流程/改配置）、前端确认卡片渲染（T18 前无前端）。
 
 ## 三、设计
@@ -98,7 +98,7 @@ whale:
 - `client.py`：新增 `confirm(confirmation_id, approved, user_id, permission_codes)` 调 `/agent/ops/{id}/confirm|reject`。
 - `routes.py`：`/v1/agent/confirm` 改为代理 Java 确认接口（透传 `X-User-Id`/`X-Permission-Codes`），返回 Java `data`；失败转 `HTTPException`。
 
-### 3.6 whale-im
+### 3.6 whale-service-im
 
 - `AgentStreamClient`：`confirm` 事件透传；新增 `confirmOperation(runId, confirmationId, approved, userId, permissionCodes)` 调 whale-agent。
 - `ImAgentChatService`：收到 `confirm` 事件时：
@@ -112,14 +112,14 @@ whale:
 
 - whale-agent：`PlatformOpServiceTest` —— 创建成功、未知操作拒绝、过期、非本人、越权、一次性（第二次 409）、拒绝；`OperationInvoker` 用桩。
 - Python：`test_tools.py` 增加 `platform_op` payload/权限/风险级用例；`test_tools.py` 或新增确认代理用例。
-- whale-im：`ImAgentChatServiceTest` 增加 `confirm` 事件落 CARD + `WAITING_CONFIRM` 用例。
+- whale-service-im：`ImAgentChatServiceTest` 增加 `confirm` 事件落 CARD + `WAITING_CONFIRM` 用例。
 
 ## 四、验收
 
 1. 未确认的 `platform_op` 不触发任何下游写请求。
 2. 同一 `confirmationId` 仅能成功执行一次；过期/越权/非本人均被拒绝且状态可追溯。
 3. 审计可按 `confirmationId` 查到创建、确认、结果。
-4. `whale-agent`、`whale-im` 单测全绿 + Checkstyle 0；Python `compileall` + `pytest` 全绿。
+4. `whale-agent`、`whale-service-im` 单测全绿 + Checkstyle 0；Python `compileall` + `pytest` 全绿。
 5. `/v1/tools` 暴露 `platform_op`（L2、`sys:ai:ops:*`）。
 
 ## 五、风险

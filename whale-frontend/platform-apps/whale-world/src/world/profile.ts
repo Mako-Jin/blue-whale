@@ -3,7 +3,7 @@
  *
  * 存储：localStorage（浏览器本地，无后端调用 → 不影响 2D 用户与权限体系）。
  * P2 计划：登录后改为 `PUT /world/v1/profile` 存到 whale-scene / whale-file，
- * 并下发到 whale-im 的 world 帧里，让其他玩家看到你的真实形象。
+ * 并下发到 whale-service-im 的 world 帧里，让其他玩家看到你的真实形象。
  *
  * 照片取色：把照片按「发际 / 面部 / 衣身」三段采样，映射到古风配色板。
  * 这是「照片录入角色」当前阶段的诚实实现——还原的是你的气质与配色，

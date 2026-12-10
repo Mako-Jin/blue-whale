@@ -89,7 +89,7 @@ whale:
       timeout-millis: ${WHALE_MESSAGE_SMS_TIMEOUT_MILLIS:3000}
     im:
       enabled: ${WHALE_MESSAGE_IM_ENABLED:false}
-      # whale-im 内网地址；未配置时 IM 渠道记为 SKIPPED
+      # whale-service-im 内网地址；未配置时 IM 渠道记为 SKIPPED
       base-url: ${WHALE_MESSAGE_IM_BASE_URL:}
       timeout-millis: ${WHALE_MESSAGE_IM_TIMEOUT_MILLIS:3000}
     # 异步投递：默认关闭（保持同步语义），请求 async=true 可逐条开启；

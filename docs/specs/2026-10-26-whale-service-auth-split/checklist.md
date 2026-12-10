@@ -29,7 +29,7 @@
 - [ ] Nacos 服务名 = `whale-service-auth`
 - [ ] 可部署 jar = `whale-service-auth.jar`
 - [ ] 网关两条路由 `whale-service-auth` / `whale-service-auth-tenant` 均指向 `lb://whale-service-auth`
-- [ ] whale-im Feign 默认服务名与配置默认值已改
+- [ ] whale-service-im Feign 默认服务名与配置默认值已改
 - [ ] CI matrix module 路径与 service 名已改
 - [ ] 启动脚本 jar 路径、smoke 脚本 `lb://` 已改
 - [ ] prometheus job_name 已改

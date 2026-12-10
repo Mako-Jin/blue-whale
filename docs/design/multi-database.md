@@ -176,7 +176,7 @@ DB_USER=root DB_PWD=*** java -cp ~/.m2/repository/com/mysql/mysql-connector-j/8.
 | T2 | 驱动依赖按 vendor 可选（`mysql`/`dm`/`kingbase`/`opengauss`/`oceanbase` profile 或 optional 依赖） | 各服务 `pom.xml`、父 POM `dependencyManagement` | 默认构建只带 MySQL 驱动；切换 profile 可打包对应驱动 |
 | T3 | DDL 方言化：先补 `db/mysql/` 与新脚本模板，统计的 31/29/21 处逐条替换 | `whale-backend/**/src/main/resources/db/*` | MySQL 脚本语义等价；新增 DM/KingBase/openGauss 版本可执行 |
 | T4 | 初始化机制：启动自检（表/列缺失即失败）→ 评估 Flyway | 公共 starter `DatabaseSchemaVerifier` | 缺失表启动失败并输出脚本路径；Flyway 决策记录留档 |
-| T5 | SQL 兼容审计：动态表名、`LIKE`、批量插入、`last("limit 1")` 等 MP 生成 SQL | `whale-form`（动态表）、`whale-auth`（`limit 1`）、`whale-im` | 各 vendor 冒烟：登录、分页、表单动态表、IM 会话列表 |
+| T5 | SQL 兼容审计：动态表名、`LIKE`、批量插入、`last("limit 1")` 等 MP 生成 SQL | `whale-form`（动态表）、`whale-auth`（`limit 1`）、`whale-service-im` | 各 vendor 冒烟：登录、分页、表单动态表、IM 会话列表 |
 | T6 | 验证矩阵与文档 | 本文件 + `docs/design/cicd.md` | MySQL 8 回归全绿；国产库至少 1 种（建议 DM 或 KingBase）跑通登录 + 分页 + 租户隔离。**KingBase 已完成 auth + mall + CRM + ERP + 告警/档案/任务/孪生 + workflow + form（含动态物理表）+ OA 报表与文号序列 + 档案档号序列 + 其余 20 余服务分页实机验证（2026-12-02，见 §2.2.2）**，DM/openGauss/OceanBase 待环境 |
 
 ---

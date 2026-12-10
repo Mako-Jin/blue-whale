@@ -69,7 +69,7 @@ import java.util.stream.Collectors;
  * <ul>
  *   <li>EMAIL：发送时写入 RFC 5322 {@code Message-ID}，退信/已读回执原样携带；</li>
  *   <li>SMS：解析网关同步响应中的 {@code providerIdField}，异步回执携带同一标识；</li>
- *   <li>IM：投递幂等键 {@code clientMsgId}，由 whale-im 回执回传；</li>
+ *   <li>IM：投递幂等键 {@code clientMsgId}，由 whale-service-im 回执回传；</li>
  *   <li>INAPP：以平台消息ID充当该标识，可直接匹配。</li>
  * </ul>
  * <p>渠道未回传标识、且回执也未携带接收人与时间的，一律落 UNMATCHED 供对账；

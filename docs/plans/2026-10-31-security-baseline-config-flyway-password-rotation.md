@@ -256,7 +256,7 @@
 
 1. 小库：`whale-config`、`whale-audit`、`whale-alert`。
 2. 核心：`whale-workflow`、`whale-file`、`whale-form`、`whale-agent`、`whale-doc`。
-3. 业务应用：`whale-erp`、`whale-mes`、`whale-pdm`、`whale-oa`、`whale-pm`、`whale-contract`、`whale-pay`、`whale-message`、`whale-im`、`whale-music`、`whale-archive`、`whale-job`。
+3. 业务应用：`whale-erp`、`whale-mes`、`whale-pdm`、`whale-oa`、`whale-pm`、`whale-contract`、`whale-pay`、`whale-message`、`whale-service-im`、`whale-music`、`whale-archive`、`whale-job`。
 4. `whale-i18n-sdk` 的 `sys_i18n_message` 单独决策：要么纳入各库 V1，要么关闭运行时 `auto-init`；二者必须选一，避免双写。
 
 每个库重复「基线生成 → 空库验证 → 存量库 baseline 验证 → 冒烟」四步。
@@ -335,7 +335,7 @@
 | 范围 | 模块 | 结果 |
 |---|---|---|
 | 核心服务库（5） | `whale-workflow` / `whale-form` / `whale-agent` / `whale-doc` / `whale-service-file-web` | 各新增 `V1__baseline.sql`（5/9/10/18/2 表）+ `db/README.md` + 迁移单测；workflow 另有 `V2__task_operator.sql` 补齐 `operator_*` 三列（收敛自 `migration-5.63`） |
-| 业务应用库（12） | `whale-contract` / `whale-erp` / `whale-mes` / `whale-oa` / `whale-pdm` / `whale-pm` / `whale-archive` / `whale-im` / `whale-job` / `whale-message` / `whale-music` / `whale-pay` | 各新增 `V1__baseline.sql`（11/4/2/2/2/13/9/7/5/5/14/4 表）+ `db/README.md` + 迁移单测；`whale-contract` 另有 `V2__esign_callback.sql` 补齐 `ct_esign_callback` 与 `workflow_task_id/sign_url`（收敛自 `migration-5.63` / `migration-5.67`） |
+| 业务应用库（12） | `whale-contract` / `whale-erp` / `whale-mes` / `whale-oa` / `whale-pdm` / `whale-pm` / `whale-archive` / `whale-service-im` / `whale-job` / `whale-message` / `whale-music` / `whale-pay` | 各新增 `V1__baseline.sql`（11/4/2/2/2/13/9/7/5/5/14/4 表）+ `db/README.md` + 迁移单测；`whale-contract` 另有 `V2__esign_callback.sql` 补齐 `ct_esign_callback` 与 `workflow_task_id/sign_url`（收敛自 `migration-5.63` / `migration-5.67`） |
 | video（M0 已用 Flyway） | `whale-video` | 空库 `APPLIED=3`（V1 16 表 + V2 + V3），20 张表含历史表，`vd_series/vd_movie/vd_video` 就绪 |
 
 - 统一接入口径与 auth 试点一致：`spring-boot-starter-flyway` + `flyway-mysql`、`locations=classpath:db/migration`、`baseline-on-migrate`/`baseline-version=1`/`validate-on-migrate=true`/`clean-disabled=true`、`WHALE_FLYWAY_ENABLED` 应急开关。

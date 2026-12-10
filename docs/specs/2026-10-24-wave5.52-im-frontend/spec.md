@@ -1,20 +1,20 @@
-# Wave 5.52 · whale-im 前端子应用 Spec
+# Wave 5.52 · whale-service-im 前端子应用 Spec
 
 > 制定日期：2026-10-24 ｜ 状态：已实现（T18b，2026-10-24）
 > 关联规划：`docs/plans/wave5.52-webim-langchain-agent.md` §七、§八（T19 前置）
-> 目标：补齐 IM 前端（`whale-frontend/platform-apps/whale-im`，8107 / base `/im`），并在基座接入「消息」入口与全局未读角标。
+> 目标：补齐 IM 前端（`whale-frontend/platform-apps/whale-service-im`，8107 / base `/im`），并在基座接入「消息」入口与全局未读角标。
 
 ## 一、范围与非目标
 
 ### 范围
 
-1. 新建 qiankun 子应用 `whale-im`：三层布局（会话列表 / 消息流 / 成员与机器人信息）。
+1. 新建 qiankun 子应用 `whale-service-im`：三层布局（会话列表 / 消息流 / 成员与机器人信息）。
 2. 会话：列表（未读红点、搜索）、创建单聊/群聊、打开「蓝鲸助手」会话。
 3. 消息：文本 / Markdown / 图片 / 文件 / 确认卡片渲染；发送（`clientMsgId` 幂等）、撤回、已读上报、历史分页。
 4. 实时：WS ticket 握手、心跳、断线重连与按 `lastSeq` 补拉；机器人流式帧（`agent.*`）。
 5. 机器人消息：流式打字、引用角标、工具轨迹折叠（`GET /im/agent-runs/{id}`）、👍/👎、确认按钮。
 6. 基座：`/im` 微应用注册、菜单「消息」、全局未读角标、`sys:im:chat` 权限接入 `PermissionProvider`。
-7. 日志统一 `createLogger('whale-im › …')`，不使用 `console`。
+7. 日志统一 `createLogger('whale-service-im › …')`，不使用 `console`。
 
 ### 非目标
 
@@ -26,7 +26,7 @@
 
 开发态子应用运行在 `localhost:8107`，与基座 `localhost:8000` **不同源**，localStorage 不共享。因此采用「基座 props 注入 + 同源 localStorage 兜底」：
 
-1. 基座 `apps.ts` 中 `whale-im` 条目额外注入：
+1. 基座 `apps.ts` 中 `whale-service-im` 条目额外注入：
    ```ts
    props: {
      token: 'bluewhale-platform-token',
@@ -44,12 +44,12 @@
 
 ## 三、文件清单（精确到文件）
 
-### 新增 `whale-frontend/platform-apps/whale-im`
+### 新增 `whale-frontend/platform-apps/whale-service-im`
 
 ```
-package.json              name=whale-im；deps 对齐 whale-oa，另加 @bluewhale/whale-ui、@ant-design/icons
+package.json              name=whale-service-im；deps 对齐 whale-oa，另加 @bluewhale/whale-ui、@ant-design/icons
 tsconfig.json             复制 whale-oa（extends ../../tsconfig.base.json）
-vite.config.ts            qiankun('whale-im')，port 8107，base '/im'，/im 代理（REST + ws）
+vite.config.ts            qiankun('whale-service-im')，port 8107，base '/im'，/im 代理（REST + ws）
 index.html                title「Whale IM - 消息中心」
 src/main.tsx              initAuditLogging + ThemeProvider + qiankun 生命周期（setHostProps）
 src/App.tsx               三层布局 + 会话/消息/成员编排 + PermissionProvider
@@ -80,14 +80,14 @@ src/utils/format.ts       时间/文件大小格式化
 
 | 文件 | 改动 |
 |---|---|
-| `src/qiankun/apps.ts` | 新增 `whale-im`：`entry: '//localhost:8107'`、`activeRule: '/im'`、props 见 §二 |
+| `src/qiankun/apps.ts` | 新增 `whale-service-im`：`entry: '//localhost:8107'`、`activeRule: '/im'`、props 见 §二 |
 | `src/router/menu.ts` | 新增 `{ key: '/im', label: '消息' }` |
 | `src/router/routes.tsx` | 新增 `{ path: 'im/*', element: <SubAppContainer /> }` |
 | `src/layouts/MainLayout.tsx` | `MENU_ICONS['/im'] = <MessageOutlined />`；菜单 label 包 `Badge`（未读数） |
 | `src/hooks/useImUnread.ts` | 新增：30s 轮询 `/im/conversations` 汇总未读；无 `sys:im:chat` 或请求失败时静默为 0；页面聚焦时立即刷新 |
 | `vite.config.ts` | `GATEWAY_PREFIXES` 增加 `'/im'`（沿用 `Accept: text/html` 旁路） |
 
-### 修改 `whale-frontend/platform-apps/whale-im/vite.config.ts` 代理细则
+### 修改 `whale-frontend/platform-apps/whale-service-im/vite.config.ts` 代理细则
 
 ```ts
 const gatewayBypass = (req) =>
@@ -155,8 +155,8 @@ server: {
 1. `node …/pnpm.cjs -C frontend lint` → EXIT=0（新代码 0 warning）。
 2. `node …/pnpm.cjs -C frontend build` → 全 workspace 成功（新增 1 个子应用，19/19）。
 3. 不新增第三方依赖（Markdown 用本地渲染器；图标用 `@ant-design/icons`）。
-4. 全仓搜索 `console.` 在 `whale-im/src` 下 0 命中。
-5. 后端改动后 `whale-im` 单测全绿 + Checkstyle 0。
+4. 全仓搜索 `console.` 在 `whale-service-im/src` 下 0 命中。
+5. 后端改动后 `whale-service-im` 单测全绿 + Checkstyle 0。
 
 ## 八、验收口径（对应规划 §九）
 

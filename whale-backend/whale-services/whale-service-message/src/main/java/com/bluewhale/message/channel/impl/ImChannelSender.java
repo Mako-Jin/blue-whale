@@ -25,12 +25,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * IM 渠道适配器：调用 {@code whale-im} 内网站内通知入口 {@code POST /im/v1/internal/notify}。
+ * IM 渠道适配器：调用 {@code whale-service-im} 内网站内通知入口 {@code POST /im/v1/internal/notify}。
  *
  * <p>只负责“把通知送进 IM”，不拥有会话历史与已读状态。</p>
  *
  * <p>回执绑定：投递时携带幂等键 {@code clientMsgId = msg-<消息ID>-<用户ID>}，
- * whale-im 的送达/已读回执按该字段回传；消息服务把它作为 {@code providerMessageId} 落库，
+ * whale-service-im 的送达/已读回执按该字段回传；消息服务把它作为 {@code providerMessageId} 落库，
  * 上报回执时填入即可精确匹配。</p>
  *
  * @author BlueWhale
@@ -65,13 +65,13 @@ public class ImChannelSender implements MessageChannelSender {
         return MessageChannel.IM;
     }
 
-    /** whale-im 回传送达/退信回执 */
+    /** whale-service-im 回传送达/退信回执 */
     @Override
     public boolean supportsReceipt() {
         return true;
     }
 
-    /** whale-im 回传已读回执 */
+    /** whale-service-im 回传已读回执 */
     @Override
     public boolean supportsReadReceipt() {
         return true;
@@ -88,7 +88,7 @@ public class ImChannelSender implements MessageChannelSender {
         }
         if (!StringUtils.hasText(im.getBaseUrl())) {
             return ChannelResult.skipped(
-                    ResultMessages.text("result.message.channel.im-url-missing", "未配置 whale-im 地址"));
+                    ResultMessages.text("result.message.channel.im-url-missing", "未配置 whale-service-im 地址"));
         }
         if (message.getRecipient() == null || message.getRecipient().getUserId() == null) {
             return ChannelResult.skipped(

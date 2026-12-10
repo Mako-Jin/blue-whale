@@ -18,7 +18,7 @@ public enum MessageChannel {
     /** 短信 */
     SMS,
 
-    /** IM：经 whale-im 内网站内通知入口投递 */
+    /** IM：经 whale-service-im 内网站内通知入口投递 */
     IM;
 
     /**

@@ -3,7 +3,7 @@
 - 状态：待评审（Spec Mode，需用户批准后执行）
 - 日期：2026-10-26
 - 关联：REQ-ARCH-001 / T-DDD-1~12（[ddd-whale-auth.md](../../design/ddd-whale-auth.md)）、[naming-conventions.md](../../naming-conventions.md)
-- 影响服务：whale-auth（权限中心，端口 8081）、whale-gateway、whale-im、CI、运维脚本、监控
+- 影响服务：whale-auth（权限中心，端口 8081）、whale-gateway、whale-service-im、CI、运维脚本、监控
 
 ## 1. 目标
 
@@ -173,15 +173,15 @@ pom 落地要求：
 | 3 | gateway `config/CircuitBreakerProperties.java` L43 | 默认集合 `whale-auth` → `whale-service-auth` |
 | 4 | gateway `filter/PermissionHeaderGlobalFilter.java` L59 | `AUTH_ME_URI = "lb://whale-service-auth/auth/me"` |
 | 5 | gateway 测试 `CircuitBreakerPropertiesTest` L34/46/58、`CircuitBreakerGlobalFilterTest` L40 | 断言与样本值同步 |
-| 6 | `whale-im` `UserDirectoryClient.java` L81 | `@Value("${whale.im.auth.service-name:whale-service-auth}")` |
-| 7 | `whale-im/src/main/resources/application.yml` L59 | `service-name: ${WHALE_IM_AUTH_SERVICE_NAME:whale-service-auth}` |
+| 6 | `whale-service-im` `UserDirectoryClient.java` L81 | `@Value("${whale.im.auth.service-name:whale-service-auth}")` |
+| 7 | `whale-service-im/src/main/resources/application.yml` L59 | `service-name: ${WHALE_IM_AUTH_SERVICE_NAME:whale-service-auth}` |
 | 8 | `infrastructure/prometheus/prometheus-docker.yml` L27、`deploy/monitoring/prometheus.yml` L28 | `job_name: whale-service-auth`（及 targets 如含服务名标签） |
 | 9 | `.github/workflows/docker-deploy.yml` L40 | `{ service: whale-service-auth, module: whale-services/whale-service-auth, port: 8081 }` |
 | 10 | `scripts/dev/whale-hold.ps1` L25、`whale-stack.ps1` L56、`whale-start-all.ps1` L27、`whale-stack534.ps1` L56 | jar 路径 → `whale-service-auth/whale-service-auth-starter/target/whale-service-auth.jar` |
 | 11 | `scripts/smoke/wave5.35-gateway.ps1` L31/44/57 | `lb://whale-auth` → `lb://whale-service-auth` |
 | 12 | `deploy/backend/sample/Dockerfile` | 注释 + `ARG MODULE_PATH` 默认值 → `whale-services/whale-service-auth` |
 | 13 | `docs/naming-conventions.md` §八 services 行、`docs/**/service-catalog*.md`（如存在） | 服务名/模块路径/端口行同步 |
-| 14 | 源码 Javadoc 中作为**本服务名**出现的 `whale-auth` | 仅改 gateway / whale-security / whale-common / whale-audit / whale-im / whale-agent / whale-archive 等处的服务引用注释 |
+| 14 | 源码 Javadoc 中作为**本服务名**出现的 `whale-auth` | 仅改 gateway / whale-security / whale-common / whale-audit / whale-service-im / whale-agent / whale-archive 等处的服务引用注释 |
 
 **明确不改**：Java 包 `com.bluewhale.auth`、数据库 `bluewhale_auth`、Redis 键前缀 `whale:auth:`（域命名空间）、Maven 模块 `whale-auth-sdk`、其他模块测试中作为任意样本字符串的 `"whale-auth"` 字面量。
 
@@ -206,7 +206,7 @@ mvn -q -DskipTests install
 
 - [ ] 5 个模块均 BUILD SUCCESS，聚合 POM 反应堆顺序为 domain → application → infrastructure → interfaces → starter。
 - [ ] `whale-service-auth-starter/target/whale-service-auth.jar` 生成。
-- [ ] 原 49 个测试全部通过（含 gateway/whale-im 中改名后的测试）。
+- [ ] 原 49 个测试全部通过（含 gateway/whale-service-im 中改名后的测试）。
 - [ ] `mvn dependency:tree -pl whale-services/whale-service-auth/whale-service-auth-domain` 不含 Spring Web / MyBatis / Redis。
 - [ ] 功能性残留引用计数为 0；接口契约（6 控制器 / 35 接口路径与出入参）零变更。
 - [ ] `git status` 无旧目录残留。

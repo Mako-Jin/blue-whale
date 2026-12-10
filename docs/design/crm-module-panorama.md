@@ -17,7 +17,7 @@
 1. **现状覆盖率很低**：`whale-crm` 只有 3 个 Java 文件、4 张业务表、1 个只读端点、18 个已登记权限、0 个菜单、0 个前端页面。用户全景 6 大模块 29 个子模块中，只有「客户档案」「联系人」「商机」「跟进记录」有表结构雏形，其余均为绿地。
 2. **保持模块化单体，不拆微服务**：继续 `whale-crm`（9007、`/crm/**`、`bluewhale_crm`、包 `com.bluewhale.crm`、前端 8113），内部按 `customer / sales / commerce / service / marketing / analytics` 六个业务上下文 + `integration / common` 技术分区组织。
 3. **首个切片 = M0 底座 + M1 客户主数据**：客户是全链路的外键和权限归属载体，没有客户分级、查重、公海、跟进和 360，后面的商机、合同、工单、营销都无法闭环。
-4. **不复制相邻域能力**：合同正文/模板/审批/签署/归档归 `whale-contract`；发货/库存/应收/信用/记账归 ERP；审批引擎归 `whale-workflow`；消息投递归 `whale-message`；附件字节归 `whale-file`；知识正文归 `whale-doc`；聊天归 `whale-im`。
+4. **不复制相邻域能力**：合同正文/模板/审批/签署/归档归 `whale-contract`；发货/库存/应收/信用/记账归 ERP；审批引擎归 `whale-workflow`；消息投递归 `whale-message`；附件字节归 `whale-file`；知识正文归 `whale-doc`；聊天归 `whale-service-im`。
 5. **全景与旧门禁冲突，已由 D1 决策打开**：旧门禁第 4 条明确「本期不做线索评分、营销自动化、客服工单」，与本全景的线索、营销、工单直接冲突。按 D1 采用全景口径，`whale.crm.demand-gate-passed` 已默认为 `true`（`WHALE_CRM_DEMAND_GATE_PASSED=false` 可一键回退）；线索、营销、工单在 M2–M6 分批交付。
 6. **客户主数据归属仍未闭环**：ERP 已存在 `erp_customer` 业务主数据，ERP 设计稿 D9 尚未最终定稿。本稿推荐「CRM 是客户关系主数据上游，ERP 保留开票/信用/AR 业务扩展字段」；首切片已按该推荐落地（CRM 不向 ERP 复制客户主数据），契约仍需在 M3 前由 D2 定稿，否则会出现客户双头。
 7. **合同/订单/回款/发票必须切清**：CRM 管商务侧合同台账、销售订单、回款计划、开票申请与寄送；ERP 管履约订单、发货、库存、应收核销、信用与财务记账。销售订单通过内网契约幂等下发 ERP，不做分布式事务。
@@ -148,7 +148,7 @@
 | CRM | `whale-message` | 投递编排方 | 邮件/短信/站内信/IM；模板、限流、重试、退订 |
 | CRM | `whale-file` | 附件引用方 | 只存 `fileId`，字节不落 CRM |
 | CRM | `whale-doc` | 知识正文引用方 | 只存文档 ID/版本/分类元数据，不复制正文 |
-| CRM | `whale-im` | 会话引用方 | 跟进记录可存会话 ID，不复制聊天消息 |
+| CRM | `whale-service-im` | 会话引用方 | 跟进记录可存会话 ID，不复制聊天消息 |
 | CRM | auth | 遵奉者 | 用户、角色、权限、租户、部门数据范围 |
 
 ### 4.4 跨域硬边界（不可协商）

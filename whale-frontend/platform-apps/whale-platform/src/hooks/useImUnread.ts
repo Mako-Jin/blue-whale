@@ -13,7 +13,7 @@ const MAX_BACKOFF_MS = 30_000;
 const DEFAULT_HEARTBEAT_SECONDS = 30;
 const MIN_HEARTBEAT_SECONDS = 5;
 
-/** 会话列表中仅需未读数的字段（与 whale-im ConversationVO 对齐） */
+/** 会话列表中仅需未读数的字段（与 whale-service-im ConversationVO 对齐） */
 interface ConversationUnread {
   id: string;
   unread?: number;

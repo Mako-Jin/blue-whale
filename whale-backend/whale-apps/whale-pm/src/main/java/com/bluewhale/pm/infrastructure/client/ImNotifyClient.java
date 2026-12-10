@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * whale-im 内网站内通知客户端。
+ * whale-service-im 内网站内通知客户端。
  *
  * <p>直连 {@code /im/v1/internal/notify}（不经网关、无权限码头）；租户上下文存在时透传
  * {@code X-Tenant-Id}，由 IM 侧按租户隔离投递。</p>

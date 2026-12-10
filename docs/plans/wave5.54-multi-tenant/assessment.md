@@ -395,7 +395,7 @@
 | `bluewhale_audit` | `whale-backend/whale-ops/whale-audit/src/main/resources/db/migration-5.54-tenant-logs.sql` | `audit_log.tenant_id` 已回填为 `1`，无 `NULL` 历史行 |
 | `bluewhale_form` | `whale-form/.../migration-5.54-tenant-business.sql` | `form_definition.tenant_id` 存在且历史行=1 |
 | `bluewhale_file` | `whale-file/.../migration-5.54-tenant-business.sql` | `file_info.tenant_id` 存在且历史行=1 |
-| `bluewhale_im` | `whale-im/.../migration-5.54-tenant-business.sql` | `im_conversation.tenant_id` 存在 |
+| `bluewhale_im` | `whale-service-im/.../migration-5.54-tenant-business.sql` | `im_conversation.tenant_id` 存在 |
 | `bluewhale_workflow` | `whale-workflow/.../migration-5.54-tenant-business.sql` | `process_definition.tenant_id` 存在 |
 | `bluewhale_agent` | `whale-agent/.../migration-5.54-tenant-business.sql` | `agent_conversation.tenant_id` 存在 |
 | `bluewhale_archive` | `whale-archive/.../migration-5.54-tenant-business.sql` | `archive_item.tenant_id` 存在 |

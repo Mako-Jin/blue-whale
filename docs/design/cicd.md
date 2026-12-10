@@ -26,7 +26,7 @@
 `docker-deploy.yml` 关键变量：
 
 - `REGISTRY=ghcr.io`，后端镜像 `ghcr.io/${{ github.repository }}/${{ matrix.service }}`；前端默认沿用 `ghcr.io/${{ github.repository }}/${{ matrix.image }}`，其中与后端同名的 8 个应用使用 `ghcr.io/${{ github.repository }}/whale-frontend/${{ matrix.image }}`。
-  `whale-im`/`erp`/`oa`/`mes`/`pdm`/`pm`/`agent`/`contract` 与后端服务同名，若不隔离会写入同一个 GHCR package 并互相覆盖 `latest`/sha tag；`whale-web` 等不冲突应用保留原名，避免破坏既有部署引用。
+  `whale-service-im`/`erp`/`oa`/`mes`/`pdm`/`pm`/`agent`/`contract` 与后端服务同名，若不隔离会写入同一个 GHCR package 并互相覆盖 `latest`/sha tag；`whale-web` 等不冲突应用保留原名，避免破坏既有部署引用。
   构建缓存同步使用 `be-*` / `fe-*` scope，避免同名服务串用缓存层。部署契约由 `scripts/ci/bw-deploy-contract-check.ps1` 在构建前阻断；
   前端容器需接入 `bw-net`，并使用网络别名 `whale-fe-<app>`（portal/contract/erp/oa/mes/pdm/pm/im），供生产 Nginx 按前缀反代；
 - 镜像 tag 规则：`type=ref,event=tag`（即 `v1.2.3`）+ `type=sha,prefix=sha-` + `latest`（仅默认分支，`enable={{is_default_branch}}`）+ 手动触发的 `image_tag`（仅在输入非空时生效，`enable=${{ inputs.image_tag != '' }}`）；

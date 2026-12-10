@@ -48,7 +48,7 @@ MIGRATED = (
     "whale-assistant",
     "whale-portal",
     "whale-agent",
-    "whale-im",
+    "whale-service-im",
     "whale-iot",
     "whale-scene",
     "whale-contract",

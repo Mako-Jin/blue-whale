@@ -241,7 +241,7 @@
 | 定时任务 | 业务侧 `@ScheduledJob` **27 个**（已全迁）；残留 `@Scheduled` **10 个**，与方案 §2.1 的「进程内工作泵」清单逐一对应，属**有意不迁** |
 | 代码标记 | 主代码**无**未实现 `TODO/FIXME`（`whale-pm`/OA 的 `TODO` 为业务状态码与常量名，非待办） |
 | 文档门禁 | `check-doc-consistency.ps1` → **DOC-CONSISTENCY-PASS**（boot 4.0.8 / cloud 2025.1.2 / alibaba 2025.1.0.0） |
-| 容器化覆盖 | 服务目录 32 个，compose 覆盖 **19 个**；`whale-file`/`whale-contract`/`whale-mall`/`whale-pm`/`whale-mail`/`whale-im`/`whale-map`/`whale-scene`/`whale-agent`/`whale-alert`/`whale-monitor` **未进常态编排** |
+| 容器化覆盖 | 服务目录 32 个，compose 覆盖 **19 个**；`whale-file`/`whale-contract`/`whale-mall`/`whale-pm`/`whale-mail`/`whale-service-im`/`whale-map`/`whale-scene`/`whale-agent`/`whale-alert`/`whale-monitor` **未进常态编排** |
 
 ### 16.2 待办
 
@@ -263,7 +263,7 @@
 | 2 | ERP M3 3b（工序报工、倒冲领料、退料/报废）+ M2 批次追溯/财务扩展（待 D5） |
 | 3 | MES：数据范围过滤与归档物理清理（依赖 auth `data-scope`）；**工艺路线同步链路未实机验证**（`routingStatus=FAILED` 时靠人工 split） |
 | 4 | CRM 前端 3 项：跟进记录编辑/删除、公海释放免手填 ID、日期字段改 DatePicker；后端：红冲后原单不标记（`redFlushReason/redFlushedAt` 空）、`service/docs/survey` 三段配置未显式声明 |
-| 5 | `whale-pm`（9005，M1–M5 已交付）与 `whale-mail`（8099）/`whale-im`/`whale-map`/`whale-scene` 均「可启动、未起服」，无容器基线 |
+| 5 | `whale-pm`（9005，M1–M5 已交付）与 `whale-mail`（8099）/`whale-service-im`/`whale-map`/`whale-scene` 均「可启动、未起服」，无容器基线 |
 | 6 | LMS / 党政工会：真实库跑迁移 + 起服冒烟 + 试点支部复盘；课件/封面/附件接 `whale-file` 上传控件 |
 | 7 | OA M6 剩余（安全/性能加固、试点部门验证）、M1A-6 移动端适配 |
 

@@ -43,14 +43,14 @@
 - [ ] T3.3 gateway `CircuitBreakerProperties` 默认集合
 - [ ] T3.4 gateway `PermissionHeaderGlobalFilter.AUTH_ME_URI`
 - [ ] T3.5 gateway 两个测试断言
-- [ ] T3.6 whale-im `UserDirectoryClient` 默认值 + `application.yml` 环境变量默认值
+- [ ] T3.6 whale-service-im `UserDirectoryClient` 默认值 + `application.yml` 环境变量默认值
 - [ ] T3.7 prometheus（2 处）job_name
 - [ ] T3.8 CI `docker-deploy.yml` matrix 行
 - [ ] T3.9 启动脚本 4 处 jar 路径 + smoke 脚本 3 处 `lb://`
 - [ ] T3.10 `deploy/backend/sample/Dockerfile` 注释与 `ARG MODULE_PATH`
 - [ ] T3.11 文档：`naming-conventions.md` §八 + 服务目录；`ddd-whale-auth.md` 落地标记
-- [ ] T3.12 Javadoc 服务名引用（gateway/whale-security/whale-common/whale-audit/whale-im/whale-agent/whale-archive）
-- [ ] T3.13 验证：`mvn -q -pl whale-services/whale-gateway,whale-services/whale-im -am -DskipTests compile`
+- [ ] T3.12 Javadoc 服务名引用（gateway/whale-security/whale-common/whale-audit/whale-service-im/whale-agent/whale-archive）
+- [ ] T3.13 验证：`mvn -q -pl whale-services/whale-gateway,whale-services/whale-service-im -am -DskipTests compile`
 
 ## 阶段 4：收尾
 

@@ -11,7 +11,7 @@
 原实现 `FileKnowledgeSyncService` 只按 `excluded-buckets`（默认 `whale-doc`）排除附件桶，其余桶全部入库：
 
 - 普通文件知识块 `permission_code=null`，仅要求 `sys:agent:chat`；
-- 个人/部门桶（如 `oa-*`、`whale-im`、自定义桶）中的文件会对同租户所有可问答用户可见；
+- 个人/部门桶（如 `oa-*`、`whale-service-im`、自定义桶）中的文件会对同租户所有可问答用户可见；
 - 文档侧私有空间页面已通过 `PUBLIC + 非受限` 条件排除，但文件侧没有等价边界。
 
 结论：文件知识池实际是「租户级公开池」，缺少显式的入库白名单，属于安全边界缺口。
@@ -28,7 +28,7 @@
 | 冒烟 | 新增 `scripts/smoke/bw-agent-knowledge-bucket-smoke.ps1`（13 项） |
 | 归属人隔离（方案 B） | 文件知识写入索引字段 `owner_id`（上传者）；BM25 与向量两条通道统一按「无归属人（公共知识）或归属人 == 当前用户」过滤；档案知识按密级权限码共享，不写归属人 |
 
-默认值取舍：`bluewhale` 是文件服务默认业务桶，`whale-archive` 是档案快照桶；`whale-doc` 继续由 `excluded-buckets` 排除。`whale-im`、`oa-*` 等桶默认不采集，需显式登记。
+默认值取舍：`bluewhale` 是文件服务默认业务桶，`whale-archive` 是档案快照桶；`whale-doc` 继续由 `excluded-buckets` 排除。`whale-service-im`、`oa-*` 等桶默认不采集，需显式登记。
 
 ## 三、验证
 

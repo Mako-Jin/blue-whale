@@ -32,7 +32,7 @@
 | 端口 | 9001–9004 已占；前端 8101–8107 已占 | 后端取 **9005**，前端取 **8108** |
 | 多租户 | Wave 5.54 已落地 `tenant_id` 行级隔离 + MyBatis-Plus 租户插件 + 网关可信注入 | PM 所有业务表**必须带 `tenant_id`**，并复用插件，不另造隔离机制 |
 | 状态机 | `whale-workflow` 已有流程引擎（审批流） | PM 内部「工作项状态流转」是**执行状态机**，不复用审批引擎；仅「需求评审/变更审批」按需调用 workflow |
-| 文件/通知/审计 | `whale-file`、`whale-im`、`whale-audit` 均已可用 | 附件只存 `file_id` 引用；站内通知异步走 IM；写操作统一 `@AuditLog` |
+| 文件/通知/审计 | `whale-file`、`whale-service-im`、`whale-audit` 均已可用 | 附件只存 `file_id` 引用；站内通知异步走 IM；写操作统一 `@AuditLog` |
 | 质量门禁 | Checkstyle `severity=error`、JaCoCo `coverage-gate`、CI 镜像矩阵 18 个服务 | 新服务需同步纳入构建、检查清单、镜像矩阵与覆盖率门禁 |
 
 ---
@@ -56,7 +56,7 @@
 | 报表 | Burndown / Velocity / CFD / Workload | 4 个只读报表端点，MySQL 聚合 | M4 |
 | 自定义字段 | Custom Field | 首版用 `extension_json` 预留，**不做字段设计器** | 后续 |
 | 权限 | Global + Project Role | 平台权限码（功能）+ 项目角色（数据范围） | M1 |
-| 通知 | 邮件 / 站内 | 复用 `whale-im` 机器人/系统消息，异步失败不影响主事务 | M5 可选 |
+| 通知 | 邮件 / 站内 | 复用 `whale-service-im` 机器人/系统消息，异步失败不影响主事务 | M5 可选 |
 | 审批 | 需求评审 / 变更审批 | 按需调用 `whale-workflow`，PM 不内置审批引擎 | M5 可选 |
 | 自动化 / 插件 | Automation / Marketplace | **不做** | — |
 
@@ -113,7 +113,7 @@ whale-gateway（8080）── JWT 鉴权 / 租户注入 / 限流 / 熔断
 │ infrastructure MyBatis-Plus Mapper / Repository / 外部服务客户端   │
 └──────┬───────────────┬───────────────┬───────────────┬───────────┘
        │               │               │               │
-   whale-auth      whale-file      whale-workflow   whale-im / whale-audit
+   whale-auth      whale-file      whale-workflow   whale-service-im / whale-audit
    （权限/租户）    （附件）        （可选审批）     （通知 / 审计）
        │
    MySQL bluewhale_pm
@@ -238,7 +238,7 @@ DDL 落地方式：`db/init.sql`（全量、可重建）+ `db/migration-5.55-*.s
 - **菜单 18–29**（预留 12 个，首版使用 18–23）：18「项目管理」目录；19 项目列表 `/pm/project`；20 看板 `/pm/board`；21 迭代 `/pm/sprint`；22 报表 `/pm/report`；23 项目设置 `/pm/setting`。
 - **实际落地（M1 + M2 + M3 + M4 + M5）**：权限点 172–186 项目域（`sys:pm:project|member|status|transition:*`）、187–196 工作项域（`sys:pm:item|comment|attachment|link:*`）、197–200 迭代与看板、201 报表（`sys:pm:report:view`）、202 审批（`sys:pm:item:approval`）；菜单 18–24（项目管理 / 项目列表 / 状态配置 / 流转配置 / 迭代管理 / 看板 / 项目报表），M6+ 继续 25–29。
 - 菜单随 `business` 租户开通模板复制（沿用 Wave 5.54 Phase 5.3 机制）。
-- 网关新增 `/pm/internal/**` 内网屏蔽，外部访问 403；M5 同步为 whale-im 增加 `/im/internal/**` 内网屏蔽（站内通知通道）。
+- 网关新增 `/pm/internal/**` 内网屏蔽，外部访问 403；M5 同步为 whale-service-im 增加 `/im/internal/**` 内网屏蔽（站内通知通道）。
 
 ### 3.9 前端设计（`whale-pm`）
 
@@ -320,7 +320,7 @@ DDL 落地方式：`db/init.sql`（全量、可重建）+ `db/migration-5.55-*.s
 
 | 任务 | 交付物 | 验收 |
 |---|---|---|
-| M5-T1 IM 通知（可选） | whale-im 新增 `POST /im/internal/notify` 内网通道；pm 侧 `ImNotifyClient` + `PmNotifyPublisher`（`afterCommit` 异步、租户透传、失败仅 warn），指派/评论/流转三类触发；`whale.pm.notify.enabled` 默认关闭 | 关闭态零副作用；开启失败仅 warn（已由单测覆盖） |
+| M5-T1 IM 通知（可选） | whale-service-im 新增 `POST /im/internal/notify` 内网通道；pm 侧 `ImNotifyClient` + `PmNotifyPublisher`（`afterCommit` 异步、租户透传、失败仅 warn），指派/评论/流转三类触发；`whale.pm.notify.enabled` 默认关闭 | 关闭态零副作用；开启失败仅 warn（已由单测覆盖） |
 | M5-T2 工作流审批（可选） | `WorkItemApprovalAppService` + `WorkflowApprovalClient`，`businessKey=workItemId`，身份与权限码透传；`POST /pm/work-item/{id}/approval`（权限 202）；`whale.pm.approval.enabled` 默认关闭 | 关闭态返回业务提示且无外部调用；开启后返回实例ID并记录动态 |
 | M5-T3 CI 与镜像 | `docker-deploy.yml` 矩阵（M1 已纳入 whale-pm 9005）+ `coverage-gate` | 新服务进入矩阵；覆盖率达标 |
 | M5-T4 全量验证 | `mvn clean install`、全量单测、Checkstyle、前端全量构建 | 全绿（pm 127 例 / im 138 例） |

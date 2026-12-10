@@ -21,7 +21,7 @@
 - 后端：`mvn -o -pl whale-services/whale-service-auth/whale-service-auth-architecture-test -am test -Dtest=AuthArchitectureTest` → **4 用例 0 失败**（3 条分层规则 + 1 条 failFast 白名单规则）。
 - 后端：`mvn -o -pl whale-services/whale-pay test -Dtest=PayArchitectureTest` → **3 用例 0 失败，BUILD SUCCESS**。
 - 后端：`mvn -o -pl whale-services/whale-form,whale-services/whale-doc test -Dtest=FormArchitectureTest,DocArchitectureTest` → **form 3 + doc 8 全通过，BUILD SUCCESS**。
-- 后端：`mvn -o -pl whale-services/{whale-message,whale-workflow,whale-archive,whale-im,whale-job,whale-agent} test`（对应 6 个架构测试类）→ **各 3 例全通过，BUILD SUCCESS（30.8s）**。
+- 后端：`mvn -o -pl whale-services/{whale-message,whale-workflow,whale-archive,whale-service-im,whale-job,whale-agent} test`（对应 6 个架构测试类）→ **各 3 例全通过，BUILD SUCCESS（30.8s）**。
 - 前端：`pnpm --filter @bluewhale/http test` **10/10**；`pnpm --filter @bluewhale/whale-auth test` **6/6**；两包 `eslint src --max-warnings 0` 通过；`pnpm turbo run test` **9 tasks 成功**（含 whale-ui 17 例）；`pnpm install --no-frozen-lockfile` 后 lockfile 仅 +6 行。
 - 脚本：`scripts/smoke` 33 个 ps1 以 UTF-8 读取后 `Parser::ParseInput` 语法错误 **0**；全目录 `function Invoke-Api` 仅剩 `lib/common.ps1`。
 - 统计：`git shortlog -sne HEAD` = 1 个身份。

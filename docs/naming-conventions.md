@@ -195,7 +195,7 @@ Maven 模块目录名 == artifactId == spring.application.name == Nacos 服务�
 | services | **whale-iot**（Wave 6.02） | `whale-iot` | `bluewhale_iot` | `com.bluewhale.iot` | 8088 |
 | services | **whale-twin**（Wave 6.03） | `whale-twin` | `bluewhale_twin` | `com.bluewhale.twin` | 8089 |
 | services | **whale-agent**（Wave 5.47） | `whale-agent` | `bluewhale_agent` | `com.bluewhale.agent` | 8090 |
-| services | **whale-im**（Wave 5.52） | `whale-im` | `bluewhale_im` | `com.bluewhale.im` | 8091 |
+| services | **whale-service-im**（Wave 5.52） | `whale-service-im` | `bluewhale_im` | `com.bluewhale.im` | 8091 |
 | services | **whale-archive**（Wave 5.53） | `whale-archive` | `bluewhale_archive` | `com.bluewhale.archive` | 8093 |
 | services | **whale-mail**（Wave 5.89） | `whale-mail` | `bluewhale_mail` | `com.bluewhale.mail` | 8099 |
 | services | **whale-map**（Wave 5.91） | `whale-map` | `bluewhale_map` | `com.bluewhale.map` | 8100 |

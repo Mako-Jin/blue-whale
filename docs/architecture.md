@@ -70,7 +70,7 @@
 | whale-pay | 8086 | `/pay` | bluewhale_pay | **支付**：支付单、mock 渠道支付/退款、流水与对账 |
 | whale-agent | 8090 | `/agent` | bluewhale_agent | **知识 Agent**：事实层采集、Lucene 检索、问答编排；对外调 `whale-ai` |
 | whale-ai（Python） | 8092 | ——（仅内网） | ——（记忆存 Redis） | **LLM 编排**：LangChain/LangGraph 工具循环与确认态；不注册 Nacos/网关，不持业务库凭据 |
-| whale-im | 8091 | `/im`（含 `/im/ws`） | bluewhale_im | **即时通讯**：会话/消息/已读/在线/机器人；WS ticket 鉴权 |
+| whale-service-im | 8091 | `/im`（含 `/im/ws`） | bluewhale_im | **即时通讯**：会话/消息/已读/在线/机器人；WS ticket 鉴权 |
 | whale-archive | 8093 | `/archive` | bluewhale_archive | **档案**：门类/规则/条目/档号/快照/检索、补扫 |
 | whale-message | 8094 | `/message` | bluewhale_message | **统一消息**：模板渲染、INAPP/EMAIL/SMS/IM 渠道路由、幂等与投递记录、失败重试、站内信收件箱 |
 | whale-doc | 8095 | `/doc`（含 `/doc/ws`） | bluewhale_doc | **在线文档/Wiki**：空间与页面树、TipTap 协作、版本/评论/附件/搜索/ACL/模板/审批/分享/归档、Agent 知识索引 |
@@ -139,7 +139,7 @@
 ## 前端微前端架构
 
 - **基座**：whale-platform（qiankun 主应用，路由分发）
-- **子应用**：whale-portal / whale-erp / whale-oa / whale-mes / whale-pdm / whale-pm / whale-im / whale-contract / whale-doc / whale-music / whale-video / whale-scene（共 12 个，独立构建、动态加载；端口与 base 见 [service-catalog.md §三](service-catalog.md)）
+- **子应用**：whale-portal / whale-erp / whale-oa / whale-mes / whale-pdm / whale-pm / whale-service-im / whale-contract / whale-doc / whale-music / whale-video / whale-scene（共 12 个，独立构建、动态加载；端口与 base 见 [service-catalog.md §三](service-catalog.md)）
 - **共享包**：@bluewhale/*（tsup 构建，turbo 依赖链保证先构建）
 - **样式隔离**：qiankun strictStyleIsolation + CSS Modules
 - **数据通信**：initGlobalState 官方 API

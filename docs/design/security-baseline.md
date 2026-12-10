@@ -147,7 +147,7 @@
   | `whale-mes` / `whale-oa` / `whale-pdm` | 2 / 2 / 2 | 无历史增量 |
   | `whale-pm` | 13 | `migration-5.55-m2-workitem.sql` / `m3-board.sql` 已折叠 |
   | `whale-archive` | 9 | `migration-5.54-tenant-business.sql` 已折叠 |
-  | `whale-im` | 7 | `migration-5.52` / `5.54` 已折叠 |
+  | `whale-service-im` | 7 | `migration-5.52` / `5.54` 已折叠 |
   | `whale-job` | 5 | `migration-p3-job.sql` / `5.54` 已折叠 |
   | `whale-message` | 5 | `migration-5.70` / `5.71` 已折叠 |
   | `whale-music` | 14 | `migration-5.75-m5-appeal.sql` 已折叠 |
@@ -195,7 +195,7 @@
 | 阶段 4 · 单测门禁 | `mvn -pl :whale-workflow,:whale-form,:whale-agent,:whale-doc,:whale-service-file-web -am test`：workflow 155、form 118、agent 136、doc 18、file-web 2（新增 `FileFlywayMigrationScriptTest`）用例全绿，Checkstyle 0 违规 |
 | 阶段 4 · 业务库空库（12 库） | contract 12 表（V1+V2）/ erp 5 / mes 3 / oa 3 / pdm 3 / pm 14 / archive 10 / im 8 / job 6 / message 6 / music 15 / pay 5（均含历史表），`APPLIED` 与脚本版本数一致 |
 | 阶段 4 · 业务库存量库（12 库） | 先导 `init.sql` + `api_log` 插入 1 条 → `BASELINE` version=1；`api_log=1` 全部保留、表数不变；contract 另执行 V2（回调表与两列已由 `init.sql` 折叠，空操作） |
-| 阶段 4 · 业务库单测门禁 | `mvn -pl :whale-contract,:whale-erp,:whale-mes,:whale-oa,:whale-pdm,:whale-pm,:whale-archive,:whale-im,:whale-job,:whale-message,:whale-music,:whale-pay -am test`：contract 49 / erp 6 / mes 2 / oa 8 / pdm 2 / pm 129 / archive 63 / im 146 / job 83 / message 25 / music 119 / pay 24 全绿（每库新增 2 个迁移脚本用例），Checkstyle 0 违规 |
+| 阶段 4 · 业务库单测门禁 | `mvn -pl :whale-contract,:whale-erp,:whale-mes,:whale-oa,:whale-pdm,:whale-pm,:whale-archive,:whale-service-im,:whale-job,:whale-message,:whale-music,:whale-pay -am test`：contract 49 / erp 6 / mes 2 / oa 8 / pdm 2 / pm 129 / archive 63 / im 146 / job 83 / message 25 / music 119 / pay 24 全绿（每库新增 2 个迁移脚本用例），Checkstyle 0 违规 |
 | 阶段 4 · whale-video 空库 | `APPLIED=3`（V1+V2+V3），20 张表（含 `flyway_schema_history`），`vd_series/vd_movie/vd_video` 建表成功 |
 
 已知差异：空库执行 V2/V3 的 `CREATE TABLE IF NOT EXISTS` 会触发 MySQL 1050 note，Flyway 以 WARN 记录，不影响结果；其他 Wave 模块（音乐 281–303、菜单 39–44、文档/OA/上诉）的权限与菜单种子尚未折叠进 V1，已记入 `db/README.md` 与计划「已知差距」，不影响空库登录与 RBAC。
@@ -234,7 +234,7 @@
 | 网关全量单测 | `mvn -pl whale-service-gateway -am test` | `Tests run: 122, Failures: 0, Errors: 0` |
 | Flyway 空库/存量库/checksum/并发/真启动实机验证（auth） | 本机 MySQL 8.0.45 + Flyway API/应用启动 | **已通过**，明细见 §5.3 |
 | Flyway 阶段 4 铺开单测（核心库） | `mvn -pl :whale-workflow,:whale-form,:whale-agent,:whale-doc,:whale-service-file-web -am test` | workflow 155 / form 118 / agent 136 / doc 18 / file-web 2 全绿 + Checkstyle 0 违规 |
-| Flyway 阶段 4 铺开单测（业务库） | `mvn -pl :whale-contract,:whale-erp,:whale-mes,:whale-oa,:whale-pdm,:whale-pm,:whale-archive,:whale-im,:whale-job,:whale-message,:whale-music,:whale-pay -am test` | 12 模块 656 用例全绿（含新增 24 个迁移脚本用例）+ Checkstyle 0 违规 |
+| Flyway 阶段 4 铺开单测（业务库） | `mvn -pl :whale-contract,:whale-erp,:whale-mes,:whale-oa,:whale-pdm,:whale-pm,:whale-archive,:whale-service-im,:whale-job,:whale-message,:whale-music,:whale-pay -am test` | 12 模块 656 用例全绿（含新增 24 个迁移脚本用例）+ Checkstyle 0 违规 |
 | Flyway 阶段 4 空库/存量库实机验证（20 库） | 本机 MySQL 8.0.45 + Flyway API（各服务 `db/migration` 文件系统路径） | **已通过**，明细见 §5.3；临时库验证后已删除 |
 | 前端 lint/build | `pnpm --filter @bluewhale/whale-auth lint` / `pnpm --filter whale-admin lint` / `build` | **已通过**（口令策略页 `applyPolicy` 改为 `useCallback` 后无警告） |
 

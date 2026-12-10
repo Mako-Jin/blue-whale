@@ -866,7 +866,7 @@ services:
   # ============================================================
 
   # ---------------- 项目管理 ----------------
-  # 站内通知走 whale-im，审批走 whale-workflow（均为内网直连）
+  # 站内通知走 whale-service-im，审批走 whale-workflow（均为内网直连）
   pm:
     <<: *common
     image: bluewhale/whale-pm:dev
@@ -986,7 +986,7 @@ services:
   # WebSocket 长连接 + Redis 在线态；用户名册校验走 whale-service-auth，机器人走 whale-agent
   im:
     <<: *common
-    image: bluewhale/whale-im:dev
+    image: bluewhale/whale-service-im:dev
     container_name: bw-im
     profiles: ["collab", "ext"]
     mem_limit: 800m

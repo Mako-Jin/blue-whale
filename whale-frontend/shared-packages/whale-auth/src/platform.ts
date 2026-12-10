@@ -5,7 +5,7 @@
  * （审计 P1），key 改名时需逐文件排查；现统一从这里导入。
  *
  * V-03：accessToken 改为基座内存态，子应用经 qiankun props 的 getToken 读取
- * （见 whale-im/src/platform/host.ts 模式），不再有 token 的 localStorage key。
+ * （见 whale-service-im/src/platform/host.ts 模式），不再有 token 的 localStorage key。
  */
 
 /** 基座用户缓存的 localStorage key */
