@@ -1,7 +1,6 @@
 package com.bluewhale.bi.domain.query;
 
 import com.bluewhale.bi.domain.exception.BiErrorCode;
-import com.bluewhale.bi.domain.extract.BiExtractNames;
 import com.bluewhale.bi.domain.model.AggregateType;
 import com.bluewhale.bi.domain.model.BiChart;
 import com.bluewhale.bi.domain.model.BiDataset;
@@ -12,6 +11,8 @@ import com.bluewhale.bi.domain.model.ChartMeasure;
 import com.bluewhale.bi.domain.model.ChartSlot;
 import com.bluewhale.bi.domain.model.ChartType;
 import com.bluewhale.bi.domain.model.DatasetFieldType;
+import com.bluewhale.bi.domain.preagg.BiAggregateSource;
+import com.bluewhale.bi.domain.preagg.BiPreAggregateNames;
 import com.bluewhale.bi.domain.sql.BiSqlGuard;
 
 import java.math.BigDecimal;
@@ -126,6 +127,27 @@ public final class BiChartQueryCompiler {
      */
     public static CompiledQuery compile(BiDataset dataset, String dialect, long tenantId, List<BiDatasetField> fields,
                                         BiChart chart, ChartSlot slot, List<ChartFilter> filters, int maxRows) {
+        return compile(dataset, dialect, tenantId, fields, chart, slot, filters, maxRows, null);
+    }
+
+    /**
+     * 编译图表查询（可命中预聚合汇总表）。
+     *
+     * @param dataset 数据集
+     * @param dialect SQL 方言（MYSQL / KINGBASE / POSTGRESQL）
+     * @param tenantId 当前租户
+     * @param fields 数据集字段
+     * @param chart 图表定义
+     * @param slot 槽位
+     * @param filters 过滤条件（可空）
+     * @param maxRows 服务端行数上限
+     * @param aggSource 预聚合命中结果（可空；为空表示走数据集原始来源）
+     * @return 编译结果（SQL + 绑定参数 + 列元数据）
+     * @throws com.bluewhale.common.core.exception.BizException 配置非法
+     */
+    public static CompiledQuery compile(BiDataset dataset, String dialect, long tenantId, List<BiDatasetField> fields,
+                                        BiChart chart, ChartSlot slot, List<ChartFilter> filters, int maxRows,
+                                        BiAggregateSource aggSource) {
         ChartType type = ChartType.fromCode(chart.getChartType());
         ChartSlot target = slot == null ? new ChartSlot() : slot;
         validate(type, target, filters, fields);
@@ -136,11 +158,26 @@ public final class BiChartQueryCompiler {
         CompiledQuery compiled = new CompiledQuery();
         compiled.setLimit(resolveLimit(target.getTopN(), maxRows));
         compiled.setColumns(buildColumns(dimensions, measures, aggregates));
-        compiled.setSql(buildSql(dataset, target, dimensions, measures, aggregates,
-                filters, compiled.getLimit(), dialect));
+        compiled.setSql(buildSql(dataset, target, dimensions, measures,
+                sqlAggregates(aggregates, measures, aggSource), filters, compiled.getLimit(), dialect,
+                aggSource));
         compiled.getParams().add(tenantId);
         appendFilterParams(compiled.getParams(), filters);
         return compiled;
+    }
+
+    /**
+     * 计算度量的生效聚合（未指定时回落字段默认聚合）。
+     *
+     * <p>保存校验、查询编译与预聚合命中判定共用这一处口径，避免三处各写一份
+     * 「默认聚合是什么」而出现「预聚合按 SUM 存、图表按 COUNT 查」的静默偏差。</p>
+     *
+     * @param measure 度量槽位
+     * @param field 字段
+     * @return 聚合类型
+     */
+    public static AggregateType effectiveAggregate(ChartMeasure measure, BiDatasetField field) {
+        return AggregateType.fromCode(resolveAggCode(measure, field));
     }
 
     /**
@@ -443,6 +480,33 @@ public final class BiChartQueryCompiler {
     }
 
     /**
+     * 计算实际下推到 SQL 的聚合：命中预聚合时用量化后的二次聚合替换。
+     *
+     * <p>结果列元数据仍展示图表配置的聚合（例如 COUNT），只有 SQL 改成
+     * {@code SUM(计数列)}；否则前端看到的列名会与配置不一致。</p>
+     *
+     * @param aggregates 图表配置的聚合
+     * @param measures 度量字段
+     * @param aggSource 预聚合命中结果（可空）
+     * @return 实际下推的聚合
+     */
+    private static List<AggregateType> sqlAggregates(List<AggregateType> aggregates,
+                                                     List<BiDatasetField> measures,
+                                                     BiAggregateSource aggSource) {
+        if (aggSource == null || aggSource.measureAggs() == null) {
+            return aggregates;
+        }
+        List<AggregateType> result = new ArrayList<>(aggregates.size());
+        for (int index = 0; index < aggregates.size(); index++) {
+            String key = measures.get(index).getFieldKey();
+            AggregateType overridden = key == null ? null
+                    : aggSource.measureAggs().get(key.trim().toLowerCase(Locale.ROOT));
+            result.add(overridden == null ? aggregates.get(index) : overridden);
+        }
+        return result;
+    }
+
+    /**
      * 计算本次查询行数上限。
      *
      * @param topN TOP N（可空）
@@ -522,14 +586,16 @@ public final class BiChartQueryCompiler {
      * @param filters 过滤条件
      * @param limit 行数上限
      * @param dialect SQL 方言
+     * @param aggSource 预聚合命中结果（可空）
      * @return SQL
      */
     private static String buildSql(BiDataset dataset, ChartSlot slot, List<BiDatasetField> dimensions,
                                    List<BiDatasetField> measures, List<AggregateType> aggregates,
-                                   List<ChartFilter> filters, int limit, String dialect) {
+                                   List<ChartFilter> filters, int limit, String dialect,
+                                   BiAggregateSource aggSource) {
         StringBuilder sql = new StringBuilder("SELECT ");
         appendSelect(sql, dimensions, measures, aggregates, dialect);
-        sql.append(" FROM (\n").append(sourceSql(dataset))
+        sql.append(" FROM (\n").append(sourceSql(dataset, aggSource))
                 .append("\n) ").append(DERIVED_ALIAS)
                 .append(" WHERE ").append(DERIVED_ALIAS).append('.')
                 .append(quote(tenantColumn(dataset), dialect)).append(" = ?");
@@ -813,14 +879,14 @@ public final class BiChartQueryCompiler {
      * 用 {@code sql_text} 会绕过抽取延迟直接打业务库，造成口径与性能双错。</p>
      *
      * @param dataset 数据集
+     * @param aggSource 预聚合命中结果（可空）
      * @return 派生表来源 SQL
      */
-    private static String sourceSql(BiDataset dataset) {
-        if (dataset.isExtract()) {
-            return "SELECT * FROM " + quote(BiExtractNames.requireTable(dataset.getExtractTable()),
-                    MYSQL);
+    private static String sourceSql(BiDataset dataset, BiAggregateSource aggSource) {
+        if (aggSource != null) {
+            return "SELECT * FROM " + quote(BiPreAggregateNames.requireTable(aggSource.table()), MYSQL);
         }
-        return BiSqlGuard.stripTrailingSemicolon(dataset.getSqlText());
+        return BiQuerySources.source(dataset);
     }
 
     /**

@@ -82,6 +82,9 @@ public class BiExtractServiceImpl implements BiExtractService {
     /** 手动触发 */
     private static final String TRIGGER_MANUAL = "MANUAL";
 
+    /** 调度触发 */
+    private static final String TRIGGER_CRON = "CRON";
+
     /** 成功 */
     private static final String STATUS_SUCCESS = "SUCCESS";
 
@@ -193,6 +196,12 @@ public class BiExtractServiceImpl implements BiExtractService {
         TenantContext.requireId();
         BiExtractTask task = requireTask(id);
         return execute(task, TRIGGER_MANUAL);
+    }
+
+    @Override
+    public ExtractRunView runForSchedule(Long id) {
+        BiExtractTask task = requireTask(id);
+        return execute(task, TRIGGER_CRON);
     }
 
     @Override

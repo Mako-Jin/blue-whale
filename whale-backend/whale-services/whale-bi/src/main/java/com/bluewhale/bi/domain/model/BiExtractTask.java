@@ -19,6 +19,9 @@ public class BiExtractTask {
     /** 主键 */
     private Long id;
 
+    /** 租户 ID（调度线程跨租户扫描时用于绑定租户上下文） */
+    private Long tenantId;
+
     /** 数据集 ID */
     private Long datasetId;
 
@@ -57,6 +60,9 @@ public class BiExtractTask {
 
     /** 最近一次运行时间 */
     private LocalDateTime lastRunAt;
+
+    /** 最近一次调度认领时间（cron 到期判定与多实例抢占） */
+    private LocalDateTime lastScheduleAt;
 
     /** 说明 */
     private String description;

@@ -4,6 +4,7 @@ import com.bluewhale.bi.application.command.DatasetSaveCommand;
 import com.bluewhale.bi.application.command.DatasetValidateCommand;
 import com.bluewhale.bi.application.service.BiDatasetService;
 import com.bluewhale.bi.application.service.BiExtractService;
+import com.bluewhale.bi.application.service.BiPreAggregateService;
 import com.bluewhale.bi.application.support.BiQueryRouter;
 import com.bluewhale.bi.application.support.BiViewAssembler;
 import com.bluewhale.bi.application.view.DatasetValidateView;
@@ -82,6 +83,8 @@ public class BiDatasetServiceImpl implements BiDatasetService {
 
     private final BiExtractService extractService;
 
+    private final BiPreAggregateService preAggregateService;
+
     @Override
     public PageResult<DatasetView> page(int current, int size, String keyword, Long datasourceId) {
         TenantContext.requireId();
@@ -153,6 +156,7 @@ public class BiDatasetServiceImpl implements BiDatasetService {
             throw BiErrorCode.exception(BiErrorCode.DATASET_IN_USE);
         }
         extractService.removeForDataset(id);
+        preAggregateService.removeForDataset(id);
         fieldRepository.replace(id, List.of());
         datasetRepository.deleteById(id);
     }

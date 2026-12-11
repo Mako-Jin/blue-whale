@@ -65,6 +65,9 @@ public class BiExtractTaskPo extends BaseEntity {
     /** 最近一次运行时间 */
     private LocalDateTime lastRunAt;
 
+    /** 最近一次调度认领时间（cron 到期判定与多实例抢占） */
+    private LocalDateTime lastScheduleAt;
+
     /** 说明 */
     private String description;
 }

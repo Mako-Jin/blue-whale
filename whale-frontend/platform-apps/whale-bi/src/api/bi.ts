@@ -392,6 +392,99 @@ export function listExtractChecks(id: string, limit = 20): Promise<ExtractCheck[
 }
 
 // ---------------------------------------------------------------------------
+// 预聚合（M5b）
+// ---------------------------------------------------------------------------
+
+/** 刷新方式：手动 / 定时 */
+export type RefreshMode = 'MANUAL' | 'CRON';
+
+/** 预聚合度量（只允许可二次汇总的聚合） */
+export type PreAggregateAgg = 'SUM' | 'COUNT' | 'MAX' | 'MIN';
+
+/** 预聚合度量配置 */
+export interface PreAggregateMeasure {
+  field: string;
+  agg: PreAggregateAgg;
+}
+
+/** 预聚合定义 */
+export interface PreAggregate {
+  id: string;
+  datasetId: string;
+  datasetCode?: string | null;
+  datasetName?: string | null;
+  code: string;
+  name: string;
+  aggTable?: string | null;
+  dimensions: string[];
+  measures: PreAggregateMeasure[];
+  refreshMode: RefreshMode;
+  cron?: string | null;
+  status: number;
+  lastStatus: 'NEVER' | 'SUCCESS' | 'FAILED' | string;
+  lastRows: number | string;
+  lastCostMs: number | string;
+  lastError?: string | null;
+  lastRefreshAt?: string | null;
+  description?: string | null;
+  updateTime?: string | null;
+}
+
+/** 预聚合写入体 */
+export interface PreAggregatePayload {
+  datasetId: string;
+  code: string;
+  name: string;
+  dimensions: string[];
+  measures: PreAggregateMeasure[];
+  refreshMode: RefreshMode;
+  cron?: string;
+  status?: number;
+  description?: string;
+}
+
+/** 预聚合分页 */
+export function pagePreAggregates(
+  query: PageQuery & { datasetId?: string; status?: number } = {},
+): Promise<PageResult<PreAggregate>> {
+  const search = new URLSearchParams();
+  search.set('current', String(query.current ?? 1));
+  search.set('size', String(query.size ?? 10));
+  if (query.datasetId) {
+    search.set('datasetId', query.datasetId);
+  }
+  if (query.status !== undefined && query.status !== null) {
+    search.set('status', String(query.status));
+  }
+  return request<PageResult<PreAggregate>>(`/bi/v1/pre-aggregate?${search.toString()}`);
+}
+
+/** 预聚合详情 */
+export function getPreAggregate(id: string): Promise<PreAggregate> {
+  return request<PreAggregate>(`/bi/v1/pre-aggregate/${id}`);
+}
+
+/** 新建预聚合 */
+export function createPreAggregate(body: PreAggregatePayload): Promise<PreAggregate> {
+  return request<PreAggregate>('/bi/v1/pre-aggregate', { method: 'POST', body });
+}
+
+/** 编辑预聚合 */
+export function updatePreAggregate(id: string, body: PreAggregatePayload): Promise<PreAggregate> {
+  return request<PreAggregate>(`/bi/v1/pre-aggregate/${id}`, { method: 'PUT', body });
+}
+
+/** 删除预聚合（同时删除汇总表） */
+export function deletePreAggregate(id: string): Promise<void> {
+  return request<void>(`/bi/v1/pre-aggregate/${id}`, { method: 'DELETE' });
+}
+
+/** 手动刷新汇总表 */
+export function refreshPreAggregate(id: string): Promise<PreAggregate> {
+  return request<PreAggregate>(`/bi/v1/pre-aggregate/${id}/refresh`, { method: 'POST' });
+}
+
+// ---------------------------------------------------------------------------
 // 图表（M1）
 // ---------------------------------------------------------------------------
 

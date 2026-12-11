@@ -7,6 +7,7 @@ import com.bluewhale.bi.application.command.DashboardRollbackCommand;
 import com.bluewhale.bi.application.command.DashboardSaveCommand;
 import com.bluewhale.bi.application.command.DashboardUpdateCommand;
 import com.bluewhale.bi.application.service.BiDashboardService;
+import com.bluewhale.bi.application.service.BiPreAggregateService;
 import com.bluewhale.bi.application.service.BiQueryAuditService;
 import com.bluewhale.bi.application.support.BiViewAssembler;
 import com.bluewhale.bi.application.support.DashboardComponent;
@@ -35,6 +36,7 @@ import com.bluewhale.bi.domain.model.BiTheme;
 import com.bluewhale.bi.domain.model.ChartFilter;
 import com.bluewhale.bi.domain.model.ChartSlot;
 import com.bluewhale.bi.domain.model.DatasetFieldType;
+import com.bluewhale.bi.domain.preagg.BiAggregateSource;
 import com.bluewhale.bi.domain.query.BiChartQueryCompiler;
 import com.bluewhale.bi.domain.query.CompiledQuery;
 import com.bluewhale.bi.domain.repository.BiChartRepository;
@@ -120,6 +122,8 @@ public class BiDashboardServiceImpl implements BiDashboardService {
     private final BiQueryAuditService queryAuditService;
 
     private final BiRenderCache renderCache;
+
+    private final BiPreAggregateService preAggregateService;
 
     /** 布局/快照 JSON 解析器（服务内自持，避免依赖外部 Jackson 配置） */
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -643,10 +647,12 @@ public class BiDashboardServiceImpl implements BiDashboardService {
             }
             ChartSlot slot = parseSlot(chart.getSlotJson());
             List<ChartFilter> filters = parseFilters(chart.getFilterJson());
+            BiAggregateSource aggSource = preAggregateService
+                    .match(dataset.getId(), slot, filters).orElse(null);
             CompiledQuery compiled = BiChartQueryCompiler.compile(dataset, datasource.getDialect(), tenantId,
-                    fields, chart, slot, filters, properties.getQuery().getMaxRows());
+                    fields, chart, slot, filters, properties.getQuery().getMaxRows(), aggSource);
             BiQueryResult result = queryRouter.query(dataset, datasource, compiled.getSql(),
-                    compiled.getParams(), compiled.getLimit());
+                    compiled.getParams(), compiled.getLimit(), aggSource != null);
             result.setColumns(compiled.getColumns());
             view.setData(BiViewAssembler.toChartDataView(result));
             if (properties.getCache().isRenderEnabled()) {

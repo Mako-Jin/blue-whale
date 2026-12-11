@@ -95,6 +95,12 @@ whale:
       timestamp-skew-seconds: ${WHALE_BI_OPENAPI_SKEW:300}
       # 未单独配置时的默认限流（次/分钟/AppKey）
       default-rate-limit: ${WHALE_BI_OPENAPI_RATE_LIMIT:60}
+    pre-aggregate:
+      # 单次刷新最多读入的维度组合数：超过说明维度太细，提示改用 EXTRACT
+      max-rows: ${WHALE_BI_PREAGG_MAX_ROWS:50000}
+    schedule:
+      # 调度分发表达式：默认每分钟扫描一次到期的抽取任务与预聚合刷新
+      dispatch-cron: ${WHALE_BI_SCHEDULE_DISPATCH_CRON:0 * * * * ?}
 
 mybatis-plus:
   configuration:

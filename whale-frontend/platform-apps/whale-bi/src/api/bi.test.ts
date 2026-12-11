@@ -14,9 +14,11 @@ import {
   createDashboard,
   createDataset,
   createDatasource,
+  createPreAggregate,
   deleteChart,
   deleteDashboard,
   deleteDatasource,
+  deletePreAggregate,
   discoverFields,
   fetchMeta,
   fetchPublishedDashboardData,
@@ -29,6 +31,8 @@ import {
   listExtractChecks,
   listExtractRuns,
   pageExtractTasks,
+  pagePreAggregates,
+  refreshPreAggregate,
   runExtractTask,
   pageCharts,
   pageDashboards,
@@ -44,6 +48,7 @@ import {
   updateChart,
   updateDashboard,
   updateDatasource,
+  updatePreAggregate,
   validateDataset,
 } from './bi';
 
@@ -352,5 +357,57 @@ describe('大屏接口', () => {
   it('删除走 DELETE /bi/v1/dashboard/{id}', async () => {
     await deleteDashboard('9201');
     expect(requestMock).toHaveBeenCalledWith('/bi/v1/dashboard/9201', { method: 'DELETE' });
+  });
+});
+
+describe('预聚合接口', () => {
+  const PAYLOAD = {
+    datasetId: '9002',
+    code: 'sales_month',
+    name: '月度销售汇总',
+    dimensions: ['month'],
+    measures: [{ field: 'amount', agg: 'SUM' as const }],
+    refreshMode: 'CRON' as const,
+    cron: '0 0 3 * * ?',
+  };
+
+  it('分页默认下发 current/size', async () => {
+    await pagePreAggregates();
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/pre-aggregate?current=1&size=10');
+  });
+
+  it('分页透传数据集与状态', async () => {
+    await pagePreAggregates({ current: 2, size: 20, datasetId: '9002', status: 1 });
+    expect(requestMock).toHaveBeenCalledWith(
+      '/bi/v1/pre-aggregate?current=2&size=20&datasetId=9002&status=1',
+    );
+  });
+
+  it('新建走 POST /bi/v1/pre-aggregate', async () => {
+    await createPreAggregate(PAYLOAD);
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/pre-aggregate', {
+      method: 'POST',
+      body: PAYLOAD,
+    });
+  });
+
+  it('编辑走 PUT /bi/v1/pre-aggregate/{id}', async () => {
+    await updatePreAggregate('9301', PAYLOAD);
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/pre-aggregate/9301', {
+      method: 'PUT',
+      body: PAYLOAD,
+    });
+  });
+
+  it('删除走 DELETE /bi/v1/pre-aggregate/{id}', async () => {
+    await deletePreAggregate('9301');
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/pre-aggregate/9301', { method: 'DELETE' });
+  });
+
+  it('刷新走 POST /bi/v1/pre-aggregate/{id}/refresh', async () => {
+    await refreshPreAggregate('9301');
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/pre-aggregate/9301/refresh', {
+      method: 'POST',
+    });
   });
 });

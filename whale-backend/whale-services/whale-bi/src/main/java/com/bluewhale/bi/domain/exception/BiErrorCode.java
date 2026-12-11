@@ -266,6 +266,27 @@ public final class BiErrorCode {
     /** 抽取对账不一致 */
     public static final int EXTRACT_CHECK_MISMATCH = 43084;
 
+    /** 预聚合定义不存在或已删除 */
+    public static final int PRE_AGGREGATE_NOT_FOUND = 43085;
+
+    /** 预聚合编码已存在 */
+    public static final int PRE_AGGREGATE_CODE_CONFLICT = 43086;
+
+    /** 预聚合维度非法（不在数据集字段内 / 为空） */
+    public static final int PRE_AGGREGATE_DIMENSION_INVALID = 43087;
+
+    /** 预聚合度量非法（不在数据集字段内 / 聚合不可二次汇总） */
+    public static final int PRE_AGGREGATE_MEASURE_INVALID = 43088;
+
+    /** 预聚合刷新失败 */
+    public static final int PRE_AGGREGATE_REFRESH_FAILED = 43089;
+
+    /** 预聚合汇总表名非法或不属于 BI 服务端创建 */
+    public static final int PRE_AGGREGATE_TABLE_INVALID = 43090;
+
+    /** 预聚合调度表达式非法 */
+    public static final int PRE_AGGREGATE_CRON_INVALID = 43091;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(DATASOURCE_NOT_FOUND, "数据源不存在或已删除"),
@@ -351,7 +372,14 @@ public final class BiErrorCode {
             Map.entry(EXTRACT_RUN_FAILED, "抽取运行失败"),
             Map.entry(EXTRACT_TABLE_INVALID, "抽取宽表名非法"),
             Map.entry(EXTRACT_WATERMARK_STALLED, "水位未推进，请调大批量或更换更细粒度的水位字段"),
-            Map.entry(EXTRACT_CHECK_MISMATCH, "抽取对账存在偏差"));
+            Map.entry(EXTRACT_CHECK_MISMATCH, "抽取对账存在偏差"),
+            Map.entry(PRE_AGGREGATE_NOT_FOUND, "预聚合定义不存在或已删除"),
+            Map.entry(PRE_AGGREGATE_CODE_CONFLICT, "预聚合编码已存在"),
+            Map.entry(PRE_AGGREGATE_DIMENSION_INVALID, "预聚合维度非法"),
+            Map.entry(PRE_AGGREGATE_MEASURE_INVALID, "预聚合度量非法，AVG/COUNT_DISTINCT 无法二次汇总"),
+            Map.entry(PRE_AGGREGATE_REFRESH_FAILED, "预聚合刷新失败"),
+            Map.entry(PRE_AGGREGATE_TABLE_INVALID, "预聚合汇总表名非法"),
+            Map.entry(PRE_AGGREGATE_CRON_INVALID, "预聚合调度表达式非法"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。

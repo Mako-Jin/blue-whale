@@ -9,6 +9,7 @@ import com.bluewhale.bi.domain.model.ChartFilter;
 import com.bluewhale.bi.domain.model.ChartMeasure;
 import com.bluewhale.bi.domain.model.ChartSlot;
 import com.bluewhale.bi.domain.model.DatasetFieldType;
+import com.bluewhale.bi.domain.preagg.BiAggregateSource;
 import com.bluewhale.common.core.exception.BizException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -199,6 +200,31 @@ class BiChartQueryCompilerTest {
         assertFalse(compiled.getSql().contains("GROUP BY"));
         assertEquals(1, compiled.getColumns().size());
         assertEquals(AggregateType.SUM.getCode(), compiled.getColumns().get(0).getAgg());
+    }
+
+    @Test
+    @DisplayName("命中预聚合时派生表换成汇总表，结果列仍展示图表配置的聚合")
+    void shouldCompileFromAggregateTable() {
+        ChartSlot slot = slot(List.of("month"), List.of(measure("amount", "COUNT")), null, null, null);
+        BiAggregateSource source = new BiAggregateSource("bi_agg_2001_sales_month",
+                java.util.Map.of("amount", AggregateType.SUM));
+        CompiledQuery compiled = BiChartQueryCompiler.compile(dataset(), "MYSQL", TENANT_ID,
+                fields(), chart("line"), slot, List.of(), MAX_ROWS, source);
+
+        assertTrue(compiled.getSql().contains("FROM (\nSELECT * FROM `bi_agg_2001_sales_month`"));
+        assertFalse(compiled.getSql().contains("v_erp_bi_sales"));
+        assertTrue(compiled.getSql().contains("SUM(bi_ds.`amount`) AS `measure_0`"));
+        assertEquals(AggregateType.COUNT.getCode(), compiled.getColumns().get(1).getAgg());
+    }
+
+    @Test
+    @DisplayName("未命中预聚合时仍读数据集原始来源")
+    void shouldFallBackToDatasetSourceWithoutAggregate() {
+        ChartSlot slot = slot(List.of("month"), List.of(measure("amount", "SUM")), null, null, null);
+        CompiledQuery compiled = BiChartQueryCompiler.compile(dataset(), "MYSQL", TENANT_ID,
+                fields(), chart("line"), slot, List.of(), MAX_ROWS, null);
+        assertTrue(compiled.getSql().contains("FROM (\nSELECT tenant_id, month, region, amount"));
+        assertTrue(compiled.getSql().contains("SUM(bi_ds.`amount`) AS `measure_0`"));
     }
 
     /**

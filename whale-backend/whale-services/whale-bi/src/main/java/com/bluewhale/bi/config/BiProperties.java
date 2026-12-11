@@ -36,6 +36,9 @@ public class BiProperties {
     /** 渲染缓存配置 */
     private Cache cache = new Cache();
 
+    /** 预聚合配置 */
+    private PreAggregate preAggregate = new PreAggregate();
+
     /**
      * 查询资源闸门：超时与行数上限共同兜住业务库压力。
      */
@@ -99,6 +102,19 @@ public class BiProperties {
 
         /** 未单独配置时的默认限流（次/分钟/AppKey） */
         private int defaultRateLimit = 60;
+    }
+
+    /**
+     * 预聚合配置：单次刷新最多读入的维度组合数。
+     *
+     * <p>汇总表的行数等于「维度组合数」，超过上限说明维度选得太细（接近明细），
+     * 预聚合已经没有收益，直接失败并提示改用 EXTRACT，而不是把服务内存打满。</p>
+     */
+    @Data
+    public static class PreAggregate {
+
+        /** 单次刷新最多读入行数 */
+        private int maxRows = 50_000;
     }
 
     /**

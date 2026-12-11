@@ -1,6 +1,7 @@
 package com.bluewhale.bi.infrastructure.persistence.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bluewhale.bi.domain.model.BiExtractTask;
 import com.bluewhale.bi.domain.repository.BiExtractTaskRepository;
@@ -9,6 +10,7 @@ import com.bluewhale.bi.infrastructure.persistence.po.BiExtractTaskPo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -44,6 +46,27 @@ public class BiExtractTaskRepositoryImpl implements BiExtractTaskRepository {
     public Optional<BiExtractTask> findByDatasetId(Long datasetId) {
         return Optional.ofNullable(taskMapper.selectOne(new LambdaQueryWrapper<BiExtractTaskPo>()
                 .eq(BiExtractTaskPo::getDatasetId, datasetId))).map(this::toDomain);
+    }
+
+    @Override
+    public List<BiExtractTask> listSchedulable() {
+        return taskMapper.selectList(new LambdaQueryWrapper<BiExtractTaskPo>()
+                        .eq(BiExtractTaskPo::getStatus, 1)
+                        .isNotNull(BiExtractTaskPo::getCron)
+                        .orderByAsc(BiExtractTaskPo::getId))
+                .stream().map(this::toDomain).toList();
+    }
+
+    @Override
+    public boolean claimSchedule(Long id, LocalDateTime expected, LocalDateTime next) {
+        LambdaUpdateWrapper<BiExtractTaskPo> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.set(BiExtractTaskPo::getLastScheduleAt, next).eq(BiExtractTaskPo::getId, id);
+        if (expected == null) {
+            wrapper.isNull(BiExtractTaskPo::getLastScheduleAt);
+        } else {
+            wrapper.eq(BiExtractTaskPo::getLastScheduleAt, expected);
+        }
+        return taskMapper.update(null, wrapper) > 0;
     }
 
     @Override
@@ -97,6 +120,7 @@ public class BiExtractTaskRepositoryImpl implements BiExtractTaskRepository {
     private BiExtractTask toDomain(BiExtractTaskPo po) {
         BiExtractTask task = new BiExtractTask();
         task.setId(po.getId());
+        task.setTenantId(po.getTenantId());
         task.setDatasetId(po.getDatasetId());
         task.setExtractMode(po.getExtractMode());
         task.setWatermarkField(po.getWatermarkField());
@@ -110,6 +134,7 @@ public class BiExtractTaskRepositoryImpl implements BiExtractTaskRepository {
         task.setLastCostMs(po.getLastCostMs() == null ? 0L : po.getLastCostMs());
         task.setLastError(po.getLastError());
         task.setLastRunAt(po.getLastRunAt());
+        task.setLastScheduleAt(po.getLastScheduleAt());
         task.setDescription(po.getDescription());
         task.setCreateTime(po.getCreateTime());
         task.setUpdateTime(po.getUpdateTime());
@@ -136,6 +161,7 @@ public class BiExtractTaskRepositoryImpl implements BiExtractTaskRepository {
         po.setLastCostMs(task.getLastCostMs());
         po.setLastError(task.getLastError());
         po.setLastRunAt(task.getLastRunAt());
+        po.setLastScheduleAt(task.getLastScheduleAt());
         po.setDescription(task.getDescription());
     }
 }

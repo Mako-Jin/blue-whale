@@ -2,6 +2,7 @@ package com.bluewhale.bi.domain.repository;
 
 import com.bluewhale.bi.domain.model.BiExtractTask;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -47,6 +48,26 @@ public interface BiExtractTaskRepository {
      * @return 任务
      */
     Optional<BiExtractTask> findByDatasetId(Long datasetId);
+
+    /**
+     * 列出所有启用的定时抽取任务（跨租户，供调度使用）。
+     *
+     * <p>调度线程没有租户上下文，租户插件按约定跳过过滤，因此这里能读到全部租户；
+     * 调用方必须为每条记录显式绑定租户后再执行。</p>
+     *
+     * @return 任务列表
+     */
+    List<BiExtractTask> listSchedulable();
+
+    /**
+     * 抢占本轮调度（CAS：只有认领时间与预期一致才更新）。
+     *
+     * @param id 主键
+     * @param expected 预期认领时间（可空，表示从未认领）
+     * @param next 本次认领时间
+     * @return 抢占成功返回 {@code true}
+     */
+    boolean claimSchedule(Long id, LocalDateTime expected, LocalDateTime next);
 
     /**
      * 新增并回填主键。

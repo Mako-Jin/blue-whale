@@ -55,7 +55,27 @@ public class BiQueryRouter {
      */
     public BiQueryResult query(BiDataset dataset, BiDatasource datasource, String sql,
                                List<Object> params, int maxRows) {
-        if (dataset != null && dataset.isExtract()) {
+        return query(dataset, datasource, sql, params, maxRows, false);
+    }
+
+    /**
+     * 执行编译后的查询（可强制走自有库）。
+     *
+     * <p><b>命中预聚合时必须强制走自有库</b>：汇总表建在 {@code bluewhale_bi}，
+     * 而数据集可能是 {@code DIRECT} 指向业务库；若仍按数据集模式路由，SQL 会打到业务库
+     * 并报「表不存在」——这不是性能问题，是取数链路直接失败。</p>
+     *
+     * @param dataset 数据集
+     * @param datasource 数据集所属数据源（EXTRACT 模式仅用于存在性校验）
+     * @param sql 编译后的 SQL
+     * @param params 绑定参数
+     * @param maxRows 行数上限
+     * @param warehouseOnly 是否强制走自有库（预聚合命中时为 {@code true}）
+     * @return 查询结果
+     */
+    public BiQueryResult query(BiDataset dataset, BiDatasource datasource, String sql,
+                               List<Object> params, int maxRows, boolean warehouseOnly) {
+        if (warehouseOnly || (dataset != null && dataset.isExtract())) {
             return warehouseQueryEngine.query(sql, params, maxRows);
         }
         String password = secretCipher.decrypt(datasource.getPasswordCipher());

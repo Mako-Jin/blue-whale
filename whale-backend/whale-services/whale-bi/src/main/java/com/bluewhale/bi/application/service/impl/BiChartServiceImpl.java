@@ -2,6 +2,7 @@ package com.bluewhale.bi.application.service.impl;
 
 import com.bluewhale.bi.application.command.ChartSaveCommand;
 import com.bluewhale.bi.application.service.BiChartService;
+import com.bluewhale.bi.application.service.BiPreAggregateService;
 import com.bluewhale.bi.application.service.BiQueryAuditService;
 import com.bluewhale.bi.application.support.BiQueryRouter;
 import com.bluewhale.bi.application.support.BiViewAssembler;
@@ -18,6 +19,7 @@ import com.bluewhale.bi.domain.model.BiQueryResult;
 import com.bluewhale.bi.domain.model.ChartFilter;
 import com.bluewhale.bi.domain.model.ChartSlot;
 import com.bluewhale.bi.domain.model.ChartType;
+import com.bluewhale.bi.domain.preagg.BiAggregateSource;
 import com.bluewhale.bi.domain.model.QueryChannel;
 import com.bluewhale.bi.domain.query.BiChartQueryCompiler;
 import com.bluewhale.bi.domain.query.CompiledQuery;
@@ -73,6 +75,8 @@ public class BiChartServiceImpl implements BiChartService {
     private final BiProperties properties;
 
     private final BiQueryAuditService queryAuditService;
+
+    private final BiPreAggregateService preAggregateService;
 
     /** 图表 JSON 解析器（服务内自持，避免依赖外部 Jackson 配置） */
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -152,10 +156,12 @@ public class BiChartServiceImpl implements BiChartService {
             List<ChartFilter> filters = parseFilters(chart.getFilterJson());
             ChartType type = ChartType.fromCode(chart.getChartType());
             BiChartQueryCompiler.validate(type, slot, filters, fields);
+            BiAggregateSource aggSource = preAggregateService
+                    .match(dataset.getId(), slot, filters).orElse(null);
             CompiledQuery compiled = BiChartQueryCompiler.compile(dataset, datasource.getDialect(), tenantId,
-                    fields, chart, slot, filters, properties.getQuery().getMaxRows());
+                    fields, chart, slot, filters, properties.getQuery().getMaxRows(), aggSource);
             BiQueryResult result = queryRouter.query(dataset, datasource, compiled.getSql(),
-                    compiled.getParams(), compiled.getLimit());
+                    compiled.getParams(), compiled.getLimit(), aggSource != null);
             result.setColumns(compiled.getColumns());
             ChartDataView view = BiViewAssembler.toChartDataView(result);
             recordPreviewAudit(tenantId, chart, dataset, compiled, view);

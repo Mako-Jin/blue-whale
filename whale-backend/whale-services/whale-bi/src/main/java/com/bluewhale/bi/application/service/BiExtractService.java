@@ -95,6 +95,14 @@ public interface BiExtractService {
     List<ExtractCheckView> checks(Long id, int limit);
 
     /**
+     * 调度触发运行（租户上下文已由调度线程绑定）。
+     *
+     * @param id 主键
+     * @return 运行明细
+     */
+    ExtractRunView runForSchedule(Long id);
+
+    /**
      * 数据集保存后同步抽取任务与宽表（EXTRACT 模式调用）。
      *
      * @param dataset 数据集（已落库）
