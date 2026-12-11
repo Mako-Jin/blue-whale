@@ -206,6 +206,39 @@ public final class BiErrorCode {
     /** 数据集数据范围超出开放应用授权范围 */
     public static final int OPEN_API_SCOPE_FORBIDDEN = 43064;
 
+    /** 主题不存在或已删除 */
+    public static final int THEME_NOT_FOUND = 43065;
+
+    /** 主题编码已存在 */
+    public static final int THEME_CODE_CONFLICT = 43066;
+
+    /** 主题配置非法（token 不是 JSON 对象 / 默认主题不可停用等） */
+    public static final int THEME_CONFIG_INVALID = 43067;
+
+    /** 主题已被他人修改（行版本号不一致） */
+    public static final int THEME_VERSION_CONFLICT = 43068;
+
+    /** 主题仍被大屏引用，禁止删除 */
+    public static final int THEME_IN_USE = 43069;
+
+    /** 目录不存在或已删除 */
+    public static final int FOLDER_NOT_FOUND = 43070;
+
+    /** 目录编码已存在 */
+    public static final int FOLDER_CODE_CONFLICT = 43071;
+
+    /** 目录配置非法（父目录非法 / 形成环） */
+    public static final int FOLDER_CONFIG_INVALID = 43072;
+
+    /** 目录已被他人修改（行版本号不一致） */
+    public static final int FOLDER_VERSION_CONFLICT = 43073;
+
+    /** 目录仍被大屏引用，禁止删除 */
+    public static final int FOLDER_IN_USE = 43074;
+
+    /** 目录下仍有子目录，禁止删除 */
+    public static final int FOLDER_HAS_CHILDREN = 43075;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(DATASOURCE_NOT_FOUND, "数据源不存在或已删除"),
@@ -271,7 +304,18 @@ public final class BiErrorCode {
             Map.entry(SHARE_SIGNATURE_INVALID, "匿名嵌入签名不合法"),
             Map.entry(SHARE_SIGNATURE_EXPIRED, "匿名嵌入签名已过期，请重新生成链接"),
             Map.entry(SHARE_NONCE_REPLAYED, "匿名嵌入链接已使用过，请重新生成"),
-            Map.entry(OPEN_API_SCOPE_FORBIDDEN, "数据集数据范围超出应用授权范围"));
+            Map.entry(OPEN_API_SCOPE_FORBIDDEN, "数据集数据范围超出应用授权范围"),
+            Map.entry(THEME_NOT_FOUND, "主题不存在或已删除"),
+            Map.entry(THEME_CODE_CONFLICT, "主题编码已存在"),
+            Map.entry(THEME_CONFIG_INVALID, "主题配置非法"),
+            Map.entry(THEME_VERSION_CONFLICT, "主题已被他人修改，请刷新后重试"),
+            Map.entry(THEME_IN_USE, "主题仍被大屏引用，请先解除引用"),
+            Map.entry(FOLDER_NOT_FOUND, "目录不存在或已删除"),
+            Map.entry(FOLDER_CODE_CONFLICT, "目录编码已存在"),
+            Map.entry(FOLDER_CONFIG_INVALID, "目录配置非法"),
+            Map.entry(FOLDER_VERSION_CONFLICT, "目录已被他人修改，请刷新后重试"),
+            Map.entry(FOLDER_IN_USE, "目录下仍有大屏，请先移动或删除"),
+            Map.entry(FOLDER_HAS_CHILDREN, "目录下仍有子目录，请先删除子目录"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。

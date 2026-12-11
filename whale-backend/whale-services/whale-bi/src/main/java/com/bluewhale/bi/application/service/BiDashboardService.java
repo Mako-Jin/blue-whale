@@ -6,6 +6,7 @@ import com.bluewhale.bi.application.command.DashboardPublishCommand;
 import com.bluewhale.bi.application.command.DashboardRollbackCommand;
 import com.bluewhale.bi.application.command.DashboardSaveCommand;
 import com.bluewhale.bi.application.command.DashboardUpdateCommand;
+import com.bluewhale.bi.application.support.QueryTrace;
 import com.bluewhale.bi.application.view.DashboardDataView;
 import com.bluewhale.bi.application.view.DashboardVersionView;
 import com.bluewhale.bi.application.view.DashboardView;
@@ -29,9 +30,10 @@ public interface BiDashboardService {
      * @param size 每页条数
      * @param keyword 关键字（编码或名称）
      * @param status 状态过滤（1 已发布 / 0 草稿，可空）
+     * @param folderId 目录过滤（可空）
      * @return 分页结果
      */
-    PageResult<DashboardView> page(int current, int size, String keyword, Integer status);
+    PageResult<DashboardView> page(int current, int size, String keyword, Integer status, Long folderId);
 
     /**
      * 大屏详情（含最新发布版本号）。
@@ -136,6 +138,17 @@ public interface BiDashboardService {
      * @return 组件数据
      */
     DashboardDataView publishedDataForTenant(String code, Integer versionNo, long tenantId);
+
+    /**
+     * 以指定租户与链路追踪渲染已发布快照（嵌入 / 开放通道写查询审计用）。
+     *
+     * @param code 大屏编码
+     * @param versionNo 版本号（可空）
+     * @param tenantId 票据/分享绑定的租户
+     * @param trace 链路追踪（渠道 / 分享编码 / 匿名 / IP / UA）
+     * @return 组件数据
+     */
+    DashboardDataView publishedDataForTenant(String code, Integer versionNo, long tenantId, QueryTrace trace);
 
     /**
      * 以指定租户读取已发布快照原始 JSON（开放 API 输出 spec 时脱敏 SQL 用）。

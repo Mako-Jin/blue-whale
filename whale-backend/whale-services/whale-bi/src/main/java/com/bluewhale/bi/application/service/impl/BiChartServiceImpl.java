@@ -2,7 +2,9 @@ package com.bluewhale.bi.application.service.impl;
 
 import com.bluewhale.bi.application.command.ChartSaveCommand;
 import com.bluewhale.bi.application.service.BiChartService;
+import com.bluewhale.bi.application.service.BiQueryAuditService;
 import com.bluewhale.bi.application.support.BiViewAssembler;
+import com.bluewhale.bi.application.support.QueryAuditEntry;
 import com.bluewhale.bi.application.view.ChartDataView;
 import com.bluewhale.bi.application.view.ChartView;
 import com.bluewhale.bi.config.BiProperties;
@@ -15,6 +17,7 @@ import com.bluewhale.bi.domain.model.BiQueryResult;
 import com.bluewhale.bi.domain.model.ChartFilter;
 import com.bluewhale.bi.domain.model.ChartSlot;
 import com.bluewhale.bi.domain.model.ChartType;
+import com.bluewhale.bi.domain.model.QueryChannel;
 import com.bluewhale.bi.domain.query.BiChartQueryCompiler;
 import com.bluewhale.bi.domain.query.BiQueryEngine;
 import com.bluewhale.bi.domain.query.CompiledQuery;
@@ -71,6 +74,8 @@ public class BiChartServiceImpl implements BiChartService {
     private final BiQueryEngine queryEngine;
 
     private final BiProperties properties;
+
+    private final BiQueryAuditService queryAuditService;
 
     /** 图表 JSON 解析器（服务内自持，避免依赖外部 Jackson 配置） */
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -139,21 +144,74 @@ public class BiChartServiceImpl implements BiChartService {
     @Override
     public ChartDataView previewData(Long id) {
         long tenantId = TenantContext.requireId();
-        BiChart chart = requireChart(id);
-        BiDataset dataset = requireDataset(chart.getDatasetId());
-        BiDatasource datasource = requireDatasource(dataset.getDatasourceId());
-        List<BiDatasetField> fields = fieldRepository.listByDatasetId(dataset.getId());
-        ChartSlot slot = parseSlot(chart.getSlotJson(), chart.getTopN());
-        List<ChartFilter> filters = parseFilters(chart.getFilterJson());
-        ChartType type = ChartType.fromCode(chart.getChartType());
-        BiChartQueryCompiler.validate(type, slot, filters, fields);
-        CompiledQuery compiled = BiChartQueryCompiler.compile(dataset, datasource.getDialect(), tenantId,
-                fields, chart, slot, filters, properties.getQuery().getMaxRows());
-        String password = secretCipher.decrypt(datasource.getPasswordCipher());
-        BiQueryResult result = queryEngine.query(datasource, password, compiled.getSql(),
-                compiled.getParams(), compiled.getLimit());
-        result.setColumns(compiled.getColumns());
-        return BiViewAssembler.toChartDataView(result);
+        BiChart chart = null;
+        BiDataset dataset = null;
+        try {
+            chart = requireChart(id);
+            dataset = requireDataset(chart.getDatasetId());
+            BiDatasource datasource = requireDatasource(dataset.getDatasourceId());
+            List<BiDatasetField> fields = fieldRepository.listByDatasetId(dataset.getId());
+            ChartSlot slot = parseSlot(chart.getSlotJson(), chart.getTopN());
+            List<ChartFilter> filters = parseFilters(chart.getFilterJson());
+            ChartType type = ChartType.fromCode(chart.getChartType());
+            BiChartQueryCompiler.validate(type, slot, filters, fields);
+            CompiledQuery compiled = BiChartQueryCompiler.compile(dataset, datasource.getDialect(), tenantId,
+                    fields, chart, slot, filters, properties.getQuery().getMaxRows());
+            String password = secretCipher.decrypt(datasource.getPasswordCipher());
+            BiQueryResult result = queryEngine.query(datasource, password, compiled.getSql(),
+                    compiled.getParams(), compiled.getLimit());
+            result.setColumns(compiled.getColumns());
+            ChartDataView view = BiViewAssembler.toChartDataView(result);
+            recordPreviewAudit(tenantId, chart, dataset, compiled, view);
+            return view;
+        } catch (BizException exception) {
+            recordPreviewBlocked(tenantId, chart, dataset, exception.getMessage());
+            throw exception;
+        }
+    }
+
+    /**
+     * 记录图表预览成功审计。
+     *
+     * @param tenantId 租户
+     * @param chart 图表
+     * @param dataset 数据集
+     * @param compiled 编译结果
+     * @param view 取数结果
+     */
+    private void recordPreviewAudit(long tenantId, BiChart chart, BiDataset dataset,
+                                    CompiledQuery compiled, ChartDataView view) {
+        QueryAuditEntry entry = QueryAuditEntry.of(QueryChannel.ADMIN);
+        entry.setTenantId(tenantId);
+        entry.setChartId(chart.getId());
+        entry.setDatasetId(dataset.getId());
+        entry.setSql(compiled.getSql());
+        entry.setParams(compiled.getParams());
+        entry.setScopeType(dataset.getScopeType());
+        entry.setRowCount(view.getTotal());
+        entry.setCostMs(view.getCostMs());
+        queryAuditService.record(entry);
+    }
+
+    /**
+     * 记录图表预览被拦截审计。
+     *
+     * @param tenantId 租户
+     * @param chart 图表（可能尚未解析）
+     * @param dataset 数据集（可能尚未解析）
+     * @param reason 拦截原因
+     */
+    private void recordPreviewBlocked(long tenantId, BiChart chart, BiDataset dataset, String reason) {
+        QueryAuditEntry entry = QueryAuditEntry.of(QueryChannel.ADMIN);
+        entry.setTenantId(tenantId);
+        if (chart != null) {
+            entry.setChartId(chart.getId());
+        }
+        if (dataset != null) {
+            entry.setDatasetId(dataset.getId());
+            entry.setScopeType(dataset.getScopeType());
+        }
+        queryAuditService.recordBlocked(entry, reason);
     }
 
     /**

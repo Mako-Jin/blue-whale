@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * 基于 Redis 的嵌入票据 / nonce / 限流存储。
@@ -30,8 +31,8 @@ public class RedisBiTicketStore implements BiTicketStore {
     /** nonce 键前缀 */
     private static final String NONCE_PREFIX = "whale:bi:nonce:";
 
-    /** 限流键前缀 */
-    private static final String RATE_PREFIX = "whale:bi:rate:";
+    /** 限流键前缀（滑动窗口，ZSET 存储请求时间戳） */
+    private static final String RATE_PREFIX = "whale:bi:rate:sliding:";
 
     private final StringRedisTemplate redisTemplate;
 
@@ -68,12 +69,15 @@ public class RedisBiTicketStore implements BiTicketStore {
     @Override
     public long increaseRate(String scopeKey, long windowSeconds) {
         long window = Math.max(1L, windowSeconds);
-        String key = RATE_PREFIX + scopeKey + ":" + (System.currentTimeMillis() / (window * 1000L));
+        long now = System.currentTimeMillis();
+        long windowStart = now - window * 1000L;
+        String key = RATE_PREFIX + scopeKey;
         try {
-            Long count = redisTemplate.opsForValue().increment(key);
-            if (count != null && count == 1L) {
-                redisTemplate.expire(key, Duration.ofSeconds(window));
-            }
+            // 滑动窗口：先清理窗口外的请求，再记录本次请求，计数即为窗口内请求数
+            redisTemplate.opsForZSet().removeRangeByScore(key, 0, windowStart);
+            redisTemplate.opsForZSet().add(key, now + ":" + UUID.randomUUID(), now);
+            Long count = redisTemplate.opsForZSet().zCard(key);
+            redisTemplate.expire(key, Duration.ofSeconds(window + 1));
             return count == null ? 1L : count;
         } catch (DataAccessException exception) {
             throw unavailable("限流计数", exception);

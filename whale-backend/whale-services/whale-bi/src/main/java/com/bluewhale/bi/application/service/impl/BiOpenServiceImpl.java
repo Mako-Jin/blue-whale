@@ -4,7 +4,10 @@ import com.bluewhale.bi.application.command.EmbedAccessCommand;
 import com.bluewhale.bi.application.command.OpenQueryCommand;
 import com.bluewhale.bi.application.service.BiDashboardService;
 import com.bluewhale.bi.application.service.BiOpenService;
+import com.bluewhale.bi.application.service.BiQueryAuditService;
 import com.bluewhale.bi.application.support.BiViewAssembler;
+import com.bluewhale.bi.application.support.QueryAuditEntry;
+import com.bluewhale.bi.application.support.QueryTrace;
 import com.bluewhale.bi.application.support.TicketPayload;
 import com.bluewhale.bi.application.view.ChartDataView;
 import com.bluewhale.bi.application.view.DashboardComponentDataView;
@@ -22,6 +25,7 @@ import com.bluewhale.bi.domain.model.BiQueryResult;
 import com.bluewhale.bi.domain.model.BiShare;
 import com.bluewhale.bi.domain.model.ChartFilter;
 import com.bluewhale.bi.domain.model.ChartSlot;
+import com.bluewhale.bi.domain.model.QueryChannel;
 import com.bluewhale.bi.domain.query.BiChartQueryCompiler;
 import com.bluewhale.bi.domain.query.BiQueryEngine;
 import com.bluewhale.bi.domain.query.CompiledQuery;
@@ -110,20 +114,32 @@ public class BiOpenServiceImpl implements BiOpenService {
 
     private final BiProperties properties;
 
+    private final BiQueryAuditService queryAuditService;
+
     /** JSON 解析器（服务内自持） */
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
     public ChartDataView querySigned(String appKey, String timestamp, String nonce, String body, String sign) {
-        BiOpenApp app = authenticate(appKey, timestamp, nonce, body, sign);
-        return queryRaw(app, body);
+        try {
+            BiOpenApp app = authenticate(appKey, timestamp, nonce, body, sign);
+            return queryRaw(app, body);
+        } catch (BizException exception) {
+            recordOpenBlocked(appKey, exception.getMessage());
+            throw exception;
+        }
     }
 
     @Override
     public OpenDashboardSpecView dashboardSpecSigned(String appKey, String timestamp, String nonce, String sign,
                                                      String code, Integer versionNo) {
-        BiOpenApp app = authenticate(appKey, timestamp, nonce, "", sign);
-        return dashboardSpec(app, code, versionNo);
+        try {
+            BiOpenApp app = authenticate(appKey, timestamp, nonce, "", sign);
+            return dashboardSpec(app, code, versionNo);
+        } catch (BizException exception) {
+            recordOpenBlocked(appKey, exception.getMessage());
+            throw exception;
+        }
     }
 
     /**
@@ -221,6 +237,7 @@ public class BiOpenServiceImpl implements BiOpenService {
                     compiled.getParams(), compiled.getLimit());
             result.setColumns(compiled.getColumns());
             ChartDataView view = BiViewAssembler.toChartDataView(result);
+            recordOpenQuery(tenantId, dataset, compiled, view);
             log.info("BI 开放 API 取数: appKey={}, datasetId={}, rows={}, costMs={}",
                     app.getAppKey(), dataset.getId(), view.getRows().size(), view.getCostMs());
             return view;
@@ -260,16 +277,21 @@ public class BiOpenServiceImpl implements BiOpenService {
                                        String userAgent, String headerOrigin) {
         BiShare share = shareRepository.findByCode(shareCode)
                 .orElseThrow(() -> BiErrorCode.exception(BiErrorCode.SHARE_NOT_FOUND));
-        if (share.getStatus() != STATUS_ENABLED) {
-            throw BiErrorCode.exception(BiErrorCode.SHARE_REVOKED);
+        try {
+            if (share.getStatus() != STATUS_ENABLED) {
+                throw BiErrorCode.exception(BiErrorCode.SHARE_REVOKED);
+            }
+            if (share.getExpireAt() != null && share.getExpireAt().isBefore(LocalDateTime.now())) {
+                throw BiErrorCode.exception(BiErrorCode.SHARE_EXPIRED);
+            }
+            if (StringUtils.hasText(command.getTicket())) {
+                return renderByTicket(share, command, clientIp, userAgent);
+            }
+            return renderAnonymous(share, command, clientIp, userAgent, headerOrigin);
+        } catch (BizException exception) {
+            recordEmbedBlocked(share, command, clientIp, userAgent, exception.getMessage());
+            throw exception;
         }
-        if (share.getExpireAt() != null && share.getExpireAt().isBefore(LocalDateTime.now())) {
-            throw BiErrorCode.exception(BiErrorCode.SHARE_EXPIRED);
-        }
-        if (StringUtils.hasText(command.getTicket())) {
-            return renderByTicket(share, command, clientIp, userAgent);
-        }
-        return renderAnonymous(share, command, clientIp, userAgent, headerOrigin);
     }
 
     /**
@@ -292,7 +314,8 @@ public class BiOpenServiceImpl implements BiOpenService {
             throw BiErrorCode.exception(BiErrorCode.TICKET_INVALID, "票据与分享大屏不匹配");
         }
         DashboardDataView view = dashboardService.publishedDataForTenant(payload.getDashboardCode(), null,
-                payload.getTenantId());
+                payload.getTenantId(), QueryTrace.embed(share.getShareCode(), false, payload.getUserId(),
+                        clientIp, userAgent));
         log.info("BI 嵌入访问: shareCode={}, channel=TICKET, anonymous={}, tenantId={}, userId={}, ip={}, "
                         + "ua={}, components={}, rows={}",
                 share.getShareCode(), payload.isAnonymous(), payload.getTenantId(), payload.getUserId(),
@@ -338,10 +361,70 @@ public class BiOpenServiceImpl implements BiOpenService {
         }
         String dashboardCode = dashboardRepository.findById(share.getDashboardId())
                 .orElseThrow(() -> BiErrorCode.exception(BiErrorCode.DASHBOARD_NOT_FOUND)).getCode();
-        DashboardDataView view = dashboardService.publishedDataForTenant(dashboardCode, null, share.getTenantId());
+        DashboardDataView view = dashboardService.publishedDataForTenant(dashboardCode, null,
+                share.getTenantId(), QueryTrace.embed(share.getShareCode(), true, null, clientIp, userAgent));
         log.info("BI 嵌入访问: shareCode={}, channel=ANONYMOUS, ip={}, ua={}, components={}, rows={}",
                 share.getShareCode(), clientIp, userAgent, view.getComponents().size(), countRows(view));
         return view;
+    }
+
+    /**
+     * 记录开放 API 成功取数审计。
+     *
+     * @param tenantId 应用绑定租户
+     * @param dataset 数据集
+     * @param compiled 编译结果（SQL 与参数仅用于摘要）
+     * @param view 取数结果
+     */
+    private void recordOpenQuery(long tenantId, BiDataset dataset, CompiledQuery compiled, ChartDataView view) {
+        QueryAuditEntry entry = QueryAuditEntry.of(QueryChannel.OPENAPI);
+        entry.setTenantId(tenantId);
+        entry.setDatasetId(dataset.getId());
+        entry.setSql(compiled.getSql());
+        entry.setParams(compiled.getParams());
+        entry.setScopeType(dataset.getScopeType());
+        entry.setRowCount(view.getTotal());
+        entry.setCostMs(view.getCostMs());
+        queryAuditService.record(entry);
+    }
+
+    /**
+     * 记录开放 API 被拦截审计（租户未知时只记应用日志）。
+     *
+     * @param appKey 应用键
+     * @param reason 拦截原因
+     */
+    private void recordOpenBlocked(String appKey, String reason) {
+        if (!StringUtils.hasText(appKey)) {
+            return;
+        }
+        BiOpenApp app = openAppRepository.findByAppKey(appKey.trim()).orElse(null);
+        if (app == null || app.getTenantId() == null) {
+            return;
+        }
+        QueryAuditEntry entry = QueryAuditEntry.of(QueryChannel.OPENAPI);
+        entry.setTenantId(app.getTenantId());
+        queryAuditService.recordBlocked(entry, reason);
+    }
+
+    /**
+     * 记录嵌入被拦截审计。
+     *
+     * @param share 分享配置
+     * @param command 访问凭证
+     * @param clientIp 调用方 IP
+     * @param userAgent 用户代理
+     * @param reason 拦截原因
+     */
+    private void recordEmbedBlocked(BiShare share, EmbedAccessCommand command, String clientIp,
+                                    String userAgent, String reason) {
+        QueryAuditEntry entry = QueryAuditEntry.of(QueryChannel.EMBED);
+        entry.setTenantId(share.getTenantId());
+        entry.setShareCode(share.getShareCode());
+        entry.setAnonymous(!StringUtils.hasText(command.getTicket()));
+        entry.setClientIp(clientIp);
+        entry.setUserAgent(userAgent);
+        queryAuditService.recordBlocked(entry, reason);
     }
 
     /**

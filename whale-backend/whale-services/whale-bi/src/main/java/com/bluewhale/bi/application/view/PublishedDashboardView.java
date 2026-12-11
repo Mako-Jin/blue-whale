@@ -33,6 +33,9 @@ public class PublishedDashboardView {
     /** 主题 ID（预留） */
     private Long themeId;
 
+    /** 主题 token JSON（发布快照内联，缺失时回落当前主题） */
+    private String themeTokensJson;
+
     /** 快照版本号 */
     private int versionNo;
 

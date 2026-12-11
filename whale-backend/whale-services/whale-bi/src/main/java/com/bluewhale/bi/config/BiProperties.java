@@ -33,6 +33,9 @@ public class BiProperties {
     /** 开放 API 配置 */
     private OpenApi openApi = new OpenApi();
 
+    /** 渲染缓存配置 */
+    private Cache cache = new Cache();
+
     /**
      * 查询资源闸门：超时与行数上限共同兜住业务库压力。
      */
@@ -96,5 +99,18 @@ public class BiProperties {
 
         /** 未单独配置时的默认限流（次/分钟/AppKey） */
         private int defaultRateLimit = 60;
+    }
+
+    /**
+     * 渲染缓存配置（只缓存已发布快照的组件取数结果）。
+     */
+    @Data
+    public static class Cache {
+
+        /** 是否启用渲染缓存 */
+        private boolean renderEnabled = true;
+
+        /** 渲染缓存 TTL（秒） */
+        private long renderTtlSeconds = 30L;
     }
 }

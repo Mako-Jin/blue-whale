@@ -42,6 +42,12 @@ public class DashboardUpdateCommand {
     @Size(max = 500, message = "说明最多 500 个字符")
     private String description;
 
+    /** 主题 ID（为空表示不绑定主题） */
+    private Long themeId;
+
+    /** 目录 ID（为空表示根目录） */
+    private Long folderId;
+
     /** 读取时的行版本号（乐观锁） */
     @NotNull(message = "版本号不能为空")
     private Long version;

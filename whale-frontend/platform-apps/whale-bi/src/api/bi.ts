@@ -22,6 +22,8 @@ export interface PageQuery {
   keyword?: string;
   /** 状态过滤（1 启用/已发布，0 停用/草稿） */
   status?: number;
+  /** 目录过滤（仅大屏分页使用） */
+  folderId?: string;
 }
 
 /** 启停状态（后端 M0 返回 1/0，兼容后续字符串枚举） */
@@ -148,6 +150,9 @@ function pageQuery(query: PageQuery): string {
   }
   if (query.status !== undefined && query.status !== null) {
     search.set('status', String(query.status));
+  }
+  if (query.folderId) {
+    search.set('folderId', String(query.folderId));
   }
   return search.toString();
 }
@@ -427,6 +432,8 @@ export interface Dashboard {
   layoutJson?: string | null;
   themeId?: string | null;
   folderId?: string | null;
+  /** 主题 token JSON（编辑态预览用） */
+  themeTokensJson?: string | null;
   status: BiStatus | string;
   description?: string | null;
   /** 行版本号（保存时回传做乐观锁） */
@@ -453,6 +460,10 @@ export interface DashboardMetaPayload {
   designWidth: number;
   designHeight: number;
   description?: string;
+  /** 绑定主题（为空表示不绑定） */
+  themeId?: string | null;
+  /** 归入目录（为空表示根目录） */
+  folderId?: string | null;
   version: string | number;
 }
 
@@ -482,6 +493,7 @@ export interface PublishedDashboard {
   designHeight: number;
   layoutJson: string;
   themeId?: string | null;
+  themeTokensJson?: string | null;
   versionNo: number;
   publishedAt?: string | null;
 }
@@ -506,6 +518,7 @@ export interface PublishedDashboardData {
   designHeight: number;
   layoutJson: string;
   themeId?: string | null;
+  themeTokensJson?: string | null;
   versionNo: number;
   components: DashboardComponentData[];
 }
@@ -763,4 +776,176 @@ export function fetchEmbedData(
     method: 'POST',
     body,
   });
+}
+
+// ---------------------------------------------------------------------------
+// M4：主题 / 目录 / 查询审计
+// ---------------------------------------------------------------------------
+
+/** 主题 */
+export interface Theme {
+  id: string;
+  code: string;
+  name: string;
+  tokensJson?: string | null;
+  defaultTheme: boolean;
+  status: number;
+  description?: string | null;
+  version: number | string;
+  createTime?: string | null;
+  updateTime?: string | null;
+}
+
+/** 主题写入体（version 仅编辑时传） */
+export interface ThemePayload {
+  code: string;
+  name: string;
+  tokensJson?: string;
+  isDefault?: boolean;
+  status?: number;
+  description?: string;
+  version?: string | number;
+}
+
+/** 主题分页 */
+export function pageThemes(query: PageQuery = {}): Promise<PageResult<Theme>> {
+  return request<PageResult<Theme>>(`/bi/v1/theme/page?${pageQuery(query)}`);
+}
+
+/** 启用主题选项 */
+export function themeOptions(): Promise<Theme[]> {
+  return request<Theme[]>('/bi/v1/theme/options');
+}
+
+/** 新建主题 */
+export function createTheme(body: ThemePayload): Promise<Theme> {
+  return request<Theme>('/bi/v1/theme', { method: 'POST', body });
+}
+
+/** 编辑主题 */
+export function updateTheme(id: string, body: ThemePayload): Promise<Theme> {
+  return request<Theme>(`/bi/v1/theme/${id}`, { method: 'PUT', body });
+}
+
+/** 删除主题 */
+export function deleteTheme(id: string): Promise<void> {
+  return request<void>(`/bi/v1/theme/${id}`, { method: 'DELETE' });
+}
+
+/** 目录（平铺，按 parentId 在前端组装树） */
+export interface Folder {
+  id: string;
+  parentId: string;
+  code: string;
+  name: string;
+  sortNo: number;
+  version: number | string;
+  updateTime?: string | null;
+}
+
+/** 目录写入体（version 仅编辑时传） */
+export interface FolderPayload {
+  parentId?: string | null;
+  code: string;
+  name: string;
+  sortNo?: number;
+  version?: string | number;
+}
+
+/** 目录列表 */
+export function listFolders(): Promise<Folder[]> {
+  return request<Folder[]>('/bi/v1/folder');
+}
+
+/** 新建目录 */
+export function createFolder(body: FolderPayload): Promise<Folder> {
+  return request<Folder>('/bi/v1/folder', { method: 'POST', body });
+}
+
+/** 编辑目录 */
+export function updateFolder(id: string, body: FolderPayload): Promise<Folder> {
+  return request<Folder>(`/bi/v1/folder/${id}`, { method: 'PUT', body });
+}
+
+/** 删除目录 */
+export function deleteFolder(id: string): Promise<void> {
+  return request<void>(`/bi/v1/folder/${id}`, { method: 'DELETE' });
+}
+
+/** 查询审计记录（不含 SQL 与参数原文） */
+export interface QueryLog {
+  id: string;
+  userId?: string | null;
+  dashboardId?: string | null;
+  chartId?: string | null;
+  datasetId?: string | null;
+  shareCode?: string | null;
+  channel: string;
+  costMs?: number | null;
+  rowCount?: number | null;
+  paramsDigest?: string | null;
+  scopeDigest?: string | null;
+  clientIp?: string | null;
+  userAgent?: string | null;
+  anonymous: boolean;
+  blockedReason?: string | null;
+  sqlDigest?: string | null;
+  createTime?: string | null;
+}
+
+/** 查询审计分页条件 */
+export interface QueryLogQuery extends PageQuery {
+  /** 渠道：ADMIN / EMBED / OPENAPI */
+  channel?: string;
+  /** 只看被拦截 */
+  blocked?: boolean;
+  /** 数据集过滤 */
+  datasetId?: string;
+}
+
+/** 渠道统计 */
+export interface QueryLogChannelStat {
+  channel: string;
+  total: number | string;
+  blocked: number | string;
+  avgCostMs: number | string;
+}
+
+/** 查询审计汇总 */
+export interface QueryLogSummary {
+  hours: number;
+  total: number | string;
+  blocked: number | string;
+  avgCostMs: number | string;
+  channels: QueryLogChannelStat[];
+}
+
+/** 查询审计分页 */
+export function pageQueryLogs(query: QueryLogQuery = {}): Promise<PageResult<QueryLog>> {
+  const params = new URLSearchParams();
+  params.set('current', String(query.current ?? 1));
+  params.set('size', String(query.size ?? 20));
+  if (query.channel) {
+    params.set('channel', query.channel);
+  }
+  if (query.blocked !== undefined) {
+    params.set('blocked', String(query.blocked));
+  }
+  if (query.datasetId) {
+    params.set('datasetId', query.datasetId);
+  }
+  if (query.keyword) {
+    params.set('keyword', query.keyword);
+  }
+  return request<PageResult<QueryLog>>(`/bi/v1/query-log/page?${params.toString()}`);
+}
+
+/** 慢查询榜 */
+export function slowQueryLogs(limit = 20): Promise<QueryLog[]> {
+  return request<QueryLog[]>(`/bi/v1/query-log/slow?limit=${limit}`);
+}
+
+/** 查询审计汇总（默认最近 24 小时） */
+export function queryLogSummary(hours = 24): Promise<QueryLogSummary> {
+  return request<QueryLogSummary>(`/bi/v1/query-log/summary?hours=${hours}`);
 }

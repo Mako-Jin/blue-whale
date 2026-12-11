@@ -53,6 +53,7 @@ public class BiDashboardController {
      * @param size 每页条数
      * @param keyword 关键字（编码或名称）
      * @param status 状态过滤
+     * @param folderId 目录过滤（可空）
      * @return 分页结果
      */
     @GetMapping("/page")
@@ -60,8 +61,9 @@ public class BiDashboardController {
     public Result<PageResult<DashboardView>> page(@RequestParam(defaultValue = "1") int current,
                                                   @RequestParam(defaultValue = "20") int size,
                                                   @RequestParam(required = false) String keyword,
-                                                  @RequestParam(required = false) Integer status) {
-        return Result.ok(dashboardService.page(current, size, keyword, status));
+                                                  @RequestParam(required = false) Integer status,
+                                                  @RequestParam(required = false) Long folderId) {
+        return Result.ok(dashboardService.page(current, size, keyword, status, folderId));
     }
 
     /**

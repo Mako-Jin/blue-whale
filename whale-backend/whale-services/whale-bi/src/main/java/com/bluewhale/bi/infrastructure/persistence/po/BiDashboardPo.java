@@ -1,5 +1,7 @@
 package com.bluewhale.bi.infrastructure.persistence.po;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
 import com.bluewhale.common.entity.BaseEntity;
@@ -39,10 +41,12 @@ public class BiDashboardPo extends BaseEntity {
     /** 组件布局 JSON */
     private String layoutJson;
 
-    /** 主题ID */
+    /** 主题ID（允许置空：解绑主题时显式写 NULL） */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long themeId;
 
-    /** 所属目录ID */
+    /** 所属目录ID（允许置空：移出目录时显式写 NULL） */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long folderId;
 
     /** 状态：1 已发布 / 0 草稿 */

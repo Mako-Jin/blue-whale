@@ -25,15 +25,15 @@ public class BiDashboardRepositoryImpl implements BiDashboardRepository {
     private final BiDashboardMapper dashboardMapper;
 
     @Override
-    public List<BiDashboard> page(String keyword, Integer status, int current, int size) {
+    public List<BiDashboard> page(String keyword, Integer status, Long folderId, int current, int size) {
         Page<BiDashboardPo> page = dashboardMapper.selectPage(new Page<>(current, size),
-                wrapper(keyword, status));
+                wrapper(keyword, status, folderId));
         return page.getRecords().stream().map(this::toDomain).toList();
     }
 
     @Override
-    public long count(String keyword, Integer status) {
-        Long total = dashboardMapper.selectCount(wrapper(keyword, status));
+    public long count(String keyword, Integer status, Long folderId) {
+        Long total = dashboardMapper.selectCount(wrapper(keyword, status, folderId));
         return total == null ? 0L : total;
     }
 
@@ -80,17 +80,41 @@ public class BiDashboardRepositoryImpl implements BiDashboardRepository {
         dashboardMapper.deleteById(id);
     }
 
+    @Override
+    public long countByThemeId(Long themeId) {
+        if (themeId == null) {
+            return 0L;
+        }
+        Long total = dashboardMapper.selectCount(new LambdaQueryWrapper<BiDashboardPo>()
+                .eq(BiDashboardPo::getThemeId, themeId));
+        return total == null ? 0L : total;
+    }
+
+    @Override
+    public long countByFolderId(Long folderId) {
+        if (folderId == null) {
+            return 0L;
+        }
+        Long total = dashboardMapper.selectCount(new LambdaQueryWrapper<BiDashboardPo>()
+                .eq(BiDashboardPo::getFolderId, folderId));
+        return total == null ? 0L : total;
+    }
+
     /**
      * 构造列表查询条件。
      *
      * @param keyword 关键字（编码或名称，可空）
      * @param status 状态过滤（可空）
+     * @param folderId 目录过滤（可空）
      * @return 查询条件
      */
-    private LambdaQueryWrapper<BiDashboardPo> wrapper(String keyword, Integer status) {
+    private LambdaQueryWrapper<BiDashboardPo> wrapper(String keyword, Integer status, Long folderId) {
         LambdaQueryWrapper<BiDashboardPo> wrapper = new LambdaQueryWrapper<>();
         if (status != null) {
             wrapper.eq(BiDashboardPo::getStatus, status);
+        }
+        if (folderId != null) {
+            wrapper.eq(BiDashboardPo::getFolderId, folderId);
         }
         if (StringUtils.hasText(keyword)) {
             String like = keyword.trim();

@@ -13,11 +13,13 @@ import DashboardEditorPage from './pages/DashboardEditorPage';
 import DashboardViewPage from './pages/DashboardViewPage';
 import SharePage from './pages/SharePage';
 import EmbedPage from './pages/EmbedPage';
+import ThemePage from './pages/ThemePage';
+import QueryLogPage from './pages/QueryLogPage';
 import { messages as m } from './messages';
 
 const { Header, Sider, Content } = Layout;
 
-type NavKey = 'datasource' | 'dataset' | 'chart' | 'dashboard' | 'share';
+type NavKey = 'datasource' | 'dataset' | 'chart' | 'dashboard' | 'share' | 'theme' | 'querylog';
 
 /** 当前视图：普通页面 / 大屏编辑器 / 已发布查看 / 嵌入页 */
 type Route =
@@ -26,13 +28,15 @@ type Route =
   | { view: 'viewer'; code: string }
   | { view: 'embed'; code: string };
 
-/** 侧边菜单（M2 增加大屏看板，M3 增加分享与开放） */
+/** 侧边菜单（M2 增加大屏看板，M3 增加分享与开放，M4 增加主题与查询审计） */
 const NAV_ITEMS = [
   { key: 'datasource', label: m.navDatasource },
   { key: 'dataset', label: m.navDataset },
   { key: 'chart', label: m.navChart },
   { key: 'dashboard', label: m.navDashboard },
   { key: 'share', label: m.navShare },
+  { key: 'theme', label: m.thTitle },
+  { key: 'querylog', label: m.qlTitle },
 ];
 
 /** 菜单 path 由 auth 种子下发，子应用需按 URL 还原当前页（如 /bi/chart）。 */
@@ -42,6 +46,12 @@ function navFromPath(pathname: string): NavKey {
   }
   if (pathname.includes('/share')) {
     return 'share';
+  }
+  if (pathname.includes('/theme')) {
+    return 'theme';
+  }
+  if (pathname.includes('/query-log')) {
+    return 'querylog';
   }
   if (pathname.includes('/chart')) {
     return 'chart';
@@ -73,6 +83,8 @@ const NAV_PATHS: Record<NavKey, string> = {
   chart: '/bi/chart',
   dashboard: '/bi/dashboard',
   share: '/bi/share',
+  theme: '/bi/theme',
+  querylog: '/bi/query-log',
 };
 
 export default function App() {
@@ -146,6 +158,8 @@ export default function App() {
             />
           ) : null}
           {route.nav === 'share' ? <SharePage /> : null}
+          {route.nav === 'theme' ? <ThemePage /> : null}
+          {route.nav === 'querylog' ? <QueryLogPage /> : null}
         </Content>
       </Layout>
     </Layout>

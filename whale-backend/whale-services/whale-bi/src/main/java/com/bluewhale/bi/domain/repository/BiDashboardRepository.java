@@ -17,20 +17,22 @@ public interface BiDashboardRepository {
      *
      * @param keyword 关键字（编码或名称，可空）
      * @param status 状态过滤（1 已发布 / 0 草稿，可空）
+     * @param folderId 目录过滤（可空）
      * @param current 页码（从 1 开始）
      * @param size 每页条数
      * @return 当前页大屏
      */
-    List<BiDashboard> page(String keyword, Integer status, int current, int size);
+    List<BiDashboard> page(String keyword, Integer status, Long folderId, int current, int size);
 
     /**
      * 统计符合条件的大屏数量。
      *
      * @param keyword 关键字（编码或名称，可空）
      * @param status 状态过滤（可空）
+     * @param folderId 目录过滤（可空）
      * @return 总条数
      */
-    long count(String keyword, Integer status);
+    long count(String keyword, Integer status, Long folderId);
 
     /**
      * 按主键查询。
@@ -69,4 +71,20 @@ public interface BiDashboardRepository {
      * @param id 主键
      */
     void deleteById(Long id);
+
+    /**
+     * 统计引用指定主题的大屏数量（删除主题前的引用保护）。
+     *
+     * @param themeId 主题主键
+     * @return 大屏数量
+     */
+    long countByThemeId(Long themeId);
+
+    /**
+     * 统计引用指定目录的大屏数量（删除目录前的引用保护）。
+     *
+     * @param folderId 目录主键
+     * @return 大屏数量
+     */
+    long countByFolderId(Long folderId);
 }

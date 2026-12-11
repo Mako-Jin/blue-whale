@@ -22,20 +22,31 @@ import {
   Space,
   Table,
   Tag,
+  Tree,
+  TreeSelect,
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import type { DataNode } from 'antd/es/tree';
 import {
   copyDashboard,
   createDashboard,
+  createFolder,
   deleteDashboard,
+  deleteFolder,
   listDashboardVersions,
+  listFolders,
   pageDashboards,
   publishDashboard,
   rollbackDashboard,
+  themeOptions,
+  updateDashboard,
+  updateFolder,
   type Dashboard,
   type DashboardLayoutMode,
   type DashboardVersion,
+  type Folder,
+  type Theme,
 } from '../api/bi';
 import { errorText } from '../api/client';
 import { format, messages as m } from '../messages';
@@ -66,6 +77,50 @@ interface CopyValues {
   name: string;
 }
 
+/** 目录表单值 */
+interface FolderValues {
+  parentId?: string;
+  code: string;
+  name: string;
+  sortNo?: number;
+}
+
+/** 归类表单值 */
+interface OrganizeValues {
+  themeId?: string;
+  folderId?: string;
+}
+
+/** 目录平铺列表 → 树节点（孤儿节点挂到根，避免数据异常导致整棵树消失） */
+function buildFolderTree(folders: Folder[]): DataNode[] {
+  const byParent = new Map<string, Folder[]>();
+  folders.forEach((folder) => {
+    const parent = String(folder.parentId ?? '0');
+    const siblings = byParent.get(parent) ?? [];
+    siblings.push(folder);
+    byParent.set(parent, siblings);
+  });
+  const build = (parentId: string): DataNode[] =>
+    (byParent.get(parentId) ?? []).map((folder) => ({
+      key: folder.id,
+      title: folder.name,
+      children: build(folder.id),
+    }));
+  const tree = build('0');
+  const attached = new Set<string>();
+  const collect = (nodes: DataNode[]): void => {
+    nodes.forEach((node) => {
+      attached.add(String(node.key));
+      collect(node.children ?? []);
+    });
+  };
+  collect(tree);
+  const orphans = folders
+    .filter((folder) => !attached.has(folder.id))
+    .map((folder) => ({ key: folder.id, title: folder.name }));
+  return [...tree, ...orphans];
+}
+
 /** 大屏列表页 */
 export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
   const { message } = AntdApp.useApp();
@@ -94,10 +149,27 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
   const [copyTarget, setCopyTarget] = useState<Dashboard | null>(null);
   const [copying, setCopying] = useState(false);
 
+  const [folders, setFolders] = useState<Folder[]>([]);
+  const [themes, setThemes] = useState<Theme[]>([]);
+  const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
+  const [folderForm] = Form.useForm<FolderValues>();
+  const [folderOpen, setFolderOpen] = useState(false);
+  const [folderTarget, setFolderTarget] = useState<Folder | null>(null);
+  const [folderSaving, setFolderSaving] = useState(false);
+
+  const [organizeForm] = Form.useForm<OrganizeValues>();
+  const [organizeTarget, setOrganizeTarget] = useState<Dashboard | null>(null);
+  const [organizing, setOrganizing] = useState(false);
+
   const load = useCallback(async (page: number, search: string) => {
     setLoading(true);
     try {
-      const data = await pageDashboards({ current: page, size: PAGE_SIZE, keyword: search || undefined });
+      const data = await pageDashboards({
+        current: page,
+        size: PAGE_SIZE,
+        keyword: search || undefined,
+        folderId: selectedFolder ?? undefined,
+      });
       setRows(data.records ?? []);
       setTotal(Number(data.total ?? 0));
       setCurrent(Number(data.current ?? page));
@@ -109,11 +181,33 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
     } finally {
       setLoading(false);
     }
+  }, [selectedFolder]);
+
+  const loadFolders = useCallback(async () => {
+    try {
+      setFolders(await listFolders());
+    } catch (err) {
+      message.error(errorText(err));
+    }
+  }, [message]);
+
+  const loadThemes = useCallback(async () => {
+    try {
+      setThemes(await themeOptions());
+    } catch {
+      // 主题下拉失败不阻断大屏列表
+      setThemes([]);
+    }
   }, []);
 
   useEffect(() => {
     void load(1, '');
   }, [load]);
+
+  useEffect(() => {
+    void loadFolders();
+    void loadThemes();
+  }, [loadFolders, loadThemes]);
 
   const openCreate = () => {
     createForm.resetFields();
@@ -231,6 +325,109 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
     }
   };
 
+  const selectedFolderNode = folders.find((folder) => folder.id === selectedFolder) ?? null;
+
+  const openFolderCreate = (parent: Folder | null) => {
+    setFolderTarget(null);
+    folderForm.resetFields();
+    folderForm.setFieldsValue({ parentId: parent?.id, sortNo: 0 });
+    setFolderOpen(true);
+  };
+
+  const openFolderEdit = (folder: Folder) => {
+    setFolderTarget(folder);
+    folderForm.resetFields();
+    folderForm.setFieldsValue({
+      parentId: folder.parentId === '0' ? undefined : folder.parentId,
+      code: folder.code,
+      name: folder.name,
+      sortNo: folder.sortNo,
+    });
+    setFolderOpen(true);
+  };
+
+  const submitFolder = async () => {
+    const values = await folderForm.validateFields().catch(() => null);
+    if (!values) {
+      return;
+    }
+    setFolderSaving(true);
+    try {
+      const payload = {
+        parentId: values.parentId ?? null,
+        code: values.code.trim(),
+        name: values.name.trim(),
+        sortNo: values.sortNo ?? 0,
+      };
+      if (folderTarget) {
+        await updateFolder(folderTarget.id, { ...payload, version: folderTarget.version });
+      } else {
+        await createFolder(payload);
+      }
+      message.success(m.fdSaved);
+      setFolderOpen(false);
+      await loadFolders();
+      await load(current, keyword);
+    } catch (err) {
+      message.error(errorText(err));
+    } finally {
+      setFolderSaving(false);
+    }
+  };
+
+  const removeFolder = async (folder: Folder) => {
+    try {
+      await deleteFolder(folder.id);
+      message.success(m.fdDeleted);
+      if (selectedFolder === folder.id) {
+        setSelectedFolder(null);
+      }
+      await loadFolders();
+      await load(current, keyword);
+    } catch (err) {
+      message.error(errorText(err));
+    }
+  };
+
+  const openOrganize = (record: Dashboard) => {
+    setOrganizeTarget(record);
+    organizeForm.resetFields();
+    organizeForm.setFieldsValue({
+      themeId: record.themeId ?? undefined,
+      folderId: record.folderId ?? undefined,
+    });
+  };
+
+  const submitOrganize = async () => {
+    if (!organizeTarget) {
+      return;
+    }
+    const values = await organizeForm.validateFields().catch(() => null);
+    if (!values) {
+      return;
+    }
+    setOrganizing(true);
+    try {
+      await updateDashboard(organizeTarget.id, {
+        name: organizeTarget.name,
+        layoutMode: organizeTarget.layoutMode,
+        designWidth: organizeTarget.designWidth,
+        designHeight: organizeTarget.designHeight,
+        description: organizeTarget.description ?? undefined,
+        themeId: values.themeId ?? null,
+        folderId: values.folderId ?? null,
+        version: organizeTarget.version,
+      });
+      message.success(m.dbSaved);
+      setOrganizeTarget(null);
+      await load(current, keyword);
+    } catch (err) {
+      message.error(errorText(err));
+    } finally {
+      setOrganizing(false);
+    }
+  };
+
   const isPublished = (record: Dashboard): boolean => Number(record.status) === 1;
 
   const columns: ColumnsType<Dashboard> = [
@@ -306,6 +503,9 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
           <Button type="link" size="small" onClick={() => openCopy(record)}>
             {m.dbCopy}
           </Button>
+          <Button type="link" size="small" onClick={() => openOrganize(record)}>
+            {m.dbOrganize}
+          </Button>
           <Popconfirm
             title={format.dbDeleteConfirm(record.name)}
             okText={m.commonDelete}
@@ -343,6 +543,53 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
       }
     >
       <Typography.Paragraph type="secondary">{m.dbIntro}</Typography.Paragraph>
+
+      <Card
+        size="small"
+        title={m.fdTitle}
+        style={{ marginBottom: 12 }}
+        extra={
+          <Space>
+            {selectedFolderNode ? (
+              <>
+                <Button size="small" onClick={() => openFolderEdit(selectedFolderNode)}>
+                  编辑
+                </Button>
+                <Popconfirm
+                  title={format.fdDeleteConfirm(selectedFolderNode.name)}
+                  onConfirm={() => void removeFolder(selectedFolderNode)}
+                >
+                  <Button size="small" danger>
+                    删除
+                  </Button>
+                </Popconfirm>
+              </>
+            ) : null}
+            <Button size="small" type="primary" onClick={() => openFolderCreate(selectedFolderNode)}>
+              {m.fdCreate}
+            </Button>
+          </Space>
+        }
+      >
+        <Space align="start" wrap>
+          <Button
+            size="small"
+            type={selectedFolder ? 'default' : 'primary'}
+            onClick={() => setSelectedFolder(null)}
+          >
+            全部大屏
+          </Button>
+          <Tree
+            blockNode
+            defaultExpandAll
+            selectedKeys={selectedFolder ? [selectedFolder] : []}
+            treeData={buildFolderTree(folders)}
+            onSelect={(keys) => {
+              setSelectedFolder(keys[0] ? String(keys[0]) : null);
+            }}
+          />
+        </Space>
+      </Card>
 
       {error ? (
         <Alert
@@ -556,6 +803,81 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
             rules={[{ required: true, message: format.required(m.commonName) }]}
           >
             <Input maxLength={128} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        open={folderOpen}
+        title={folderTarget ? m.fdEdit : m.fdCreate}
+        maskClosable={false}
+        onCancel={() => setFolderOpen(false)}
+        footer={
+          <Space>
+            <Button onClick={() => setFolderOpen(false)}>{m.commonCancel}</Button>
+            <Button type="primary" loading={folderSaving} onClick={() => void submitFolder()}>
+              {m.commonSave}
+            </Button>
+          </Space>
+        }
+      >
+        <Form form={folderForm} layout="vertical" preserve={false}>
+          <Form.Item name="parentId" label={m.fdParent}>
+            <TreeSelect allowClear placeholder={m.fdRoot} treeData={buildFolderTree(folders)} />
+          </Form.Item>
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item
+                name="code"
+                label={m.fdFormCode}
+                rules={[
+                  { required: true, message: format.required(m.fdFormCode) },
+                  { pattern: /^[a-z][a-z0-9_]{1,63}$/, message: '小写字母开头，长度 2-64' },
+                ]}
+              >
+                <Input disabled={Boolean(folderTarget)} maxLength={64} placeholder="ops" />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                name="name"
+                label={m.fdFormName}
+                rules={[{ required: true, message: format.required(m.fdFormName) }]}
+              >
+                <Input maxLength={128} placeholder="运维看板" />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Form.Item name="sortNo" label={m.fdSort}>
+            <InputNumber min={0} max={9999} style={{ width: '100%' }} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        open={!!organizeTarget}
+        title={m.dbOrganizeTitle}
+        maskClosable={false}
+        onCancel={() => setOrganizeTarget(null)}
+        footer={
+          <Space>
+            <Button onClick={() => setOrganizeTarget(null)}>{m.commonCancel}</Button>
+            <Button type="primary" loading={organizing} onClick={() => void submitOrganize()}>
+              {m.commonSave}
+            </Button>
+          </Space>
+        }
+      >
+        <Form form={organizeForm} layout="vertical" preserve={false}>
+          <Form.Item name="themeId" label={m.dbOrganizeTheme}>
+            <Select
+              allowClear
+              placeholder="不绑定主题"
+              options={themes.map((theme) => ({ value: theme.id, label: theme.name }))}
+            />
+          </Form.Item>
+          <Form.Item name="folderId" label={m.dbOrganizeFolder}>
+            <TreeSelect allowClear placeholder={m.fdRoot} treeData={buildFolderTree(folders)} />
           </Form.Item>
         </Form>
       </Modal>

@@ -36,6 +36,9 @@ public class DashboardView {
     /** 主题 ID（预留） */
     private Long themeId;
 
+    /** 主题 token JSON（编辑态预览用，缺失表示未绑定主题） */
+    private String themeTokensJson;
+
     /** 所属目录 ID（预留） */
     private Long folderId;
 

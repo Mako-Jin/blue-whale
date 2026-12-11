@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 状态 | **规划已评审修订（2026-12-11）；M0/M1/M2/M3 已交付，M4 待开工** |
+| 状态 | **规划已评审修订（2026-12-11）；M0/M1/M2/M3/M4 已交付，M5（抽取与订阅）待开工** |
 | 决策来源 | 用户 2026-12-11：**不与业务系统耦合**，独立可配置 BI；数据源配置、大屏拖拽与自定义样式、图表自选；平台内查看 + 通过 API / 嵌入进其他系统与主平台 |
 | 评审结论 | [2026-12-11-bi-platform-plan-review.md](../reviews/2026-12-11-bi-platform-plan-review.md)；本版已吸收 P0/P1 修订 |
 | 取代关系 | 取代 ERP M6「外部 BI 接入」的 D14 悬置。`docs/design/erp-external-bi-contract.md`（V67 数据集注册 + `v_erp_bi_*` 视图 + 收权模板）**原样保留**，作为「外部只读接口」继续有效，不被本方案作废 |
@@ -338,7 +338,7 @@ whale-bi：校验 dashboard 可见性 + 解析 auth data-scope
 | **M1** 图表引擎 | ECharts 按需接入；14 个组件注册表；槽位映射、聚合、排序、TOP N；样式面板；图表库页 | 10 种图在同一数据集上配出来 | 1.5 个 wave |
 | **M2** 大屏编辑器 | `CANVAS` / `GRID` 双布局；拖拽、吸附、层级、锁定；主题三级覆盖；发布版本与回滚；全屏查看 | 做出一块 1920×1080 经营大屏并发布/回滚 | 2 个 wave |
 | **M3** 嵌入与开放 | 分享票据、iframe 页、JS SDK、OpenAPI（签名 + 白名单 + 限流 + 租户绑定）、域名白名单 + CSP | 嵌入 OA 首页卡片 + 外部系统 iframe 均可用 | 1.5 个 wave |
-| **M4** 权限与治理 | 行级范围（SELF/DEPT，需视图范围列）、查询审计与慢查询榜、配额与队列、越权矩阵 | 跨租户/越权矩阵全绿；审计可回溯到行 | 1 个 wave |
+| **M4** 权限与治理 | 行级范围（SELF/DEPT，需视图范围列）、查询审计与慢查询榜、配额与队列、越权矩阵 | 跨租户/越权矩阵全绿；审计可回溯到行 | 1 个 wave，**已交付**（[交付记录](../reviews/2026-12-11-bi-m4-delivery.md)）：查询审计、主题、目录树、渲染缓存、滑动窗口限流、JS SDK；行级 SELF/DEPT 因视图未暴露范围列仍不开放 |
 | **M5** 抽取与订阅 | `EXTRACT` 数据集 + 水位增量 + 对账；预聚合；订阅推送（`whale-job` + `whale-message` + `whale-file` 导出） | 跨域大屏查询 P95 < 800ms；每日对账 0 偏差 | 2 个 wave |
 
 > 合计约 **9 个 wave**。M0 前置契约：ERP 补 `v_erp_bi_hr_headcount`（人力）、PM 补 `v_pm_bi_project_fact`（项目），并为需要 `SELF/DEPT` 的数据集补 `owner_user_id/dept_id`。
@@ -509,5 +509,5 @@ whale-bi：校验 dashboard 可见性 + 解析 auth data-scope
     长 ID、JSON ID、号段、Redis 绑定、文档一致性；真实 MySQL + Redis 端到端 38 项断言。
 
 > M3 已知边界：`bi_query_log` 审计落库、CSP `frame-ancestors` 下发、JS SDK（高度/主题透传）、
-> AppKey 换票、滑动窗口限流留到 M4；开放应用的数据集白名单当前填数据集 ID，管理页暂无下拉选择器。
+> AppKey 换票留到后续；滑动窗口限流已在 M4 落地（Redis ZSET）。开放应用的数据集白名单当前填数据集 ID，管理页暂无下拉选择器。
 > 真实 MySQL + Redis 联调见 M3 交付记录 §三。

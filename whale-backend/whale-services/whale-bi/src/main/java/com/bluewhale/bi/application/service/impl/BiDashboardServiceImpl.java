@@ -7,16 +7,21 @@ import com.bluewhale.bi.application.command.DashboardRollbackCommand;
 import com.bluewhale.bi.application.command.DashboardSaveCommand;
 import com.bluewhale.bi.application.command.DashboardUpdateCommand;
 import com.bluewhale.bi.application.service.BiDashboardService;
+import com.bluewhale.bi.application.service.BiQueryAuditService;
 import com.bluewhale.bi.application.support.BiViewAssembler;
 import com.bluewhale.bi.application.support.DashboardComponent;
 import com.bluewhale.bi.application.support.DashboardLayout;
 import com.bluewhale.bi.application.support.DashboardLayoutSupport;
+import com.bluewhale.bi.application.support.QueryAuditEntry;
+import com.bluewhale.bi.application.support.QueryTrace;
+import com.bluewhale.bi.application.view.ChartDataView;
 import com.bluewhale.bi.application.view.DashboardComponentDataView;
 import com.bluewhale.bi.application.view.DashboardDataView;
 import com.bluewhale.bi.application.view.DashboardVersionView;
 import com.bluewhale.bi.application.view.DashboardView;
 import com.bluewhale.bi.application.view.PublishedDashboardView;
 import com.bluewhale.bi.config.BiProperties;
+import com.bluewhale.bi.domain.cache.BiRenderCache;
 import com.bluewhale.bi.domain.exception.BiErrorCode;
 import com.bluewhale.bi.domain.model.BiChart;
 import com.bluewhale.bi.domain.model.BiDashboard;
@@ -25,6 +30,7 @@ import com.bluewhale.bi.domain.model.BiDataset;
 import com.bluewhale.bi.domain.model.BiDatasetField;
 import com.bluewhale.bi.domain.model.BiDatasource;
 import com.bluewhale.bi.domain.model.BiQueryResult;
+import com.bluewhale.bi.domain.model.BiTheme;
 import com.bluewhale.bi.domain.model.ChartFilter;
 import com.bluewhale.bi.domain.model.ChartSlot;
 import com.bluewhale.bi.domain.model.DatasetFieldType;
@@ -37,6 +43,8 @@ import com.bluewhale.bi.domain.repository.BiDashboardVersionRepository;
 import com.bluewhale.bi.domain.repository.BiDatasetFieldRepository;
 import com.bluewhale.bi.domain.repository.BiDatasetRepository;
 import com.bluewhale.bi.domain.repository.BiDatasourceRepository;
+import com.bluewhale.bi.domain.repository.BiFolderRepository;
+import com.bluewhale.bi.domain.repository.BiThemeRepository;
 import com.bluewhale.bi.domain.security.BiSecretCipher;
 import com.bluewhale.common.context.RequestContextHolder;
 import com.bluewhale.common.core.exception.BizException;
@@ -108,17 +116,26 @@ public class BiDashboardServiceImpl implements BiDashboardService {
 
     private final BiProperties properties;
 
+    private final BiThemeRepository themeRepository;
+
+    private final BiFolderRepository folderRepository;
+
+    private final BiQueryAuditService queryAuditService;
+
+    private final BiRenderCache renderCache;
+
     /** 布局/快照 JSON 解析器（服务内自持，避免依赖外部 Jackson 配置） */
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
-    public PageResult<DashboardView> page(int current, int size, String keyword, Integer status) {
+    public PageResult<DashboardView> page(int current, int size, String keyword, Integer status,
+                                          Long folderId) {
         TenantContext.requireId();
         int pageNo = Math.max(current, 1);
         int pageSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
-        List<DashboardView> records = dashboardRepository.page(keyword, status, pageNo, pageSize)
+        List<DashboardView> records = dashboardRepository.page(keyword, status, folderId, pageNo, pageSize)
                 .stream().map(BiViewAssembler::toDashboardView).toList();
-        return PageResult.of(records, dashboardRepository.count(keyword, status), pageNo, pageSize);
+        return PageResult.of(records, dashboardRepository.count(keyword, status, folderId), pageNo, pageSize);
     }
 
     @Override
@@ -126,6 +143,7 @@ public class BiDashboardServiceImpl implements BiDashboardService {
         TenantContext.requireId();
         BiDashboard dashboard = requireDashboard(id);
         DashboardView view = BiViewAssembler.toDashboardView(dashboard);
+        view.setThemeTokensJson(tokensOf(dashboard.getThemeId()));
         view.setPublishedVersionNo(versionRepository.findLatest(id)
                 .map(BiDashboardVersion::getVersionNo).orElse(null));
         return view;
@@ -156,11 +174,15 @@ public class BiDashboardServiceImpl implements BiDashboardService {
     public DashboardView update(Long id, DashboardUpdateCommand command) {
         TenantContext.requireId();
         BiDashboard dashboard = requireDashboard(id);
+        requireThemeUsable(command.getThemeId());
+        requireFolderExists(command.getFolderId());
         dashboard.setName(command.getName().trim());
         dashboard.setLayoutMode(command.getLayoutMode());
         dashboard.setDesignWidth(command.getDesignWidth());
         dashboard.setDesignHeight(command.getDesignHeight());
         dashboard.setDescription(textOrNull(command.getDescription()));
+        dashboard.setThemeId(command.getThemeId());
+        dashboard.setFolderId(command.getFolderId());
         dashboard.setVersion(command.getVersion());
         requireVersionUpdated(dashboard);
         return detail(id);
@@ -278,6 +300,7 @@ public class BiDashboardServiceImpl implements BiDashboardService {
         view.setDesignHeight(context.designHeight);
         view.setLayoutJson(context.layoutJson);
         view.setThemeId(context.dashboard.getThemeId());
+        view.setThemeTokensJson(context.themeTokensJson);
         view.setVersionNo(context.version.getVersionNo());
         view.setPublishedAt(context.version.getPublishedAt());
         return view;
@@ -285,15 +308,22 @@ public class BiDashboardServiceImpl implements BiDashboardService {
 
     @Override
     public DashboardDataView publishedData(String code, Integer versionNo) {
-        return publishedDataInternal(code, versionNo, TenantContext.requireId());
+        return publishedDataInternal(code, versionNo, TenantContext.requireId(), QueryTrace.admin());
     }
 
     @Override
     public DashboardDataView publishedDataForTenant(String code, Integer versionNo, long tenantId) {
+        return publishedDataForTenant(code, versionNo, tenantId, QueryTrace.admin());
+    }
+
+    @Override
+    public DashboardDataView publishedDataForTenant(String code, Integer versionNo, long tenantId,
+                                                    QueryTrace trace) {
         Long previous = TenantContext.get();
         TenantContext.set(tenantId);
         try {
-            return publishedDataInternal(code, versionNo, tenantId);
+            return publishedDataInternal(code, versionNo, tenantId,
+                    trace == null ? QueryTrace.admin() : trace);
         } finally {
             TenantContext.set(previous);
         }
@@ -316,9 +346,11 @@ public class BiDashboardServiceImpl implements BiDashboardService {
      * @param code 大屏编码
      * @param versionNo 版本号（可空）
      * @param tenantId 租户
+     * @param trace 取数链路追踪（查询审计）
      * @return 组件数据
      */
-    private DashboardDataView publishedDataInternal(String code, Integer versionNo, long tenantId) {
+    private DashboardDataView publishedDataInternal(String code, Integer versionNo, long tenantId,
+                                                    QueryTrace trace) {
         SnapshotContext context = loadSnapshot(code, versionNo);
         DashboardDataView view = new DashboardDataView();
         view.setCode(context.dashboard.getCode());
@@ -328,6 +360,7 @@ public class BiDashboardServiceImpl implements BiDashboardService {
         view.setDesignHeight(context.designHeight);
         view.setLayoutJson(context.layoutJson);
         view.setThemeId(context.dashboard.getThemeId());
+        view.setThemeTokensJson(context.themeTokensJson);
         view.setVersionNo(context.version.getVersionNo());
         DashboardLayout layout = DashboardLayoutSupport.read(context.layoutJson);
         Map<Long, BiDatasource> datasources = new HashMap<>();
@@ -335,7 +368,7 @@ public class BiDashboardServiceImpl implements BiDashboardService {
             if (!COMPONENT_CHART.equals(component.getType())) {
                 continue;
             }
-            view.getComponents().add(renderComponent(context.snapshot, component, tenantId, datasources));
+            view.getComponents().add(renderComponent(context, component, tenantId, datasources, trace));
         }
         return view;
     }
@@ -394,6 +427,7 @@ public class BiDashboardServiceImpl implements BiDashboardService {
         root.put("designWidth", dashboard.getDesignWidth());
         root.put("designHeight", dashboard.getDesignHeight());
         root.put("themeId", dashboard.getThemeId() == null ? null : String.valueOf(dashboard.getThemeId()));
+        root.put("themeTokens", tokensOf(dashboard.getThemeId()));
         root.set("layout", objectMapper.valueToTree(layout));
         ObjectNode chartsNode = root.putObject("charts");
         for (Map.Entry<Long, BiChart> entry : charts.entrySet()) {
@@ -543,46 +577,71 @@ public class BiDashboardServiceImpl implements BiDashboardService {
         drilldown.layoutMode = root.path("layoutMode").asText(dashboard.getLayoutMode());
         drilldown.designWidth = root.path("designWidth").asInt(dashboard.getDesignWidth());
         drilldown.designHeight = root.path("designHeight").asInt(dashboard.getDesignHeight());
+        String themeTokens = root.path("themeTokens").asText(null);
+        drilldown.themeTokensJson = StringUtils.hasText(themeTokens) ? themeTokens : tokensOf(dashboard.getThemeId());
         return drilldown;
     }
 
     /**
      * 渲染单个图表组件（失败只影响当前组件）。
      *
-     * @param snapshot 快照根节点
+     * <p>已发布快照的取数结果按「租户 + 大屏 + 版本 + 图表」缓存；
+     * 每次取数（含缓存命中与被拦截）都写查询审计。</p>
+     *
+     * @param context 快照上下文
      * @param component 组件
      * @param tenantId 租户
      * @param datasources 数据源缓存
+     * @param trace 取数链路追踪
      * @return 组件数据
      */
-    private DashboardComponentDataView renderComponent(JsonNode snapshot, DashboardComponent component,
-                                                       long tenantId, Map<Long, BiDatasource> datasources) {
+    private DashboardComponentDataView renderComponent(SnapshotContext context, DashboardComponent component,
+                                                       long tenantId, Map<Long, BiDatasource> datasources,
+                                                       QueryTrace trace) {
         DashboardComponentDataView view = new DashboardComponentDataView();
         view.setComponentId(component.getId());
         view.setChartId(component.getChartId());
+        Long chartId = parseLong(component.getChartId());
+        Long datasetId = null;
         try {
-            JsonNode chartNode = snapshot.path("charts").path(component.getChartId());
+            JsonNode chartNode = context.snapshot.path("charts").path(component.getChartId());
             if (chartNode.isMissingNode()) {
                 throw BiErrorCode.exception(BiErrorCode.DASHBOARD_CHART_MISSING,
                         "快照中缺少图表 " + component.getChartId());
             }
             BiChart chart = chartOf(chartNode);
-            JsonNode datasetNode = snapshot.path("datasets").path(String.valueOf(chart.getDatasetId()));
+            JsonNode datasetNode = context.snapshot.path("datasets").path(String.valueOf(chart.getDatasetId()));
             if (datasetNode.isMissingNode()) {
                 throw BiErrorCode.exception(BiErrorCode.DASHBOARD_CHART_MISSING,
                         "快照中缺少数据集 " + chart.getDatasetId());
             }
             BiDataset dataset = datasetOf(datasetNode);
+            datasetId = dataset.getId();
             List<BiDatasetField> fields = fieldsOf(datasetNode.path("fields"));
+            view.setChartName(chart.getName());
+            view.setChartType(chart.getChartType());
+            view.setStyleJson(chart.getStyleJson());
+            String cacheKey = renderCacheKey(tenantId, context, component.getChartId());
+            if (properties.getCache().isRenderEnabled()) {
+                Optional<String> cached = renderCache.get(cacheKey);
+                if (cached.isPresent()) {
+                    ChartDataView cachedData = readChartData(cached.get());
+                    if (cachedData != null) {
+                        cachedData.setCached(true);
+                        cachedData.setCostMs(0L);
+                        view.setData(cachedData);
+                        recordAudit(context, component, trace, tenantId, datasetId, null, null,
+                                dataset.getScopeType(), cachedData.getTotal(), 0L);
+                        return view;
+                    }
+                }
+            }
             BiDatasource datasource = datasources.computeIfAbsent(dataset.getDatasourceId(),
                     key -> datasourceRepository.findById(key).orElse(null));
             if (datasource == null) {
                 throw BiErrorCode.exception(BiErrorCode.DATASOURCE_NOT_FOUND,
                         "组件 " + component.getId() + " 的数据源不存在");
             }
-            view.setChartName(chart.getName());
-            view.setChartType(chart.getChartType());
-            view.setStyleJson(chart.getStyleJson());
             ChartSlot slot = parseSlot(chart.getSlotJson());
             List<ChartFilter> filters = parseFilters(chart.getFilterJson());
             CompiledQuery compiled = BiChartQueryCompiler.compile(dataset, datasource.getDialect(), tenantId,
@@ -592,12 +651,194 @@ public class BiDashboardServiceImpl implements BiDashboardService {
                     compiled.getParams(), compiled.getLimit());
             result.setColumns(compiled.getColumns());
             view.setData(BiViewAssembler.toChartDataView(result));
+            if (properties.getCache().isRenderEnabled()) {
+                renderCache.put(cacheKey, writeChartData(view.getData()),
+                        properties.getCache().getRenderTtlSeconds());
+            }
+            recordAudit(context, component, trace, tenantId, datasetId, compiled.getSql(),
+                    compiled.getParams(), dataset.getScopeType(), view.getData().getTotal(),
+                    view.getData().getCostMs());
         } catch (BizException exception) {
             view.setError(exception.getMessage());
+            recordBlockedAudit(context, component, trace, tenantId, datasetId, chartId, exception.getMessage());
         } catch (RuntimeException exception) {
             view.setError("组件取数失败，请检查数据集与数据源状态");
+            recordBlockedAudit(context, component, trace, tenantId, datasetId, chartId, "组件取数异常");
         }
         return view;
+    }
+
+    /**
+     * 渲染缓存键（租户隔离 + 版本隔离）。
+     *
+     * @param tenantId 租户
+     * @param context 快照上下文
+     * @param chartId 图表 ID 文本
+     * @return 缓存键
+     */
+    private String renderCacheKey(long tenantId, SnapshotContext context, String chartId) {
+        return tenantId + ":" + context.dashboard.getId() + ":"
+                + context.version.getVersionNo() + ":" + chartId;
+    }
+
+    /**
+     * 序列化图表数据用于缓存。
+     *
+     * @param data 图表数据
+     * @return JSON；失败返回 {@code null}
+     */
+    private String writeChartData(ChartDataView data) {
+        try {
+            return objectMapper.writeValueAsString(data);
+        } catch (JsonProcessingException exception) {
+            return null;
+        }
+    }
+
+    /**
+     * 反序列化缓存中的图表数据。
+     *
+     * @param json 缓存 JSON
+     * @return 图表数据；内容非法返回 {@code null}（按未命中处理）
+     */
+    private ChartDataView readChartData(String json) {
+        try {
+            return objectMapper.readValue(json, ChartDataView.class);
+        } catch (JsonProcessingException exception) {
+            return null;
+        }
+    }
+
+    /**
+     * 写成功取数审计。
+     *
+     * @param context 快照上下文
+     * @param component 组件
+     * @param trace 链路追踪
+     * @param tenantId 租户
+     * @param datasetId 数据集
+     * @param sql 原始 SQL（仅用于摘要）
+     * @param params 绑定参数（仅用于摘要）
+     * @param scopeType 数据范围类型
+     * @param rows 返回行数
+     * @param costMs 耗时
+     */
+    private void recordAudit(SnapshotContext context, DashboardComponent component, QueryTrace trace,
+                             long tenantId, Long datasetId, String sql, List<Object> params,
+                             String scopeType, int rows, long costMs) {
+        QueryAuditEntry entry = auditEntry(context, component, trace, tenantId, datasetId);
+        entry.setSql(sql);
+        entry.setParams(params);
+        entry.setScopeType(scopeType);
+        entry.setRowCount(rows);
+        entry.setCostMs(costMs);
+        queryAuditService.record(entry);
+    }
+
+    /**
+     * 写被拦截审计。
+     *
+     * @param context 快照上下文
+     * @param component 组件
+     * @param trace 链路追踪
+     * @param tenantId 租户
+     * @param datasetId 数据集（可能尚未解析）
+     * @param chartId 图表主键（可能为空）
+     * @param reason 拦截原因
+     */
+    private void recordBlockedAudit(SnapshotContext context, DashboardComponent component, QueryTrace trace,
+                                    long tenantId, Long datasetId, Long chartId, String reason) {
+        QueryAuditEntry entry = auditEntry(context, component, trace, tenantId, datasetId);
+        if (entry.getChartId() == null) {
+            entry.setChartId(chartId);
+        }
+        queryAuditService.recordBlocked(entry, reason);
+    }
+
+    /**
+     * 组装审计条目公共字段。
+     *
+     * @param context 快照上下文
+     * @param component 组件
+     * @param trace 链路追踪
+     * @param tenantId 租户
+     * @param datasetId 数据集
+     * @return 审计条目
+     */
+    private QueryAuditEntry auditEntry(SnapshotContext context, DashboardComponent component, QueryTrace trace,
+                                       long tenantId, Long datasetId) {
+        QueryTrace source = trace == null ? QueryTrace.admin() : trace;
+        QueryAuditEntry entry = QueryAuditEntry.of(source.getChannel());
+        entry.setTenantId(tenantId);
+        entry.setUserId(source.getUserId());
+        entry.setDashboardId(context.dashboard.getId());
+        entry.setChartId(parseLong(component.getChartId()));
+        entry.setDatasetId(datasetId);
+        entry.setShareCode(source.getShareCode());
+        entry.setClientIp(source.getClientIp());
+        entry.setUserAgent(source.getUserAgent());
+        entry.setAnonymous(source.isAnonymous());
+        return entry;
+    }
+
+    /**
+     * 解析主键文本（非法返回 {@code null}）。
+     *
+     * @param value 主键文本
+     * @return 主键
+     */
+    private Long parseLong(String value) {
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+        try {
+            return Long.valueOf(value.trim());
+        } catch (NumberFormatException exception) {
+            return null;
+        }
+    }
+
+    /**
+     * 校验主题可用（存在且启用）。
+     *
+     * @param themeId 主题主键（可空）
+     * @throws BizException 主题不可用
+     */
+    private void requireThemeUsable(Long themeId) {
+        if (themeId == null) {
+            return;
+        }
+        BiTheme theme = themeRepository.findById(themeId)
+                .orElseThrow(() -> BiErrorCode.exception(BiErrorCode.THEME_NOT_FOUND));
+        if (theme.getStatus() != STATUS_ENABLED) {
+            throw BiErrorCode.exception(BiErrorCode.THEME_CONFIG_INVALID, "主题已停用，无法绑定");
+        }
+    }
+
+    /**
+     * 校验目录存在。
+     *
+     * @param folderId 目录主键（可空）
+     * @throws BizException 目录不存在
+     */
+    private void requireFolderExists(Long folderId) {
+        if (folderId == null || folderRepository.findById(folderId).isPresent()) {
+            return;
+        }
+        throw BiErrorCode.exception(BiErrorCode.FOLDER_NOT_FOUND);
+    }
+
+    /**
+     * 读取主题 token JSON（主题不存在返回 {@code null}）。
+     *
+     * @param themeId 主题主键
+     * @return token JSON
+     */
+    private String tokensOf(Long themeId) {
+        if (themeId == null) {
+            return null;
+        }
+        return themeRepository.findById(themeId).map(BiTheme::getTokensJson).orElse(null);
     }
 
     /**
@@ -786,6 +1027,9 @@ public class BiDashboardServiceImpl implements BiDashboardService {
         /** 设计稿高 */
         private final int designHeight;
 
+        /** 主题 token JSON */
+        private final String themeTokensJson;
+
         /**
          * 构造快照上下文。
          *
@@ -803,6 +1047,7 @@ public class BiDashboardServiceImpl implements BiDashboardService {
             this.layoutMode = drilldown.layoutMode;
             this.designWidth = drilldown.designWidth;
             this.designHeight = drilldown.designHeight;
+            this.themeTokensJson = drilldown.themeTokensJson;
         }
     }
 
@@ -822,5 +1067,8 @@ public class BiDashboardServiceImpl implements BiDashboardService {
 
         /** 设计稿高 */
         private int designHeight;
+
+        /** 主题 token JSON */
+        private String themeTokensJson;
     }
 }
