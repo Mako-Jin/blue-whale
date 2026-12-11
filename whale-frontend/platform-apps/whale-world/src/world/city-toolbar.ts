@@ -35,6 +35,8 @@ export interface ToolbarState {
   viewMode: ToolbarViewMode;
   /** 当前城池纪年（3D 场景主题） */
   sceneTheme: 'classic' | 'neon';
+  /** 解锁霓虹纪还差几枚城印（0 = 已解锁） */
+  themeMissing: number;
 }
 
 /** 十三种 `data-action` 对应的处理端，全部由调用方注入 */
@@ -114,6 +116,14 @@ function seasonText(state: ToolbarState, o: CityToolbarOptions): string {
     : o.format('时节：{season}', { season: value });
 }
 
+/** 纪年牌：未解锁时写明还差几枚城印，已进霓虹写霓虹 */
+function themeText(state: ToolbarState, o: CityToolbarOptions): string {
+  if (state.sceneTheme === 'neon') return o.text('纪年：霓虹 · Y');
+  return state.themeMissing > 0
+    ? o.format('纪年：古韵 · 需 {n} 枚城印', { n: state.themeMissing })
+    : o.text('纪年：古韵 · Y');
+}
+
 /** 建工具栏接线：绑点击 + 刷文案。 */
 export function createCityToolbar(options: CityToolbarOptions): CityToolbar {
   let bound = false;
@@ -147,10 +157,9 @@ export function createCityToolbar(options: CityToolbarOptions): CityToolbar {
         'view',
         options.text(state.viewMode === 'first' ? '视角：第一人称 · X' : '视角：第三人称 · X'),
       );
-      setText(
-        'theme',
-        options.text(state.sceneTheme === 'neon' ? '纪年：霓虹 · Y' : '纪年：古韵 · Y'),
-      );
+      /* 纪年牌：霓虹已解锁/进入写「Y」，未解锁写「还差几枚城印」——
+         不写门槛的话，按 Y 没反应会被当成按键坏了 */
+      setText('theme', themeText(state, options));
     },
   };
 }

@@ -135,6 +135,7 @@ import {
   writeStoredSceneTheme,
 } from './scene-theme-apply';
 import type { SceneThemeId } from './scene-theme';
+import { NEON_UNLOCK_STAMPS, eraToggleTarget, isEraUnlocked, neonUnlock } from './scene-theme-unlock';
 import { batchStaticContainer } from './static-batch';
 import { installRenderProbes } from './city-debug-render';
 import { installCameraProbes } from './city-debug-camera';
@@ -702,6 +703,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   }
   /** 同一次入座只结算一次（收藏或重温点评），避免循环播放反复弹提示 */
   let showRewarded = false;
+  /** 已收城印数（纪年解锁门槛与工具栏文案共用；读不到存档按 0） */
+  const stampsNow = (): number => (souvenirStorage ? stampCount(souvenirStorage) : 0);
   const showHud = mountShowHud(host, {
     title: ct('平沙'),
     sub: ct('乐坊戏台 · 琴师阿箬'),
@@ -2153,6 +2156,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       muted: audio.isMuted(),
       viewMode,
       sceneTheme: themeSwitch.current().id,
+      themeMissing: neonUnlock(stampsNow()).missing,
     }),
     actions: {
       /* 切换只写共享偏好并广播；刷新统一由语言订阅完成，避免两处重复拉接口 */
@@ -2207,12 +2211,21 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   applyViewMode();
 
   /* 城池纪年入口：起手落地（`?theme=` 或本地偏好，首帧之前生效）+ 工具栏/按键切换。
-     换纪细节见 scene-theme-apply.ts；这里只写偏好与弹说明。 */
-  themeSwitch.apply(bootTheme, true);
+     换纪细节见 scene-theme-apply.ts、解锁门槛见 scene-theme-unlock.ts。
+     本地偏好要过门槛（改一行 localStorage 不等于通关）；`?theme=` 是验收通道，覆盖门槛。 */
+  const bootThemeAllowed = bootThemeParam !== null || isEraUnlocked(bootTheme, stampsNow());
+  themeSwitch.apply(bootThemeAllowed ? bootTheme : 'classic', true);
 
-  /** 古韵 ↔ 霓虹：写偏好、换表面、弹一句说明；`?theme=` 只在进场面时生效。 */
+  /** 古韵 ↔ 霓虹：过门槛、写偏好、换表面、弹一句说明。 */
   function toggleTheme(): void {
-    const next: SceneThemeId = themeSwitch.current().id === 'classic' ? 'neon' : 'classic';
+    const { next, locked } = eraToggleTarget(themeSwitch.current().id, stampsNow());
+    if (locked) {
+      showToast(
+        ct('霓虹纪未启'),
+        ctf('再集 {missing} 枚城印解锁', { missing: neonUnlock(stampsNow()).missing }),
+      );
+      return;
+    }
     themeSwitch.apply(next);
     writeStoredSceneTheme(next);
     showToast(
@@ -2360,12 +2373,17 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         const count = stampCount(storage);
         if (count >= CODEX_STAMPS.length) {
           showToast(ct('城印集齐'), ctf('{total} 殿城印已尽收', { total: CODEX_STAMPS.length }));
+        } else if (count === NEON_UNLOCK_STAMPS) {
+          /* 第 8 枚城印是纪年门槛：解锁这句提示压过普通的「得印」，把新玩法说清楚 */
+          showToast(ct('霓虹纪已启'), ct('按 Y 入霓虹纪 · 城池换一种光语言'));
         } else {
           showToast(
             ctf('得印 · {name}', { name: entry.name }),
             ctf('已收 {count}/{total} 枚', { count, total: CODEX_STAMPS.length }),
           );
         }
+        // 工具栏「纪年」牌要跟着城印数更新（还差几枚）
+        refreshToolbarLabels();
       } else {
         showToast(
           ctf('已入殿 · {name}', { name: entry.name }),

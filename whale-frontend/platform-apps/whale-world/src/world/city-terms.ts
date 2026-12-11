@@ -606,6 +606,11 @@ export const CITY_TERMS: Record<string, string> = {
   得印: 'Seal obtained',
   城印集齐: 'All city seals collected',
 
+  // ---- 城池纪年（3D N3）----
+  霓虹纪未启: 'Neon era locked',
+  霓虹纪已启: 'Neon era unlocked',
+  '按 Y 入霓虹纪 · 城池换一种光语言': 'Press Y for the Neon era · the city takes on a new light',
+
   // ---- 殿内灯架（P4.6）----
   灯架: 'Lamp Stand',
   灯已拨亮: 'Lamp lit',
@@ -746,6 +751,9 @@ export const CITY_TEMPLATES: Record<string, string> = {
   '得印 · {name}': 'Seal obtained · {name}',
   '已收 {count}/{total} 枚': '{count}/{total} seals collected',
   '{total} 殿城印已尽收': 'All {total} hall seals collected',
+  // ---- 城池纪年（3D N3）----
+  '纪年：古韵 · 需 {n} 枚城印': 'Era: Classic · {n} seals to unlock',
+  '再集 {missing} 枚城印解锁': 'Collect {missing} more city seals to unlock',
   '皇城 {royal}/{royalTotal} · 内城 {inner}/{innerTotal} · 外城 {outer}/{outerTotal}':
     'Royal {royal}/{royalTotal} · Inner {inner}/{innerTotal} · Outer {outer}/{outerTotal}',
   // ---- 殿内灯架（P4.6）----

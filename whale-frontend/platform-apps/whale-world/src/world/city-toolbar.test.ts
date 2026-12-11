@@ -87,6 +87,7 @@ function harness(overrides: Partial<ToolbarState> = {}) {
     muted: false,
     viewMode: 'third',
     sceneTheme: 'classic',
+    themeMissing: 0,
     ...overrides,
   };
 
@@ -199,5 +200,11 @@ describe('牌子文案', () => {
     const neon = harness({ sceneTheme: 'neon' });
     neon.toolbar.refresh();
     expect(neon.labelOf('theme')).toEqual(['zh:纪年：霓虹 · Y']);
+  });
+
+  it('未解锁时纪年牌写明还差几枚城印（不写「按 Y」）', () => {
+    const locked = harness({ sceneTheme: 'classic', themeMissing: 5 });
+    locked.toolbar.refresh();
+    expect(locked.labelOf('theme')).toEqual(['fmt:纪年：古韵 · 需 5 枚城印']);
   });
 });
