@@ -39,6 +39,9 @@ public class BiProperties {
     /** 预聚合配置 */
     private PreAggregate preAggregate = new PreAggregate();
 
+    /** 外部服务集成配置 */
+    private Integration integration = new Integration();
+
     /**
      * 查询资源闸门：超时与行数上限共同兜住业务库压力。
      */
@@ -115,6 +118,31 @@ public class BiProperties {
 
         /** 单次刷新最多读入行数 */
         private int maxRows = 50_000;
+    }
+
+    /**
+     * 外部服务集成：订阅推送给 whale-message，导出文件存 whale-service-file。
+     *
+     * <p>地址为空表示「未部署该服务」，对应功能直接失败关闭并给出可读错误，
+     * 不做「静默成功」——订阅没发出去却记成功，比报错更难发现。</p>
+     */
+    @Data
+    public static class Integration {
+
+        /** whale-message 服务基址（如 http://127.0.0.1:8094）；为空时订阅推送不可用 */
+        private String messageBaseUrl = "";
+
+        /** whale-service-file 服务基址（如 http://127.0.0.1:8085）；为空时导出不可用 */
+        private String fileBaseUrl = "";
+
+        /** 导出文件桶名 */
+        private String fileBucket = "bi";
+
+        /** 连接超时（毫秒） */
+        private int connectTimeoutMs = 3_000;
+
+        /** 读超时（毫秒） */
+        private int readTimeoutMs = 30_000;
     }
 
     /**

@@ -49,3 +49,13 @@ export function errorText(err: unknown): string {
   }
   return messages.unknownError;
 }
+
+/**
+ * 下载原始字节流（导出接口）。
+ *
+ * <p>导出接口返回的是附件而不是 Result 信封，必须走共享客户端的 downloadBlob：
+ * 它同样带 Authorization 并在 401 时静默续期重放，便于直接复用。</p>
+ */
+export function download(url: string): Promise<{ blob: Blob; filename: string | null }> {
+  return client.downloadBlob(url);
+}

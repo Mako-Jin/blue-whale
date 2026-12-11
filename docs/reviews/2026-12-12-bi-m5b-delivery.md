@@ -74,3 +74,81 @@
 6. **建表 DDL 隐式提交**：结构变化重建时无法与配置更新同事务，极端失败会留下「定义在、表为空」的状态，下次刷新自动重建。
 7. **调度串行**：分发任务单线程顺序执行，单任务耗时上限由 `timeoutSeconds=1800` 兜底；任务很多时需要拆分片（未做）。
 8. **待做（M5b-2）**：订阅推送（`whale-message`）、导出（`whale-file`）。
+
+---
+
+# whale-bi M5b-2 交付记录（2026-12-12）：订阅推送与导出
+
+| 项 | 内容 |
+| --- | --- |
+| 里程碑 | M5b-2（M5b 第二段，M5b 至此收口） |
+| 关联需求 | REQ-FUNC-096、REQ-ARCH-028、REQ-SEC-038 |
+| 方案 | [自建 BI 平台](../plans/2026-12-11-self-hosted-bi-platform.md) §10.3（订阅）、§17（导出） |
+| 前序 | 本文件 §一–§五（M5b-1 预聚合与调度） |
+| 验证 | 后端 100 单测 + checkstyle；前端 lint / 66 测试 / build；10 类门禁；真实 MySQL 8.0.45 + Memurai + 本地消息/文件桩 31 项断言 |
+
+## 六、需求项
+
+1. **订阅推送**：把「每天上班先打开大屏抄数」变成「到点收到摘要」——图表订阅推送行数 + 样例，大屏订阅推送版本 + 组件健康度。
+2. **导出**：图表 / 数据集可导出 CSV，落到 `whale-service-file` 拿文件ID，前端凭 BI 的下载端点取回。
+3. **两条硬约束**：导出必须防公式注入并对敏感字段整列掩码；消息 / 文件服务未配置时必须**失败关闭**并给出可读错误，不允许「没发出去却记成功」。
+
+## 七、完成项
+
+### 后端（`whale-backend/whale-services/whale-bi`）
+
+| 层 | 内容 |
+| --- | --- |
+| 迁移 | `V4__subscription_export.sql`：新增 `bi_subscription`（目标二选一、cron、渠道、接收人 JSON、最近结果、`last_schedule_at`）与 `bi_export`（目标、格式、状态、`file_id`、行数、耗时） |
+| 错误码 | `43092`–`43104`：订阅不存在 / 名称冲突 / 目标非法 / 表达式非法 / 渠道非法 / 接收人非法 / 推送失败 / 集成未配置 / 导出任务不存在 / 格式不支持 / 导出目标非法 / 执行失败 / 文件读写失败 |
+| 领域 | `BiSubscription`、`BiSubscriptionRecipient`、`BiExportTask`、`BiSubscriptionRepository`、`BiExportTaskRepository`、`BiMessagePort`、`BiFilePort`、`BiCsvBuilder`（UTF-8 BOM + 公式注入前置单引号 + 敏感列 `***`） |
+| 基础设施 | `BiSubscriptionPo/Mapper/RepositoryImpl`（渠道逗号串、接收人 JSON、CAS 抢占）、`BiExportTaskPo/Mapper/RepositoryImpl`、`BiMessageClient`（`POST /message/v1/internal/send`）、`BiFileClient`（multipart `/file/v1/internal/upload`、读 `/file/v1/internal/{id}/content`） |
+| 配置 | `BiProperties.integration`（message/file 基址、桶名、超时）；基址为空即功能不可用并报 `INTEGRATION_DISABLED`；`BiExportConfig` 提供 `biExportExecutor`（1–2 线程 + `TenantContextTaskDecorator`） |
+| 应用 | `BiSubscriptionService`（CRUD / 手动推送 / 调度推送 / 结果回写）、`BiExportService`（提交落 `PENDING` → 后台生成 CSV → 上传 → 回填 `SUCCESS` / 失败原因）、`BiScheduleJob` 增加订阅分发 |
+| 接口 | `/bi/v1/subscription`（分页 / 详情 / 新建 / 编辑 / 删除 / `POST {id}/send`）、`/bi/v1/export`（分页 / 提交 / 详情 / `GET {id}/download`） |
+
+### 前端（`whale-frontend/platform-apps/whale-bi`）
+
+- 新增 `/bi/subscription` 页：列表（目标 / 计划 / 渠道 / 接收人数 / 最近推送 / 状态）、新建与编辑弹窗（图表或大屏二选一、cron、渠道多选、接收人 ID）、立即推送与删除。
+- 新增 `/bi/export` 页：提交导出（图表或数据集）+ 任务列表（状态 / 行数 / 耗时 / 失败原因）+ 成功后下载；有进行中任务时每 4 秒轮询，全部结束自动停止。
+- `api/bi.ts` 增加订阅 6 个、导出 4 个接口与类型；`api/client.ts` 增加 `download()` 包装（复用共享客户端的 401 续期与文件名解析）；`App.tsx` 同步 `NavKey` / `NAV_ITEMS` / `NAV_PATHS` / `navFromPath`；`messages.ts` 增加文案与 3 个带参函数。
+
+### auth（`whale-service-auth-starter`）
+
+- `V65__bi_subscription_export_menu_permission.sql`：新增 `sys:bi:subscription:list`（2478）、`sys:bi:subscription:manage`（2479）；导出复用 V58 已登记的 `sys:bi:data:export`（2474，路径 `/bi/v1/export`），不重复建权限点。
+- 授权：订阅两项给 `bi_admin` / `bi_developer` / `bi_designer`，导出另授 `bi_viewer`；下发 `/bi/subscription` 与 `/bi/export` 菜单（平台租户 + 存量业务租户，`/bi/export` 挂导出权限）。
+
+## 八、真实环境联调（MySQL 8.0.45 + Memurai + 本地消息/文件桩）
+
+冒烟脚本 `.toolchains/tmp/bi-m5b2-smoke.ps1` + 桩 `.toolchains/tmp/BiIntegrationStub.java`（模拟 `whale-message` 发送与 `whale-service-file` 上传/读取），31 项断言全部 PASS：
+
+| 分组 | 验证点 |
+| --- | --- |
+| 订阅定义 | 新建成功且 `lastStatus=NEVER`；视图回填图表名；接收人去重；同名 43093；非法 cron 43095；非法渠道 43096；用户ID 为 0 → 43097 |
+| 手动推送 | 推送成功并回写 `SUCCESS`；桩收到标题含 `BI` 与接收人 `userId` |
+| 调度推送 | `cron=*/5 * * * * ?` 的订阅不手动触发，15 秒内由 `bi.schedule.dispatch` 自动认领并推送（`lastStatus` 离开 `NEVER`） |
+| 导出 | 数据集导出 `SUCCESS`、3 行（只含租户 1，租户 2 的 999 未混入）、`fileId` 回填；图表导出 `SUCCESS` 且含 `2026-01` 聚合行 |
+| CSV 安全 | 下载字节以 `EF BB BF` 开头；`region` 置为敏感后三行该列均为 `***`，源值未泄漏 |
+| 参数校验 | 不存在的图表导出 → 43102；导出分页可见两条记录 |
+| 清理 | 删除订阅返回 code 0；`sensitive_flag` 复位 |
+
+## 九、验证结果
+
+| 门禁 | 结果 |
+| --- | --- |
+| `mvn -pl :whale-bi test` | 100 单测通过（新增 CSV 5 + 订阅 7） |
+| `mvn -pl :whale-bi checkstyle:check` | 通过 |
+| `pnpm --filter whale-bi lint` / `test` / `build` | 通过（66 测试，新增订阅 5 + 导出 3） |
+| API 路径漂移 / 前端权限映射 / qiankun / 长 ID / JSON ID / Redis / YAML / 多构造器 Bean | 8 项全 PASS（订阅 6 + 导出 4 个新路径全部命中后端端点） |
+| 权限号段 / 文档一致性 | `PERMISSION-ID-CHECK-PASS`（最大 2479）、`DOC-CONSISTENCY-PASS` |
+
+## 十、已知边界与待做项
+
+1. **消息 / 文件服务真实联调**：本次用本地桩验证「请求契约 + 状态回写 + 文件回读」，未启动 `whale-message` / `whale-service-file` 实例；上线前需在集成环境各跑一次真实发送与真实上传（模板、桶、权限）。
+2. **默认失败关闭**：`whale.bi.integration.message-base-url` / `file-base-url` 默认空，未配置时订阅推送与导出直接报 `INTEGRATION_DISABLED`；部署清单需显式配置。
+3. **接收人只支持用户ID**：邮件 / 短信地址由消息服务按用户档案补齐，BI 不存手机号与邮箱（避免多一处个人信息副本）；需要「外发到非平台用户」时再扩展。
+4. **导出目标与格式**：仅图表与数据集、仅 CSV；数据集导出受 `whale.bi.query.max-rows` 截断，超出部分不导。
+5. **敏感字段整列掩码**：没有字段级授权模型，`sensitive_flag=1` 的列一律 `***`，不做「按人放行」。
+6. **异步导出无重试**：失败只留原因，需要重试由用户重新提交；线程池 1–2 线程，队列 200，不做过期清理。
+7. **订阅不做补发**：错过一轮（服务停机）不会补发历史，只看下一轮 cron。
+8. **调度串行**：订阅推送与抽取、预聚合刷新共用同一个分发任务，单轮串行；订阅很多时需要拆片（未做）。

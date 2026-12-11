@@ -2,10 +2,13 @@ package com.bluewhale.bi.application.job;
 
 import com.bluewhale.bi.application.service.BiExtractService;
 import com.bluewhale.bi.application.service.BiPreAggregateService;
+import com.bluewhale.bi.application.service.BiSubscriptionService;
 import com.bluewhale.bi.domain.model.BiExtractTask;
 import com.bluewhale.bi.domain.model.BiPreAggregate;
+import com.bluewhale.bi.domain.model.BiSubscription;
 import com.bluewhale.bi.domain.repository.BiExtractTaskRepository;
 import com.bluewhale.bi.domain.repository.BiPreAggregateRepository;
+import com.bluewhale.bi.domain.repository.BiSubscriptionRepository;
 import com.bluewhale.common.jobschedule.ScheduledJob;
 import com.bluewhale.common.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
@@ -18,12 +21,12 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * BI 调度分发任务：每分钟扫描一次到期的抽取任务与预聚合刷新任务并执行。
+ * BI 调度分发任务：每分钟扫描一次到期的抽取任务、预聚合刷新与订阅推送并执行。
  *
- * <p><b>为什么不是「一个任务一条调度中心记录」</b>：抽取任务与预聚合都是租户在界面上随建随改的配置，
- * 数量与 cron 都会变；如果每个都往 {@code whale-job} 注册一条，会出现「改 cron 要同步两套配置」、
- * 「删任务要记得反注册」的漂移。因此这里只向调度中心登记一个固定任务，内部按
- * {@code cron + last_schedule_at} 自行判定到期。</p>
+ * <p><b>为什么不是「一个任务一条调度中心记录」</b>：抽取任务、预聚合与订阅都是租户在界面上
+ * 随建随改的配置，数量与 cron 都会变；如果每个都往 {@code whale-job} 注册一条，会出现
+ * 「改 cron 要同步两套配置」、「删任务要记得反注册」的漂移。因此这里只向调度中心登记一个
+ * 固定任务，内部按 {@code cron + last_schedule_at} 自行判定到期。</p>
  *
  * <p><b>多实例不重复执行</b>：到期判定后先用 {@code last_schedule_at} 做 CAS 认领，
  * 只有认领成功的实例才执行；认领失败的实例直接跳过，避免同一 cron 被两个副本各跑一遍。</p>
@@ -49,8 +52,12 @@ public class BiScheduleJob {
 
     private final BiPreAggregateService preAggregateService;
 
+    private final BiSubscriptionRepository subscriptionRepository;
+
+    private final BiSubscriptionService subscriptionService;
+
     /**
-     * 分发一次：执行所有到期的抽取与预聚合刷新。
+     * 分发一次：执行所有到期的抽取、预聚合刷新与订阅推送。
      *
      * @return 执行摘要（成功/失败计数）
      */
@@ -60,8 +67,10 @@ public class BiScheduleJob {
         LocalDateTime now = LocalDateTime.now().withNano(0);
         int[] extract = dispatchExtract(now);
         int[] aggregate = dispatchAggregate(now);
+        int[] subscription = dispatchSubscription(now);
         String summary = "extract=" + extract[0] + "/failed=" + extract[1]
-                + ", aggregate=" + aggregate[0] + "/failed=" + aggregate[1];
+                + ", aggregate=" + aggregate[0] + "/failed=" + aggregate[1]
+                + ", subscription=" + subscription[0] + "/failed=" + subscription[1];
         log.info("BI 调度分发完成: {}", summary);
         return summary;
     }
@@ -123,6 +132,42 @@ public class BiScheduleJob {
                 failed++;
                 log.warn("BI 定时预聚合刷新失败: id={}, tenantId={}, reason={}",
                         aggregate.getId(), aggregate.getTenantId(), messageOf(exception));
+            } finally {
+                TenantContext.clear();
+            }
+        }
+        return new int[]{success, failed};
+    }
+
+    /**
+     * 分发订阅推送。
+     *
+     * <p>订阅失败只计数并留痕（{@code last_status/last_error} 已在用例里写回），
+     * 不抛出：一条订阅配置错不该拖垮同批其它订阅的推送。</p>
+     *
+     * @param now 当前时刻
+     * @return [推送成功数, 失败数]
+     */
+    private int[] dispatchSubscription(LocalDateTime now) {
+        int success = 0;
+        int failed = 0;
+        List<BiSubscription> subscriptions = subscriptionRepository.listSchedulable();
+        for (BiSubscription subscription : subscriptions) {
+            if (!isDue(subscription.getCron(), subscription.getLastScheduleAt(), now)) {
+                continue;
+            }
+            if (!subscriptionRepository.claimSchedule(subscription.getId(),
+                    subscription.getLastScheduleAt(), now)) {
+                continue;
+            }
+            try {
+                TenantContext.set(subscription.getTenantId());
+                subscriptionService.sendForSchedule(subscription.getId());
+                success++;
+            } catch (RuntimeException exception) {
+                failed++;
+                log.warn("BI 定时订阅推送失败: id={}, tenantId={}, reason={}",
+                        subscription.getId(), subscription.getTenantId(), messageOf(exception));
             } finally {
                 TenantContext.clear();
             }

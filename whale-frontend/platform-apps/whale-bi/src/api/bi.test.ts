@@ -4,9 +4,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChartPayload, DatasetPayload, DatasourcePayload } from './bi';
 
-const { requestMock } = vi.hoisted(() => ({ requestMock: vi.fn() }));
+const { requestMock, downloadMock } = vi.hoisted(() => ({
+  requestMock: vi.fn(),
+  downloadMock: vi.fn(),
+}));
 
-vi.mock('./client', () => ({ request: requestMock }));
+vi.mock('./client', () => ({ request: requestMock, download: downloadMock }));
 
 import {
   copyDashboard,
@@ -15,11 +18,14 @@ import {
   createDataset,
   createDatasource,
   createPreAggregate,
+  createSubscription,
   deleteChart,
   deleteDashboard,
   deleteDatasource,
   deletePreAggregate,
+  deleteSubscription,
   discoverFields,
+  downloadExportFile,
   fetchMeta,
   fetchPublishedDashboardData,
   getChart,
@@ -30,10 +36,15 @@ import {
   listDashboardVersions,
   listExtractChecks,
   listExtractRuns,
+  pageExportTasks,
   pageExtractTasks,
   pagePreAggregates,
+  pageSubscriptions,
   refreshPreAggregate,
   runExtractTask,
+  sendSubscription,
+  submitExport,
+  updateSubscription,
   pageCharts,
   pageDashboards,
   pageDatasets,
@@ -409,5 +420,90 @@ describe('预聚合接口', () => {
     expect(requestMock).toHaveBeenCalledWith('/bi/v1/pre-aggregate/9301/refresh', {
       method: 'POST',
     });
+  });
+});
+
+describe('订阅推送接口', () => {
+  it('分页走 GET /bi/v1/subscription', async () => {
+    await pageSubscriptions({ current: 2, size: 10, status: 1 });
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/subscription?current=2&size=10&status=1');
+  });
+
+  it('新建走 POST /bi/v1/subscription', async () => {
+    await createSubscription({
+      name: '每日销售',
+      targetType: 'CHART',
+      chartId: '9101',
+      cron: '0 0 9 * * ?',
+      channels: ['INAPP'],
+      userIds: ['1', '2'],
+      status: 1,
+    });
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/subscription', {
+      method: 'POST',
+      body: {
+        name: '每日销售',
+        targetType: 'CHART',
+        chartId: '9101',
+        cron: '0 0 9 * * ?',
+        channels: ['INAPP'],
+        userIds: ['1', '2'],
+        status: 1,
+      },
+    });
+  });
+
+  it('编辑走 PUT /bi/v1/subscription/{id}', async () => {
+    await updateSubscription('9401', {
+      name: '每日销售',
+      targetType: 'DASHBOARD',
+      dashboardId: '9201',
+      cron: '0 0 9 * * ?',
+      channels: ['INAPP', 'EMAIL'],
+      userIds: ['1'],
+    });
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/subscription/9401', {
+      method: 'PUT',
+      body: {
+        name: '每日销售',
+        targetType: 'DASHBOARD',
+        dashboardId: '9201',
+        cron: '0 0 9 * * ?',
+        channels: ['INAPP', 'EMAIL'],
+        userIds: ['1'],
+      },
+    });
+  });
+
+  it('删除走 DELETE /bi/v1/subscription/{id}', async () => {
+    await deleteSubscription('9401');
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/subscription/9401', { method: 'DELETE' });
+  });
+
+  it('立即推送走 POST /bi/v1/subscription/{id}/send', async () => {
+    await sendSubscription('9401');
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/subscription/9401/send', { method: 'POST' });
+  });
+});
+
+describe('数据导出接口', () => {
+  it('分页走 GET /bi/v1/export', async () => {
+    await pageExportTasks({ current: 1, size: 10, status: 'SUCCESS' });
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/export?current=1&size=10&status=SUCCESS');
+  });
+
+  it('提交走 POST /bi/v1/export', async () => {
+    await submitExport({ targetType: 'DATASET', datasetId: '9002', format: 'CSV' });
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/export', {
+      method: 'POST',
+      body: { targetType: 'DATASET', datasetId: '9002', format: 'CSV' },
+    });
+  });
+
+  it('下载走 downloadBlob /bi/v1/export/{id}/download', async () => {
+    downloadMock.mockResolvedValue({ blob: new Blob(['a']), filename: 'a.csv' });
+    const result = await downloadExportFile('9501');
+    expect(downloadMock).toHaveBeenCalledWith('/bi/v1/export/9501/download');
+    expect(result.filename).toBe('a.csv');
   });
 });

@@ -101,6 +101,16 @@ whale:
     schedule:
       # 调度分发表达式：默认每分钟扫描一次到期的抽取任务与预聚合刷新
       dispatch-cron: ${WHALE_BI_SCHEDULE_DISPATCH_CRON:0 * * * * ?}
+    integration:
+      # whale-message 基址；为空时订阅推送失败关闭（报「集成未配置」而不是静默成功）
+      message-base-url: ${WHALE_BI_MESSAGE_BASE_URL:}
+      # whale-service-file 基址；为空时导出失败关闭
+      file-base-url: ${WHALE_BI_FILE_BASE_URL:}
+      # 导出文件桶
+      file-bucket: ${WHALE_BI_FILE_BUCKET:bi}
+      # 内网调用超时（毫秒）
+      connect-timeout-ms: ${WHALE_BI_INTEGRATION_CONNECT_TIMEOUT_MS:3000}
+      read-timeout-ms: ${WHALE_BI_INTEGRATION_READ_TIMEOUT_MS:30000}
 
 mybatis-plus:
   configuration:

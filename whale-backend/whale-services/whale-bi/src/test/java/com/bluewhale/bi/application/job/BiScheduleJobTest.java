@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class BiScheduleJobTest {
 
     /** 被测任务（到期判定不依赖仓储，依赖以 null 传入） */
-    private final BiScheduleJob job = new BiScheduleJob(null, null, null, null);
+    private final BiScheduleJob job = new BiScheduleJob(null, null, null, null, null, null);
 
     @Test
     @DisplayName("每分钟任务：从未执行过且当前分钟已到点即到期")

@@ -17,6 +17,8 @@ import ThemePage from './pages/ThemePage';
 import QueryLogPage from './pages/QueryLogPage';
 import ExtractPage from './pages/ExtractPage';
 import PreAggregatePage from './pages/PreAggregatePage';
+import SubscriptionPage from './pages/SubscriptionPage';
+import ExportPage from './pages/ExportPage';
 import { messages as m } from './messages';
 
 const { Header, Sider, Content } = Layout;
@@ -30,7 +32,9 @@ type NavKey =
   | 'theme'
   | 'querylog'
   | 'extract'
-  | 'preagg';
+  | 'preagg'
+  | 'subscription'
+  | 'export';
 
 /** 当前视图：普通页面 / 大屏编辑器 / 已发布查看 / 嵌入页 */
 type Route =
@@ -39,7 +43,7 @@ type Route =
   | { view: 'viewer'; code: string }
   | { view: 'embed'; code: string };
 
-/** 侧边菜单（M2 增加大屏看板，M3 增加分享与开放，M4 增加主题与查询审计） */
+/** 侧边菜单（M2 增加大屏看板，M3 增加分享与开放，M4 增加主题与查询审计，M5b 增加订阅与导出） */
 const NAV_ITEMS = [
   { key: 'datasource', label: m.navDatasource },
   { key: 'dataset', label: m.navDataset },
@@ -50,6 +54,8 @@ const NAV_ITEMS = [
   { key: 'querylog', label: m.qlTitle },
   { key: 'extract', label: m.navExtract },
   { key: 'preagg', label: m.paTitle },
+  { key: 'subscription', label: m.navSubscription },
+  { key: 'export', label: m.navExport },
 ];
 
 /** 菜单 path 由 auth 种子下发，子应用需按 URL 还原当前页（如 /bi/chart）。 */
@@ -71,6 +77,12 @@ function navFromPath(pathname: string): NavKey {
   }
   if (pathname.includes('/pre-aggregate')) {
     return 'preagg';
+  }
+  if (pathname.includes('/subscription')) {
+    return 'subscription';
+  }
+  if (pathname.includes('/export')) {
+    return 'export';
   }
   if (pathname.includes('/chart')) {
     return 'chart';
@@ -106,6 +118,8 @@ const NAV_PATHS: Record<NavKey, string> = {
   querylog: '/bi/query-log',
   extract: '/bi/extract',
   preagg: '/bi/pre-aggregate',
+  subscription: '/bi/subscription',
+  export: '/bi/export',
 };
 
 export default function App() {
@@ -183,6 +197,8 @@ export default function App() {
           {route.nav === 'querylog' ? <QueryLogPage /> : null}
           {route.nav === 'extract' ? <ExtractPage /> : null}
           {route.nav === 'preagg' ? <PreAggregatePage /> : null}
+          {route.nav === 'subscription' ? <SubscriptionPage /> : null}
+          {route.nav === 'export' ? <ExportPage /> : null}
         </Content>
       </Layout>
     </Layout>

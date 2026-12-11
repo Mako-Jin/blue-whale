@@ -4,7 +4,7 @@
 // 前端路径必须与后端「类前缀 + 方法映射」逐字一致，写错只在点击时 404。
 // 密码只写不读：写入体的 password 为空串/未传表示「不修改」。
 
-import { request } from './client';
+import { download, request } from './client';
 
 /** 分页信封（后端 PageResult 的 total/size/current 是 Long，统一序列化为字符串） */
 export interface PageResult<T> {
@@ -1182,4 +1182,149 @@ export function slowQueryLogs(limit = 20): Promise<QueryLog[]> {
 /** 查询审计汇总（默认最近 24 小时） */
 export function queryLogSummary(hours = 24): Promise<QueryLogSummary> {
   return request<QueryLogSummary>(`/bi/v1/query-log/summary?hours=${hours}`);
+}
+
+// ---------------------------------------------------------------------------
+// 订阅推送（M5b-2）
+// ---------------------------------------------------------------------------
+
+/** 订阅目标类型 */
+export type SubscriptionTargetType = 'CHART' | 'DASHBOARD';
+
+/** 推送渠道（与后端枚举一致） */
+export type SubscriptionChannel = 'INAPP' | 'EMAIL' | 'SMS' | 'IM';
+
+/** 订阅（后端已回填目标名称，目标被删时名称为空） */
+export interface Subscription {
+  id: string;
+  name: string;
+  targetType: SubscriptionTargetType;
+  chartId?: string | null;
+  chartName?: string | null;
+  dashboardId?: string | null;
+  dashboardName?: string | null;
+  cron: string;
+  channels: SubscriptionChannel[];
+  userIds: string[];
+  status: number;
+  lastStatus: 'NEVER' | 'SUCCESS' | 'FAILED';
+  lastError?: string | null;
+  lastSendAt?: string | null;
+  description?: string | null;
+  updateTime?: string | null;
+}
+
+/** 订阅保存体 */
+export interface SubscriptionPayload {
+  name: string;
+  targetType: SubscriptionTargetType;
+  chartId?: string;
+  dashboardId?: string;
+  cron: string;
+  channels: SubscriptionChannel[];
+  userIds: string[];
+  status?: number;
+  description?: string;
+}
+
+/** 订阅分页 */
+export function pageSubscriptions(
+  query: PageQuery = {},
+): Promise<PageResult<Subscription>> {
+  const search = new URLSearchParams();
+  search.set('current', String(query.current ?? 1));
+  search.set('size', String(query.size ?? 10));
+  if (query.status !== undefined && query.status !== null) {
+    search.set('status', String(query.status));
+  }
+  return request<PageResult<Subscription>>(`/bi/v1/subscription?${search.toString()}`);
+}
+
+/** 订阅详情 */
+export function getSubscription(id: string): Promise<Subscription> {
+  return request<Subscription>(`/bi/v1/subscription/${id}`);
+}
+
+/** 新建订阅 */
+export function createSubscription(body: SubscriptionPayload): Promise<Subscription> {
+  return request<Subscription>('/bi/v1/subscription', { method: 'POST', body });
+}
+
+/** 编辑订阅 */
+export function updateSubscription(id: string, body: SubscriptionPayload): Promise<Subscription> {
+  return request<Subscription>(`/bi/v1/subscription/${id}`, { method: 'PUT', body });
+}
+
+/** 删除订阅 */
+export function deleteSubscription(id: string): Promise<void> {
+  return request<void>(`/bi/v1/subscription/${id}`, { method: 'DELETE' });
+}
+
+/** 立即推送一次（配置验证） */
+export function sendSubscription(id: string): Promise<Subscription> {
+  return request<Subscription>(`/bi/v1/subscription/${id}/send`, { method: 'POST' });
+}
+
+// ---------------------------------------------------------------------------
+// 数据导出（M5b-2）
+// ---------------------------------------------------------------------------
+
+/** 导出目标类型 */
+export type ExportTargetType = 'CHART' | 'DATASET';
+
+/** 导出任务状态 */
+export type ExportStatus = 'PENDING' | 'RUNNING' | 'SUCCESS' | 'FAILED';
+
+/** 导出任务 */
+export interface ExportTask {
+  id: string;
+  targetType: ExportTargetType;
+  chartId?: string | null;
+  datasetId?: string | null;
+  format: string;
+  fileId?: string | null;
+  fileName?: string | null;
+  rowCount: number;
+  status: ExportStatus;
+  errorMessage?: string | null;
+  costMs: number;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  createTime?: string | null;
+}
+
+/** 导出提交体 */
+export interface ExportPayload {
+  targetType: ExportTargetType;
+  chartId?: string;
+  datasetId?: string;
+  format?: 'CSV';
+}
+
+/** 导出任务分页 */
+export function pageExportTasks(
+  query: { current?: number; size?: number; status?: ExportStatus } = {},
+): Promise<PageResult<ExportTask>> {
+  const search = new URLSearchParams();
+  search.set('current', String(query.current ?? 1));
+  search.set('size', String(query.size ?? 10));
+  if (query.status) {
+    search.set('status', query.status);
+  }
+  return request<PageResult<ExportTask>>(`/bi/v1/export?${search.toString()}`);
+}
+
+/** 提交导出任务（后台生成 CSV 并上传文件服务） */
+export function submitExport(body: ExportPayload): Promise<ExportTask> {
+  return request<ExportTask>('/bi/v1/export', { method: 'POST', body });
+}
+
+/** 导出任务详情（前端轮询状态） */
+export function getExportTask(id: string): Promise<ExportTask> {
+  return request<ExportTask>(`/bi/v1/export/${id}`);
+}
+
+/** 下载导出文件（后端代理文件服务内容端点） */
+export function downloadExportFile(id: string): Promise<{ blob: Blob; filename: string | null }> {
+  return download(`/bi/v1/export/${id}/download`);
 }

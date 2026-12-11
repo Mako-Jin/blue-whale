@@ -287,6 +287,45 @@ public final class BiErrorCode {
     /** 预聚合调度表达式非法 */
     public static final int PRE_AGGREGATE_CRON_INVALID = 43091;
 
+    /** 订阅不存在或已删除 */
+    public static final int SUBSCRIPTION_NOT_FOUND = 43092;
+
+    /** 订阅名称已存在 */
+    public static final int SUBSCRIPTION_NAME_CONFLICT = 43093;
+
+    /** 订阅目标非法（图表/大屏二选一且必须存在） */
+    public static final int SUBSCRIPTION_TARGET_INVALID = 43094;
+
+    /** 订阅推送表达式非法 */
+    public static final int SUBSCRIPTION_CRON_INVALID = 43095;
+
+    /** 订阅渠道非法（仅支持 INAPP / EMAIL / SMS / IM） */
+    public static final int SUBSCRIPTION_CHANNEL_INVALID = 43096;
+
+    /** 订阅接收人非法（为空或用户ID非法） */
+    public static final int SUBSCRIPTION_RECIPIENT_INVALID = 43097;
+
+    /** 订阅推送失败 */
+    public static final int SUBSCRIPTION_SEND_FAILED = 43098;
+
+    /** 集成未配置（消息/文件服务地址为空，功能按失败关闭） */
+    public static final int INTEGRATION_DISABLED = 43099;
+
+    /** 导出任务不存在或已删除 */
+    public static final int EXPORT_TASK_NOT_FOUND = 43100;
+
+    /** 导出格式不支持（当前仅 CSV） */
+    public static final int EXPORT_FORMAT_UNSUPPORTED = 43101;
+
+    /** 导出目标非法（图表/数据集二选一且必须存在） */
+    public static final int EXPORT_TARGET_INVALID = 43102;
+
+    /** 导出执行失败 */
+    public static final int EXPORT_RUN_FAILED = 43103;
+
+    /** 导出文件读写失败（whale-file 不可用或响应异常） */
+    public static final int EXPORT_FILE_FAILED = 43104;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(DATASOURCE_NOT_FOUND, "数据源不存在或已删除"),
@@ -379,7 +418,20 @@ public final class BiErrorCode {
             Map.entry(PRE_AGGREGATE_MEASURE_INVALID, "预聚合度量非法，AVG/COUNT_DISTINCT 无法二次汇总"),
             Map.entry(PRE_AGGREGATE_REFRESH_FAILED, "预聚合刷新失败"),
             Map.entry(PRE_AGGREGATE_TABLE_INVALID, "预聚合汇总表名非法"),
-            Map.entry(PRE_AGGREGATE_CRON_INVALID, "预聚合调度表达式非法"));
+            Map.entry(PRE_AGGREGATE_CRON_INVALID, "预聚合调度表达式非法"),
+            Map.entry(SUBSCRIPTION_NOT_FOUND, "订阅不存在或已删除"),
+            Map.entry(SUBSCRIPTION_NAME_CONFLICT, "订阅名称已存在"),
+            Map.entry(SUBSCRIPTION_TARGET_INVALID, "订阅目标非法，图表与大屏必须二选一且存在"),
+            Map.entry(SUBSCRIPTION_CRON_INVALID, "订阅推送表达式非法"),
+            Map.entry(SUBSCRIPTION_CHANNEL_INVALID, "订阅渠道非法，仅支持站内信/邮件/短信/IM"),
+            Map.entry(SUBSCRIPTION_RECIPIENT_INVALID, "订阅接收人非法，请至少配置一个有效用户"),
+            Map.entry(SUBSCRIPTION_SEND_FAILED, "订阅推送失败"),
+            Map.entry(INTEGRATION_DISABLED, "集成未配置，请先设置消息/文件服务地址"),
+            Map.entry(EXPORT_TASK_NOT_FOUND, "导出任务不存在或已删除"),
+            Map.entry(EXPORT_FORMAT_UNSUPPORTED, "导出格式不支持，当前仅支持 CSV"),
+            Map.entry(EXPORT_TARGET_INVALID, "导出目标非法，图表与数据集必须二选一且存在"),
+            Map.entry(EXPORT_RUN_FAILED, "导出执行失败"),
+            Map.entry(EXPORT_FILE_FAILED, "导出文件上传或读取失败"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。
