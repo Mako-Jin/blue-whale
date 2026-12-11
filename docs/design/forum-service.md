@@ -57,7 +57,7 @@
 
 ## 3. 架构与依赖规则
 
-DDD 四层 + Ports & Adapters，与 whale-scene / whale-mail 一致：
+DDD 四层 + Ports & Adapters，与 whale-scene / whale-service-mail 一致：
 
 ```text
 interfaces（Controller / 参数校验 / 视图 VO）

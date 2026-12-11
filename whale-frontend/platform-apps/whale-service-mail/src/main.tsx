@@ -62,7 +62,7 @@ export async function unmount() {
 }
 
 // 把生命周期注册进 vite-plugin-qiankun 的桥接表：产物 index.html 由插件注入的脚本
-// 从 window.moudleQiankunAppLifeCycles['whale-mail'] 取生命周期。缺这一步时基座内
+// 从 window.moudleQiankunAppLifeCycles['whale-service-mail'] 取生命周期。缺这一步时基座内
 // mount 的 Promise 永不 resolve —— 表现为白屏且无报错。
 renderWithQiankun({
   bootstrap,

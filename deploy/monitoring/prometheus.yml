@@ -66,7 +66,7 @@ scrape_configs:
     static_configs:
       - targets: ['127.0.0.1:8094']
   # Wave 5.89 邮箱服务（M0）：账号/文件夹/邮件索引/草稿
-  - job_name: whale-mail
+  - job_name: whale-service-mail
     metrics_path: /actuator/prometheus
     static_configs:
       - targets: ['127.0.0.1:8099']

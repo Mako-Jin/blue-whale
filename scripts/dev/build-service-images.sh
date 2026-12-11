@@ -55,7 +55,7 @@ SERVICE_JAR_DIRS=(
   "assistant:whale-backend/whale-services/whale-assistant"
   "service-im:whale-backend/whale-services/whale-service-im"
   "iot:whale-backend/whale-services/whale-iot"
-  "mail:whale-backend/whale-services/whale-mail"
+  "mail:whale-backend/whale-services/whale-service-mail"
   "map:whale-backend/whale-services/whale-map"
   "scene:whale-backend/whale-services/whale-scene"
   "twin:whale-backend/whale-services/whale-twin"

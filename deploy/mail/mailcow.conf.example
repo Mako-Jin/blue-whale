@@ -39,7 +39,7 @@ HTTPS_PORT=443
 HTTP_BIND=
 HTTPS_BIND=
 
-# 收信与提交：25 入站必开；465/587 供客户端与 whale-mail 提交
+# 收信与提交：25 入站必开；465/587 供客户端与 whale-service-mail 提交
 SMTP_PORT=25
 SMTPS_PORT=465
 SUBMISSION_PORT=587

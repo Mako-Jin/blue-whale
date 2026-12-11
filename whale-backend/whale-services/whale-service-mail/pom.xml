@@ -12,7 +12,7 @@
         <relativePath>../../whale-parent/pom.xml</relativePath>
     </parent>
 
-    <artifactId>whale-mail</artifactId>
+    <artifactId>whale-service-mail</artifactId>
     <name>Whale Mail</name>
     <description>邮箱服务（邮箱账号 / 文件夹 / 邮件收发 / 附件 / 草稿，M0）</description>
 

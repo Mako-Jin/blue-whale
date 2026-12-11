@@ -14,9 +14,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 邮箱代开客户端：调 {@code whale-mail} 的内网接口开通邮箱。
+ * 邮箱代开客户端：调 {@code whale-service-mail} 的内网接口开通邮箱。
  *
- * <p><b>为什么不让 whale-mail 订阅事件</b>：项目里没有 MQ（auth 的 {@code DomainEventPublisher}
+ * <p><b>为什么不让 whale-service-mail 订阅事件</b>：项目里没有 MQ（auth 的 {@code DomainEventPublisher}
  * 是进程内的 Spring 事件，跨不了服务）。HTTP 直连是当前唯一可行的跨服务通路，
  * 代价是把「邮件服务是否在线」引入了建用户链路，所以调用必须异步 + 失败不阻塞。</p>
  *

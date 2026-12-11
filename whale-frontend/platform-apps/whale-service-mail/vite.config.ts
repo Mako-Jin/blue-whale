@@ -4,7 +4,7 @@ import qiankun from 'vite-plugin-qiankun';
 import { qiankunReactPreambleFix } from '../../vite-plugins/vite-qiankun-preamble';
 import path from 'node:path';
 
-const microAppName = 'whale-mail';
+const microAppName = 'whale-service-mail';
 
 export default defineConfig({
   plugins: [

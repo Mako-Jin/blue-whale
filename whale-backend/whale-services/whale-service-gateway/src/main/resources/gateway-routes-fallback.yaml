@@ -278,8 +278,8 @@ whale:
             args:
               patterns: /message/**
         filters: []
-      - id: whale-mail
-        uri: lb://whale-mail
+      - id: whale-service-mail
+        uri: lb://whale-service-mail
         predicates:
           - name: Path
             args:

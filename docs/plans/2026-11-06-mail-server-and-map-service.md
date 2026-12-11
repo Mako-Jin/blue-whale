@@ -4,7 +4,7 @@
 >
 > **修订说明**：原方案把「邮箱」放在 `whale-message` 里做生产化，这个边界是错的。
 > `whale-message` 是**消息管控**（SMS / 站内公告 / 邮件通道编排），不是邮箱。
-> 邮箱已改为**独立服务 `whale-mail`**（:8099，库 `bluewhale_mail`），
+> 邮箱已改为**独立服务 `whale-service-mail`**（:8099，库 `bluewhale_mail`），
 > 详见 [Wave 5.89 邮箱服务 M0](2026-11-06-wave5.89-mail-service-m0.md)。
 > 本文第 2 节保留作为背景与 MTA（Mailcow）侧的依据，**结论以新文档为准**；第 3 节地图部分不变。
 
@@ -114,9 +114,9 @@
 
 > **本节状态：M0 已落地（2026-11-06，Wave 5.91）**。实施口径以
 > [Wave 5.91 地图服务 M0](2026-11-06-wave5.91-map-service-m0.md) 为准，本节保留作为背景与选型依据。
-> 与下文的差异：① 端口 **8100**（原文 8099 已被 `whale-mail` 占用）；
+> 与下文的差异：① 端口 **8100**（原文 8099 已被 `whale-service-mail` 占用）；
 > ② M0 只接腾讯 + 高德两家（同为 GCJ-02），天地图移入 M1、百度按需；
-> ③ 模块结构未拆 6 个 Maven 模块，按 `whale-mail` 的做法单模块 + 包分层（provider 用 SPI 接口 + `@Component` 实现注册）；
+> ③ 模块结构未拆 6 个 Maven 模块，按 `whale-service-mail` 的做法单模块 + 包分层（provider 用 SPI 接口 + `@Component` 实现注册）；
 > ④ `map_region`（围栏）不在 M0，理由见新文档 §4；⑤ 新增 `map_quota_usage`（跨实例配额）。
 
 ### 3.1 合规边界（硬约束）

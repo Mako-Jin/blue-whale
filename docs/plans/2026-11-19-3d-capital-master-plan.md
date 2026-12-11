@@ -1298,7 +1298,7 @@
   + 一张账号**同步四态**柱图（近一日已同步 / 超时未同步 / 从未同步 / 未开同步，
   四格互斥且合计等于在册数）+ 六条告警（超时 / 配额 / 永久退信 WARNING；从未同步 /
   临时退信 / 空库 INFO）+ 三入口（邮件列表 / 邮箱账号 / 退信回执）。
-  新建 `MailOverviewStats / StatsService / Provider`（whale-services/whale-mail，
+  新建 `MailOverviewStats / StatsService / Provider`（whale-services/whale-service-mail，
   :8099，容器 bw-mail）。**权限码 `sys:mail:account:list`**——本屏统的是全租户的
   邮箱（同步、配额、退信），不是某人的收件箱；邮件列表入口另带 `sys:mail:message:list`。
 - **口径**：邮件是"拉"进来的，所以主账盯同步不盯信数——同步一停屏风只会一直显示旧信，
@@ -1327,7 +1327,7 @@
   **56 项全绿**（含禁用标签、文件夹切换、六列字典、分页、走位实测 4.7 米、降级 stale）；
   city-smoke 传送门 16→17；回归清议堂 56、影戏院 60、乐坊 59、翰林院/孟府/市舶司/
   宣抚司/营造局全过；tsc / lint / check:overview 通过。
-- 改了 whale-mail 与 whale-monitor 的 yml，**部署时两座容器都要重建镜像**。
+- 改了 whale-service-mail 与 whale-monitor 的 yml，**部署时两座容器都要重建镜像**。
 
 **S7 第五批交付说明（2026-11-23，T7.5 传信司 / im，会话列表）**
 

@@ -85,7 +85,7 @@ services:
       # 用户导出（权限中心扩展 M4）：导出文件上传走 whale-file 内网通道。
       # 该属性此前只有代码默认值、yml 与 compose 都没声明 → 容器内导出必失败且无人知晓
       WHALE_AUTH_EXPORT_FILE_SERVICE_URL: "http://bw-file:8085"
-      # 平台代开邮箱（默认关闭）：开启后 auth 回调 whale-mail 建真实邮箱。默认值已改 127.0.0.1，容器内必须给容器名，否则开启即 UnknownHost
+      # 平台代开邮箱（默认关闭）：开启后 auth 回调 whale-service-mail 建真实邮箱。默认值已改 127.0.0.1，容器内必须给容器名，否则开启即 UnknownHost
       WHALE_AUTH_MAIL_PROVISION_URL: "http://bw-mail:8099/mail/v1/internal/provision"
       # 内网令牌（V-02 纵深防御）：留空时 dev 按 fail-open 放行（InternalTokenGuard 告警），
       # 非 dev 环境必须注入同一随机值——各服务出站会自动携带，缺失方调用会被 403
@@ -1017,7 +1017,7 @@ services:
   # 附件读写走 whale-file，全文索引为进程内 Lucene（落盘目录挂命名卷）
   mail:
     <<: *common
-    image: bluewhale/whale-mail:dev
+    image: bluewhale/whale-service-mail:dev
     container_name: bw-mail
     profiles: ["collab", "ext"]
     mem_limit: 800m

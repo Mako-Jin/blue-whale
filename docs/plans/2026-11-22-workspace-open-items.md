@@ -214,7 +214,7 @@
 | 王城动线走查补强（绕城多机位实拍脚本） | 已完成（2026-12-03）：新增 `world-city-tour` 按玩家动线多机位截图，配合既有 22 传送门走查覆盖视觉回归 |
 | 合同印章手写签名（个人签名免用章授权） | 已完成（2026-12-03）：新增 `SealImageProcessor`（照片去白底、统一透明 PNG）与手写签名板，个人签名作为印章类型、签署时跳过用章授权入口；配套 `SealImageProcessorTest` 与下载鉴权回归用例 |
 | 地图供应商配置管理页（Key/月度配额/IP 白名单） | 已完成（2026-12-03）：`MapSettingsController` + 密文存储 + IP 白名单过滤器；配置快照延迟首次访问装载，规避 Flyway 建表时序 |
-| 自建 Mailcow 应用侧参数模板与联调步骤 | 已完成（2026-12-03）：`deploy/mail/whale-mail.env.example` + `docs/ops/mail-service-ops.md` 补齐参数模板与联调顺序 |
+| 自建 Mailcow 应用侧参数模板与联调步骤 | 已完成（2026-12-03）：`deploy/mail/whale-service-mail.env.example` + `docs/ops/mail-service-ops.md` 补齐参数模板与联调顺序 |
 | 地图供应商 Key 实配与冒烟 | 已完成（2026-12-04）：高德 Key 经管理页写入（DB 密文，服务端 `WHALE_MAP_SECRET_KEY` 存本地 `.env.local`）；`provider/health` 高德 `configured=true`，geocode / regeo / POI / route 全通过（route 3297m / 22min），月度配额计数生效。配套 V52 迁移把 2110/2113 地图权限纳入 Flyway，并避开与历史围栏脚本的 2114 撞号 |
 | 网关熔断半开冒烟复跑（M1 残留） | 已完成（2026-12-04）：本机网关 8080 + `whale-ops-audit` 无实例注入真实失败，`bw-gateway-circuit-breaker-smoke.ps1` PASS——连续 20 次 503 → `CLOSED → OPEN` → 短路降级 → `OPEN → HALF_OPEN` → 探测失败 `HALF_OPEN → OPEN`，Prometheus 状态/短路计数同步 |
 | 网关 Nacos 3.x 动态路由实机闭环 | 已完成（2026-12-04）：`publish_nacos_routes.py` 增加 v1→v3 回退（Nacos 3.x 管理接口 + accessToken），发布 55 条路由并回读 448 行一致；真实网关加载 Nacos 配置（请求日志 md5 匹配），`/actuator/routeGovernance` 返回 `currentCount=55 / rejectedCount=0`，登录与地图健康业务冒烟通过 |

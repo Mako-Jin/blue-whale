@@ -167,7 +167,7 @@
 | EMQX | 中间件 | 1883 / 1884 / 18083 | —— | —— | compose `bw-emqx`；**1884 避让已占用号段**，经 `.env` 覆盖（M0 已加入 compose，Wave 6.02） |
 | whale-iot | 前端子应用 | **8121** | —— | base `/iot` | qiankun（原草案 8115 已被占用，实机核验后修正） |
 | whale-twin | 前端子应用 | **8122** | —— | base `/twin` | qiankun；whale-common-three 首个消费方（原草案 8116 已被占用，实机核验后修正） |
-| whale-assistant | 前端子应用 | **8120** | —— | base `/assistant` | qiankun（原草案 8117 归 whale-mail，Wave 6.01 M3 已修正） |
+| whale-assistant | 前端子应用 | **8120** | —— | base `/assistant` | qiankun（原草案 8117 归 whale-service-mail，Wave 6.01 M3 已修正） |
 
 > 端口取自 §七分段空位（核心服务 8087/8088/8089、前端 8115–8117），落地前需实机核验无占用。
 

@@ -103,7 +103,7 @@ $expectedCollisions = @(
     'whale-doc'
     'whale-erp'
     'whale-service-im'
-    'whale-mail'
+    'whale-service-mail'
     'whale-mes'
     'whale-music'
     'whale-oa'

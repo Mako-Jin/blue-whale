@@ -23,7 +23,7 @@ export default defineConfig({
   server: {
     host: '0.0.0.0',
     // 端口唯一权威清单见 docs/service-catalog.md §七（qiankun 子应用区段）
-    // 8117 已被 whale-mail 占用（Wave 5.89），assistant 自 Wave 6.01 M3 起改用 8120
+    // 8117 已被 whale-service-mail 占用（Wave 5.89），assistant 自 Wave 6.01 M3 起改用 8120
     port: 8120,
     cors: true,
     headers: {

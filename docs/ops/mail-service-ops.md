@@ -1,4 +1,4 @@
-# 邮件服务运维手册（whale-mail + Mailcow）
+# 邮件服务运维手册（whale-service-mail + Mailcow）
 
 > 适用版本：Wave 5.89（M0 + M1 附件）
 > 关联计划：[wave5.89-mail-service-m0.md](../plans/2026-11-06-wave5.89-mail-service-m0.md)、
@@ -10,20 +10,20 @@
 
 ## 一、两个组件，两条边界
 
-| | `whale-mail`（业务服务） | Mailcow（MTA + 存储） |
+| | `whale-service-mail`（业务服务） | Mailcow（MTA + 存储） |
 |---|---|---|
 | 部署位置 | 应用集群，与其它 Java 服务同网段 | **DMZ 独立主机**，对公网开 25/443/465/587/993 |
 | 职责 | 账号绑定、文件夹、邮件索引、草稿、附件代理 | SMTP/IMAP 协议、邮件正文存储、反垃圾、DKIM 签名、Webmail |
 | 数据 | `bluewhale_mail`（5 张表，只存索引与元信息） | 自己的 MySQL + vmail 卷（存真实信件） |
 | 对外暴露 | 只经网关 `/mail/**`（443） | 25 / 443 / 465 / 587 / 993 |
-| 谁联系谁 | 用 IMAP 993 / SMTP 587 **出站**连 Mailcow | 不需要知道 `whale-mail` 存在 |
+| 谁联系谁 | 用 IMAP 993 / SMTP 587 **出站**连 Mailcow | 不需要知道 `whale-service-mail` 存在 |
 
 两条红线：
 
 1. **Mailcow 不能和应用服务同机**。它必须对公网开 25，而现有 [network-boundary.md](../design/network-boundary.md)
    的红线是「只有网关 443 暴露」。同机等于把整个应用集群放进 DMZ。
-2. **`whale-mail` 不是 MTA**。它写库、做索引，但一封信的收发都不经它的进程直接落地——
-   字节走 Mailcow，索引走自己。反过来，Mailcow 宕机时 `whale-mail` 只能读历史索引，发不出新信。
+2. **`whale-service-mail` 不是 MTA**。它写库、做索引，但一封信的收发都不经它的进程直接落地——
+   字节走 Mailcow，索引走自己。反过来，Mailcow 宕机时 `whale-service-mail` 只能读历史索引，发不出新信。
 
 ---
 
@@ -186,7 +186,7 @@ docker compose ps               # 全部 running/healthy 再继续
 
 ---
 
-## 六、与 `whale-mail` 的对接
+## 六、与 `whale-service-mail` 的对接
 
 ### 6.1 协议参数
 
@@ -197,7 +197,7 @@ docker compose ps               # 全部 running/healthy 再继续
 
 两者都写进 `application.yml` 的 `whale.mail.default-*`，业务侧绑账号时不必逐项填。
 
-**为什么 IMAP 用 993 而不是 143**：143 明文，`whale-mail` 跑在应用网段，中间任何一跳都能读到
+**为什么 IMAP 用 993 而不是 143**：143 明文，`whale-service-mail` 跑在应用网段，中间任何一跳都能读到
 员工邮件正文。993 是隐式 TLS，连 STARTTLS 降级攻击的面都没有。
 
 ### 6.2 凭据怎么办（这是设计上最容易走偏的一处）
@@ -255,7 +255,7 @@ curl -sS -X POST https://mail.example.com/api/v1/add/mailbox \
 | 方式 | 触发 | 适用 |
 |---|---|---|
 | 手工绑定 | 管理员在「邮箱 → 账号设置」录入地址与凭据引用 | 邮箱已存在（企业邮箱迁移期）、或只想接入部分人 |
-| **自动开通** | `whale-auth` 建用户 → 领域事件 `CREATED` → 异步调 `whale-mail` → 调 Mailcow API | 新人入职即开，无需人工介入 |
+| **自动开通** | `whale-auth` 建用户 → 领域事件 `CREATED` → 异步调 `whale-service-mail` → 调 Mailcow API | 新人入职即开，无需人工介入 |
 
 链路：
 
@@ -263,7 +263,7 @@ curl -sS -X POST https://mail.example.com/api/v1/add/mailbox \
 whale-auth UserAppService.create
   └─ 事务提交后 UserDomainEvent(CREATED)
        └─ MailProvisionListener（AFTER_COMMIT，异步线程池 mailProvisionExecutor）
-            └─ POST http://whale-mail:8099/mail/v1/internal/provision
+            └─ POST http://whale-service-mail:8099/mail/v1/internal/provision
                  └─ MailProvisionServiceImpl：查重 → 生成地址与口令 → Mailcow add/mailbox → 落 mail_account
 ```
 
@@ -333,7 +333,7 @@ IMAP 是双向的：用户在手机客户端或 SOGo 里新建、改名、删除
 归档目录动辄几十个、每个上万封，全量纳入会把一轮同步从几十秒拖到一个多小时。
 界面上仍能看到全部文件夹，点开时按需回源。
 
-排查口径：新建的目录不出现 → 先点「刷新」；仍不出现 → 查 `whale-mail` 日志里的
+排查口径：新建的目录不出现 → 先点「刷新」；仍不出现 → 查 `whale-service-mail` 日志里的
 `文件夹探测失败`，通常是 IMAP 认证过期或端口被改。
 
 ### 6.6 全文检索（M1）
@@ -387,7 +387,7 @@ IMAP 是双向的：用户在手机客户端或 SOGo 里新建、改名、删除
 
 ## 七、监控与告警
 
-`whale-mail` 侧用现有 Prometheus（`deploy/monitoring/prometheus.yml` 已抓 `127.0.0.1:8099`）。
+`whale-service-mail` 侧用现有 Prometheus（`deploy/monitoring/prometheus.yml` 已抓 `127.0.0.1:8099`）。
 Mailcow 侧没有原生 Prometheus 端点，用下面四条兜底：
 
 | 指标 | 采集方式 | 告警阈值 | 为什么重要 |
@@ -395,7 +395,7 @@ Mailcow 侧没有原生 Prometheus 端点，用下面四条兜底：
 | 队列积压 | `docker compose exec postfix-mailcow postqueue -p \| tail -1`，cron 写 node_exporter textfile | > 50 持续 10 分钟 | 积压意味着对端在拒收或出站被封 |
 | 磁盘使用率 | node_exporter | > 80% | 邮件主机磁盘满 = 全站退信，且 MySQL 可能损坏 |
 | 证书剩余天数 | `blackbox_exporter` 的 `ssl_earliest_cert_expiry` | < 15 天 | 挂外部证书时 ACME 不接管，没有告警就一定会过期 |
-| `whale-mail` 同步失败 | 应用日志 `邮件同步失败` 计数 | 5 分钟内 > 3 次 | IMAP 认证过期或端口被改 |
+| `whale-service-mail` 同步失败 | 应用日志 `邮件同步失败` 计数 | 5 分钟内 > 3 次 | IMAP 认证过期或端口被改 |
 
 人工巡检命令：
 
@@ -509,7 +509,7 @@ curl -sS -o /dev/null -w "%{http_code}\n" https://mail.example.com/
 | 禁止开放中继 | `ACL_ANYONE=disallowed`，这一项被改成 `all` 会在几小时内被扫成开放中继并拉黑 |
 | API Key 限来源 | Mailcow API Key 创建时填允许的 IP，泄漏后损失可控 |
 | 邮箱配额 | 默认 2 GiB；不限配额让单个邮箱能把磁盘吃满 |
-| 日志脱敏 | `whale-mail` 不打正文与口令；Mailcow 日志会带收件人地址，落盘前做保留期（30 天） |
+| 日志脱敏 | `whale-service-mail` 不打正文与口令；Mailcow 日志会带收件人地址，落盘前做保留期（30 天） |
 
 ---
 
@@ -525,8 +525,8 @@ curl -sS -o /dev/null -w "%{http_code}\n" https://mail.example.com/
 | 6 | 发到 Gmail | 进收件箱；原始头三项 auth 全 pass |
 | 7 | 发到 QQ 邮箱 | 同上 |
 | 8 | 收外部信（Gmail → 自己） | 到达 INBOX，不被灰名单长期卡住 |
-| 9 | `whale-mail` 绑账号并同步 | 列表出现邮件、详情能回源正文、附件能下载 |
-| 10 | 从 `whale-mail` 发一封带附件的信 | 外部收件方能看到附件 |
+| 9 | `whale-service-mail` 绑账号并同步 | 列表出现邮件、详情能回源正文、附件能下载 |
+| 10 | 从 `whale-service-mail` 发一封带附件的信 | 外部收件方能看到附件 |
 | 11 | 停 Mailcow 后访问 `/mail` | 历史列表仍可读，新邮件报错可解释（不是 500 白屏） |
 | 12 | 备份并恢复一次 | 恢复后邮件、账号、别名齐全 |
 | 13 | 在 `/mail` 搜一个正文里的词 | 能命中（前提是那封邮件已打开过、正文已回填），结果按相关度排序 |
@@ -619,10 +619,10 @@ curl -sS -o /dev/null -w "%{http_code}\n" https://mail.example.com/
 
 ---
 
-## 十五、whale-mail 参数总表与联调步骤
+## 十五、whale-service-mail 参数总表与联调步骤
 
-模板文件：[deploy/mail/whale-mail.env.example](../../deploy/mail/whale-mail.env.example)。
-本节只讲**应用侧**（`whale-mail` / `whale-auth`）参数与联调；Mailcow 主机侧见 §三～§五。
+模板文件：[deploy/mail/whale-service-mail.env.example](../../deploy/mail/whale-service-mail.env.example)。
+本节只讲**应用侧**（`whale-service-mail` / `whale-auth`）参数与联调；Mailcow 主机侧见 §三～§五。
 
 ### 15.1 参数总表
 
@@ -674,15 +674,15 @@ powershell -ExecutionPolicy Bypass -File scripts/ops/mail-deliverability-check.p
 
 - 管理台建好 Mailcow 域名（与 `WHALE_MAIL_DOMAIN` 一致）
 - 建一个测试邮箱 `mailtest@example.com`
-- 创建 API Key：`Configuration → Access → API`，来源 IP 限定为 `whale-mail` 出口 IP
+- 创建 API Key：`Configuration → Access → API`，来源 IP 限定为 `whale-service-mail` 出口 IP
 - 记录：`https://mail.example.com`、API Key、测试邮箱口令
 
 **③ 部署应用侧参数并重启**
 
 ```bash
 # 以模板为基线，填真实值；至少保证 §15.1 中标“必填”的项非空
-cp deploy/mail/whale-mail.env.example /etc/bluewhale/whale-mail.env
-# 容器/K8s 注入后重启 whale-mail；auth 侧同步注入 WHALE_AUTH_MAIL_PROVISION_*
+cp deploy/mail/whale-service-mail.env.example /etc/bluewhale/whale-service-mail.env
+# 容器/K8s 注入后重启 whale-service-mail；auth 侧同步注入 WHALE_AUTH_MAIL_PROVISION_*
 ```
 
 启动日志应无 `Mailcow` 相关 WARN；有 WARN 先按 §15.4 处理，不要继续。
@@ -690,8 +690,8 @@ cp deploy/mail/whale-mail.env.example /etc/bluewhale/whale-mail.env
 **④ 健康检查**
 
 ```bash
-curl -sS http://whale-mail:8099/actuator/health          # {"status":"UP"}
-curl -sS http://whale-mail:8099/mail/overview | head -c 200
+curl -sS http://whale-service-mail:8099/actuator/health          # {"status":"UP"}
+curl -sS http://whale-service-mail:8099/mail/overview | head -c 200
 ```
 
 **⑤ 代开联调（幂等，可安全重试）**

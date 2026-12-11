@@ -14,7 +14,7 @@
 | 文档门禁 | `scripts/check-doc-consistency.ps1` → **DOC-CONSISTENCY-PASS**（父 POM：Spring Boot 4.0.8 / Spring Cloud 2025.1.2 / SCA 2025.1.0.0） |
 | 端口 | 3306 / 6379 / 8848 / 8080 / 9001 / 9002 / 9003 / 9004 / 9005 / 9010 **全部 CLOSED** |
 | 代码标记 | 主代码无未实现 `TODO/FIXME`；检索到的 `TODO` 均为 PM 业务状态码（`TODO_STATUS_ID`），非待办 |
-| 新增服务 | `whale-mail`、`whale-map` 已入 `whale-backend/whale-services/pom.xml` 与网关 `lb://` 路由；权限迁移 `migration-5.89`–`migration-5.99` 均已入库 |
+| 新增服务 | `whale-service-mail`、`whale-map` 已入 `whale-backend/whale-services/pom.xml` 与网关 `lb://` 路由；权限迁移 `migration-5.89`–`migration-5.99` 均已入库 |
 
 ## 二、进度快照
 

@@ -43,6 +43,8 @@ SLUG_OVERRIDES: dict[str, str] = {
     # 服务/目录名改为 whale-service-im，但 /im 是网关 Path=/im/** 的转发前缀
     # （网关不剥前缀，前端路径必须等于后端类前缀），改名不改 URL，故显式钉住。
     "whale-service-im": "/im",
+    # 同理：邮箱服务目录改为 whale-service-mail，但网关前缀仍是 /mail/**。
+    "whale-service-mail": "/mail",
 }
 
 # 不是子应用的应用（基座/工具库），跳过检查

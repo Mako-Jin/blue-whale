@@ -392,7 +392,7 @@ localStorage 只负责首屏快速渲染，写入失败不阻断切换。验收�
 **铺开到基座与邮箱（2026-11-28）**：把闭环下沉共享包——
 `createLocalePreference(useI18n, gateway)` 返回 `{ LocalePreferenceSync, persistLocale }`，
 `ui.locale` 键、归一化、失败语义只此一份；HTTP 由应用以 `list/save` 网关注入（各应用
-前缀与 token 来源不同，包内直连会绕过 401 续期）。基座 `whale-platform` 与 `whale-mail`
+前缀与 token 来源不同，包内直连会绕过 401 续期）。基座 `whale-platform` 与 `whale-service-mail`
 各接一份，admin 改为同一实现（删掉自建的 `localePreference.ts` / `LocalePreferenceSync.tsx`）。
 **其余 23 个 2D 子应用不接**：它们渲染在基座 `Content` 区，头顶始终是基座 Header，
 用户在基座切一次语言即广播给全部子应用，偏好是同一份 `ui.locale` + 同一个

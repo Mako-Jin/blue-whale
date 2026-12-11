@@ -187,7 +187,7 @@ whale:
     # 空值时 infrastructure 适配器使用开发默认密钥兜底（仅限本地联调，禁止生产依赖兜底值）。
     profile:
       crypto-key: ${WHALE_AUTH_PROFILE_CRYPTO_KEY:}
-    # 建用户后自动开邮箱（Wave 5.89 M2）：监听 UserDomainEvent.CREATED，异步回调 whale-mail 内网代开。
+    # 建用户后自动开邮箱（Wave 5.89 M2）：监听 UserDomainEvent.CREATED，异步回调 whale-service-mail 内网代开。
     # 默认关闭——邮件是可选能力，不能让「建用户」依赖邮件服务的健康度。
     mail:
       provision-enabled: ${WHALE_AUTH_MAIL_PROVISION_ENABLED:false}

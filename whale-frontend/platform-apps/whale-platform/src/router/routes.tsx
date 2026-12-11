@@ -66,7 +66,7 @@ export const routes = [
       { path: 'lms/*', element: <SubAppContainer /> },
       // 党政工会（whale-party 子应用，Wave 5.88 M-P0 独立起服务）
       { path: 'party/*', element: <SubAppContainer /> },
-      // 邮箱（whale-mail 子应用，Wave 5.89 M0 独立起服务）
+      // 邮箱（whale-service-mail 子应用，Wave 5.89 M0 独立起服务）
       { path: 'mail/*', element: <SubAppContainer /> },
       // 知识助手（whale-agent 子应用，Wave 6.18a 接入基座）
       { path: 'agent/*', element: <SubAppContainer /> },

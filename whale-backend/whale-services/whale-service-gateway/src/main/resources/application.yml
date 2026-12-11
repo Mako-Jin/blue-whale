@@ -251,7 +251,7 @@ whale:
         - whale-ops-audit
         - whale-archive
         - whale-service-message
-        - whale-mail
+        - whale-service-mail
         - whale-doc
         - whale-music
         - whale-map

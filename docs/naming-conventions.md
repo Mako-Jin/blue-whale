@@ -197,7 +197,7 @@ Maven 模块目录名 == artifactId == spring.application.name == Nacos 服务�
 | services | **whale-agent**（Wave 5.47） | `whale-agent` | `bluewhale_agent` | `com.bluewhale.agent` | 8090 |
 | services | **whale-service-im**（Wave 5.52） | `whale-service-im` | `bluewhale_im` | `com.bluewhale.im` | 8091 |
 | services | **whale-archive**（Wave 5.53） | `whale-archive` | `bluewhale_archive` | `com.bluewhale.archive` | 8093 |
-| services | **whale-mail**（Wave 5.89） | `whale-mail` | `bluewhale_mail` | `com.bluewhale.mail` | 8099 |
+| services | **whale-service-mail**（Wave 5.89） | `whale-service-mail` | `bluewhale_mail` | `com.bluewhale.mail` | 8099 |
 | services | **whale-map**（Wave 5.91） | `whale-map` | `bluewhale_map` | `com.bluewhale.map` | 8100 |
 | services | **whale-farm**（2026-12-09 服务端权威农庄） | `whale-farm` | `bluewhale_farm` | `com.bluewhale.farm` | 9012 |
 | registry | ~~whale-config~~（**冻结**，F-05 结案：不部署/不路由） | — | 无 | `com.bluewhale.config` | 9201 |

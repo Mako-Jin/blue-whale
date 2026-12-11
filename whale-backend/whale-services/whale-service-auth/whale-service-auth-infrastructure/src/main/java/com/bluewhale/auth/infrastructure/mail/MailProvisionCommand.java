@@ -1,9 +1,9 @@
 package com.bluewhale.auth.infrastructure.mail;
 
 /**
- * 代开邮箱命令（发往 whale-mail 内网接口）。
+ * 代开邮箱命令（发往 whale-service-mail 内网接口）。
  *
- * <p>不带口令：口令由 whale-mail 生成并加密存储，调用方拿到也用不上，
+ * <p>不带口令：口令由 whale-service-mail 生成并加密存储，调用方拿到也用不上，
  * 让它过一遍网络只是多一个泄漏面。</p>
  *
  * @param tenantId 租户 ID

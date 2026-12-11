@@ -13,7 +13,7 @@
 
 用法：
     python scripts/i18n/check_app_language.py            # 检查清单内全部
-    python scripts/i18n/check_app_language.py whale-mail # 只查一个
+    python scripts/i18n/check_app_language.py whale-service-mail # 只查一个
 """
 
 import re
@@ -43,7 +43,7 @@ SHARED_I18N_PKG = "@bluewhale/whale-common-i18n"
 
 # 已完成 i18n 收口、纳入门禁的应用目录名。新迁一个就在这里加一行。
 MIGRATED = (
-    "whale-mail",
+    "whale-service-mail",
     "whale-platform",
     "whale-assistant",
     "whale-portal",

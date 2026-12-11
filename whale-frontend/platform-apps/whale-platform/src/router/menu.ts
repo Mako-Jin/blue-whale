@@ -183,7 +183,7 @@ export const menuConfig: MenuNode[] = [
   { key: '/contract', labelKey: 'menu.contract', permission: 'sys:contract:list' },
   { key: '/doc', labelKey: 'menu.doc', permission: 'sys:doc:space:list' },
   { key: '/music', labelKey: 'menu.music', permission: 'sys:music:browse' },
-  // 邮箱（whale-mail 子应用，Wave 5.89 M0 独立起服务）
+  // 邮箱（whale-service-mail 子应用，Wave 5.89 M0 独立起服务）
   { key: '/mail', labelKey: 'menu.mail', permission: 'sys:mail:message:list' },
   // 学习培训（whale-lms 子应用，Wave 5.87；子应用内部自带横向导航，基座只留一个入口）
   { key: '/lms', labelKey: 'menu.lms', permission: 'sys:lms:browse' },

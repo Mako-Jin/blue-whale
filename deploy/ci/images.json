@@ -15,7 +15,7 @@
     { "service": "whale-music", "module": "whale-services/whale-music", "match": "whale-services/whale-music/", "port": 8096 },
     { "service": "whale-scene", "module": "whale-services/whale-scene", "match": "whale-services/whale-scene/", "port": 8097 },
     { "service": "whale-video", "module": "whale-services/whale-video", "match": "whale-services/whale-video/", "port": 8098 },
-    { "service": "whale-mail", "module": "whale-services/whale-mail", "match": "whale-services/whale-mail/", "port": 8099 },
+    { "service": "whale-service-mail", "module": "whale-services/whale-service-mail", "match": "whale-services/whale-service-mail/", "port": 8099 },
     { "service": "whale-farm", "module": "whale-services/whale-farm", "match": "whale-services/whale-farm/", "port": 9012 },
     { "service": "whale-erp", "module": "whale-apps/whale-erp", "match": "whale-apps/whale-erp/", "port": 9001 },
     { "service": "whale-mes", "module": "whale-apps/whale-mes", "match": "whale-apps/whale-mes/", "port": 9002 },
@@ -47,7 +47,7 @@
     { "image": "whale-music", "app": "whale-music", "dir": "platform-apps/whale-music", "base": "/music", "namespace": "frontend" },
     { "image": "whale-scene", "app": "whale-scene", "dir": "platform-apps/whale-scene", "base": "/scene", "namespace": "frontend" },
     { "image": "whale-video", "app": "whale-video", "dir": "platform-apps/whale-video", "base": "/video", "namespace": "frontend" },
-    { "image": "whale-mail", "app": "whale-mail", "dir": "platform-apps/whale-mail", "base": "/mail", "namespace": "frontend" },
+    { "image": "whale-service-mail", "app": "whale-service-mail", "dir": "platform-apps/whale-service-mail", "base": "/mail", "namespace": "frontend" },
     { "image": "whale-form-designer", "app": "whale-form-designer", "dir": "platform-apps/whale-form-designer", "base": "/", "namespace": "root" },
     { "image": "whale-workflow-designer", "app": "whale-workflow-designer", "dir": "platform-apps/whale-workflow-designer", "base": "/", "namespace": "root" },
     { "image": "whale-world", "app": "whale-world", "dir": "platform-apps/whale-world", "base": "/world", "namespace": "root" }
