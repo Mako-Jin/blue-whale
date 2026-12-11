@@ -312,7 +312,16 @@ export interface SceneThemePack {
 - 皮肤只在 `data-theme-style='console'` 且 `data-theme-mode='dark'` 下生效，亮色回落 `ink`，避免出现"白底 + 霓虹"的半成品。
 - 首个接入方：`whale-ops`（`stylePack="console"` + `defaultThemeId="ABYSS_CYBER"`，登录页与内容区挂 `.console-surface`），顺手把登录页浅蓝渐变与顶栏 `#fff` 改为主题变量。
 - 验证：主题包 `test`（10 条）/`build`/`lint`、`prettier --check`、`whale-ops build` 全绿；浏览器实测 `<html>` 三属性齐全、背景 `#050912`、42px 网格、卡片 `rgba(11,20,36,.84)` + `blur(7px)`，控制台无错误。
-- 下一步：`admin` / `whale-platform` 工作台按同一 prop 逐个接入（先截图核对既有页面，不批量铺）；`whale-portal` 视需要。
+- 下一步：`admin` / `whale-platform` 工作台逐个接入（不整应用铺，改为页面级，见下节）；`whale-portal` 视需要。
+
+### P2 续 页面级风格包作用域（2026-12-11 已落地）
+
+- 新增 `StylePackScope`（主题包 `react.tsx`）：挂载期间切换 `<html data-theme-style>`，卸载还原应用基准。内部走「基准 + 覆盖栈」——React 副作用自下而上执行，页面会先于 `ThemeProvider` 生效再被覆盖回 `ink`，栈式出口消掉这个顺序耦合。不新增持久化、不改 antd token。
+- `admin`：`main.tsx` 引入 `styles/console.css`；只给「视频运营 · 播放统计」（`pages/video/StatPage`，只读 KPI 看板）包 `StylePackScope` + `.console-surface`，其余表单/列表页与全局 Modal 保持 `ink`。
+- `whale-platform`：`main.tsx` 引入同一份 CSS；只给基座首页「工作台」（`pages/Dashboard`，只读概览）加作用域，qiankun 子应用容器与系统管理页不受影响。
+- 生效条件不变：`console` 只在暗色生效；两应用都**没有**设 `defaultThemeId`，用户选「深空指挥舱」即可看到，已有配色不被改写（同一份 `theme_preference` 不掺入应用默认值）。
+- 验证：主题包 `build|lint|test`（10 条）全绿；`whale-platform`（14 条）与 `whale-admin`（75 条）`lint|test|build` 全绿；两个产物 CSS 均含 `.console-surface` 规则。
+- 下一步：`whale-portal` 视需要；3D 的 31 块屏风是真实 DOM 业务页，优先复用这套页面级机制而不是另写 3D 皮肤。
 
 ### 3D N0/N1（2026-12-11 已落地）
 

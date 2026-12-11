@@ -4,6 +4,7 @@ import ReactDOM from 'react-dom/client';
 import { App as AntdApp } from 'antd';
 import { initAuditLogging } from '@bluewhale/whale-log-sdk';
 import { ThemeProvider } from '@bluewhale/whale-common-theme';
+import '@bluewhale/whale-common-theme/styles/console.css';
 import Root from './Root';
 import { bootstrapAuth } from './api/token';
 import { bindDocumentTitle } from '@bluewhale/whale-common-i18n';
