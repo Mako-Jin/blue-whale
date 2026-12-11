@@ -1,0 +1,298 @@
+/*
+ * console 风格包：深空指挥舱表面语言（参考 ai_qc_platform 的运维指挥台）。
+ *
+ * 启用方式（逐应用 opt-in，不持久化）：
+ *   1. import '@bluewhale/whale-common-theme/styles/console.css';
+ *   2. <ThemeProvider stylePack="console" defaultThemeId="ABYSS_CYBER">
+ *   3. 在需要网格底纹的容器（工作台 / 看板）上挂 class="console-surface"
+ *
+ * 约束：
+ * - 只在 html[data-theme-style='console'] 且暗色下生效；亮色回落 ink，避免出现
+ *   "白底 + 霓虹辉光"的半成品。
+ * - 网格与辉光只作用于 .console-surface，不写 body，避免污染打印、导出与低端机合成。
+ * - 不覆盖 --color-*，只追加并列变量；配色仍由 themeCore 运行时注入。
+ */
+
+:root[data-theme-style='console'] {
+  /* 表面语言 token（与 --color-* 并列，不覆盖） */
+  --color-border-strong: #25456b;
+  --color-text-muted: #7d96b8;
+  --color-glow: rgb(34 211 238 / 28%);
+  --font-mono-label: 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
+  --surface-grid: 42px;
+  --panel-blur: 7px;
+
+  /* 内部派生值 */
+  --console-grid-line: rgb(125 150 184 / 8%);
+  --console-panel-bg: rgb(11 20 36 / 84%);
+  --console-head-bg: rgb(37 69 107 / 18%);
+  --console-input-bg: rgb(5 9 18 / 62%);
+}
+
+/* ---------- 网格底纹：只铺工作台容器 ---------- */
+
+:root[data-theme-style='console'][data-theme-mode='dark'] .console-surface {
+  position: relative;
+  background-color: var(--color-background);
+  background-image:
+    linear-gradient(var(--console-grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--console-grid-line) 1px, transparent 1px);
+  background-size: var(--surface-grid) var(--surface-grid);
+}
+
+/* ---------- 等宽小标签：表头 / 统计卡 / 分组标题复用 ---------- */
+
+:root[data-theme-style='console'][data-theme-mode='dark'] .console-label {
+  font-family: var(--font-mono-label);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* ---------- antd Card ---------- */
+
+:root[data-theme-style='console'][data-theme-mode='dark'] .console-surface .ant-card {
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--console-panel-bg);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 3%);
+  backdrop-filter: blur(var(--panel-blur));
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+:root[data-theme-style='console'][data-theme-mode='dark'] .console-surface .ant-card:hover {
+  border-color: var(--color-border-strong);
+  box-shadow:
+    0 0 0 1px var(--color-glow),
+    0 8px 24px rgb(2 6 16 / 45%);
+}
+
+:root[data-theme-style='console'][data-theme-mode='dark'] .console-surface .ant-card-head {
+  min-height: 44px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--color-border);
+  background: transparent;
+}
+
+:root[data-theme-style='console'][data-theme-mode='dark'] .console-surface .ant-card-head-title {
+  font-family: var(--font-mono-label);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* ---------- antd Table ---------- */
+
+:root[data-theme-style='console'][data-theme-mode='dark'] .console-surface .ant-table {
+  background: transparent;
+}
+
+:root[data-theme-style='console'][data-theme-mode='dark']
+  .console-surface
+  .ant-table-thead
+  > tr
+  > th {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--color-border-strong);
+  background: var(--console-head-bg);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono-label);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* 去掉表头列之间的竖分隔线：指挥舱用的是"一格一条"的横向刻度 */
+:root[data-theme-style='console'][data-theme-mode='dark']
+  .console-surface
+  .ant-table-thead
+  > tr
+  > th::before {
+  display: none;
+}
+
+:root[data-theme-style='console'][data-theme-mode='dark']
+  .console-surface
+  .ant-table-tbody
+  > tr
+  > td {
+  border-bottom: 1px solid rgb(28 47 75 / 60%);
+}
+
+:root[data-theme-style='console'][data-theme-mode='dark']
+  .console-surface
+  .ant-table-tbody
+  > tr.ant-table-row:hover
+  > td {
+  background: rgb(34 211 238 / 6%);
+}
+
+/* ---------- antd Tabs ---------- */
+
+:root[data-theme-style='console'][data-theme-mode='dark']
+  .console-surface
+  .ant-tabs-tab
+  .ant-tabs-tab-btn {
+  font-family: var(--font-mono-label);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+:root[data-theme-style='console'][data-theme-mode='dark']
+  .console-surface
+  .ant-tabs-tab-active
+  .ant-tabs-tab-btn {
+  text-shadow: 0 0 12px var(--color-glow);
+}
+
+:root[data-theme-style='console'][data-theme-mode='dark']
+  .console-surface
+  .ant-tabs-top
+  > .ant-tabs-nav::before {
+  border-bottom-color: var(--color-border);
+}
+
+/* ---------- 表单控件 ---------- */
+
+:root[data-theme-style='console'][data-theme-mode='dark'] .console-surface .ant-input,
+:root[data-theme-style='console'][data-theme-mode='dark'] .console-surface .ant-input-affix-wrapper,
+:root[data-theme-style='console'][data-theme-mode='dark'] .console-surface .ant-select-selector {
+  border-radius: 3px;
+  border-color: var(--color-border);
+  background: var(--console-input-bg);
+}
+
+:root[data-theme-style='console'][data-theme-mode='dark'] .console-surface .ant-input:hover,
+:root[data-theme-style='console'][data-theme-mode='dark']
+  .console-surface
+  .ant-input-affix-wrapper:hover,
+:root[data-theme-style='console'][data-theme-mode='dark']
+  .console-surface
+  .ant-select:hover
+  .ant-select-selector {
+  border-color: var(--color-border-strong);
+}
+
+:root[data-theme-style='console'][data-theme-mode='dark'] .console-surface .ant-input:focus,
+:root[data-theme-style='console'][data-theme-mode='dark']
+  .console-surface
+  .ant-input-affix-wrapper-focused,
+:root[data-theme-style='console'][data-theme-mode='dark']
+  .console-surface
+  .ant-select-focused
+  .ant-select-selector {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-glow);
+}
+
+:root[data-theme-style='console'][data-theme-mode='dark'] .console-surface .ant-btn-default {
+  border-color: var(--color-border-strong);
+  background: transparent;
+}
+
+:root[data-theme-style='console'][data-theme-mode='dark'] .console-surface .ant-btn-default:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  box-shadow: 0 0 12px var(--color-glow);
+}
+
+/* ---------- 统计卡 / 描述列表 ---------- */
+
+:root[data-theme-style='console'][data-theme-mode='dark'] .console-surface .ant-statistic-title {
+  font-family: var(--font-mono-label);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+:root[data-theme-style='console'][data-theme-mode='dark'] .console-surface .ant-statistic-content {
+  font-family: var(--font-mono-label);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 16px var(--color-glow);
+}
+
+:root[data-theme-style='console'][data-theme-mode='dark']
+  .console-surface
+  .ant-descriptions-item-label {
+  font-family: var(--font-mono-label);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* ---------- Modal：portal 渲染在 .console-surface 之外，只能按根节点作用域 ---------- */
+
+:root[data-theme-style='console'][data-theme-mode='dark'] .ant-modal-content {
+  border: 1px solid var(--color-border-strong);
+  border-radius: 4px;
+  background: var(--console-panel-bg);
+  box-shadow:
+    0 0 0 1px var(--color-glow),
+    0 24px 64px rgb(2 6 16 / 60%);
+  backdrop-filter: blur(var(--panel-blur));
+}
+
+:root[data-theme-style='console'][data-theme-mode='dark'] .ant-modal-header {
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--color-border);
+  background: transparent;
+}
+
+:root[data-theme-style='console'][data-theme-mode='dark'] .ant-modal-title {
+  font-family: var(--font-mono-label);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* ---------- 动态装饰：顶部扫描线（降低动效偏好下完全关闭） ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-theme-style='console'][data-theme-mode='dark'] .console-surface::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, var(--color-glow), transparent);
+    animation: console-scan 9s linear infinite;
+  }
+
+  @keyframes console-scan {
+    0% {
+      transform: translateY(0);
+      opacity: 0.2;
+    }
+
+    50% {
+      opacity: 0.9;
+    }
+
+    100% {
+      transform: translateY(100%);
+      opacity: 0.2;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme-style='console'] .console-surface,
+  :root[data-theme-style='console'] .console-surface * {
+    transition: none;
+    animation: none;
+  }
+}

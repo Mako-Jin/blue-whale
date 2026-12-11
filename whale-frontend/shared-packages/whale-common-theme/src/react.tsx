@@ -8,7 +8,7 @@ import { themeCore } from './core';
 import { getAntdTheme } from './antd-config';
 import { themeText } from './locale';
 import { AVAILABLE_THEMES, getThemeName } from './palettes';
-import type { ThemeId, ThemeMode } from './types';
+import type { StylePack, ThemeId, ThemeMode } from './types';
 
 /** ThemeProvider 属性 */
 export interface ThemeProviderProps {
@@ -19,6 +19,21 @@ export interface ThemeProviderProps {
    * 而非 antd 默认的英文 "OK" / "Items"。已接入 i18n 的应用可传入对应 locale 覆盖。
    */
   locale?: AntdLocale;
+  /**
+   * 风格包：默认 `ink`（现状，仅配色）。
+   *
+   * <p>`console` 启用深空指挥舱表面语言（网格底纹 / 等宽小标签 / 描边层级 / 辉光），
+   * 需要额外引入 `@bluewhale/whale-common-theme/styles/console.css`。只写本应用的
+   * `<html data-theme-style>`，不持久化，逐应用 opt-in。</p>
+   */
+  stylePack?: StylePack;
+  /**
+   * 应用级默认主题：仅在用户从未选过配色时生效，且不写入偏好。
+   *
+   * <p>用于"这个应用的主形态是某个主题"的场景（如运维平台默认深空指挥舱），
+   * 用户在其他应用里选过的配色不会被覆盖。</p>
+   */
+  defaultThemeId?: ThemeId;
 }
 
 /**
@@ -27,9 +42,17 @@ export interface ThemeProviderProps {
  * @param props 组件属性
  * @returns 主题上下文包裹后的子树
  */
-export function ThemeProvider({ children, locale = zhCN }: ThemeProviderProps) {
+export function ThemeProvider({
+  children,
+  locale = zhCN,
+  stylePack = 'ink',
+  defaultThemeId,
+}: ThemeProviderProps) {
   const [state, setState] = useState(() => {
     themeCore.init();
+    if (defaultThemeId) {
+      themeCore.applyDefaultTheme(defaultThemeId);
+    }
     return themeCore.getState();
   });
 
@@ -41,6 +64,15 @@ export function ThemeProvider({ children, locale = zhCN }: ThemeProviderProps) {
       unbindSync();
     };
   }, []);
+
+  // 风格包不持久化：只在本应用挂载期间生效，卸载后回落 ink，避免污染同源其他应用
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.setAttribute('data-theme-style', stylePack);
+    return () => {
+      document.documentElement.setAttribute('data-theme-style', 'ink');
+    };
+  }, [stylePack]);
 
   const theme = useMemo(
     () => getAntdTheme(state.mode === 'dark', state.themeId),

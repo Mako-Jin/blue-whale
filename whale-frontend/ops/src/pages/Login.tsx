@@ -45,7 +45,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="ops-login-page">
+    <div className="ops-login-page console-surface">
       <Card className="ops-login-card">
         <div className="ops-login-header">
           <div className="ops-login-logo">B</div>

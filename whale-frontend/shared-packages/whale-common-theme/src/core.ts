@@ -171,6 +171,29 @@ export const themeCore = {
   },
 
   /**
+   * 应用应用级默认主题（不写入偏好）。
+   *
+   * <p>给 `ThemeProvider.defaultThemeId` 用：用户从未选过配色时，按应用自带的默认配色
+   * 渲染（如运维平台默认深空指挥舱）；但**不能写进 `theme_preference`**——那是用户偏好，
+   * 写在里面会把同源下其他应用的配色一起改掉。用户已有偏好时本方法直接返回。</p>
+   *
+   * @param themeId 默认主题 ID
+   */
+  applyDefaultTheme(themeId: ThemeId): void {
+    if (getStoredPreference()?.themeId) return;
+    const theme = getThemeById(themeId);
+    if (theme.id === this.currentThemeId) return;
+    this.currentThemeId = theme.id;
+    // 与 init/setTheme 同口径：用户没手动选过明暗时，跟随主题偏好模式
+    if (!this.isUserCustomMode && theme.preferredMode) {
+      this.currentMode = theme.preferredMode;
+    }
+    applyTheme(theme, this.currentMode);
+    this.isInitialized = true;
+    this._notifyListeners();
+  },
+
+  /**
    * 绑定跨标签页同步。
    *
    * @returns 解绑函数

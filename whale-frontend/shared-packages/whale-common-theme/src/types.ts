@@ -14,6 +14,15 @@ export type ThemeId =
 /** 明暗模式类型 */
 export type ThemeMode = 'light' | 'dark';
 
+/**
+ * 风格包类型。
+ *
+ * <p>`ink` 是现状（只有配色，无表面语言）；`console` 是深空指挥舱表面语言
+ * （网格底纹、等宽小标签、两级冷色描边、辉光），由应用按需 opt-in，
+ * 不写偏好、不全局铺开——表单密集的业务应用套上会显著降低可读性。</p>
+ */
+export type StylePack = 'ink' | 'console';
+
 /** 单个主题配色变量集合 */
 export interface ThemePalette {
   primary: string;

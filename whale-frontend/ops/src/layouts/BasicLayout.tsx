@@ -77,7 +77,7 @@ export default function BasicLayout() {
             </Button>
           </Space>
         </Header>
-        <Content className="ops-content">
+        <Content className="ops-content console-surface">
           <Outlet />
         </Content>
       </Layout>

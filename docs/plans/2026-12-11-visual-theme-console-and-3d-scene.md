@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 状态 | **2D P1 已落地（2026-12-11）；3D 与 P2 待启动** |
+| 状态 | **2D P1/P2 已落地（2026-12-11）；3D 待启动** |
 | 日期 | 2026-12-11 |
 | 输入 | 参考实现 `ai_qc_platform`（截图 + `web/styles.css` 实测） |
 | 评审对象 | `shared-packages/whale-common-theme`、`platform-apps/whale-world` |
@@ -304,3 +304,12 @@ export interface SceneThemePack {
 - 验证：`pnpm --filter @bluewhale/whale-common-theme test|build|lint` 全绿。
 - 效果范围：29 个依赖主题包的应用顶栏下拉自动出现该主题，无需逐应用改动。
 - 待办（P2）：`console` 风格包（网格底纹 / 等宽标签 / 描边层级 / 辉光），先接 `whale-ops`、`admin`、`whale-platform`。
+
+### P2 2D `console` 风格包（2026-12-11 已落地）
+
+- 主题包新增 `StylePack = 'ink' | 'console'`；`ThemeProvider` 增加 `stylePack`（只写 `<html data-theme-style>`，不持久化）与 `defaultThemeId`（仅在用户无主题偏好时生效，且**不写** `theme_preference`，避免同源应用互相改色）。
+- 新增 `styles/console.css`：追加 `--color-border-strong / --color-text-muted / --color-glow / --font-mono-label / --surface-grid / --panel-blur`；42px 网格只作用于 `.console-surface`，不写 `body`；Card / Table / Tabs / Input / Button / Statistic / Descriptions / Modal 皮肤；`prefers-reduced-motion` 下关闭扫描线与过渡。
+- 皮肤只在 `data-theme-style='console'` 且 `data-theme-mode='dark'` 下生效，亮色回落 `ink`，避免出现"白底 + 霓虹"的半成品。
+- 首个接入方：`whale-ops`（`stylePack="console"` + `defaultThemeId="ABYSS_CYBER"`，登录页与内容区挂 `.console-surface`），顺手把登录页浅蓝渐变与顶栏 `#fff` 改为主题变量。
+- 验证：主题包 `test`（10 条）/`build`/`lint`、`prettier --check`、`whale-ops build` 全绿；浏览器实测 `<html>` 三属性齐全、背景 `#050912`、42px 网格、卡片 `rgba(11,20,36,.84)` + `blur(7px)`，控制台无错误。
+- 下一步：`admin` / `whale-platform` 工作台按同一 prop 逐个接入（先截图核对既有页面，不批量铺）；`whale-portal` 视需要。

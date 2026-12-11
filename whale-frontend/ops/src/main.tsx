@@ -4,6 +4,7 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App as AntdApp } from 'antd';
 import { ThemeProvider } from '@bluewhale/whale-common-theme';
+import '@bluewhale/whale-common-theme/styles/console.css';
 import { initAuditLogging } from '@bluewhale/whale-log-sdk';
 import App from './App';
 import { bootstrapAuth } from './api/token';
@@ -18,7 +19,8 @@ const API_BASE: string = import.meta.env.VITE_API_BASE_URL ?? '';
 bootstrapAuth(API_BASE).finally(() => {
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
-      <ThemeProvider>
+      {/* 运维平台是监控/日志看板，主形态用深空指挥舱 + console 表面语言 */}
+      <ThemeProvider stylePack="console" defaultThemeId="ABYSS_CYBER">
         <AntdApp>
           <BrowserRouter>
             <ErrorBoundary>
