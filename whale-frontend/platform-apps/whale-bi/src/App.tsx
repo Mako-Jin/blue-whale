@@ -15,11 +15,20 @@ import SharePage from './pages/SharePage';
 import EmbedPage from './pages/EmbedPage';
 import ThemePage from './pages/ThemePage';
 import QueryLogPage from './pages/QueryLogPage';
+import ExtractPage from './pages/ExtractPage';
 import { messages as m } from './messages';
 
 const { Header, Sider, Content } = Layout;
 
-type NavKey = 'datasource' | 'dataset' | 'chart' | 'dashboard' | 'share' | 'theme' | 'querylog';
+type NavKey =
+  | 'datasource'
+  | 'dataset'
+  | 'chart'
+  | 'dashboard'
+  | 'share'
+  | 'theme'
+  | 'querylog'
+  | 'extract';
 
 /** 当前视图：普通页面 / 大屏编辑器 / 已发布查看 / 嵌入页 */
 type Route =
@@ -37,6 +46,7 @@ const NAV_ITEMS = [
   { key: 'share', label: m.navShare },
   { key: 'theme', label: m.thTitle },
   { key: 'querylog', label: m.qlTitle },
+  { key: 'extract', label: m.navExtract },
 ];
 
 /** 菜单 path 由 auth 种子下发，子应用需按 URL 还原当前页（如 /bi/chart）。 */
@@ -52,6 +62,9 @@ function navFromPath(pathname: string): NavKey {
   }
   if (pathname.includes('/query-log')) {
     return 'querylog';
+  }
+  if (pathname.includes('/extract')) {
+    return 'extract';
   }
   if (pathname.includes('/chart')) {
     return 'chart';
@@ -85,6 +98,7 @@ const NAV_PATHS: Record<NavKey, string> = {
   share: '/bi/share',
   theme: '/bi/theme',
   querylog: '/bi/query-log',
+  extract: '/bi/extract',
 };
 
 export default function App() {
@@ -160,6 +174,7 @@ export default function App() {
           {route.nav === 'share' ? <SharePage /> : null}
           {route.nav === 'theme' ? <ThemePage /> : null}
           {route.nav === 'querylog' ? <QueryLogPage /> : null}
+          {route.nav === 'extract' ? <ExtractPage /> : null}
         </Content>
       </Layout>
     </Layout>

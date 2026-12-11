@@ -1,5 +1,7 @@
 package com.bluewhale.bi.infrastructure.persistence.po;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bluewhale.common.entity.BaseEntity;
 import lombok.Data;
@@ -31,6 +33,10 @@ public class BiDatasetPo extends BaseEntity {
 
     /** 取数模式：DIRECT / EXTRACT */
     private String sourceMode;
+
+    /** 抽取宽表名（DIRECT 时必须能置空） */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private String extractTable;
 
     /** 数据集 SQL */
     private String sqlText;

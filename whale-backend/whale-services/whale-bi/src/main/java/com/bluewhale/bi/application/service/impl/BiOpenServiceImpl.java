@@ -5,6 +5,7 @@ import com.bluewhale.bi.application.command.OpenQueryCommand;
 import com.bluewhale.bi.application.service.BiDashboardService;
 import com.bluewhale.bi.application.service.BiOpenService;
 import com.bluewhale.bi.application.service.BiQueryAuditService;
+import com.bluewhale.bi.application.support.BiQueryRouter;
 import com.bluewhale.bi.application.support.BiViewAssembler;
 import com.bluewhale.bi.application.support.QueryAuditEntry;
 import com.bluewhale.bi.application.support.QueryTrace;
@@ -27,7 +28,6 @@ import com.bluewhale.bi.domain.model.ChartFilter;
 import com.bluewhale.bi.domain.model.ChartSlot;
 import com.bluewhale.bi.domain.model.QueryChannel;
 import com.bluewhale.bi.domain.query.BiChartQueryCompiler;
-import com.bluewhale.bi.domain.query.BiQueryEngine;
 import com.bluewhale.bi.domain.query.CompiledQuery;
 import com.bluewhale.bi.domain.repository.BiDashboardRepository;
 import com.bluewhale.bi.domain.repository.BiDatasetFieldRepository;
@@ -110,7 +110,7 @@ public class BiOpenServiceImpl implements BiOpenService {
 
     private final BiTicketStore ticketStore;
 
-    private final BiQueryEngine queryEngine;
+    private final BiQueryRouter queryRouter;
 
     private final BiProperties properties;
 
@@ -232,8 +232,7 @@ public class BiOpenServiceImpl implements BiOpenService {
             chart.setTopN(command.getTopN());
             CompiledQuery compiled = BiChartQueryCompiler.compile(dataset, datasource.getDialect(), tenantId,
                     fields, chart, slot, filters, properties.getQuery().getMaxRows());
-            String password = secretCipher.decrypt(datasource.getPasswordCipher());
-            BiQueryResult result = queryEngine.query(datasource, password, compiled.getSql(),
+            BiQueryResult result = queryRouter.query(dataset, datasource, compiled.getSql(),
                     compiled.getParams(), compiled.getLimit());
             result.setColumns(compiled.getColumns());
             ChartDataView view = BiViewAssembler.toChartDataView(result);

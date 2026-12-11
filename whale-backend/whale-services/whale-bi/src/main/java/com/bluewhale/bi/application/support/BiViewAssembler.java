@@ -95,6 +95,8 @@ public final class BiViewAssembler {
         view.setDatasourceId(dataset.getDatasourceId());
         view.setDatasourceCode(datasource == null ? null : datasource.getCode());
         view.setDatasourceName(datasource == null ? null : datasource.getName());
+        view.setSourceMode(dataset.getSourceMode());
+        view.setExtractTable(dataset.getExtractTable());
         view.setSqlText(dataset.getSqlText());
         view.setTenantColumn(dataset.getTenantColumn());
         view.setScopeType(dataset.getScopeType());

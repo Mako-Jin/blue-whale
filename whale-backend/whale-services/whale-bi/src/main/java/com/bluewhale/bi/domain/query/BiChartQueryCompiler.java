@@ -1,6 +1,7 @@
 package com.bluewhale.bi.domain.query;
 
 import com.bluewhale.bi.domain.exception.BiErrorCode;
+import com.bluewhale.bi.domain.extract.BiExtractNames;
 import com.bluewhale.bi.domain.model.AggregateType;
 import com.bluewhale.bi.domain.model.BiChart;
 import com.bluewhale.bi.domain.model.BiDataset;
@@ -528,7 +529,7 @@ public final class BiChartQueryCompiler {
                                    List<ChartFilter> filters, int limit, String dialect) {
         StringBuilder sql = new StringBuilder("SELECT ");
         appendSelect(sql, dimensions, measures, aggregates, dialect);
-        sql.append(" FROM (\n").append(BiSqlGuard.stripTrailingSemicolon(dataset.getSqlText()))
+        sql.append(" FROM (\n").append(sourceSql(dataset))
                 .append("\n) ").append(DERIVED_ALIAS)
                 .append(" WHERE ").append(DERIVED_ALIAS).append('.')
                 .append(quote(tenantColumn(dataset), dialect)).append(" = ?");
@@ -803,6 +804,23 @@ public final class BiChartQueryCompiler {
             return Boolean.valueOf(value);
         }
         return value;
+    }
+
+    /**
+     * 解析派生表来源 SQL：抽取数据集读自有宽表，直连数据集读数据集 SQL。
+     *
+     * <p>{@code EXTRACT} 数据集只有宽表在 BI 自有库，业务库 SQL 仅用于抽取任务；若这里仍
+     * 用 {@code sql_text} 会绕过抽取延迟直接打业务库，造成口径与性能双错。</p>
+     *
+     * @param dataset 数据集
+     * @return 派生表来源 SQL
+     */
+    private static String sourceSql(BiDataset dataset) {
+        if (dataset.isExtract()) {
+            return "SELECT * FROM " + quote(BiExtractNames.requireTable(dataset.getExtractTable()),
+                    MYSQL);
+        }
+        return BiSqlGuard.stripTrailingSemicolon(dataset.getSqlText());
     }
 
     /**

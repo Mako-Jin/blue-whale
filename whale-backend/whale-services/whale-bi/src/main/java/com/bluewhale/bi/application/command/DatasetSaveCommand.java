@@ -9,8 +9,9 @@ import lombok.Data;
 /**
  * 数据集新增 / 编辑命令（字段名与前端契约一致）。
  *
- * <p>M0 不开放取数模式与范围列：取数模式固定 {@code DIRECT}，范围固定
- * {@code TENANT}/{@code ALL}，由服务端兜底写入。</p>
+ * <p>取数模式 {@code DIRECT}（运行时直连业务库）与 {@code EXTRACT}（M5：按水位抽到自有
+ * 宽表）都可选；范围固定 {@code TENANT}/{@code ALL}，由服务端兜底写入。抽取模式可同时给出
+ * 增量水位字段，留空则按全量覆盖处理。</p>
  *
  * @author BlueWhale
  */
@@ -30,6 +31,14 @@ public class DatasetSaveCommand {
     /** 所属数据源 */
     @NotNull(message = "数据源不能为空")
     private Long datasourceId;
+
+    /** 取数模式：DIRECT / EXTRACT（留空按 DIRECT 处理） */
+    @Pattern(regexp = "^(DIRECT|EXTRACT)$", message = "取数模式取值为 DIRECT 或 EXTRACT")
+    private String sourceMode;
+
+    /** 增量水位字段（仅 EXTRACT 生效；留空表示全量覆盖） */
+    @Pattern(regexp = "^[A-Za-z_][A-Za-z0-9_]{0,63}$", message = "水位字段必须是合法标识符")
+    private String watermarkField;
 
     /** 数据集 SQL（单条 SELECT） */
     @NotBlank(message = "数据集 SQL 不能为空")

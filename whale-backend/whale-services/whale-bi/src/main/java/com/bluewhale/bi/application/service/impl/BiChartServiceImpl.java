@@ -3,6 +3,7 @@ package com.bluewhale.bi.application.service.impl;
 import com.bluewhale.bi.application.command.ChartSaveCommand;
 import com.bluewhale.bi.application.service.BiChartService;
 import com.bluewhale.bi.application.service.BiQueryAuditService;
+import com.bluewhale.bi.application.support.BiQueryRouter;
 import com.bluewhale.bi.application.support.BiViewAssembler;
 import com.bluewhale.bi.application.support.QueryAuditEntry;
 import com.bluewhale.bi.application.view.ChartDataView;
@@ -19,13 +20,11 @@ import com.bluewhale.bi.domain.model.ChartSlot;
 import com.bluewhale.bi.domain.model.ChartType;
 import com.bluewhale.bi.domain.model.QueryChannel;
 import com.bluewhale.bi.domain.query.BiChartQueryCompiler;
-import com.bluewhale.bi.domain.query.BiQueryEngine;
 import com.bluewhale.bi.domain.query.CompiledQuery;
 import com.bluewhale.bi.domain.repository.BiChartRepository;
 import com.bluewhale.bi.domain.repository.BiDatasetFieldRepository;
 import com.bluewhale.bi.domain.repository.BiDatasetRepository;
 import com.bluewhale.bi.domain.repository.BiDatasourceRepository;
-import com.bluewhale.bi.domain.security.BiSecretCipher;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.tenant.TenantContext;
@@ -69,9 +68,7 @@ public class BiChartServiceImpl implements BiChartService {
 
     private final BiDatasourceRepository datasourceRepository;
 
-    private final BiSecretCipher secretCipher;
-
-    private final BiQueryEngine queryEngine;
+    private final BiQueryRouter queryRouter;
 
     private final BiProperties properties;
 
@@ -157,8 +154,7 @@ public class BiChartServiceImpl implements BiChartService {
             BiChartQueryCompiler.validate(type, slot, filters, fields);
             CompiledQuery compiled = BiChartQueryCompiler.compile(dataset, datasource.getDialect(), tenantId,
                     fields, chart, slot, filters, properties.getQuery().getMaxRows());
-            String password = secretCipher.decrypt(datasource.getPasswordCipher());
-            BiQueryResult result = queryEngine.query(datasource, password, compiled.getSql(),
+            BiQueryResult result = queryRouter.query(dataset, datasource, compiled.getSql(),
                     compiled.getParams(), compiled.getLimit());
             result.setColumns(compiled.getColumns());
             ChartDataView view = BiViewAssembler.toChartDataView(result);

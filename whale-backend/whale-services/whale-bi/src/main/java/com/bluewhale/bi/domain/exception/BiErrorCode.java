@@ -239,6 +239,33 @@ public final class BiErrorCode {
     /** 目录下仍有子目录，禁止删除 */
     public static final int FOLDER_HAS_CHILDREN = 43075;
 
+    /** 抽取任务不存在或已删除 */
+    public static final int EXTRACT_TASK_NOT_FOUND = 43076;
+
+    /** 该数据集已存在抽取任务 */
+    public static final int EXTRACT_TASK_EXISTS = 43077;
+
+    /** 数据集不是 EXTRACT 取数模式，不能创建抽取任务 */
+    public static final int EXTRACT_DATASET_REQUIRED = 43078;
+
+    /** 增量水位字段非法（不存在于数据集字段 / 与租户列相同） */
+    public static final int EXTRACT_WATERMARK_FIELD_INVALID = 43079;
+
+    /** 抽取字段非法（列名不是合法标识符或数据集无字段） */
+    public static final int EXTRACT_FIELD_INVALID = 43080;
+
+    /** 抽取运行失败 */
+    public static final int EXTRACT_RUN_FAILED = 43081;
+
+    /** 抽取宽表名非法或不属于 BI 服务端创建 */
+    public static final int EXTRACT_TABLE_INVALID = 43082;
+
+    /** 水位未推进（同一水位行数超过批量上限） */
+    public static final int EXTRACT_WATERMARK_STALLED = 43083;
+
+    /** 抽取对账不一致 */
+    public static final int EXTRACT_CHECK_MISMATCH = 43084;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(DATASOURCE_NOT_FOUND, "数据源不存在或已删除"),
@@ -315,7 +342,16 @@ public final class BiErrorCode {
             Map.entry(FOLDER_CONFIG_INVALID, "目录配置非法"),
             Map.entry(FOLDER_VERSION_CONFLICT, "目录已被他人修改，请刷新后重试"),
             Map.entry(FOLDER_IN_USE, "目录下仍有大屏，请先移动或删除"),
-            Map.entry(FOLDER_HAS_CHILDREN, "目录下仍有子目录，请先删除子目录"));
+            Map.entry(FOLDER_HAS_CHILDREN, "目录下仍有子目录，请先删除子目录"),
+            Map.entry(EXTRACT_TASK_NOT_FOUND, "抽取任务不存在或已删除"),
+            Map.entry(EXTRACT_TASK_EXISTS, "该数据集已存在抽取任务"),
+            Map.entry(EXTRACT_DATASET_REQUIRED, "数据集不是 EXTRACT 抽取模式，请先切换取数模式"),
+            Map.entry(EXTRACT_WATERMARK_FIELD_INVALID, "增量水位字段非法"),
+            Map.entry(EXTRACT_FIELD_INVALID, "抽取字段非法"),
+            Map.entry(EXTRACT_RUN_FAILED, "抽取运行失败"),
+            Map.entry(EXTRACT_TABLE_INVALID, "抽取宽表名非法"),
+            Map.entry(EXTRACT_WATERMARK_STALLED, "水位未推进，请调大批量或更换更细粒度的水位字段"),
+            Map.entry(EXTRACT_CHECK_MISMATCH, "抽取对账存在偏差"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。

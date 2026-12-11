@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 状态 | **规划已评审修订（2026-12-11）；M0/M1/M2/M3/M4 已交付，M5（抽取与订阅）待开工** |
+| 状态 | **规划已评审修订（2026-12-11）；M0–M4 与 M5a（抽取与对账）已交付，M5b（预聚合与订阅推送）待开工** |
 | 决策来源 | 用户 2026-12-11：**不与业务系统耦合**，独立可配置 BI；数据源配置、大屏拖拽与自定义样式、图表自选；平台内查看 + 通过 API / 嵌入进其他系统与主平台 |
 | 评审结论 | [2026-12-11-bi-platform-plan-review.md](../reviews/2026-12-11-bi-platform-plan-review.md)；本版已吸收 P0/P1 修订 |
 | 取代关系 | 取代 ERP M6「外部 BI 接入」的 D14 悬置。`docs/design/erp-external-bi-contract.md`（V67 数据集注册 + `v_erp_bi_*` 视图 + 收权模板）**原样保留**，作为「外部只读接口」继续有效，不被本方案作废 |
@@ -106,7 +106,10 @@
 | **DIRECT（直连）** | 运行时对业务库只读视图发查询 | 单域、数据量小、要求实时 | 压业务库；跨库不能 JOIN |
 | **EXTRACT（抽取，M5）** | 按水位把视图增量抽到 `bluewhale_bi` 宽表 | 跨域、大表、慢查询、需要历史快照 | 有延迟；要建同步任务与对账 |
 
-第一期只做 `DIRECT`；`EXTRACT` 在 M5 落地，字段 `bi_dataset.source_mode` 预留。
+M0–M4 只做 `DIRECT`；`EXTRACT` 在 **M5a 已落地**：`bi_dataset.source_mode=EXTRACT` +
+`bi_dataset.extract_table`（服务端生成宽表名）+ `bi_extract_task`（模式/水位/批量）+
+`bi_extract_run` / `bi_extract_check`（运行与对账留痕），见
+[M5 交付记录](../reviews/2026-12-12-bi-m5-delivery.md)。
 
 ### 4.2 六条护栏（缺一条就不能上线）
 
@@ -313,6 +316,7 @@ whale-bi：校验 dashboard 可见性 + 解析 auth data-scope
 | 嵌入与开放 | `/bi/share` | 令牌、域名白名单、AppKey 管理 |
 | 主题 | `/bi/theme` | token 编辑 + 实时预览 |
 | 查询审计 | `/bi/query-log` | 慢查询榜、被拦截查询 |
+| 抽取任务 | `/bi/extract` | 模式/水位/批量配置，手动运行、运行记录与对账记录 |
 
 工程约束：ECharts 按需引入；首屏目标 < 400KB（gzip）；独立模式与 qiankun 子应用双跑；CSS 变量命名空间 `--bi-*`；API 通过统一 `@bluewhale/http`，禁止 `any`。
 
@@ -322,8 +326,8 @@ whale-bi：校验 dashboard 可见性 + 解析 auth data-scope
 
 | 项 | 内容 |
 | --- | --- |
-| 权限 2460–2519 | `sys:bi:datasource:list/manage`、`dataset:list/manage`、`chart:list/manage`、`dashboard:list/manage/publish/share`、`theme:manage`、`openapp:manage`、`querylog:list`、`extract:manage`、`data:export` |
-| 菜单（path/component） | `/bi/datasource` → `bi/datasource`、`/bi/dataset` → `bi/dataset`、`/bi/chart` → `bi/chart`、`/bi/dashboard` → `bi/dashboard`、`/bi/share` → `bi/share`、`/bi/theme` → `bi/theme`、`/bi/query-log` → `bi/query-log` |
+| 权限 2460–2519 | `sys:bi:datasource:list/manage`、`dataset:list/manage`、`chart:list/manage`、`dashboard:list/manage/publish/share`、`theme:manage`、`openapp:manage`、`querylog:list`、`extract:list`（2475）/`extract:manage`（2473）、`data:export` |
+| 菜单（path/component） | `/bi/datasource` → `bi/datasource`、`/bi/dataset` → `bi/dataset`、`/bi/chart` → `bi/chart`、`/bi/dashboard` → `bi/dashboard`、`/bi/share` → `bi/share`、`/bi/theme` → `bi/theme`、`/bi/query-log` → `bi/query-log`、`/bi/extract` → `bi/extract` |
 | 角色 26007–26010 | `bi_admin`（全量）、`bi_developer`（数据集 SQL + 字段管理）、`bi_designer`（数据集只读 + 图表/大屏全量）、`bi_viewer`（只看已发布） |
 | 数据权限 | 复用 auth `data-scope`；BI 不自建部门树，只消费「可见范围」结果；M0 仅 TENANT/ALL |
 | 迁移 | `V1__baseline.sql`（或 `migration-6.44-bi-m0.sql`）幂等；须过 `check-perm-coverage.py` 与 `check-role-coverage.py` |
@@ -339,7 +343,8 @@ whale-bi：校验 dashboard 可见性 + 解析 auth data-scope
 | **M2** 大屏编辑器 | `CANVAS` / `GRID` 双布局；拖拽、吸附、层级、锁定；主题三级覆盖；发布版本与回滚；全屏查看 | 做出一块 1920×1080 经营大屏并发布/回滚 | 2 个 wave |
 | **M3** 嵌入与开放 | 分享票据、iframe 页、JS SDK、OpenAPI（签名 + 白名单 + 限流 + 租户绑定）、域名白名单 + CSP | 嵌入 OA 首页卡片 + 外部系统 iframe 均可用 | 1.5 个 wave |
 | **M4** 权限与治理 | 行级范围（SELF/DEPT，需视图范围列）、查询审计与慢查询榜、配额与队列、越权矩阵 | 跨租户/越权矩阵全绿；审计可回溯到行 | 1 个 wave，**已交付**（[交付记录](../reviews/2026-12-11-bi-m4-delivery.md)）：查询审计、主题、目录树、渲染缓存、滑动窗口限流、JS SDK；行级 SELF/DEPT 因视图未暴露范围列仍不开放 |
-| **M5** 抽取与订阅 | `EXTRACT` 数据集 + 水位增量 + 对账；预聚合；订阅推送（`whale-job` + `whale-message` + `whale-file` 导出） | 跨域大屏查询 P95 < 800ms；每日对账 0 偏差 | 2 个 wave |
+| **M5a** 抽取与对账 | `EXTRACT` 数据集 + 自有宽表 + 水位增量（幂等窗口）+ 对账（行数/度量合计）；`FULL`/`INCREMENT` 双模式；运行与对账留痕；图表/大屏/开放 API/预览统一走取数路由 | 抽取后图表读宽表；重跑不重复；对账 0 偏差 | 1 个 wave，**已交付**（[交付记录](../reviews/2026-12-12-bi-m5-delivery.md)） |
+| **M5b** 预聚合与订阅 | 预聚合表与刷新任务；定时调度（`whale-job`）；订阅推送（`whale-message`）与导出（`whale-file`） | 跨域大屏查询 P95 < 800ms；订阅按时送达 | 1 个 wave |
 
 > 合计约 **9 个 wave**。M0 前置契约：ERP 补 `v_erp_bi_hr_headcount`（人力）、PM 补 `v_pm_bi_project_fact`（项目），并为需要 `SELF/DEPT` 的数据集补 `owner_user_id/dept_id`。
 

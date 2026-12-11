@@ -18,6 +18,7 @@ import com.bluewhale.bi.application.view.ChartDataView;
 import com.bluewhale.bi.application.view.DashboardComponentDataView;
 import com.bluewhale.bi.application.view.DashboardDataView;
 import com.bluewhale.bi.application.view.DashboardVersionView;
+import com.bluewhale.bi.application.support.BiQueryRouter;
 import com.bluewhale.bi.application.view.DashboardView;
 import com.bluewhale.bi.application.view.PublishedDashboardView;
 import com.bluewhale.bi.config.BiProperties;
@@ -35,7 +36,6 @@ import com.bluewhale.bi.domain.model.ChartFilter;
 import com.bluewhale.bi.domain.model.ChartSlot;
 import com.bluewhale.bi.domain.model.DatasetFieldType;
 import com.bluewhale.bi.domain.query.BiChartQueryCompiler;
-import com.bluewhale.bi.domain.query.BiQueryEngine;
 import com.bluewhale.bi.domain.query.CompiledQuery;
 import com.bluewhale.bi.domain.repository.BiChartRepository;
 import com.bluewhale.bi.domain.repository.BiDashboardRepository;
@@ -45,7 +45,6 @@ import com.bluewhale.bi.domain.repository.BiDatasetRepository;
 import com.bluewhale.bi.domain.repository.BiDatasourceRepository;
 import com.bluewhale.bi.domain.repository.BiFolderRepository;
 import com.bluewhale.bi.domain.repository.BiThemeRepository;
-import com.bluewhale.bi.domain.security.BiSecretCipher;
 import com.bluewhale.common.context.RequestContextHolder;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.result.PageResult;
@@ -110,9 +109,7 @@ public class BiDashboardServiceImpl implements BiDashboardService {
 
     private final BiDatasourceRepository datasourceRepository;
 
-    private final BiSecretCipher secretCipher;
-
-    private final BiQueryEngine queryEngine;
+    private final BiQueryRouter queryRouter;
 
     private final BiProperties properties;
 
@@ -478,6 +475,8 @@ public class BiDashboardServiceImpl implements BiDashboardService {
         node.put("code", dataset.getCode());
         node.put("name", dataset.getName());
         node.put("datasourceId", String.valueOf(dataset.getDatasourceId()));
+        node.put("sourceMode", dataset.getSourceMode());
+        node.put("extractTable", dataset.getExtractTable());
         node.put("sqlText", dataset.getSqlText());
         node.put("tenantColumn", dataset.getTenantColumn());
         node.put("scopeType", dataset.getScopeType());
@@ -646,8 +645,7 @@ public class BiDashboardServiceImpl implements BiDashboardService {
             List<ChartFilter> filters = parseFilters(chart.getFilterJson());
             CompiledQuery compiled = BiChartQueryCompiler.compile(dataset, datasource.getDialect(), tenantId,
                     fields, chart, slot, filters, properties.getQuery().getMaxRows());
-            String password = secretCipher.decrypt(datasource.getPasswordCipher());
-            BiQueryResult result = queryEngine.query(datasource, password, compiled.getSql(),
+            BiQueryResult result = queryRouter.query(dataset, datasource, compiled.getSql(),
                     compiled.getParams(), compiled.getLimit());
             result.setColumns(compiled.getColumns());
             view.setData(BiViewAssembler.toChartDataView(result));
@@ -872,6 +870,8 @@ public class BiDashboardServiceImpl implements BiDashboardService {
         dataset.setCode(node.path("code").asText(null));
         dataset.setName(node.path("name").asText(null));
         dataset.setDatasourceId(Long.valueOf(node.path("datasourceId").asText()));
+        dataset.setSourceMode(node.path("sourceMode").asText("DIRECT"));
+        dataset.setExtractTable(textOrNull(node.path("extractTable").asText(null)));
         dataset.setSqlText(node.path("sqlText").asText());
         dataset.setTenantColumn(node.path("tenantColumn").asText("tenant_id"));
         dataset.setScopeType(node.path("scopeType").asText("TENANT"));

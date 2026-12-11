@@ -31,6 +31,12 @@ public class DatasetView {
     /** 所属数据源名称（展示用） */
     private String datasourceName;
 
+    /** 取数模式：DIRECT / EXTRACT */
+    private String sourceMode;
+
+    /** 抽取宽表名（DIRECT 为空） */
+    private String extractTable;
+
     /** 数据集 SQL */
     private String sqlText;
 

@@ -22,6 +22,7 @@ import {
   Spin,
   Table,
   Tabs,
+  Tag,
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
@@ -31,9 +32,11 @@ import {
   discoverFields,
   pageDatasets,
   pageDatasources,
+  pageExtractTasks,
   previewDataset,
   updateDataset,
   validateDataset,
+  type SourceMode,
   type Dataset,
   type DatasetField,
   type DatasetPayload,
@@ -58,6 +61,11 @@ const SCOPE_OPTIONS: Array<{ value: ScopeType; label: string }> = [
   { value: 'ALL', label: m.dtScopeAll },
 ];
 
+const SOURCE_MODE_OPTIONS: Array<{ value: SourceMode; label: string }> = [
+  { value: 'DIRECT', label: m.dtSourceDirect },
+  { value: 'EXTRACT', label: m.dtSourceExtract },
+];
+
 /** 预览单元格 */
 type PreviewCell = string | number | boolean | null;
 /** 预览行：按列 key 摊平，便于 antd Table 直接消费 */
@@ -72,6 +80,8 @@ interface FormValues {
   sqlText: string;
   tenantColumn: string;
   scopeType: ScopeType;
+  sourceMode: SourceMode;
+  watermarkField?: string;
   description?: string;
 }
 
@@ -84,6 +94,9 @@ function toPayload(values: FormValues): DatasetPayload {
     sqlText: values.sqlText.trim(),
     tenantColumn: values.tenantColumn.trim(),
     scopeType: values.scopeType,
+    sourceMode: values.sourceMode ?? 'DIRECT',
+    watermarkField:
+      values.sourceMode === 'EXTRACT' ? values.watermarkField?.trim() || undefined : undefined,
     description: values.description?.trim() || undefined,
   };
 }
@@ -102,6 +115,7 @@ function roleLabel(role?: string | null): string {
 export default function DatasetPage() {
   const { message } = AntdApp.useApp();
   const [form] = Form.useForm<FormValues>();
+  const sourceMode = Form.useWatch('sourceMode', form);
 
   const [rows, setRows] = useState<Dataset[]>([]);
   const [total, setTotal] = useState(0);
@@ -181,6 +195,7 @@ export default function DatasetPage() {
     form.setFieldsValue({
       tenantColumn: DEFAULT_TENANT_COLUMN,
       scopeType: 'TENANT',
+      sourceMode: 'DIRECT',
       description: '',
     });
     setValidation(null);
@@ -198,11 +213,24 @@ export default function DatasetPage() {
       sqlText: record.sqlText,
       tenantColumn: record.tenantColumn || DEFAULT_TENANT_COLUMN,
       scopeType: record.scopeType,
+      sourceMode: record.sourceMode ?? 'DIRECT',
+      watermarkField: undefined,
       description: record.description ?? '',
     });
     setValidation(null);
     setValidationError(null);
     setModalOpen(true);
+    if (record.sourceMode === 'EXTRACT') {
+      // 回填已有任务的增量水位字段，避免编辑数据集时被误切为全量覆盖
+      void pageExtractTasks({ current: 1, size: 1, datasetId: record.id })
+        .then((data) => {
+          const task = data.records?.[0];
+          if (task?.watermarkField) {
+            form.setFieldsValue({ watermarkField: task.watermarkField });
+          }
+        })
+        .catch(() => undefined);
+    }
   };
 
   const submit = async () => {
@@ -324,6 +352,18 @@ export default function DatasetPage() {
   const columns: ColumnsType<Dataset> = [
     { title: m.commonCode, dataIndex: 'code', key: 'code', width: 180 },
     { title: m.commonName, dataIndex: 'name', key: 'name', width: 200, ellipsis: true },
+    {
+      title: m.dtColumnSourceMode,
+      dataIndex: 'sourceMode',
+      key: 'sourceMode',
+      width: 110,
+      render: (value?: SourceMode) =>
+        value === 'EXTRACT' ? (
+          <Tag color="purple">EXTRACT</Tag>
+        ) : (
+          <Tag>DIRECT</Tag>
+        ),
+    },
     {
       title: m.dtColumnDatasource,
       key: 'datasource',
@@ -526,6 +566,18 @@ export default function DatasetPage() {
               placeholder={m.dtFormDatasourcePlaceholder}
             />
           </Form.Item>
+          <Form.Item name="sourceMode" label={m.dtFormSourceMode}>
+            <Select options={SOURCE_MODE_OPTIONS} />
+          </Form.Item>
+          {sourceMode === 'EXTRACT' ? (
+            <Form.Item
+              name="watermarkField"
+              label={m.dtFormWatermark}
+              extra={`${m.dtWatermarkPlaceholder}；${m.dtExtractHint}`}
+            >
+              <Input placeholder="updated_at" maxLength={64} />
+            </Form.Item>
+          ) : null}
           <Form.Item
             name="sqlText"
             label={m.dtFormSql}

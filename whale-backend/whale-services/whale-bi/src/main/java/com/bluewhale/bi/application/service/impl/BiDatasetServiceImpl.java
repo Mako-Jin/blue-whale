@@ -3,15 +3,19 @@ package com.bluewhale.bi.application.service.impl;
 import com.bluewhale.bi.application.command.DatasetSaveCommand;
 import com.bluewhale.bi.application.command.DatasetValidateCommand;
 import com.bluewhale.bi.application.service.BiDatasetService;
+import com.bluewhale.bi.application.service.BiExtractService;
+import com.bluewhale.bi.application.support.BiQueryRouter;
 import com.bluewhale.bi.application.support.BiViewAssembler;
 import com.bluewhale.bi.application.view.DatasetValidateView;
 import com.bluewhale.bi.application.view.DatasetView;
 import com.bluewhale.bi.application.view.PreviewView;
 import com.bluewhale.bi.domain.exception.BiErrorCode;
+import com.bluewhale.bi.domain.extract.BiExtractNames;
 import com.bluewhale.bi.domain.model.BiDataset;
 import com.bluewhale.bi.domain.model.BiDatasetField;
 import com.bluewhale.bi.domain.model.BiDatasource;
 import com.bluewhale.bi.domain.model.BiQueryResult;
+import com.bluewhale.bi.domain.model.DatasetFieldType;
 import com.bluewhale.bi.domain.query.BiQueryEngine;
 import com.bluewhale.bi.domain.repository.BiChartRepository;
 import com.bluewhale.bi.domain.repository.BiDatasetFieldRepository;
@@ -50,8 +54,11 @@ public class BiDatasetServiceImpl implements BiDatasetService {
     /** 单页最多返回条数 */
     private static final int MAX_PAGE_SIZE = 200;
 
-    /** M0 唯一支持的取数模式 */
+    /** 直连模式 */
     private static final String DIRECT = "DIRECT";
+
+    /** 抽取模式 */
+    private static final String EXTRACT = "EXTRACT";
 
     /** 租户级范围 */
     private static final String SCOPE_TENANT = "TENANT";
@@ -70,6 +77,10 @@ public class BiDatasetServiceImpl implements BiDatasetService {
     private final BiSecretCipher secretCipher;
 
     private final BiQueryEngine queryEngine;
+
+    private final BiQueryRouter queryRouter;
+
+    private final BiExtractService extractService;
 
     @Override
     public PageResult<DatasetView> page(int current, int size, String keyword, Long datasourceId) {
@@ -104,8 +115,10 @@ public class BiDatasetServiceImpl implements BiDatasetService {
         BiDataset dataset = new BiDataset();
         apply(dataset, command);
         List<BiDatasetField> fields = validateAndDiscover(datasource, dataset);
+        requireExtractFields(dataset, fields, command.getWatermarkField());
         datasetRepository.insert(dataset);
         fieldRepository.replace(dataset.getId(), fields);
+        extractService.syncForDataset(dataset, fields, command.getWatermarkField());
         return BiViewAssembler.toDatasetView(dataset, datasource);
     }
 
@@ -121,8 +134,13 @@ public class BiDatasetServiceImpl implements BiDatasetService {
         BiDatasource datasource = requireDatasource(command.getDatasourceId());
         apply(dataset, command);
         List<BiDatasetField> fields = validateAndDiscover(datasource, dataset);
+        requireExtractFields(dataset, fields, command.getWatermarkField());
+        if (!dataset.isExtract()) {
+            extractService.removeForDataset(id);
+        }
         datasetRepository.update(dataset);
         fieldRepository.replace(id, fields);
+        extractService.syncForDataset(dataset, fields, command.getWatermarkField());
         return BiViewAssembler.toDatasetView(dataset, datasource);
     }
 
@@ -134,6 +152,7 @@ public class BiDatasetServiceImpl implements BiDatasetService {
         if (chartRepository.existsByDatasetId(id)) {
             throw BiErrorCode.exception(BiErrorCode.DATASET_IN_USE);
         }
+        extractService.removeForDataset(id);
         fieldRepository.replace(id, List.of());
         datasetRepository.deleteById(id);
     }
@@ -157,6 +176,9 @@ public class BiDatasetServiceImpl implements BiDatasetService {
         BiDatasource datasource = requireDatasource(dataset.getDatasourceId());
         List<BiDatasetField> fields = validateAndDiscover(datasource, dataset);
         fieldRepository.replace(id, fields);
+        if (dataset.isExtract()) {
+            extractService.refreshForDataset(dataset, fields);
+        }
         return BiViewAssembler.toValidateView(fields);
     }
 
@@ -165,9 +187,7 @@ public class BiDatasetServiceImpl implements BiDatasetService {
         long tenantId = TenantContext.requireId();
         BiDataset dataset = requireDataset(id);
         BiDatasource datasource = requireDatasource(dataset.getDatasourceId());
-        String password = secretCipher.decrypt(datasource.getPasswordCipher());
-        BiQueryResult result = queryEngine.preview(datasource, password, dataset.getSqlText(),
-                dataset.getTenantColumn(), tenantId);
+        BiQueryResult result = queryRouter.preview(dataset, datasource, tenantId);
         return BiViewAssembler.toPreviewView(result);
     }
 
@@ -282,7 +302,10 @@ public class BiDatasetServiceImpl implements BiDatasetService {
         dataset.setCode(command.getCode().trim());
         dataset.setName(command.getName().trim());
         dataset.setDatasourceId(command.getDatasourceId());
-        dataset.setSourceMode(DIRECT);
+        dataset.setSourceMode(normalizeSourceMode(command.getSourceMode()));
+        if (!dataset.isExtract()) {
+            dataset.setExtractTable(null);
+        }
         dataset.setSqlText(command.getSqlText().trim());
         dataset.setTenantColumn(StringUtils.hasText(command.getTenantColumn())
                 ? command.getTenantColumn().trim() : BiSqlGuard.DEFAULT_TENANT_COLUMN);
@@ -292,6 +315,49 @@ public class BiDatasetServiceImpl implements BiDatasetService {
                 ? command.getDescription().trim() : null);
         if (dataset.getId() == null) {
             dataset.setStatus(1);
+        }
+    }
+
+    /**
+     * 归一化取数模式：留空按 DIRECT。
+     *
+     * @param value 取数模式
+     * @return DIRECT / EXTRACT
+     */
+    private String normalizeSourceMode(String value) {
+        String normalized = StringUtils.hasText(value)
+                ? value.trim().toUpperCase(Locale.ROOT) : DIRECT;
+        if (!DIRECT.equals(normalized) && !EXTRACT.equals(normalized)) {
+            throw BiErrorCode.exception(BiErrorCode.SOURCE_MODE_UNSUPPORTED);
+        }
+        return normalized;
+    }
+
+    /**
+     * 抽取模式的前置校验：字段名可作宽表列、水位字段在字段内且非纯维度。
+     *
+     * <p>在落库前失败，避免「数据集已写入、宽表却建不出来」的半成品状态。</p>
+     *
+     * @param dataset 数据集
+     * @param fields 字段
+     * @param watermarkField 水位字段（可空）
+     */
+    private void requireExtractFields(BiDataset dataset, List<BiDatasetField> fields,
+                                      String watermarkField) {
+        if (!dataset.isExtract()) {
+            return;
+        }
+        BiExtractNames.requireColumns(labels(fields));
+        if (!StringUtils.hasText(watermarkField)) {
+            return;
+        }
+        String watermark = watermarkField.trim();
+        boolean matched = fields.stream().anyMatch(field -> field.getFieldKey() != null
+                && field.getFieldKey().equalsIgnoreCase(watermark)
+                && field.getFieldType() != DatasetFieldType.DIMENSION);
+        if (!matched) {
+            throw BiErrorCode.exception(BiErrorCode.EXTRACT_WATERMARK_FIELD_INVALID,
+                    "水位字段必须是数据集内的时间或数值字段：" + watermark);
         }
     }
 

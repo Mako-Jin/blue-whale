@@ -127,6 +127,7 @@ public class BiDatasetRepositoryImpl implements BiDatasetRepository {
         dataset.setCode(po.getDatasetCode());
         dataset.setName(po.getDatasetName());
         dataset.setSourceMode(po.getSourceMode());
+        dataset.setExtractTable(po.getExtractTable());
         dataset.setSqlText(po.getSqlText());
         dataset.setParamJson(po.getParamJson());
         dataset.setTenantColumn(po.getTenantColumn());
@@ -150,6 +151,7 @@ public class BiDatasetRepositoryImpl implements BiDatasetRepository {
         po.setDatasetCode(dataset.getCode());
         po.setDatasetName(dataset.getName());
         po.setSourceMode(dataset.getSourceMode());
+        po.setExtractTable(dataset.getExtractTable());
         po.setSqlText(dataset.getSqlText());
         po.setParamJson(dataset.getParamJson());
         po.setTenantColumn(dataset.getTenantColumn());

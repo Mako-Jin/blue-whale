@@ -165,6 +165,32 @@ class BiChartQueryCompilerTest {
     }
 
     @Test
+    @DisplayName("抽取模式数据集改读自有宽表，不再直连业务库 SQL")
+    void shouldCompileExtractDatasetFromWideTable() {
+        BiDataset dataset = dataset();
+        dataset.setSourceMode("EXTRACT");
+        dataset.setExtractTable("bi_ext_1001_sales_fact");
+        ChartSlot slot = slot(List.of("month"), List.of(measure("amount", "SUM")), null, null, null);
+        CompiledQuery compiled = BiChartQueryCompiler.compile(dataset, "MYSQL", TENANT_ID,
+                fields(), chart("line"), slot, List.of(), MAX_ROWS);
+
+        assertTrue(compiled.getSql().contains("FROM (\nSELECT * FROM `bi_ext_1001_sales_fact`"));
+        assertFalse(compiled.getSql().contains("v_erp_bi_sales"));
+    }
+
+    @Test
+    @DisplayName("抽取数据集宽表名非法时拒绝编译")
+    void shouldRejectIllegalExtractTable() {
+        BiDataset dataset = dataset();
+        dataset.setSourceMode("EXTRACT");
+        dataset.setExtractTable("bi_ext_demo; DROP TABLE bi_dataset");
+        ChartSlot slot = slot(List.of("month"), List.of(measure("amount", "SUM")), null, null, null);
+        BizException exception = assertThrows(BizException.class, () -> BiChartQueryCompiler.compile(
+                dataset, "MYSQL", TENANT_ID, fields(), chart("line"), slot, List.of(), MAX_ROWS));
+        assertEquals(BiErrorCode.EXTRACT_TABLE_INVALID, exception.getCode());
+    }
+
+    @Test
     @DisplayName("指标卡无维度时不生成 GROUP BY")
     void shouldCompileMetricWithoutGroupBy() {
         ChartSlot slot = slot(List.of(), List.of(measure("amount", "SUM")), null, null, null);

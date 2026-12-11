@@ -85,6 +85,10 @@ export interface Dataset {
   datasourceId: string;
   datasourceCode?: string | null;
   datasourceName?: string | null;
+  /** 取数模式：DIRECT 直连业务库 / EXTRACT 抽取到自有宽表 */
+  sourceMode?: SourceMode;
+  /** 抽取宽表名（DIRECT 为空，服务端生成） */
+  extractTable?: string | null;
   /** 数据集 SQL（单条 SELECT，禁止顶层 ORDER BY/LIMIT） */
   sqlText: string;
   /** 租户列，默认 tenant_id；查询编译时强制注入条件 */
@@ -97,6 +101,79 @@ export interface Dataset {
   fields?: DatasetField[] | null;
 }
 
+/** 数据集取数模式 */
+export type SourceMode = 'DIRECT' | 'EXTRACT';
+
+/** 抽取模式：FULL 全量覆盖 / INCREMENT 水位增量 */
+export type ExtractMode = 'FULL' | 'INCREMENT';
+
+/** 抽取任务 */
+export interface ExtractTask {
+  id: string;
+  datasetId: string;
+  datasetCode?: string | null;
+  datasetName?: string | null;
+  extractMode: ExtractMode;
+  watermarkField?: string | null;
+  lastWatermark?: string | null;
+  extractTable?: string | null;
+  batchSize: number;
+  cron?: string | null;
+  status: number;
+  lastStatus: 'NEVER' | 'SUCCESS' | 'FAILED' | string;
+  lastRows: number | string;
+  lastCostMs: number | string;
+  lastError?: string | null;
+  lastRunAt?: string | null;
+  description?: string | null;
+  updateTime?: string | null;
+}
+
+/** 抽取任务写入体 */
+export interface ExtractTaskPayload {
+  datasetId: string;
+  extractMode: ExtractMode;
+  watermarkField?: string;
+  batchSize?: number;
+  cron?: string;
+  status?: number;
+  description?: string;
+}
+
+/** 抽取运行明细 */
+export interface ExtractRun {
+  id: string;
+  taskId: string;
+  datasetId: string;
+  triggerType: 'MANUAL' | 'CRON' | string;
+  extractMode: ExtractMode;
+  status: 'SUCCESS' | 'FAILED' | string;
+  readRows: number | string;
+  writtenRows: number | string;
+  watermarkBefore?: string | null;
+  watermarkAfter?: string | null;
+  costMs: number | string;
+  errorMessage?: string | null;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+}
+
+/** 抽取对账结果 */
+export interface ExtractCheck {
+  id: string;
+  taskId: string;
+  datasetId: string;
+  checkType: string;
+  watermarkUpper?: string | null;
+  sourceRows: number | string;
+  targetRows: number | string;
+  sourceSum?: number | string | null;
+  targetSum?: number | string | null;
+  matched: boolean;
+  message?: string | null;
+  checkedAt?: string | null;
+}
+
 /** 数据集写入体 */
 export interface DatasetPayload {
   code: string;
@@ -105,6 +182,10 @@ export interface DatasetPayload {
   sqlText: string;
   tenantColumn: string;
   scopeType: ScopeType;
+  /** 取数模式，留空按 DIRECT */
+  sourceMode?: SourceMode;
+  /** 抽取模式下的增量水位字段，留空表示全量覆盖 */
+  watermarkField?: string;
   description?: string;
 }
 
@@ -248,6 +329,66 @@ export function discoverFields(id: string): Promise<DatasetValidateResult> {
 /** 前 N 行预览（后端限 50 行） */
 export function previewDataset(id: string): Promise<DatasetPreview> {
   return request<DatasetPreview>(`/bi/v1/dataset/${id}/preview`, { method: 'POST' });
+}
+
+// ---------------------------------------------------------------------------
+// 抽取任务（M5）
+// ---------------------------------------------------------------------------
+
+/** 抽取任务分页 */
+export function pageExtractTasks(
+  query: PageQuery & { datasetId?: string; status?: number } = {},
+): Promise<PageResult<ExtractTask>> {
+  const search = new URLSearchParams();
+  search.set('current', String(query.current ?? 1));
+  search.set('size', String(query.size ?? 10));
+  if (query.datasetId) {
+    search.set('datasetId', query.datasetId);
+  }
+  if (query.status !== undefined && query.status !== null) {
+    search.set('status', String(query.status));
+  }
+  return request<PageResult<ExtractTask>>(`/bi/v1/extract?${search.toString()}`);
+}
+
+/** 抽取任务详情 */
+export function getExtractTask(id: string): Promise<ExtractTask> {
+  return request<ExtractTask>(`/bi/v1/extract/${id}`);
+}
+
+/** 新建抽取任务 */
+export function createExtractTask(body: ExtractTaskPayload): Promise<ExtractTask> {
+  return request<ExtractTask>('/bi/v1/extract', { method: 'POST', body });
+}
+
+/** 编辑抽取任务 */
+export function updateExtractTask(id: string, body: ExtractTaskPayload): Promise<ExtractTask> {
+  return request<ExtractTask>(`/bi/v1/extract/${id}`, { method: 'PUT', body });
+}
+
+/** 删除抽取任务（同时删除宽表） */
+export function deleteExtractTask(id: string): Promise<void> {
+  return request<void>(`/bi/v1/extract/${id}`, { method: 'DELETE' });
+}
+
+/** 手动运行一次抽取 */
+export function runExtractTask(id: string): Promise<ExtractRun> {
+  return request<ExtractRun>(`/bi/v1/extract/${id}/run`, { method: 'POST' });
+}
+
+/** 最近运行明细 */
+export function listExtractRuns(id: string, limit = 20): Promise<ExtractRun[]> {
+  return request<ExtractRun[]>(`/bi/v1/extract/${id}/runs?limit=${limit}`);
+}
+
+/** 执行一次对账 */
+export function checkExtractTask(id: string): Promise<ExtractCheck> {
+  return request<ExtractCheck>(`/bi/v1/extract/${id}/check`, { method: 'POST' });
+}
+
+/** 最近对账记录 */
+export function listExtractChecks(id: string, limit = 20): Promise<ExtractCheck[]> {
+  return request<ExtractCheck[]>(`/bi/v1/extract/${id}/checks?limit=${limit}`);
 }
 
 // ---------------------------------------------------------------------------

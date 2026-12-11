@@ -23,8 +23,13 @@ import {
   getChart,
   getDashboard,
   getDataset,
+  getExtractTask,
   getPublishedDashboard,
   listDashboardVersions,
+  listExtractChecks,
+  listExtractRuns,
+  pageExtractTasks,
+  runExtractTask,
   pageCharts,
   pageDashboards,
   pageDatasets,
@@ -161,6 +166,30 @@ describe('数据集接口', () => {
   it('预览走 POST /bi/v1/dataset/{id}/preview', async () => {
     await previewDataset('9002');
     expect(requestMock).toHaveBeenCalledWith('/bi/v1/dataset/9002/preview', { method: 'POST' });
+  });
+});
+
+describe('抽取任务接口', () => {
+  it('分页透传数据集与状态过滤', async () => {
+    await pageExtractTasks({ current: 2, size: 10, datasetId: '9002', status: 1 });
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/extract?current=2&size=10&datasetId=9002&status=1');
+  });
+
+  it('详情走 GET /bi/v1/extract/{id}', async () => {
+    await getExtractTask('9201');
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/extract/9201');
+  });
+
+  it('运行走 POST /bi/v1/extract/{id}/run', async () => {
+    await runExtractTask('9201');
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/extract/9201/run', { method: 'POST' });
+  });
+
+  it('运行记录与对账记录按 limit 拉取', async () => {
+    await listExtractRuns('9201', 5);
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/extract/9201/runs?limit=5');
+    await listExtractChecks('9201', 5);
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/extract/9201/checks?limit=5');
   });
 });
 

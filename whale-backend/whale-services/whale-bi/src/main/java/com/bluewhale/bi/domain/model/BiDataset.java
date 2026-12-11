@@ -27,10 +27,13 @@ public class BiDataset {
     /** 数据集名称 */
     private String name;
 
-    /** 取数模式：DIRECT 直连 / EXTRACT 抽取（M0 固定 DIRECT） */
+    /** 取数模式：DIRECT 直连 / EXTRACT 抽取 */
     private String sourceMode;
 
-    /** 数据集 SQL（单条 SELECT） */
+    /** 抽取宽表名（EXTRACT 模式由服务端生成；DIRECT 为空） */
+    private String extractTable;
+
+    /** 数据集 SQL（单条 SELECT；EXTRACT 模式为抽取源 SQL） */
     private String sqlText;
 
     /** 命名参数定义（M0 不支持占位参数） */
@@ -56,4 +59,13 @@ public class BiDataset {
 
     /** 更新时间 */
     private LocalDateTime updateTime;
+
+    /**
+     * 是否为抽取模式。
+     *
+     * @return EXTRACT 返回 {@code true}
+     */
+    public boolean isExtract() {
+        return "EXTRACT".equalsIgnoreCase(sourceMode);
+    }
 }
