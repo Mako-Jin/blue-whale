@@ -157,7 +157,7 @@
 | --- | --- | --- | --- |
 | 1 | `bi_datasource` | 数据源（平台级） | `type/dialect/host/port/db_name/username/password_cipher/pool_json/status`；`uk_bi_datasource_code(tenant_id, code, deleted)` |
 | 2 | `bi_dataset` | 数据集（开发态） | `datasource_id/source_mode/sql_text/param_json/tenant_column/scope_type/scope_column/status`；`uk_bi_dataset_code` |
-| 3 | `bi_dataset_field` | 字段元数据 | `dataset_id/field_key/field_type/agg_default/format/unit/sensitive`；`uk_bi_dataset_field(dataset_id, field_key)` |
+| 3 | `bi_dataset_field` | 字段元数据 | `dataset_id/field_key/field_type/agg_default/format/unit/sensitive_flag`（`sensitive` 是 MySQL 保留字，列名加 `_flag`）；`uk_bi_dataset_field(dataset_id, field_key)` |
 | 4 | `bi_chart` | 图表定义（草稿，可复用） | `dataset_id/chart_type/slot_json/style_json/filter_json/top_n` |
 | 5 | `bi_dashboard` | 大屏/看板（草稿） | `layout_mode/design_w/h/layout_json/theme_id/status/version`；`uk_bi_dashboard_code` |
 | 6 | `bi_dashboard_version` | **发布版本快照**（不可变） | `dashboard_id/version_no/snapshot_json/published_by/published_at`；`uk_bi_dashboard_version(dashboard_id, version_no)` |
@@ -452,4 +452,5 @@ whale-bi：校验 dashboard 可见性 + 解析 auth data-scope
 8. 门禁：后端单测 + Checkstyle；前端 lint/test/build；API 漂移、权限映射、qiankun、长 ID、号段扫描。
 
 > M1 已知边界：`map` 未内置底图数据，先以横向排行呈现（M2 随地理数据包接入）；图表过滤条件后端已支持，
-> 前端编辑面板暂未开放；真实 MySQL 联调仍依赖 M0 的 `WHALE_BI_SECRET_KEY`/`WHALE_BI_ALLOWED_HOSTS` 配置。
+> 前端编辑面板暂未开放。真实 MySQL 联调已完成（见 M1 交付记录 §三），生产部署仍需注入
+> `WHALE_BI_SECRET_KEY`/`WHALE_BI_ALLOWED_HOSTS` 并配置 Nacos 与网关路由。

@@ -91,7 +91,7 @@ CREATE TABLE IF NOT EXISTS bi_dataset_field (
     agg_default         VARCHAR(16)   DEFAULT NULL            COMMENT '默认聚合：SUM/AVG/COUNT/MAX/MIN',
     format              VARCHAR(64)   DEFAULT NULL            COMMENT '数字格式：currency/percent/number',
     unit                VARCHAR(32)   DEFAULT NULL            COMMENT '单位',
-    sensitive           TINYINT       NOT NULL DEFAULT 0      COMMENT '是否敏感字段：1是/0否',
+    sensitive_flag      TINYINT       NOT NULL DEFAULT 0      COMMENT '是否敏感字段：1是/0否',
     sort_no             INT           NOT NULL DEFAULT 0      COMMENT '排序号（结果集列顺序）',
     create_time         DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     update_time         DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',

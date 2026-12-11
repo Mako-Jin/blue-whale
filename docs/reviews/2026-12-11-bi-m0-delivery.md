@@ -58,7 +58,8 @@
 
 ## 三、待做项
 
-1. **真实库联调**：本机无 `mysql` 客户端且 root 口令未知，V1/V58 未在真实 MySQL 执行；需在可访问的 MySQL 上跑 Flyway + 试连。
+1. **真实库联调**：已在本地 MySQL 8.0.45 执行 `V1` 与 auth `V58/V59`，端到端结果见
+   [2026-12-11-bi-m1-delivery.md](2026-12-11-bi-m1-delivery.md) §三。
 2. **M0 契约视图**：ERP 补 `v_erp_bi_hr_headcount`，PM 补 `v_pm_bi_project_fact`；SELF/DEPT 范围列按 §4.4 补齐后才能开放。
 3. **运行配置**：设置 `WHALE_BI_SECRET_KEY`（Base64 32 字节）、`WHALE_BI_ALLOWED_HOSTS`、Nacos 注册与网关动态路由。
 4. **M1**：已交付 14 个图表组件、槽位映射、样式面板、图表库页，见 [2026-12-11-bi-m1-delivery.md](2026-12-11-bi-m1-delivery.md)。

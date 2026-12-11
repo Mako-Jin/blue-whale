@@ -72,7 +72,8 @@ public class BiChartServiceImpl implements BiChartService {
 
     private final BiProperties properties;
 
-    private final ObjectMapper objectMapper;
+    /** 图表 JSON 解析器（服务内自持，避免依赖外部 Jackson 配置） */
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
     public PageResult<ChartView> page(int current, int size, String keyword, Long datasetId) {

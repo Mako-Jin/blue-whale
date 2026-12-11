@@ -44,8 +44,8 @@ public class BiDatasetFieldPo extends BaseEntity {
     /** 单位 */
     private String unit;
 
-    /** 是否敏感字段：1 是 / 0 否 */
-    private Integer sensitive;
+    /** 是否敏感字段：1 是 / 0 否（sensitive 是 MySQL 8.0 保留字，列名加 _flag 后缀） */
+    private Integer sensitiveFlag;
 
     /** 排序号 */
     private Integer sortNo;

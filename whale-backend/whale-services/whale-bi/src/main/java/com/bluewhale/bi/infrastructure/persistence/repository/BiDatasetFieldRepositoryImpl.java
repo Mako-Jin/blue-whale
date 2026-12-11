@@ -61,7 +61,7 @@ public class BiDatasetFieldRepositoryImpl implements BiDatasetFieldRepository {
         field.setAggDefault(po.getAggDefault());
         field.setFormat(po.getFormat());
         field.setUnit(po.getUnit());
-        field.setSensitive(po.getSensitive() != null && po.getSensitive() == 1);
+        field.setSensitive(po.getSensitiveFlag() != null && po.getSensitiveFlag() == 1);
         field.setSortNo(po.getSortNo() == null ? 0 : po.getSortNo());
         return field;
     }
@@ -81,7 +81,7 @@ public class BiDatasetFieldRepositoryImpl implements BiDatasetFieldRepository {
         po.setAggDefault(field.getAggDefault());
         po.setFormat(field.getFormat());
         po.setUnit(field.getUnit());
-        po.setSensitive(field.isSensitive() ? 1 : 0);
+        po.setSensitiveFlag(field.isSensitive() ? 1 : 0);
         po.setSortNo(field.getSortNo());
     }
 

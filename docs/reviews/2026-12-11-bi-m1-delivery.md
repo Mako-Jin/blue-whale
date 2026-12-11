@@ -64,12 +64,35 @@
 | `scan-id-ranges.py` | BI 权限 15 个，2460–2474，无撞号 |
 | `check-audit-append-only.py` / `check-exception-lists.py` / `check-internal-boundary.py` / `check-seed-coverage.py` | 全部通过 |
 
-## 三、待做项
+## 三、真实库联调（MySQL 8.0.45）
+
+本地 `D:\mysql8` 实例上完成：
+
+1. `bluewhale_bi` 建库并执行 `V1__baseline.sql`，12 张表与 `flyway_schema_history` 全部创建；
+2. `bluewhale_auth` 从 V55 迁移到 V59（含 V56/V57/V58/V59），15 个 `sys:bi:*` 权限、4 个角色、7 个菜单、
+   2 条网关白名单均落库，`/bi/chart` 菜单 `visible=1`；
+3. 用只读账号 `bi_ro`（仅 VIEW SELECT）完成端到端：试连成功 → 建数据源 → 建数据集（4 字段）→
+   前 50 行预览 → 建折线图 → `preview-data` 返回 `2026-01=300`、`2026-02=150`；
+   视图共 4 行，租户 1 只取到 3 行，证明租户条件真实生效；
+4. 反例验证：跨租户访问图表返回 `43020`；槽位字段夹带 `amount; DROP TABLE bi_chart` 返回 `43024`；
+   数据集 SQL 多语句返回 `43011`；删除被图表引用的数据集返回 `43030`；
+5. 服务启动后 Flyway 校验通过，说明文件校验和与库内记录一致。
+
+联调中修正的两个问题：
+
+| 问题 | 修正 |
+| --- | --- |
+| `sensitive` 是 MySQL 8.0 保留字，`V1__baseline.sql` 建表失败 | 列名改为 `sensitive_flag`，PO 字段改为 `sensitiveFlag` |
+| `BiChartServiceImpl` 注入 `ObjectMapper`，运行时无该 Bean，服务启动失败 | 服务内自持 `new ObjectMapper()`，不依赖外部 Jackson 配置 |
+
+本地联调夹具：`bluewhale_bi_smoke.v_bi_sales_demo` + 只读账号 `bi_ro`（仅用于验证，不进入仓库）。
+
+## 四、待做项
 
 1. **地图底图**：M1 未内置地理数据包，`map` 以横向排行兜底；M2 接入省市 GeoJSON 后切换为真地图。
 2. **过滤面板**：后端已支持 `filterJson`（EQ/NE/GT/GE/LT/LE/IN/NOT_IN/LIKE/IS_NULL/IS_NOT_NULL），
    前端编辑面板暂未开放，M2 与大屏联动一起做。
-3. **真实库联调**：本机无 `mysql` 客户端且 root 口令未知，`V1` 未在真实 MySQL 执行；
-   `V59` 需在 auth 库执行后菜单才可见。需配置 `WHALE_BI_SECRET_KEY`、`WHALE_BI_ALLOWED_HOSTS`。
+3. **运行配置**：本地已用 `WHALE_BI_SECRET_KEY`、`WHALE_BI_ALLOWED_HOSTS` 启动验证；生产仍需按环境注入，
+   并确认 Nacos 注册与网关动态路由。
 4. **缓存与审计**：图表取数未接缓存，`bi_query_log` 尚未写入（表已建）。
 5. **M2**：`CANVAS` / `GRID` 双布局、拖拽吸附、主题三级覆盖、发布快照与回滚、全屏查看。
