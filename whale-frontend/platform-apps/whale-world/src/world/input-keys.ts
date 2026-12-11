@@ -60,6 +60,8 @@ export type KeyIntent =
   | { type: 'reset-view' }
   /** 第一人称 / 第三人称切换（X） */
   | { type: 'toggle-view' }
+  /** 城池纪年切换：古韵 ↔ 霓虹（Y） */
+  | { type: 'toggle-theme' }
   | { type: 'toggle-char' }
   | { type: 'toggle-map' }
   | { type: 'toggle-sound' }
@@ -206,6 +208,7 @@ export function resolveKeyIntents(ctx: KeyContext, code: string): KeyIntent[] {
   if (code === 'Escape') intents.push({ type: 'close-panels' });
   if (code === 'KeyR') intents.push({ type: 'reset-view' });
   if (code === 'KeyX') intents.push({ type: 'toggle-view' });
+  if (code === 'KeyY') intents.push({ type: 'toggle-theme' });
   if (code === 'KeyC') intents.push({ type: 'toggle-char' });
   if (code === 'KeyM') intents.push({ type: 'toggle-map' });
   if (code === 'KeyN') intents.push({ type: 'toggle-sound' });
@@ -223,7 +226,7 @@ export function resolveKeyIntents(ctx: KeyContext, code: string): KeyIntent[] {
 }
 
 /**
- * 意图的执行入口：调用方只需按名字提供 27 个动作，判定与分发都在本模块。
+ * 意图的执行入口：调用方只需按名字提供 29 个动作，判定与分发都在本模块。
  *
  * <p>之所以把 switch 也搬过来：这段分发原本是 city.ts 里 100 多行的内联处理器，
  * 它唯一的价值就是「意图名 → 某个调用」，留在城里既占篇幅又容易被顺手改动；
@@ -256,6 +259,7 @@ export interface KeyHandlers {
   closePanels(): void;
   resetView(): void;
   toggleView(): void;
+  toggleTheme(): void;
   toggleChar(): void;
   toggleMap(): void;
   toggleSound(): void;
@@ -353,6 +357,9 @@ export function dispatchKeyIntents(
         break;
       case 'toggle-view':
         handlers.toggleView();
+        break;
+      case 'toggle-theme':
+        handlers.toggleTheme();
         break;
       case 'toggle-char':
         handlers.toggleChar();

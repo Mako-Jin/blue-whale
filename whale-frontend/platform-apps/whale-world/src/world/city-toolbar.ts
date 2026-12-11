@@ -33,6 +33,8 @@ export interface ToolbarState {
   realTime: boolean;
   muted: boolean;
   viewMode: ToolbarViewMode;
+  /** 当前城池纪年（3D 场景主题） */
+  sceneTheme: 'classic' | 'neon';
 }
 
 /** 十三种 `data-action` 对应的处理端，全部由调用方注入 */
@@ -49,6 +51,7 @@ export interface ToolbarActions {
   toggleMap: () => void;
   resetView: () => void;
   toggleView: () => void;
+  toggleTheme: () => void;
   toggleSound: () => void;
 }
 
@@ -84,6 +87,7 @@ const ACTION_MAP: Record<string, keyof ToolbarActions> = {
   map: 'toggleMap',
   reset: 'resetView',
   view: 'toggleView',
+  theme: 'toggleTheme',
   sound: 'toggleSound',
 };
 
@@ -142,6 +146,10 @@ export function createCityToolbar(options: CityToolbarOptions): CityToolbar {
       setText(
         'view',
         options.text(state.viewMode === 'first' ? '视角：第一人称 · X' : '视角：第三人称 · X'),
+      );
+      setText(
+        'theme',
+        options.text(state.sceneTheme === 'neon' ? '纪年：霓虹 · Y' : '纪年：古韵 · Y'),
       );
     },
   };

@@ -9,7 +9,12 @@
  */
 import * as THREE from 'three';
 import { CLASSIC_MATERIALS, type MaterialPalette } from './city-materials';
-import { CLASSIC_SKY_PALETTE, type SkyPalette } from './climate';
+import {
+  CLASSIC_SKY_PALETTE,
+  LANTERN_BASE_COLOR,
+  LANTERN_LIT_COLOR,
+  type SkyPalette,
+} from './climate';
 
 /** 场景主题 ID（`stellar` 星河纪需要新资产，另立项） */
 export type SceneThemeId = 'classic' | 'neon';
@@ -20,6 +25,33 @@ export interface SceneGrade {
   highTint: number;
 }
 
+/**
+ * 灯笼纸罩两色（未点亮 / 点亮）。
+ *
+ * <p>为什么必须进主题包：`city-daynight` 每帧都用这两色重写灯笼材质的 color
+ * （按昼夜 `lanternOn` 插值），主题包里的 `materials.lantern` 会被覆盖——
+ * 只改材质表不改这里，霓虹纪的灯笼仍是暖橙。</p>
+ */
+export interface SceneLanternColors {
+  base: number;
+  lit: number;
+}
+
+/**
+ * 地面网格（霓虹纪专属装饰）。
+ *
+ * <p>地面本身是顶点色，不重算、不换贴图；换纪只在城内平地上叠一张网格平面
+ * （城内 192×192 恒为 y=0，见 `terrain.ts` 红线），退纪即移除、零残留。</p>
+ */
+export interface SceneGroundGrid {
+  color: number;
+  /** 边长（米） */
+  size: number;
+  /** 格距（米）：`size / cell` 必须是整数，否则网格线不落边 */
+  cell: number;
+  opacity: number;
+}
+
 /** 一个完整的场景主题包 */
 export interface SceneThemePack {
   id: SceneThemeId;
@@ -28,6 +60,10 @@ export interface SceneThemePack {
   materials: MaterialPalette;
   sky: SkyPalette;
   grade: SceneGrade;
+  /** 灯笼纸罩两色（逐帧被 `city-daynight` 用于昼夜插值） */
+  lantern: SceneLanternColors;
+  /** 地面网格：不写则不加任何 draw call（古韵无网格） */
+  ground?: SceneGroundGrid;
 }
 
 /** 古韵：与现状逐位一致，作为基准与回退 */
@@ -37,6 +73,8 @@ export const CLASSIC_SCENE_THEME: SceneThemePack = {
   materials: CLASSIC_MATERIALS,
   sky: CLASSIC_SKY_PALETTE,
   grade: { highTint: 0xffd2a0 },
+  // 直接引用气候层的常量：灯笼两色只此一份，不在主题包里抄第二份
+  lantern: { base: LANTERN_BASE_COLOR, lit: LANTERN_LIT_COLOR },
 };
 
 /**
@@ -121,6 +159,10 @@ export const NEON_SCENE_THEME: SceneThemePack = {
     cloudBase: 0.15,
   },
   grade: { highTint: 0x2ee6a8 },
+  // 未点亮时是深青的纸罩，点亮即青色霓虹（与 materials.lantern 同色）
+  lantern: { base: 0x0e2a33, lit: 0x22d3ee },
+  /* 24m 格距与城内 192m 边长整除（8 格）：网格线正好落在外墙内沿一圈 */
+  ground: { color: 0x22d3ee, size: 192, cell: 24, opacity: 0.14 },
 };
 
 /** 已实现的主题包；`stellar` 尚无资产与数据，查不到时回退古韵 */

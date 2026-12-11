@@ -171,7 +171,7 @@ export default function App({ getToken, getPermissions }: AppProps) {
           <kbd>T</kbd> {ct('问小鲸宝')}&ensp;<kbd>G</kbd> {ct('导览')}&ensp;<kbd>Q</kbd>{' '}
           {ct('喊话')}&ensp;<kbd>N</kbd> {ct('静音')}&ensp;<kbd>C</kbd> {ct('形象')}&ensp;
           <kbd>M</kbd> {ct('城图')}&ensp;<kbd>V</kbd> {ct('数据厅')}&ensp;<kbd>X</kbd>{' '}
-          {ct('切视角')}
+          {ct('切视角')}&ensp;<kbd>Y</kbd> {ct('换纪年')}
           &ensp;<kbd>R</kbd> {ct('复位')}
         </div>
       </div>
@@ -202,6 +202,8 @@ export default function App({ getToken, getPermissions }: AppProps) {
         <button data-action="sound" type="button" />
         {/* 视角牌子同样留空：文案由 refreshToolbarLabels() 按当前模式填 */}
         <button data-action="view" type="button" />
+        {/* 纪年牌子（古韵 / 霓虹）同样留空：文案与换纪由 city.ts 托管 */}
+        <button data-action="theme" type="button" />
         <button data-action="reset" type="button">
           {ct('视角复位 · R')}
         </button>

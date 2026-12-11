@@ -165,6 +165,13 @@ export const CITY_TERMS: Record<string, string> = {
   第一人称: 'First person',
   第三人称: 'Third person',
   切视角: 'toggle view',
+  '纪年：古韵 · Y': 'Era: Classic · Y',
+  '纪年：霓虹 · Y': 'Era: Neon · Y',
+  换纪年: 'switch era',
+  '城池纪年 · 霓虹': 'City era · Neon',
+  '城池纪年 · 古韵': 'City era · Classic',
+  '古建轮廓已换霓虹光语言 · 按 Y 返回': 'Ancient silhouettes lit in neon · press Y to return',
+  '砖瓦木石已复原 · 按 Y 入霓虹纪': 'Brick, timber and stone restored · press Y for the Neon era',
   '拖拽转头 · 滚轮后退回第三人称': 'Drag to look · scroll out to return to third person',
   '拖拽环视 360° · 滚轮远近 · X 切第一人称':
     'Drag to orbit 360° · wheel to zoom · X for first person',
@@ -651,7 +658,8 @@ export const CITY_TERMS: Record<string, string> = {
   已收入农庄粮仓: 'Stored in the farm granary.',
   农事册: 'Farm Journal',
   粮仓: 'Granary',
-  '农事册还空着，收一茬就记一笔。': 'The farm journal is empty. Harvest a plot to make the first entry.',
+  '农事册还空着，收一茬就记一笔。':
+    'The farm journal is empty. Harvest a plot to make the first entry.',
   '这一季不长，等换季吧': 'It will not grow this season. Wait for the next one.',
   '还在长，等它熟': 'Still growing. Let it ripen.',
 };

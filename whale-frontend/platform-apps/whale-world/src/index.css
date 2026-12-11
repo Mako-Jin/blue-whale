@@ -7,6 +7,49 @@
   --bww-cyan: #7fd8ff;
 }
 
+/* 霓虹纪 HUD 换肤（3D N2b）：只覆盖主题变量与高可见元素的金色描边/文字，
+   不改任何布局尺寸——换纪不换城，HUD 也不该挪位置。古韵（没有 data-scene-theme
+   或值为 classic）走上面的原值，逐像素不变。 */
+[data-scene-theme='neon'] {
+  --bww-gold: #22d3ee;
+  --bww-gold-dim: #2a6f80;
+  --bww-paper: #dce9ff;
+  --bww-cyan: #2ee6a8;
+}
+[data-scene-theme='neon'] .bww-page {
+  background: #03060d;
+}
+[data-scene-theme='neon'] .bww-seal,
+[data-scene-theme='neon'] .bww-lang,
+[data-scene-theme='neon'] .bww-plabel,
+[data-scene-theme='neon'] .bww-guide,
+[data-scene-theme='neon'] .bww-portal-hint,
+[data-scene-theme='neon'] .bww-show-hud,
+[data-scene-theme='neon'] .bww-panel-inner {
+  border-color: rgba(34, 211, 238, 0.38);
+}
+[data-scene-theme='neon'] .bww-brand p,
+[data-scene-theme='neon'] .bww-meta > div:nth-child(2),
+[data-scene-theme='neon'] .bww-panel-head span,
+[data-scene-theme='neon'] .bww-show-sub {
+  color: rgba(34, 211, 238, 0.72);
+}
+[data-scene-theme='neon'] .bww-toolbar button {
+  color: #cfe6f4;
+  border-color: rgba(34, 211, 238, 0.24);
+}
+[data-scene-theme='neon'] .bww-toolbar button:hover {
+  color: #eafaff;
+  border-color: rgba(34, 211, 238, 0.7);
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.16);
+}
+[data-scene-theme='neon'] .bww-brand h1,
+[data-scene-theme='neon'] .bww-panel-head h2,
+[data-scene-theme='neon'] .bww-meta > div:first-child,
+[data-scene-theme='neon'] .bww-plabel {
+  color: #e6f6ff;
+}
+
 .bww-page {
   position: fixed;
   inset: 0;

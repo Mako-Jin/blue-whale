@@ -1,7 +1,7 @@
 /**
  * 工具栏接线（P5.2 第三十七片）。
  *
- * <p>钉两件事：十三个 `data-action` 都分派到对应处理端（未知动作静默、重复 bind 不叠加），
+ * <p>钉两件事：十四个 `data-action` 都分派到对应处理端（未知动作静默、重复 bind 不叠加），
  * 以及四块牌子的文案把「来源」写清楚——手动 / 自动 / 实时三态不能长得一样，
  * 否则截图脚本与玩家都分不清天气是自己换的还是刚点的。</p>
  */
@@ -54,6 +54,7 @@ const ALL_ACTIONS = [
   'map',
   'reset',
   'view',
+  'theme',
   'sound',
 ];
 
@@ -72,6 +73,7 @@ function harness(overrides: Partial<ToolbarState> = {}) {
     toggleMap: () => calls.push('map'),
     resetView: () => calls.push('resetView'),
     toggleView: () => calls.push('view'),
+    toggleTheme: () => calls.push('theme'),
     toggleSound: () => calls.push('sound'),
   };
 
@@ -84,6 +86,7 @@ function harness(overrides: Partial<ToolbarState> = {}) {
     realTime: true,
     muted: false,
     viewMode: 'third',
+    sceneTheme: 'classic',
     ...overrides,
   };
 
@@ -107,7 +110,7 @@ function harness(overrides: Partial<ToolbarState> = {}) {
 }
 
 describe('点击分派', () => {
-  it('十三个 data-action 各调对应处理端', () => {
+  it('十四个 data-action 各调对应处理端', () => {
     const h = harness();
     h.toolbar.bind();
     for (const button of h.buttons) button.click();
@@ -124,6 +127,7 @@ describe('点击分派', () => {
       'map',
       'resetView',
       'view',
+      'theme',
       'sound',
     ]);
   });
@@ -185,5 +189,15 @@ describe('牌子文案', () => {
     expect(other.labelOf('speed')).toEqual(['zh:时辰：实时']);
     expect(other.labelOf('sound')).toEqual(['zh:声：开']);
     expect(other.labelOf('view')).toEqual(['zh:视角：第三人称 · X']);
+  });
+
+  it('纪年牌按当前纪元写（古韵 / 霓虹）', () => {
+    const classic = harness({ sceneTheme: 'classic' });
+    classic.toolbar.refresh();
+    expect(classic.labelOf('theme')).toEqual(['zh:纪年：古韵 · Y']);
+
+    const neon = harness({ sceneTheme: 'neon' });
+    neon.toolbar.refresh();
+    expect(neon.labelOf('theme')).toEqual(['zh:纪年：霓虹 · Y']);
   });
 });

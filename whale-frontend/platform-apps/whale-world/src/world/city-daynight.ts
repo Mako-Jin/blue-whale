@@ -19,6 +19,7 @@ import {
   stepWeatherMix,
   type SkyFrame,
   type SkyInput,
+  type SkyPalette,
 } from './climate';
 import type { SceneEnv } from './env';
 import type { Sky, SkyState } from './env-sky';
@@ -135,6 +136,18 @@ export interface CityDayNightDeps {
   /** 场景时钟（秒） */
   now: () => number;
   weatherFx: DayNightWeatherFx;
+  /**
+   * 天光调色盘：场景主题（古韵 / 霓虹）只换这张表，缺省古韵。
+   *
+   * <p>传的是一份**可变**对象（`scene-theme-apply` 逐帧插值同一份），所以这里
+   * 每帧读它即可拿到过渡中的中间值，不需要重建快照。</p>
+   */
+  skyPalette?: SkyPalette;
+  /** 后处理高光染色；缺省古韵暖金。同样逐帧被主题控制器插值 */
+  highTint?: THREE.Color;
+  /** 灯笼纸罩两色（未点亮 / 点亮）；缺省古韵两色。逐帧被主题控制器插值 */
+  lanternBase?: THREE.Color;
+  lanternLit?: THREE.Color;
 }
 
 export interface CityDayNight {
@@ -173,7 +186,7 @@ export function createCityDayNight(deps: CityDayNightDeps): CityDayNight {
   };
 
   const updateSky = (): void => {
-    const f = computeSky(frame, deps.input);
+    const f = computeSky(frame, deps.input, deps.skyPalette);
     deps.sunDir.copy(f.sunDir);
 
     /* 平行光方向由 position→target 决定：位置只在阴影更新帧同步（调用方的节流
@@ -189,8 +202,10 @@ export function createCityDayNight(deps: CityDayNightDeps): CityDayNight {
     deps.fog.color.copy(f.fogColor);
     deps.fog.density = f.fogDensity;
 
-    // 灯笼夜间点亮
-    deps.lantern.color.copy(lanternBase).lerp(lanternLit, f.lanternOn);
+    // 灯笼夜间点亮（两色由场景主题给；缺省古韵两色）
+    deps.lantern.color
+      .copy(deps.lanternBase ?? lanternBase)
+      .lerp(deps.lanternLit ?? lanternLit, f.lanternOn);
     deps.lanternGlow.opacity = 0.05 + f.lanternOn * 0.2;
     /* 灯脚下的地面光池 + 灯柱自发光：强度跟灯笼同步（白天全灭），整城一次 draw call */
     deps.lamps.setNight(f.lanternOn);
@@ -212,6 +227,7 @@ export function createCityDayNight(deps: CityDayNightDeps): CityDayNight {
     deps.postfx.setBloom(f.bloom);
     deps.postfx.setVignette(f.vignette);
     gradeShadowTint.copy(f.shadowTint);
+    if (deps.highTint) gradeHighTint.copy(deps.highTint);
     deps.postfx.setTint(gradeShadowTint, gradeHighTint, f.tintBlend);
 
     /* ---------------------------------------------------- envState（批3 合并）

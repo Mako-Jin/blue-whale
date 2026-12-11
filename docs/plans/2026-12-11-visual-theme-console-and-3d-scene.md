@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 状态 | **2D P1/P2 已落地；3D N0/N1/N2a 已落地（2026-12-11）；N2b 接线待推进** |
+| 状态 | **2D P1/P2 已落地；3D N0/N1/N2a/N2b 已落地（2026-12-11）；N2b 浏览器观感与 N3 待推进** |
 | 日期 | 2026-12-11 |
 | 输入 | 参考实现 `ai_qc_platform`（截图 + `web/styles.css` 实测） |
 | 评审对象 | `shared-packages/whale-common-theme`、`platform-apps/whale-world` |
@@ -333,3 +333,21 @@ export interface SceneThemePack {
 - `applyMaterialPalette(materials, palette)`：就地改共享材质对象的颜色/粗糙度/金属度/自发光/透明度，**换回古韵不残留上一纪的金属度与自发光**（静态合批共用材质对象，改色即全城生效，零 draw call 增量）。
 - 验证：`scene-theme` 5 条 + 材质/天光/昼夜共 33 条单测全绿；`whale-world lint`、`tsc -b` 通过；未改 `city.ts`，技术债门禁状态与改动前一致。
 - N2b（下一步）：`city.ts` 接线（材质表 + 天光包 + HUD「城池纪年」入口）、`bww.scene-theme` / `?theme=`、0.6s 换纪插值、地面网格、匾额与屏风换肤、贴图策略（霓虹不挂砖/石/灰泥）。
+
+### 3D N2b 换纪接线（2026-12-11 已落地）
+
+- 新增 `src/world/scene-theme-apply.ts`（约 470 行，含单测 12 条）：换纪应用层。
+  - **材质**：`applyMaterialPaletteMix` 逐帧插值 20 项规格，过渡起点取"此刻材质读数"（连点两下不回跳），结尾落 `applyMaterialPalette` 精确值；金属度/自发光/透明度不留上一纪残值。
+  - **贴图**：建城时记一份原图；霓虹纪摘下砖/石/灰泥（`map=null` + `needsUpdate`），退纪原样挂回。
+  - **天光**：维护一份可变 `SkyPalette`，`computeSky(frame, input, liveSky)` 直接读它——天空/雾/日月/泛光/暗角一起走，不重建快照、不加 pass。
+  - **灯笼**：`SceneThemePack.lantern`（古韵直接引用 `climate` 的 `LANTERN_BASE_COLOR/LANTERN_LIT_COLOR`，零漂移）随换纪插值，`city-daynight` 每帧读它——否则昼夜层会把霓虹灯笼重写成暖橙。
+  - **地面网格**：`GridHelper(192, 8)` = 1 个 draw call，24m 格距；只在中高画质建，退纪移除零残留。
+  - **HUD**：`<html data-scene-theme>` 立即切（0.6s 只过渡 3D），配色覆盖全在 `index.css` 的 `[data-scene-theme='neon']` 段，布局尺寸不动；古韵无该属性时逐像素不变。
+  - **偏好**：`bww.scene-theme` 与 `bww.view-mode` 同模式；`?theme=` 只认已实现 ID（脏值忽略且不写偏好），首次进入默认古韵。
+- `city.ts` 接线（+57 行，仍超既有债务线）：材质表保留 `createCityMaterials` 单入口（建城按古韵建），控制器在材质与地面就位时创建（工具栏文案要读它，晚建撞 TDZ），首帧前 `apply(bootTheme, true)`；主循环 `themeSwitch.update(dt)` 紧跟 `updateSky()` 之前。
+- 入口：工具栏新增「纪年：古韵/霓虹 · Y」牌子（React 留空、文案由 `city-toolbar.ts` 托管）+ `Y` 键（`input-keys.ts` 新意图 `toggle-theme`）；切换弹 toast（英文文案已进 `CITY_TERMS`）。
+- 验证：`whale-world` 全量单测 **154 文件 / 1239 条全绿**（含新增 12 条）、`lint`、`tsc -b`、`build` 全绿。
+- 已知未完成/边界：
+  - 技术债门禁仍是既有红：`city.ts` 3027 → **3084 行**（基线 2454 早于本次工作即超）。本片把换纪逻辑全部放新模块，`city.ts` 仅留接线；是否拆分 `city.ts` 或评审后重定基线待决策。
+  - 匾额（`plaqueTexture`/图集）与 31 块屏风换肤按 §4.4 归入 N3（匾额要逐块重绘贴图并重建图集，屏风应先接 2D 风格包）；灯笼光池（`night-lamps.ts`）与门楼檐灯仍是暖色，随 N3 一起收口。
+  - 浏览器观感（`?theme=neon` 实机截图）尚未采；N2b 验收以此为准，不做像素级承诺。

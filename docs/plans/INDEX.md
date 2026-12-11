@@ -68,7 +68,7 @@
 
 | 文档 | 主题 |
 |---|---|
-| [2026-12-11-visual-theme-console-and-3d-scene.md](2026-12-11-visual-theme-console-and-3d-scene.md) | **视觉主题双线**：2D 新增 `ABYSS_CYBER` 配色 + `console` 风格包（参考 ai_qc_platform 指挥舱）；3D 场景主题改为「城池进化」三纪（古韵 / 霓虹 / 星河）。结论：3D 不换模型、皮肤级切「赛博古城」；整城未来化属资产级，另立项。**2D P1/P2 已落地（首接 whale-ops）；3D N0/N1/N2a 已落地（ADR-005 + 调色盘 + 霓虹主题包），N2b 接线待推进** |
+| [2026-12-11-visual-theme-console-and-3d-scene.md](2026-12-11-visual-theme-console-and-3d-scene.md) | **视觉主题双线**：2D 新增 `ABYSS_CYBER` 配色 + `console` 风格包（参考 ai_qc_platform 指挥舱）；3D 场景主题改为「城池进化」三纪（古韵 / 霓虹 / 星河）。结论：3D 不换模型、皮肤级切「赛博古城」；整城未来化属资产级，另立项。**2D P1/P2 已落地（首接 whale-ops）；3D N0/N1/N2a/N2b 已落地（ADR-005 + 调色盘 + 霓虹主题包 + 换纪接线），N3 进化叙事与匾额/屏风换肤待推进** |
 
 ## 三、服务台账（backlog，与 roadmap 互补）
 

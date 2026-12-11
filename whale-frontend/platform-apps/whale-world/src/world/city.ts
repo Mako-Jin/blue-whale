@@ -41,13 +41,7 @@ import { frameGates } from './city-frame-gate';
 import { cityName, citySub, ct, ctf, guideLine } from './city-terms';
 import { groundAt, terrainHeight } from './terrain';
 import { GATE_TOWERS, nearestGate } from './landmarks';
-import {
-  CITY_GEOMETRY,
-  GATE_HALF,
-  MAIN_HALL,
-  MAIN_PORTAL,
-  PALACES,
-} from './layout';
+import { CITY_GEOMETRY, GATE_HALF, MAIN_HALL, MAIN_PORTAL, PALACES } from './layout';
 import { createBlockers, segmentBlocked } from './collision';
 import { getGlobalLogSdk } from '@bluewhale/whale-log-sdk';
 import { createQuestSystem } from './quests';
@@ -83,7 +77,12 @@ import {
 import { createClimateActions } from './city-climate-toolbar';
 import { createCityToolbar } from './city-toolbar';
 import { createNpcLabels } from './city-npc-labels';
-import { createActorStep, createNpcTalkBubbles, createPeerActors, createTalkHint } from './city-actors';
+import {
+  createActorStep,
+  createNpcTalkBubbles,
+  createPeerActors,
+  createTalkHint,
+} from './city-actors';
 import { createIndoorSession } from './city-indoor-session';
 import { createCityMovement } from './city-movement';
 import { createCityWater } from './city-water';
@@ -129,6 +128,13 @@ import { TUNE_LEVELS, createCityTune } from './city-tune';
 import { applyTextureQuality } from './texture-quality';
 import { resetView, type CameraMode } from './orbit';
 import { cameraForModeSwitch, oppositeView, readStoredViewMode, storeViewMode } from './view-mode';
+import {
+  createSceneThemeSwitch,
+  parseSceneThemeParam,
+  readStoredSceneTheme,
+  writeStoredSceneTheme,
+} from './scene-theme-apply';
+import type { SceneThemeId } from './scene-theme';
 import { batchStaticContainer } from './static-batch';
 import { installRenderProbes } from './city-debug-render';
 import { installCameraProbes } from './city-debug-camera';
@@ -153,14 +159,15 @@ import { createCityWalk } from './city-walk';
 import { createFarm } from './farm';
 import { allCrops, cropOf, cropForSeason } from './farm-crops';
 import { FARM, nearestFarmPlot } from './farm-layout';
-import { growthOf, harvestPlot, plantPlot, plotActionOf, waterPlot, type PlotState } from './farm-plots';
 import {
-  FARM_IMPORT_KEY,
-  hasFarmProgress,
-  loadFarm,
-  recordHarvest,
-  saveFarm,
-} from './farm-save';
+  growthOf,
+  harvestPlot,
+  plantPlot,
+  plotActionOf,
+  waterPlot,
+  type PlotState,
+} from './farm-plots';
+import { FARM_IMPORT_KEY, hasFarmProgress, loadFarm, recordHarvest, saveFarm } from './farm-save';
 import {
   FarmApiError,
   applyCropCatalog,
@@ -266,6 +273,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   }
   const bootNow = new Date();
   const bootSeason = bootSeasonPin ?? seasonOf(bootNow);
+
+  /* 城池纪年（3D 场景主题）：`?theme=neon` 只供验收/截图，不写偏好；否则读本地，
+     默认古韵（"打开就是霓虹"会削弱古韵主线，也让首屏截图失去基准）。 */
+  const bootThemeParam = parseSceneThemeParam(bootQuery.get('theme'));
+  const bootTheme: SceneThemeId = bootThemeParam ?? readStoredSceneTheme();
 
   const world = {
     /* 0..1 一天（0=子夜 0.5=正午）。初值直接取本地墙钟——进游戏就是「此刻」，
@@ -543,6 +555,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 工厂、二十种材质、盒体工厂，以及「贴图只调 ±8% 不承担颜色 / matRoad 不挂图 /
    * low 档一律不挂」三条口径全在 city-materials.ts。这里把键名接回既有变量名
    * （matWall…）与 `box`，下游一处不用改。 */
+  const cityMaterials = createCityMaterials(quality);
   const {
     wall: matWall,
     wallDark: matWallDark,
@@ -564,7 +577,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     water: matWater,
     lantern: matLantern,
     lanternGlow: matLanternGlow,
-  } = createCityMaterials(quality);
+  } = cityMaterials;
   /** 材质工厂与盒体工厂的别名：`M(...)` / `box(...)` 仍是建城段的主写法，与搬出前逐字一致。 */
   const M = makeMaterial;
   const box = makeBox;
@@ -577,6 +590,17 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 1. 地形地面（P5.2 第十一片：顶点色与地面网格在 city-ground.ts）
    * ========================================================================== */
   const ground = createCityGround({ scene });
+
+  /* 城池纪年（3D 场景主题）：换纪编排全在 scene-theme-apply.ts。材质表与地面一就位
+     就建控制器——工具栏文案要读它，晚建会撞暂时性死区；起手落地与入口在下方工具栏段。
+     建城一律按古韵建（贴图照常挂），起手若是霓虹则 `apply(..., true)` 立刻落地。 */
+  const themeSwitch = createSceneThemeSwitch({
+    materials: cityMaterials,
+    scene,
+    quality,
+    onChange: () => refreshToolbarLabels(),
+  });
+  cleanups.push(themeSwitch.dispose);
 
   /* ==========================================================================
    * 2. 水系（P5.2 第十片：条带几何与水面着色器在 city-water.ts）
@@ -1944,6 +1968,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     },
     resetView: () => Object.assign(cam, resetView(indoorSession.active(), player.yaw, viewMode)),
     toggleView: () => toggleView(),
+    toggleTheme: () => toggleTheme(),
     toggleChar: () => {
       closePortalPanel();
       charPanel?.toggle();
@@ -2127,6 +2152,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       realTime: world.realTime,
       muted: audio.isMuted(),
       viewMode,
+      sceneTheme: themeSwitch.current().id,
     }),
     actions: {
       /* 切换只写共享偏好并广播；刷新统一由语言订阅完成，避免两处重复拉接口 */
@@ -2161,6 +2187,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       toggleMap: () => minimap.toggle(),
       resetView: () => Object.assign(cam, resetView(indoorSession.active(), player.yaw, viewMode)),
       toggleView: () => toggleView(),
+      toggleTheme: () => toggleTheme(),
       toggleSound: () => toggleSound(),
     },
     text: ct,
@@ -2178,6 +2205,21 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /* 上次退出去时是第一人称的话，进来就还站在第一人称：偏好存在本地，
      但不弹 toast（进场景第一秒就浮一块提示是噪音）。 */
   applyViewMode();
+
+  /* 城池纪年入口：起手落地（`?theme=` 或本地偏好，首帧之前生效）+ 工具栏/按键切换。
+     换纪细节见 scene-theme-apply.ts；这里只写偏好与弹说明。 */
+  themeSwitch.apply(bootTheme, true);
+
+  /** 古韵 ↔ 霓虹：写偏好、换表面、弹一句说明；`?theme=` 只在进场面时生效。 */
+  function toggleTheme(): void {
+    const next: SceneThemeId = themeSwitch.current().id === 'classic' ? 'neon' : 'classic';
+    themeSwitch.apply(next);
+    writeStoredSceneTheme(next);
+    showToast(
+      ct(next === 'neon' ? '城池纪年 · 霓虹' : '城池纪年 · 古韵'),
+      ct(next === 'neon' ? '古建轮廓已换霓虹光语言 · 按 Y 返回' : '砖瓦木石已复原 · 按 Y 入霓虹纪'),
+    );
+  }
 
   /* 换季染色（P5.2 第五十四片）：树冠逐棵重染 + 记着告诉 GPU + 地面换色
      全在 city-season-tint.ts（有单测）。这里只递植被、地面与一个复用的临时色。 */
@@ -2244,6 +2286,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     envIntervalSec: () => envIntervalSec,
     now: () => clock.t,
     weatherFx,
+    /* 主题的可变调色盘 / 高光染色 / 灯笼两色：同一批对象逐帧被换纪控制器插值，
+       昼夜层每帧读它们即可拿到过渡中的中间值，不需要重建快照或重建天空。 */
+    skyPalette: themeSwitch.sky(),
+    highTint: themeSwitch.highTint(),
+    lanternBase: themeSwitch.lanternBase(),
+    lanternLit: themeSwitch.lanternLit(),
   });
 
   /* ==========================================================================
@@ -2321,9 +2369,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       } else {
         showToast(
           ctf('已入殿 · {name}', { name: entry.name }),
-          hasScreen
-            ? ct('走近公案按 E 阅卷 · Esc 出殿')
-            : ct('本殿暂无内页 · 四处看看 · Esc 出殿'),
+          hasScreen ? ct('走近公案按 E 阅卷 · Esc 出殿') : ct('本殿暂无内页 · 四处看看 · Esc 出殿'),
         );
       }
     },
@@ -2575,6 +2621,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     water.tick(clock.t);
 
+    /* 换纪过渡（0.6s）：无过渡时只做一次比较；有过渡时就地插值材质/天光/灯笼两色，
+       下一行的 updateSky 立刻读到中间值——不重建场景、不重编译几何。 */
+    themeSwitch.update(dt);
+
     dayNight.updateSky();
     // 阴影节流（S8/B8）：2048→1024 + 每 0.5s / 玩家每走 3m 才重渲一次。
     // 灯位只在更新帧同步，否则贴图内容与灯位错位（updateSky 已不再逐帧挪灯）。
@@ -2612,7 +2662,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     farmTick += dt;
     if (farmTick >= 1) {
       farmTick = 0;
-      farm.update(visit ? visit.plots : farmStore.plots, Date.now(), visit ? visit.season : currentSeason());
+      farm.update(
+        visit ? visit.plots : farmStore.plots,
+        Date.now(),
+        visit ? visit.season : currentSeason(),
+      );
       // 每 15 秒与服务端对一次状态（无令牌时自动跳过）；参观中自己的农场照常同步，
       // 邻居家的农庄另外补拉，避免主人家里刚变过、访客还在旧画面里点。
       farmPollTicks += 1;
@@ -2633,7 +2687,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     // 脚步声跟速度走：静止时 update 内部会自己归零，不必在外面判。
     // 殿内统一按"金砖地"（stone）：厅在 z=600，按城外地形取样会拿到草地，
     // 屋里踩着草地声是明显的错。
-    audio.update(dt, player.speed, indoorSession.active() ? 'stone' : groundAt(player.pos.x, player.pos.z));
+    audio.update(
+      dt,
+      player.speed,
+      indoorSession.active() ? 'stone' : groundAt(player.pos.x, player.pos.z),
+    );
     // 城区声景（P1.9）：按玩家到城心的半径给皇城/内城/外城三路权重；
     // 进殿后保持进殿前的主分区，不在室内被算成外城。
     if (gates.cityRunning) {
