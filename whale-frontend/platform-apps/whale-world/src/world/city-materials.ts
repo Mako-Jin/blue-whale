@@ -216,6 +216,37 @@ export function createCityMaterials(
 }
 
 /**
+ * 把调色盘写到既有材质对象上（换纪用，不重建材质、不重建场景）。
+ *
+ * <p>静态合批后全城共用同一批材质对象，所以换色只需就地改 `color/roughness/emissive`：
+ * 下一次绘制即全城生效，draw call 与几何零变化。</p>
+ *
+ * <p>未在调色盘里写的物理参数回到 {@link makeMaterial} 的出厂口径，而不是保留上一纪的
+ * 数值——否则"霓虹 → 古韵"会留下上一纪的金属度，越切越亮。</p>
+ *
+ * @param materials 建城时的材质表
+ * @param palette 目标调色盘
+ */
+export function applyMaterialPalette(materials: CityMaterials, palette: MaterialPalette): void {
+  for (const key of Object.keys(palette) as (keyof CityMaterials)[]) {
+    const spec = palette[key];
+    const mat = materials[key];
+    mat.color.setHex(spec.color);
+    if (mat instanceof THREE.MeshStandardMaterial) {
+      mat.roughness = spec.roughness ?? 0.88;
+      mat.metalness = spec.metalness ?? 0.02;
+      mat.emissive.setHex(spec.emissive ?? 0x000000);
+      mat.emissiveIntensity = spec.emissiveIntensity ?? 1;
+      mat.transparent = spec.transparent ?? false;
+      mat.opacity = spec.opacity ?? 1;
+    } else if (spec.opacity !== undefined) {
+      // 灯笼光晕的半透与叠加混合是几何层的设定，只改透明度、不动 blending
+      mat.opacity = spec.opacity;
+    }
+  }
+}
+
+/**
  * 盒体工厂：建 `BoxGeometry` 后按世界尺寸（米）缩 UV，再套材质并默认投影/受影。
  *
  * <p>UV 必须在几何层缩：直接 `BoxGeometry(w,h,d)` 的 UV 是 0~1，一块 40 米的城墙

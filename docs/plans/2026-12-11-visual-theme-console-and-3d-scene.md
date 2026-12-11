@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 状态 | **2D P1/P2 已落地；3D N0/N1 已落地（2026-12-11）；N2 起待推进** |
+| 状态 | **2D P1/P2 已落地；3D N0/N1/N2a 已落地（2026-12-11）；N2b 接线待推进** |
 | 日期 | 2026-12-11 |
 | 输入 | 参考实现 `ai_qc_platform`（截图 + `web/styles.css` 实测） |
 | 评审对象 | `shared-packages/whale-common-theme`、`platform-apps/whale-world` |
@@ -324,3 +324,12 @@ export interface SceneThemePack {
 - 验证：`vitest` 材质/天光/昼夜 28 条全绿、`whale-world lint`、`tsc -b` 通过。
 - 已知阻塞（既有，非本次引入）：`node scripts/check-world-debt.mjs` 在本次改动前即为红——`city.ts` 3027 行 > 基线 2454 行；本次未改 `city.ts`，未加剧。N2 接线前需先决策"拆分 city.ts"或"评审后重定基线"。
 - 下一步 N2：新增 `scene-theme.ts`（classic + neon 主题包）、`applySceneTheme()`（0.6s 插值 / 天空 uniform / 地面网格 / `data-scene-theme`）、HUD「城池纪年」入口与持久化。
+
+### 3D N2a 主题包数据（2026-12-11 已落地）
+
+- 新增 `src/world/scene-theme.ts`：`SceneThemePack`（材质调色盘 + 天光调色盘 + 高光染色）、`SCENE_THEMES`、`isSceneThemeId` / `getSceneTheme`（脏 ID 一律回退古韵）。
+- 古韵包**直接引用** `CLASSIC_MATERIALS` / `CLASSIC_SKY_PALETTE`（`toBe` 断言钉死），不存在第二份取值。
+- 霓虹包：20 项材质全部给出（冷灰蓝石墙 `#2b3440`、礼制红转绛紫 `#6e2540`、金构件 metalness 0.8、檐口 `emissive #0e3a4a`、夜水自发光 `#0a2a33`、灯笼 `#22d3ee`）+ 25 项天光端点（日间 `#061428/#0e3a52`、夜间 `#02040a/#071622`、黄昏 `#1b1140/#2aa0b8`、星空 ×0.6、底云 0.15、夜间 bloom 0.55 / vignette 0.55）+ 高光染色 `#2ee6a8`。
+- `applyMaterialPalette(materials, palette)`：就地改共享材质对象的颜色/粗糙度/金属度/自发光/透明度，**换回古韵不残留上一纪的金属度与自发光**（静态合批共用材质对象，改色即全城生效，零 draw call 增量）。
+- 验证：`scene-theme` 5 条 + 材质/天光/昼夜共 33 条单测全绿；`whale-world lint`、`tsc -b` 通过；未改 `city.ts`，技术债门禁状态与改动前一致。
+- N2b（下一步）：`city.ts` 接线（材质表 + 天光包 + HUD「城池纪年」入口）、`bww.scene-theme` / `?theme=`、0.6s 换纪插值、地面网格、匾额与屏风换肤、贴图策略（霓虹不挂砖/石/灰泥）。

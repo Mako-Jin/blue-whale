@@ -75,6 +75,10 @@ export interface SkyPalette {
   /** IBL 环境光强度：夜间 → 白天 */
   envNight: number;
   envDay: number;
+  /** 星空强度倍率（霓虹纪压到 0.6，避免冷色天空被星点糊住） */
+  starsScale: number;
+  /** 晴天底云量（霓虹纪下调到 0.15） */
+  cloudBase: number;
 }
 
 /**
@@ -106,6 +110,8 @@ export const CLASSIC_SKY_PALETTE: SkyPalette = {
   vignetteNight: 0.44,
   envNight: 0.64,
   envDay: 0.85,
+  starsScale: 1,
+  cloudBase: 0.22,
 };
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -249,7 +255,7 @@ export function computeSky(
   frame.moonIntensity = lerp(0.78, 0, dayF);
   frame.hemiIntensity = lerp(0.11, 0.2, dayF);
   frame.hemiColor.copy(sky.hemiNight).lerp(sky.hemiDay, dayF);
-  frame.starsOpacity = clamp(1 - dayF * 1.5, 0, 0.95) * (1 - haze * 0.9);
+  frame.starsOpacity = clamp(1 - dayF * 1.5, 0, 0.95) * (1 - haze * 0.9) * sky.starsScale;
 
   frame.fogColor.copy(frame.horizon).lerp(sky.fogHaze, haze * 0.6);
   frame.fogDensity =
@@ -276,7 +282,7 @@ export function computeSky(
   }
 
   /* 云量：晴天给一点底云，雨/雪按权重加厚；受光色随昼夜与太阳色走。 */
-  frame.cloud = clamp(0.22 + mix[WEATHER_RAIN] * 0.7 + mix[WEATHER_SNOW] * 0.55, 0, 0.95);
+  frame.cloud = clamp(sky.cloudBase + mix[WEATHER_RAIN] * 0.7 + mix[WEATHER_SNOW] * 0.55, 0, 0.95);
   frame.cloudLight
     .copy(sky.cloudLit)
     .lerp(frame.sunColor, 0.35)

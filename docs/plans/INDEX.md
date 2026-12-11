@@ -47,7 +47,7 @@
 | 文档 | 服务 |
 |---|---|
 | [2026-11-06-mail-server-and-map-service.md](2026-11-06-mail-server-and-map-service.md) | 自建邮件系统与地图服务决策方案 |
-| [2026-11-06-wave5.89-mail-service-m0.md](2026-11-06-wave5.89-mail-service-m0.md) | whale-mail M0 |
+| [2026-11-06-wave5.89-mail-service-m0.md](2026-11-06-wave5.89-mail-service-m0.md) | whale-service-mail M0 |
 | [2026-11-06-wave5.91-map-service-m0.md](2026-11-06-wave5.91-map-service-m0.md) / [wave5.92](2026-11-06-wave5.92-map-fence-m1.md) / [wave5.93](2026-11-06-wave5.93-map-frontend-kit.md) | whale-map M0 / 电子围栏 M1 / 前端 kit |
 | [2026-11-06-wave5.94-mall-service-m0.md](2026-11-06-wave5.94-mall-service-m0.md) → [2026-11-07-wave5.98-mall-logistics.md](2026-11-07-wave5.98-mall-logistics.md) | whale-mall M0–M4（五种形态一套内核 / 支付切片 / 售后 / 定价券运费 / 物流） |
 | [2026-11-06-wave5.87-lms-and-party-union-panorama.md](2026-11-06-wave5.87-lms-and-party-union-panorama.md) / [wave5.88](2026-11-06-wave5.88-party-union-service.md) | LMS 与党政工会（Phase 13 执行计划） |
@@ -68,7 +68,7 @@
 
 | 文档 | 主题 |
 |---|---|
-| [2026-12-11-visual-theme-console-and-3d-scene.md](2026-12-11-visual-theme-console-and-3d-scene.md) | **视觉主题双线**：2D 新增 `ABYSS_CYBER` 配色 + `console` 风格包（参考 ai_qc_platform 指挥舱）；3D 场景主题改为「城池进化」三纪（古韵 / 霓虹 / 星河）。结论：3D 不换模型、皮肤级切「赛博古城」；整城未来化属资产级，另立项。**2D P1/P2 已落地（首接 whale-ops）；3D N0/N1 已落地（ADR-005 + 材质/天光调色盘），N2 待推进** |
+| [2026-12-11-visual-theme-console-and-3d-scene.md](2026-12-11-visual-theme-console-and-3d-scene.md) | **视觉主题双线**：2D 新增 `ABYSS_CYBER` 配色 + `console` 风格包（参考 ai_qc_platform 指挥舱）；3D 场景主题改为「城池进化」三纪（古韵 / 霓虹 / 星河）。结论：3D 不换模型、皮肤级切「赛博古城」；整城未来化属资产级，另立项。**2D P1/P2 已落地（首接 whale-ops）；3D N0/N1/N2a 已落地（ADR-005 + 调色盘 + 霓虹主题包），N2b 接线待推进** |
 
 ## 三、服务台账（backlog，与 roadmap 互补）
 
