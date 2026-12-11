@@ -64,6 +64,12 @@
 | [2026-12-09-outside-farm-game.md](2026-12-09-outside-farm-game.md) | **城外农场（首个游戏类玩法）**：南薰門外 32 块菜畦 + 四季作物 + 老农委托 + 农事册，F0–F5 全部落地（2026-12-09）；服务端权威见 [farm-backend-service](2026-12-09-farm-backend-service.md) |
 | [2026-11-19-s0-spike-report.md](2026-11-19-s0-spike-report.md) | **S0 技术验证报告**：两层零漂移（0.00px）、深度遮挡可行、antd 页面可复用（弹层需全局 `getPopupContainer`）；IME 与性能待真机 |
 
+### 视觉与主题（2026-12 新线）
+
+| 文档 | 主题 |
+|---|---|
+| [2026-12-11-visual-theme-console-and-3d-scene.md](2026-12-11-visual-theme-console-and-3d-scene.md) | **视觉主题双线**：2D 新增 `ABYSS_CYBER` 配色 + `console` 风格包（参考 ai_qc_platform 指挥舱）；3D 场景主题改为「城池进化」三纪（古韵 / 霓虹 / 星河）。结论：3D 不换模型、皮肤级切「赛博古城」；整城未来化属资产级，另立项 |
+
 ## 三、服务台账（backlog，与 roadmap 互补）
 
 | 文档 | 覆盖 |

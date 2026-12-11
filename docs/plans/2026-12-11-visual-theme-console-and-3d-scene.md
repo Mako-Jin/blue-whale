@@ -1,0 +1,292 @@
+# 视觉主题双线：2D「深空指挥舱」+ 3D「城池进化」场景主题
+
+| 项 | 内容 |
+|---|---|
+| 状态 | **规划态，待评审（V0.1，未启动）** |
+| 日期 | 2026-12-11 |
+| 输入 | 参考实现 `ai_qc_platform`（截图 + `web/styles.css` 实测） |
+| 评审对象 | `shared-packages/whale-common-theme`、`platform-apps/whale-world` |
+| 关联 | [三维王城总纲 v2](2026-11-19-3d-capital-master-plan.md)、[3D 城池游戏化改造](2026-12-04-3d-capital-gameplay-upgrade.md)、[ADR-002 2D 优先 3D 可选](../design/adr/ADR-002-scene-2d-first-3d-optional.md) |
+
+---
+
+## 0. 结论先行（回答两个问题）
+
+### 0.1 「给蓝鲸也来一套这种主题」——能做，但要分两层
+
+参考样式不是"一套配色"，而是**配色 + 表面语言**两件事：
+
+| 层 | 内容 | 蓝鲸现状 | 结论 |
+|---|---|---|---|
+| A 配色层 | 深底 + 青蓝强调 + 冷灰文本 | 主题包已有 7 套、9 个色变量，29 个应用共用 | **加 1 套 `ABYSS_CYBER` 即可全局生效**，成本 S |
+| B 表面层 | 42px 网格底纹、等宽小标签、1px 描边层级、辉光/扫描线、三栏工作台 | 主题包只有 9 个颜色变量，没有表面 token | **必须新增「风格包」概念**，否则只能"换色"，出不来截图里的指挥舱质感，成本 M |
+
+只做 A 会得到"蓝鲸变青色"，不是"指挥舱"。建议 A 先落（立刻可见），B 做成 **opt-in 风格包**（先给 whale-ops / admin / 平台工作台），不全局铺开，避免 29 个业务应用密度被打乱。
+
+### 0.2 「3D 除古城主题，能不能切到未来科幻」——能切，但三种"切"的成本差一个数量级
+
+| 方案 | 含义 | 改动面 | 结论 |
+|---|---|---|---|
+| A 整城未来科幻 | 28 个古建 GLB（5.8MB）全部换成未来城资产，布局/碰撞/动画重做 | 资产级 | 技术可行，但等于重建一座城，且丢掉"中华文化"识别度。**不推荐作为主题，另立项"平行世界"** |
+| B 赛博古城（皮肤级） | 同一座城：材质表 + 天空/雾 + 后处理调色 + 地面网格 + HUD/屏风换肤，**不改几何、不换模型** | 1 个新模块 + 4 处接线 + CSS | **推荐，先做这个**。古建轮廓 + 霓虹边光 = 赛博古城，视觉自洽 |
+| C 城池进化（叙事级） | B + 城印/等级驱动的「古韵 → 霓虹 → 星河」三纪切换，把换肤变成玩法进度 | B + 玩法接线 | **推荐的最终产品形态**；星河纪涉及资产，单独排期 |
+
+一句话：**不做"一键变成未来都市"；做"同一座城的三纪进化"，先把霓虹纪做出来。**
+
+---
+
+## 1. 参考样式拆解（`ai_qc_platform/web/styles.css` 实测）
+
+| 维度 | 取值 |
+|---|---|
+| 底色/面板 | `#050912` / `#0b1424` / `#0f1b30` |
+| 描边 | `#1c2f4b` / `#25456b`（两级） |
+| 文本 | `#dce9ff` / 弱化 `#7d96b8` |
+| 强调 | 青 `#22d3ee`、蓝 `#5b8cff`、绿 `#2ee6a8`、红 `#ff5c78`、琥珀 `#ffc46b` |
+| 字体 | 正文 14px 无衬线；标签 9–10px **等宽** + `letter-spacing .16em` + 大写 |
+| 底纹 | 42px 网格，`radial-gradient` 遮罩到中心，透明度 3.5% |
+| 版式 | `250px / 1fr / 318px` 三栏，56px 顶栏，卡片 2–12px 小圆角 |
+| 装饰 | 菱形品牌标、状态 chip、管道点、进度轨、辉光 `box-shadow`、左竖线引用块 |
+
+**关键判断**：这套视觉的辨识度 70% 来自"网格 + 等宽小标签 + 1px 冷色描边 + 辉光"，而不是主色。只加一个青色主题不会产生同样观感。
+
+---
+
+## 2. 蓝鲸现状盘点（证据）
+
+### 2.1 2D 主题包（集中度极高，改一处全局生效）
+
+| 事实 | 位置 |
+|---|---|
+| 主题 ID 联合类型（7 套） | [types.ts](../../whale-frontend/shared-packages/whale-common-theme/src/types.ts#L4-L11) |
+| 9 色 × 明暗两套 | [palettes.ts](../../whale-frontend/shared-packages/whale-common-theme/src/palettes.ts#L8-L197) |
+| 注入 `--color-*` / `--bw-*` 与 `data-theme-*` | [core.ts](../../whale-frontend/shared-packages/whale-common-theme/src/core.ts#L88-L124) |
+| antd token 映射（success/warning/error 写死） | [antd-config.ts](../../whale-frontend/shared-packages/whale-common-theme/src/antd-config.ts#L19-L62)、[tokens.ts](../../whale-frontend/shared-packages/whale-common-theme/src/tokens.ts#L9-L20) |
+| 切换组件挂载点（仅 2 处） | [AdminLayout.tsx](../../whale-frontend/admin/src/layouts/AdminLayout.tsx#L175)、[MainLayout.tsx](../../whale-frontend/platform-apps/whale-platform/src/layouts/MainLayout.tsx#L237) |
+| 依赖主题包的应用 | 29 个 `platform-apps` + `admin` / `ops` / `whale-ui` 的 `package.json` |
+
+结论：加主题只需改 `types.ts` + `palettes.ts`（+ 名称），所有应用自动出现在下拉里；但**表面语言无处可放**，必须扩结构。
+
+### 2.2 3D 城（可换肤的抓手已经存在）
+
+| 事实 | 位置 |
+|---|---|
+| 20 种材质集中一处，贴图只做 ±8% 调制、不承担颜色 | [city-materials.ts](../../whale-frontend/platform-apps/whale-world/src/world/city-materials.ts#L106-L174) |
+| 材质表只在这里建一次 | [city.ts](../../whale-frontend/platform-apps/whale-world/src/world/city.ts#L546-L570) |
+| 天空为 shader，昼夜只改 uniform | [env-sky.ts](../../whale-frontend/platform-apps/whale-world/src/world/env-sky.ts#L194-L250) |
+| 六色天空 / 灯笼 / 季候色为常量 | [climate.ts](../../whale-frontend/platform-apps/whale-world/src/world/climate.ts#L25-L42) |
+| 后处理已支持暗部/高光染色、泛光、暗角 | [postfx.ts](../../whale-frontend/platform-apps/whale-world/src/world/postfx.ts#L100-L171) |
+| 静态合批**保留材质对象**（改色即时生效） | [static-batch.ts](../../whale-frontend/platform-apps/whale-world/src/world/static-batch.ts#L74-L82) |
+| 地面是顶点色（不是贴图） | [city-ground.ts](../../whale-frontend/platform-apps/whale-world/src/world/city-ground.ts#L32-L70) |
+| 匾额绘制函数已参数化背景/前景色 | [textures.ts](../../whale-frontend/platform-apps/whale-world/src/world/textures.ts#L587-L620) |
+| HUD 固定金/纸色 | [index.css](../../whale-frontend/platform-apps/whale-world/src/index.css#L3-L17) |
+
+**实测规模（本次扫描）**：
+
+- `src/world/*.ts` 共 **523 处** `0xRRGGBB` 硬编码，分布在 **343 个文件**；最集中的是非测试文件 `interior-shell.ts`（27）、`interior-schema.ts`（23）、`climate.ts`（23）、`city-materials.ts`（21）。
+- `public/assets/models` 共 **28 个 GLB / 5.8MB**，全部是古建（殿、门楼、城墙），最大 `main-hall.glb` 355KB。
+- 屏风 31 块，是真实 DOM 业务页（[city-screens.ts](../../whale-frontend/platform-apps/whale-world/src/world/city-screens.ts#L1-L10)），**会自动继承 2D 主题**——这是 2D 风格包与 3D 换肤的天然协同点。
+- 技术债门禁：`city.ts` 上限 2454 行（[world-debt-baseline.json](../../scripts/world-debt-baseline.json)），新模块必须 < 2000 行。
+
+---
+
+## 3. 2D 方案：`ABYSS_CYBER` 配色 + `console` 风格包
+
+### 3.1 P1 配色层（规模 S）
+
+新增一套主题，数值直接对齐参考实现：
+
+| 变量 | dark | light（兜底） |
+|---|---|---|
+| primary | `#22D3EE` | `#0E7490` |
+| secondary | `#5B8CFF` | `#2563EB` |
+| accent | `#2EE6A8` | `#0F766E` |
+| neutralDark | `#DCE9FF` | `#0B1B26` |
+| neutralLight | `#0B1424` | `#E6F2F7` |
+| background | `#050912` | `#F2F7FA` |
+| cardBackground | `#0B1424` | `#FFFFFF` |
+| text | `#DCE9FF` | `#0B1B26` |
+| border | `#1C2F4B` | `#C7DBE6` |
+
+改动点：
+
+1. `types.ts`：`ThemeId` 增加 `ABYSS_CYBER`。
+2. `palettes.ts`：增加配置 + 中英文名（「深空指挥舱」/“Abyss Console”）。
+3. `types.ts` + `core.ts`：`ThemeConfig` 增加可选 `preferredMode?: ThemeMode`；`setTheme` 在用户未手动改过模式时自动切到 `dark`（这套主题的亮色只是兜底，不是主形态）。
+4. `antd-config.ts`：`ThemePalette` 增加可选 `success/warning/error`，缺省回退现有 `tokens` 常量——否则青蓝底上仍是 AntD 原味绿黄红，一眼假。
+5. 新增单测：9 变量齐全、文本/背景对比度 ≥ 4.5:1、名称双语。
+
+**验收**：平台顶栏下拉出现「深空指挥舱」，选中后 29 个应用同步变色（同源 `theme_preference` + BroadcastChannel），明暗切换仍可用。
+
+### 3.2 P2 风格包（规模 M，opt-in）
+
+在主题包内新增 `stylePack: 'ink' | 'console'`（默认 `ink` = 现状），落 CSS 变量 + 表面样式，写入 `<html data-theme-style>`：
+
+```css
+/* styles/console.css（节选，变量名与现有 --color-* 并列，不覆盖） */
+:root[data-theme-style='console'] {
+  --color-border-strong: #25456b;
+  --color-text-muted: #7d96b8;
+  --color-glow: rgb(34 211 238 / 28%);
+  --font-mono-label: 'JetBrains Mono', Consolas, monospace;
+  --surface-grid: 42px;
+  --panel-blur: 7px;
+}
+```
+
+落地内容：
+
+1. **网格底纹**只作用于 `.console-surface`（卡片/工作台容器），**不做全局 `body::before`**——避免污染打印、导出与低端机合成。
+2. **标签体系统一**：新增 `.console-label`（9–10px、等宽、`.16em` 字距、大写），供统计卡、表头、分组标题复用。
+3. **antd 组件皮肤**：Card / Table / Tabs / Input / Modal / Descriptions / Statistic 的描边、hover、表头底色、辉光；只在 `.console-surface` 作用域内。
+4. **尊重 `prefers-reduced-motion`**：关闭扫描线与呼吸辉光。
+5. 接入顺序：`whale-ops`（监控/日志最贴题）→ `admin` → `whale-platform` 工作台 → `whale-portal`。每个应用一个 prop 开关，不批量铺。
+
+**为什么不一步到位全局**：29 个应用以表单/表格为主，网格底纹 + 辉光在中密度表格里会显著降低可读性；指挥舱语言适合"看板/监控/工作台"，不适合"录单"。
+
+### 3.3 P3 语义色与图表（规模 S，可选）
+
+- 图表色板从主题派生（ECharts/AntV 统一取 `--color-*` + 语义色），避免青色主题里出现 AntD 默认蓝紫。
+- 新增一张"主题 × 组件"视觉基线截图，进 CI 截图对比（复用 `.screenshots/`）。
+
+---
+
+## 4. 3D 方案：城池进化（古韵 → 霓虹 → 星河）
+
+### 4.1 为什么皮肤级可行（技术依据）
+
+- 全城材质集中在 `createCityMaterials`，且**静态合批后仍共用同一批材质对象** → 运行时改 `color/emissive/map` 立即全城生效，无需重建场景。
+- 天空是 shader + uniform，雾、星、云、日月都在同一处 → 换天空=换一组调色盘，不重编译几何。
+- 后处理已暴露 `setTint / setBloom / setVignette` → 冷暖分离、辉光强度可直接由主题驱动。
+- 地面是顶点色：霓虹纪不重算顶点色，而是叠一张 1 draw call 的网格平面（可随时移除，零残留）。
+- HUD 是普通 CSS，屏风是真实 DOM → 换肤成本低，且 2D 风格包可直接复用到屏风。
+
+### 4.2 三纪设计（同一座城，不换模型）
+
+| 纪 | 定位 | 视觉要点 | 资产需求 |
+|---|---|---|---|
+| 古韵（现状） | 石木砖瓦、暖金纸色 | 保持不动，作为基准与回退 | 无 |
+| **霓虹（赛博古城）** | 古建轮廓 + 未来光语言 | 冷灰蓝石墙、青色边光/灯、绛红礼制色压暗、金色构件提高金属度、地面 24m 网格、星尘天空、青绿高光 + 深蓝暗部 | 无（纯程序化） |
+| 星河（未来城） | 城中城：皇城中轴 + 数枢殿先未来化 | 玻璃/合金体块、悬浮构件、全息匾额 | 需新 GLB，单独立项 |
+
+霓虹纪具体调色（可直接实现）：
+
+| 材质键 | 现值 | 霓虹值 | 备注 |
+|---|---|---|---|
+| wall / wallDark | `0x8b8478` / `0x6f695f` | `0x2b3440` / `0x1d2530` | 冷灰蓝石 |
+| stone / ashlar / road | `0xd6cfbd` / `0xb9b09b` / `0x9a9384` | `0x3a4756` / `0x2f3a47` / `0x1a222c` | 压暗、留反光 |
+| red / redDark | `0x8f3a2c` / `0x6b2a20` | `0x6e2540` / `0x451a2c` | 礼制红转绛紫，保留文化锚点 |
+| gold | `0xc9a13a` | `0xd9b45a`，metalness 0.8 | 提高金属反射 |
+| wood / leaf | `0x5d3a25` / `0x3f6b45` | `0x2a2d3a` / `0x1f4a44` | 冷化木作与植被 |
+| water | `0x2f5a66` | `0x0d3b4a` + emissive `0x0a2a33` | 夜水自发光 |
+| lantern / glow | `0xff5a3c` / `0xff6a3c` | `0x22d3ee` / `0x22d3ee` @0.22 | 灯笼转青，辉光加强 |
+| royalRoof / sideRoof | `0x9c7426` / `0x3c6b5a` | emissive 边光 `0x0e3a4a` | 檐口霓虹线 |
+
+天空与调色：
+
+- 日间：天顶 `0x061428`、地平线 `0x0e3a52`；夜间：`0x02040a` / `0x071622`；黄昏：`0x1b1140` / `0x2aa0b8`。
+- 云量下调到 0.15、星空 0.6；雾色偏青灰 `0x0a1a24`。
+- Grade：暗部染 `0x0a1b3a`、高光染 `0x2ee6a8`、夜间 bloom 0.55、vignette 0.55。
+
+HUD/屏风：
+
+- `--bww-gold` → `--bww-accent`（青），纸色 → `#dce9ff`；数字改等宽。
+- 匾额用现成参数 `paintPlaqueTexture(text, bg, fg)` 换 `#0b1424 / #22d3ee`，不用改绘制逻辑。
+- 31 块屏风优先继承 2D `console` 风格包；未接入前保持现状（不阻塞）。
+
+### 4.3 技术设计（新增 1 个模块，改造 4 处接线）
+
+新增 `src/world/scene-theme.ts`（预计 < 400 行，远低于 2000 行债务线）：
+
+```ts
+export type SceneThemeId = 'classic' | 'neon' | 'stellar';
+
+export interface SceneThemePack {
+  id: SceneThemeId;
+  /** 材质覆盖：只写差异，未写的键沿用 classic */
+  materials: Partial<Record<keyof CityMaterials, MatThemeSpec>>;
+  /** 贴图策略：古韵挂砖/石/灰泥；霓虹不挂，避免"古建纹理 + 霓虹"互相打架 */
+  maps: 'inherit' | 'none';
+  sky: { dayTop; dayBottom; nightTop; nightBottom; duskTop; duskBottom; fog; stars; cloud };
+  grade: { shadowTint; highTint; shadowAmount; bloom; vignette };
+  groundGrid?: { color: number; cell: number; opacity: number };
+  ui: { cssTheme: 'ink' | 'console' };
+}
+```
+
+接线点（全部为参数化，不破坏既有调用）：
+
+1. `city-materials.ts`：`createCityMaterials(quality, textures, palette = CLASSIC_MATERIALS)`——默认值保证 343 个文件零改动；同时把贴图挂载改为按 `maps` 策略。
+2. `city.ts`：建城时读取 `?theme=` 与本地偏好；调用处只多传一个参数。
+3. `city-daynight.ts` / `climate.ts`：`computeSky` 接收主题天空盘（常量表导出，默认古韵），保持纯函数与现有单测。
+4. `postfx.ts`：无需改接口，用 `setTint/setBloom/setVignette` 施加主题值。
+5. 新增 `applySceneTheme()`：0.6s 颜色 lerp + 贴图摘除 + 天空 uniform 渐变 + CSS `data-scene-theme` 切换 + 地面网格增删。**全程不重建世界**。
+
+切换入口与持久化：
+
+- HUD 工具栏新增「城池纪年」按钮（替代不易发现的快捷键），默认键 `Y`；本地 `localStorage['bww.scene-theme']`，与 `bww.view-mode` 同一模式（[view-mode.ts](../../whale-frontend/platform-apps/whale-world/src/world/view-mode.ts#L16-L56)）。
+- URL `?theme=neon` 供验收截图与演示，不写偏好。
+- 首次进入按 `classic` 渲染，避免"打开就是霓虹"削弱古韵主线。
+
+性能口径：
+
+- 霓虹纪只增加 1 个地面网格 draw call 与少量 emissive；不开新 pass。
+- 低画质（`low`）仍允许换色，但跳过网格与额外 bloom——与"低档是少图不是少色"的既有口径一致。
+- 门槛：`scene-budget` / `performance-budget` 测试不回归；首屏与巡城帧率按现有集显基线验收。
+
+### 4.4 分阶段任务
+
+| 阶段 | 内容 | 规模 | 退出条件 |
+|---|---|---|---|
+| N0 | ADR：明确"场景主题只换表面、不换几何/布局/碰撞"；列出允许出现色值的位置 | S | ADR 评审通过 |
+| N1 | 主题包抽取：classic 走新接口，行为零变化 | M | 截图与现状逐像素对齐；单测全绿 |
+| N2 | 霓虹纪 MVP：材质 + 天空 + Grade + 地面网格 + HUD 换肤 | M | 可一键往返；无重建；帧率不回退 |
+| N3 | 进化叙事：城印/等级解锁、切换过场、屏风与匾额同步、音效 | M | 与任务系统联动；偏好可持久化 |
+| N4 | 星河纪：新资产 + 局部未来化（另立项） | L | 独立资产预算与验收 |
+
+---
+
+## 5. 双线共用的一条护城河
+
+**色值收敛**：当前 523 处硬编码色值是后续任何换肤的漏色源。N1 同时落一个扫描脚本（参照 `check-world-debt.mjs` 的"只减不增"模式）：
+
+- 扫描 `src/world/**/*.ts` 的 `0xRRGGBB`，维护白名单（主题表、材质表、测试夹具）；
+- 白名单外新增色值即失败，迫使新代码走主题 token。
+
+这样 2D 加主题、3D 加纪年都不会出现"城墙变了、灯笼没变"的半成品。
+
+---
+
+## 6. 验收清单
+
+**2D**
+
+- 主题下拉出现「深空指挥舱」，中英文名正确；选中后自动切暗色。
+- 29 个应用构建通过；`admin` 与 `whale-platform` 截图对比无布局位移。
+- 正文/背景对比度 ≥ 4.5:1；`prefers-reduced-motion` 下无动画。
+
+**3D**
+
+- `Y` 键或工具栏可在古韵/霓虹间往返，**无整页刷新、无场景重建**。
+- 刷新后偏好保留；`?theme=neon` 不污染偏好。
+- 古韵模式与改造前截图一致（N1 的核心验收）。
+- 霓虹模式下 20 种材质、天空、雾、HUD、匾额全部生效，无残留暖金/纸色。
+- `node scripts/check-world-debt.mjs`、`pnpm --filter whale-world test`、`pnpm --filter whale-world lint`、`pnpm --filter whale-world build` 全绿。
+
+---
+
+## 7. 明确不做
+
+1. 不做"整城一键未来都市"——资产级重建，另立项。
+2. 不做全局网格底纹与全局辉光——只在 `.console-surface` 内。
+3. 不改 3D 几何、碰撞、布局、任务与后端；场景主题纯粹是表现层。
+4. 不为换肤引入新的渲染 pass（Bloom 复用现有链）。
+
+---
+
+## 8. 建议的启动顺序
+
+1. 2D P1（`ABYSS_CYBER` 配色 + 语义色 + 单测）——立刻可见，风险最低。
+2. 3D N0/N1（ADR + classic 等价重构 + 色值扫描）——把地基打平，后续才敢换肤。
+3. 3D N2（霓虹纪 MVP）与 2D P2（`console` 风格包）并行——两者共用"表面语言"，一起验收最省事。
+4. N3 进化叙事接入城印与等级，形成"城池进化"的完整叙事。
