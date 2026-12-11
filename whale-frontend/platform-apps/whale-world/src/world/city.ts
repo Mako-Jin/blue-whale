@@ -141,6 +141,7 @@ import {
   isEraUnlocked,
   neonUnlock,
 } from './scene-theme-unlock';
+import { createEraFade } from './city-era-fade';
 import { batchStaticContainer } from './static-batch';
 import { installRenderProbes } from './city-debug-render';
 import { installCameraProbes } from './city-debug-camera';
@@ -479,7 +480,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 不在 host 里面。所有按 data-action 找按钮的代码必须从页面根查，
    * 否则 querySelectorAll 恒返回空——按钮看着在、点了没反应，而且不报任何错。 */
   const uiRoot = host.closest('.bww-page') ?? host.parentElement ?? host;
-
+  /* 换纪过场层（全屏一闪 + 纪年大字）：纯 DOM 覆盖，pointer-events:none，
+     "减少动态"下整段跳过；换纪本身仍是 scene-theme-apply 的 0.6s 颜色插值。 */
+  const eraFade = createEraFade(uiRoot instanceof HTMLElement ? uiRoot : host);
+  cleanups.push(eraFade.dispose);
   /* ------------------------------------------------------------------ 屏风系统（S2）
    * 三层渲染共用一台相机，自下而上：
    *   WebGL 主画布（城池）→ CSS3D 层（屏风/真 DOM）→ 遮挡遮罩（只画会挡住屏风的实体）
@@ -2253,6 +2257,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     themeSwitch.apply(next);
     writeStoredSceneTheme(next);
+    // 过场与音效走"启动"那一套：换纪是一次世界切换，不是点了个开关
+    eraFade.play(themeSwitch.current());
+    audio.portal();
     showToast(
       ct(next === 'neon' ? '城池纪年 · 霓虹' : '城池纪年 · 古韵'),
       ct(next === 'neon' ? '古建轮廓已换霓虹光语言 · 按 Y 返回' : '砖瓦木石已复原 · 按 Y 入霓虹纪'),

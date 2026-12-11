@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 状态 | **2D P1/P2 已落地；3D N0/N1/N2a/N2b/N3a/N3b 已落地（2026-12-11）；浏览器观感、屏风换肤与过场待推进** |
+| 状态 | **2D P1/P2 已落地；3D N0→N3c 已落地（2026-12-11）；浏览器观感与屏风换肤待推进** |
 | 日期 | 2026-12-11 |
 | 输入 | 参考实现 `ai_qc_platform`（截图 + `web/styles.css` 实测） |
 | 评审对象 | `shared-packages/whale-common-theme`、`platform-apps/whale-world` |
@@ -372,3 +372,11 @@ export interface SceneThemePack {
 - 接线（`city.ts`）：换纪回调里调 `applyPlaqueSkin()`（图集 / 单张 / 待画三处）；图集建于主题控制器之后，用 `plaqueSkinReady` 标记 + 建好后补一次，避免起手 `?theme=neon` 漏掉匾额。
 - 验证：`whale-world` 全量 **155 文件 / 1247 条全绿**（新增匾额 3 条）、`lint`、`tsc -b`、`build` 全绿。
 - 仍未覆盖：城门匾（`kind === 'gate'`，绘制参数与漆匾完全不同，随门楼整体换肤一起做）；31 块屏风是 `.bws-*` 纸窗 DOM 业务页，换肤要重做纸张/木质层级（不属于"只换表面"的低成本项），归入后续。
+
+### 3D N3c 换纪过场与音效（2026-12-11 已落地）
+
+- 新增 `src/world/city-era-fade.ts`（+4 条单测）：`pointer-events: none` 的全屏覆盖层，0.9s 淡入淡出 + 纪年大字（「城池纪年 · 霓虹 / 古韵」，走 `ct` 双语），连续换纪重启动画不叠加。
+- 无障碍：系统 `prefers-reduced-motion: reduce` 时整段不播（模块层直接返回 + CSS `display: none` 双保险），不是"播快一点"。
+- 音效复用「传送门启动」那一声（`audio.portal()`）：换纪是一次世界切换，不是点了个开关；不引入新音频资源。
+- 出屏时机：`themeSwitch.apply()` 之后立刻播——HUD 换肤与过场同时起，3D 颜色在 0.6s 内落定，过场 0.9s 收尾。
+- 验证：**156 文件 / 1251 条全绿**（新增 4 条）、`lint`、`tsc -b`、`build` 全绿。
