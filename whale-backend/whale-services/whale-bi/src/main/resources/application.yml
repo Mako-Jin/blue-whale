@@ -1,0 +1,101 @@
+server:
+  # 网关注入的 X-Permission-Codes 随权限数量增长（超管可达 500+ 条），Tomcat 默认 8KB 头上限会导致 400
+  max-http-request-header-size: 64KB
+  port: ${SERVER_PORT:9013}
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: whale-bi
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  # Spring Framework 7 的 ApiVersionStrategy：只注册解析器、不设 default 时 required 默认为 true，
+  # 会把无版本段的请求（如健康检查）拦成 "API version is required"。
+  mvc:
+    apiversion:
+      required: false
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/bluewhale_bi?useUnicode=true&characterEncoding=utf8&connectionCollation=utf8mb4_general_ci&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:root}
+    # 安全默认值：不提供 root 默认口令；未设置 MYSQL_PASSWORD 时由部署侧显式配置
+    password: ${MYSQL_PASSWORD:}
+    hikari:
+      pool-name: ${spring.application.name}-hikari
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:5}
+      minimum-idle: ${DB_POOL_MIN_IDLE:2}
+      connection-timeout: ${DB_POOL_CONNECTION_TIMEOUT_MS:30000}
+      validation-timeout: ${DB_POOL_VALIDATION_TIMEOUT_MS:5000}
+      idle-timeout: ${DB_POOL_IDLE_TIMEOUT_MS:600000}
+      max-lifetime: ${DB_POOL_MAX_LIFETIME_MS:1800000}
+      keepalive-time: ${DB_POOL_KEEPALIVE_MS:120000}
+      leak-detection-threshold: ${DB_POOL_LEAK_DETECTION_MS:60000}
+  # REQ-SEC-022：新服务自 M0 起直接使用 Flyway 版本化建表
+  flyway:
+    enabled: ${WHALE_FLYWAY_ENABLED:true}
+    locations: classpath:db/migration
+    table: flyway_schema_history
+    baseline-on-migrate: ${WHALE_FLYWAY_BASELINE_ON_MIGRATE:true}
+    baseline-version: 1
+    validate-on-migrate: true
+    clean-disabled: true
+    placeholder-replacement: false
+    connect-retries: 10
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_SERVER:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:public}
+      config:
+        server-addr: ${NACOS_SERVER:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:public}
+        file-extension: yaml
+
+logging:
+  level:
+    com.bluewhale: debug
+
+# 启用 starter 的 RequirePermissionInterceptor（默认 false，须显式开启），
+# 按网关注入的 X-Permission-Codes 判定 sys:bi:* 权限。
+whale:
+  permission:
+    header:
+      enabled: true
+  # BI 不启用 i18n SDK 自动建表，错误文案使用服务内中文兜底
+  i18n:
+    enabled: false
+  bi:
+    query:
+      # 单次查询超时（毫秒）：与方案 §4.2 资源闸门一致
+      timeout-ms: ${WHALE_BI_QUERY_TIMEOUT_MS:10000}
+      # 单次查询结果行上限（毫秒级超时 + 行数上限共同兜住业务库压力）
+      max-rows: ${WHALE_BI_QUERY_MAX_ROWS:5000}
+    security:
+      # 数据源密码 AES-256-GCM 主密钥（Base64 编码的 32 字节）；为空时禁止保存/解密密码
+      secret-key: ${WHALE_BI_SECRET_KEY:}
+    datasource:
+      # 数据源目标主机白名单。默认仅 127.0.0.1 仅供本机开发联调；
+      # 生产必须通过 WHALE_BI_ALLOWED_HOSTS 显式配置业务库网段，禁止留空或使用默认值。
+      allowed-hosts: ${WHALE_BI_ALLOWED_HOSTS:127.0.0.1}
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+    tags:
+      application: ${spring.application.name}

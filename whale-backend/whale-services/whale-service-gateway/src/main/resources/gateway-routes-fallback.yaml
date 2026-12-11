@@ -335,6 +335,16 @@ whale:
             args:
               patterns: /farm/**
         filters: []
+      # 自建 BI 平台：管理端 /bi/v1/** 与开放 API /bi/open/** 走本服务；
+      # 嵌入页 /bi/embed/** 由前端 Nginx 承接，需在网关/静态路由前置匹配
+
+      - id: whale-bi
+        uri: lb://whale-bi
+        predicates:
+          - name: Path
+            args:
+              patterns: /bi/**
+        filters: []
       - id: whale-erp
         uri: lb://whale-erp
         predicates:

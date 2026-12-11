@@ -38,6 +38,8 @@
         <module>whale-video</module>
         <module>whale-scene</module>
         <module>whale-farm</module>
+        <!-- 自建 BI 平台（REQ-FUNC-096）：数据源/数据集/图表/大屏/查询审计 -->
+        <module>whale-bi</module>
         <module>whale-map</module>
         <module>whale-forum</module>
     </modules>

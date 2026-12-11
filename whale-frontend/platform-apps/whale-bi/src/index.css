@@ -1,0 +1,41 @@
+/* 鲸眼 BI 子应用样式：命名空间统一 --bi-*，CSS 类统一 bi-*，避免与基座/其他子应用串样式 */
+
+:root {
+  --bi-header-height: 56px;
+  --bi-header-bg: #ffffff;
+  --bi-border: #f0f0f0;
+  --bi-page-bg: #f5f6f8;
+  --bi-brand-color: rgba(0, 0, 0, 0.88);
+}
+
+.bi-layout {
+  height: 100%;
+  min-height: 100vh;
+  background: var(--bi-page-bg);
+}
+
+.bi-header {
+  display: flex;
+  align-items: center;
+  height: var(--bi-header-height);
+  padding: 0 20px;
+  background: var(--bi-header-bg);
+  border-bottom: 1px solid var(--bi-border);
+  line-height: var(--bi-header-height);
+}
+
+.bi-brand {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--bi-brand-color);
+}
+
+.bi-sider {
+  background: var(--bi-header-bg);
+  border-right: 1px solid var(--bi-border);
+}
+
+.bi-content {
+  padding: 16px;
+  overflow: auto;
+}

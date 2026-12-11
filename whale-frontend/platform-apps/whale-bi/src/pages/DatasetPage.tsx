@@ -1,0 +1,686 @@
+// 数据集管理（M0）：分页 + 新建/编辑（含 SQL 校验）+ 字段发现 + 前 50 行预览
+//
+// 保存前的「校验 SQL」与保存后的「字段/预览」都走服务端解析：前端不做 SQL 语法判断，
+// 也不缓存字段口径，避免与后端执行结果漂移。
+
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Alert,
+  App as AntdApp,
+  Button,
+  Card,
+  Col,
+  Descriptions,
+  Empty,
+  Form,
+  Input,
+  Modal,
+  Popconfirm,
+  Row,
+  Select,
+  Space,
+  Spin,
+  Table,
+  Tabs,
+  Typography,
+} from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import {
+  createDataset,
+  deleteDataset,
+  discoverFields,
+  pageDatasets,
+  pageDatasources,
+  previewDataset,
+  updateDataset,
+  validateDataset,
+  type Dataset,
+  type DatasetField,
+  type DatasetPayload,
+  type DatasetPreview,
+  type DatasetValidateResult,
+  type Datasource,
+  type ScopeType,
+} from '../api/bi';
+import { errorText } from '../api/client';
+import { format, messages as m } from '../messages';
+import StatusTag from '../components/StatusTag';
+
+const PAGE_SIZE = 10;
+/** 预览行上限（与后端 M0 一致） */
+const PREVIEW_ROW_LIMIT = 50;
+const DEFAULT_TENANT_COLUMN = 'tenant_id';
+/** 数据源下拉一次性拉取上限（M0 数据源数量级别很小） */
+const DATASOURCE_OPTION_SIZE = 200;
+
+const SCOPE_OPTIONS: Array<{ value: ScopeType; label: string }> = [
+  { value: 'TENANT', label: m.dtScopeTenant },
+  { value: 'ALL', label: m.dtScopeAll },
+];
+
+/** 预览单元格 */
+type PreviewCell = string | number | boolean | null;
+/** 预览行：按列 key 摊平，便于 antd Table 直接消费 */
+type PreviewRow = Record<string, PreviewCell>;
+
+type DetailTab = 'fields' | 'preview';
+
+interface FormValues {
+  code: string;
+  name: string;
+  datasourceId: string;
+  sqlText: string;
+  tenantColumn: string;
+  scopeType: ScopeType;
+  description?: string;
+}
+
+/** 表单值 → 写入体 */
+function toPayload(values: FormValues): DatasetPayload {
+  return {
+    code: values.code.trim(),
+    name: values.name.trim(),
+    datasourceId: values.datasourceId,
+    sqlText: values.sqlText.trim(),
+    tenantColumn: values.tenantColumn.trim(),
+    scopeType: values.scopeType,
+    description: values.description?.trim() || undefined,
+  };
+}
+
+/** 字段角色文案 */
+function roleLabel(role?: string | null): string {
+  if (role === 'DIMENSION') {
+    return m.dtRoleDimension;
+  }
+  if (role === 'MEASURE') {
+    return m.dtRoleMeasure;
+  }
+  return role ?? '-';
+}
+
+export default function DatasetPage() {
+  const { message } = AntdApp.useApp();
+  const [form] = Form.useForm<FormValues>();
+
+  const [rows, setRows] = useState<Dataset[]>([]);
+  const [total, setTotal] = useState(0);
+  const [current, setCurrent] = useState(1);
+  const [keyword, setKeyword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [datasources, setDatasources] = useState<Datasource[]>([]);
+  const [datasourceError, setDatasourceError] = useState<string | null>(null);
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Dataset | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [validating, setValidating] = useState(false);
+  const [validation, setValidation] = useState<DatasetValidateResult | null>(null);
+  const [validationError, setValidationError] = useState<string | null>(null);
+
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [detailDataset, setDetailDataset] = useState<Dataset | null>(null);
+  const [detailTab, setDetailTab] = useState<DetailTab>('fields');
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [fields, setFields] = useState<DatasetField[]>([]);
+  const [fieldsLoading, setFieldsLoading] = useState(false);
+  const [preview, setPreview] = useState<DatasetPreview | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+
+  const load = useCallback(async (page: number, search: string) => {
+    setLoading(true);
+    try {
+      const data = await pageDatasets({
+        current: page,
+        size: PAGE_SIZE,
+        keyword: search || undefined,
+      });
+      setRows(data.records ?? []);
+      setTotal(Number(data.total ?? 0));
+      setCurrent(Number(data.current ?? page));
+      setError(null);
+    } catch (err) {
+      setRows([]);
+      setTotal(0);
+      setError(errorText(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load(1, '');
+  }, [load]);
+
+  /** 数据源下拉：失败只影响「新建/编辑」可选性，不打断列表浏览 */
+  useEffect(() => {
+    let cancelled = false;
+    pageDatasources({ current: 1, size: DATASOURCE_OPTION_SIZE })
+      .then((data) => {
+        if (!cancelled) {
+          setDatasources(data.records ?? []);
+          setDatasourceError(null);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setDatasources([]);
+          setDatasourceError(errorText(err));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const openCreate = () => {
+    setEditing(null);
+    form.resetFields();
+    form.setFieldsValue({
+      tenantColumn: DEFAULT_TENANT_COLUMN,
+      scopeType: 'TENANT',
+      description: '',
+    });
+    setValidation(null);
+    setValidationError(null);
+    setModalOpen(true);
+  };
+
+  const openEdit = (record: Dataset) => {
+    setEditing(record);
+    form.resetFields();
+    form.setFieldsValue({
+      code: record.code,
+      name: record.name,
+      datasourceId: record.datasourceId,
+      sqlText: record.sqlText,
+      tenantColumn: record.tenantColumn || DEFAULT_TENANT_COLUMN,
+      scopeType: record.scopeType,
+      description: record.description ?? '',
+    });
+    setValidation(null);
+    setValidationError(null);
+    setModalOpen(true);
+  };
+
+  const submit = async () => {
+    const values = await form.validateFields().catch(() => null);
+    if (!values) {
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const payload = toPayload(values);
+      if (editing) {
+        await updateDataset(editing.id, payload);
+      } else {
+        await createDataset(payload);
+      }
+      message.success(m.dtSaved);
+      setModalOpen(false);
+      await load(editing ? current : 1, keyword);
+    } catch (err) {
+      message.error(errorText(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const runValidate = async () => {
+    const values = await form.validateFields().catch(() => null);
+    if (!values) {
+      return;
+    }
+    setValidating(true);
+    setValidationError(null);
+    try {
+      const result = await validateDataset(toPayload(values));
+      setValidation(result);
+      if (result.valid) {
+        message.success(format.dtValidateOk(result.fields.length));
+      } else {
+        message.error(result.message || m.dtValidateFailed);
+      }
+    } catch (err) {
+      setValidation(null);
+      setValidationError(errorText(err));
+    } finally {
+      setValidating(false);
+    }
+  };
+
+  const remove = async (record: Dataset) => {
+    try {
+      await deleteDataset(record.id);
+      message.success(m.dtDeleted);
+      await load(current, keyword);
+    } catch (err) {
+      message.error(errorText(err));
+    }
+  };
+
+  const loadFields = async (id: string) => {
+    setFieldsLoading(true);
+    try {
+      const result = await discoverFields(id);
+      setFields(result.fields);
+      setDetailError(null);
+    } catch (err) {
+      setFields([]);
+      setDetailError(errorText(err));
+    } finally {
+      setFieldsLoading(false);
+    }
+  };
+
+  const loadPreview = async (id: string) => {
+    setPreviewLoading(true);
+    try {
+      setPreview(await previewDataset(id));
+      setDetailError(null);
+    } catch (err) {
+      setPreview(null);
+      setDetailError(errorText(err));
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
+  const openDetail = (record: Dataset, tab: DetailTab) => {
+    setDetailDataset(record);
+    setDetailTab(tab);
+    setFields([]);
+    setPreview(null);
+    setDetailError(null);
+    setDetailOpen(true);
+    if (tab === 'fields') {
+      void loadFields(record.id);
+    } else {
+      void loadPreview(record.id);
+    }
+  };
+
+  /** 切 Tab 时按需补拉：重复切换不重复打接口 */
+  const switchDetailTab = (tab: DetailTab) => {
+    setDetailTab(tab);
+    if (!detailDataset) {
+      return;
+    }
+    if (tab === 'fields' && fields.length === 0 && !fieldsLoading) {
+      void loadFields(detailDataset.id);
+    }
+    if (tab === 'preview' && !preview && !previewLoading) {
+      void loadPreview(detailDataset.id);
+    }
+  };
+
+  const datasourceOptions = datasources.map((item) => ({
+    value: item.id,
+    label: format.dsOption(item.name, item.code),
+  }));
+
+  const columns: ColumnsType<Dataset> = [
+    { title: m.commonCode, dataIndex: 'code', key: 'code', width: 180 },
+    { title: m.commonName, dataIndex: 'name', key: 'name', width: 200, ellipsis: true },
+    {
+      title: m.dtColumnDatasource,
+      key: 'datasource',
+      width: 200,
+      ellipsis: true,
+      render: (_, record) =>
+        record.datasourceName ?? record.datasourceCode ?? record.datasourceId,
+    },
+    {
+      title: m.commonStatus,
+      dataIndex: 'status',
+      key: 'status',
+      width: 90,
+      render: (status: string) => <StatusTag status={status} />,
+    },
+    {
+      title: m.commonUpdateTime,
+      dataIndex: 'updateTime',
+      key: 'updateTime',
+      width: 180,
+      render: (value?: string | null) => value ?? '-',
+    },
+    {
+      title: m.commonActions,
+      key: 'actions',
+      width: 280,
+      render: (_, record) => (
+        <Space size={4}>
+          <Button type="link" size="small" onClick={() => openEdit(record)}>
+            {m.commonEdit}
+          </Button>
+          <Button type="link" size="small" onClick={() => openDetail(record, 'fields')}>
+            {m.dtFields}
+          </Button>
+          <Button type="link" size="small" onClick={() => openDetail(record, 'preview')}>
+            {m.dtPreview}
+          </Button>
+          <Popconfirm
+            title={format.dtDeleteConfirm(record.name)}
+            okText={m.commonDelete}
+            cancelText={m.commonCancel}
+            onConfirm={() => void remove(record)}
+          >
+            <Button type="link" size="small" danger>
+              {m.commonDelete}
+            </Button>
+          </Popconfirm>
+        </Space>
+      ),
+    },
+  ];
+
+  const fieldColumns: ColumnsType<DatasetField> = [
+    { title: m.dtFieldName, dataIndex: 'key', key: 'key', width: 220 },
+    {
+      title: m.dtFieldLabel,
+      dataIndex: 'label',
+      key: 'label',
+      width: 200,
+      render: (label?: string | null) => label ?? '-',
+    },
+    { title: m.dtFieldType, dataIndex: 'type', key: 'type', width: 140 },
+    {
+      title: m.dtFieldRole,
+      dataIndex: 'role',
+      key: 'role',
+      width: 120,
+      render: (role?: string | null) => roleLabel(role),
+    },
+  ];
+
+  const previewColumns: ColumnsType<PreviewRow> = (preview?.columns ?? []).map((column) => ({
+    title: column.label || column.key,
+    dataIndex: column.key,
+    key: column.key,
+    width: 160,
+    ellipsis: true,
+    render: (value: PreviewCell) =>
+      value === null || value === undefined ? '-' : String(value),
+  }));
+
+  const previewRows: PreviewRow[] = (preview?.rows ?? [])
+    .slice(0, PREVIEW_ROW_LIMIT)
+    .map((row, rowIndex) => {
+      const record: PreviewRow = { rowKey: String(rowIndex + 1) };
+      (preview?.columns ?? []).forEach((column, columnIndex) => {
+        record[column.key] = row[columnIndex] ?? null;
+      });
+      return record;
+    });
+
+  return (
+    <Card
+      title={m.dtTitle}
+      extra={
+        <Space>
+          <Input.Search
+            allowClear
+            placeholder={m.dtSearchPlaceholder}
+            style={{ width: 240 }}
+            onSearch={(value) => {
+              const next = value.trim();
+              setKeyword(next);
+              void load(1, next);
+            }}
+          />
+          <Button type="primary" onClick={openCreate}>
+            {m.dtCreate}
+          </Button>
+        </Space>
+      }
+    >
+      <Typography.Paragraph type="secondary">{m.dtIntro}</Typography.Paragraph>
+
+      {error ? (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message={m.dtLoadFailed}
+          description={error}
+          action={
+            <Button size="small" onClick={() => void load(current, keyword)}>
+              {m.commonRefresh}
+            </Button>
+          }
+        />
+      ) : null}
+
+      <Table<Dataset>
+        rowKey="id"
+        size="small"
+        loading={loading}
+        columns={columns}
+        dataSource={rows}
+        locale={{ emptyText: m.commonEmpty }}
+        scroll={{ x: 1200 }}
+        pagination={{
+          current,
+          pageSize: PAGE_SIZE,
+          total,
+          showSizeChanger: false,
+          showTotal: (value) => format.totalRecords(value),
+          onChange: (page) => void load(page, keyword),
+        }}
+      />
+
+      <Modal
+        open={modalOpen}
+        title={editing ? m.dtEdit : m.dtCreate}
+        width={760}
+        maskClosable={false}
+        onCancel={() => setModalOpen(false)}
+        footer={
+          <Space>
+            <Button loading={validating} onClick={() => void runValidate()}>
+              {m.dtValidate}
+            </Button>
+            <Button onClick={() => setModalOpen(false)}>{m.commonCancel}</Button>
+            <Button type="primary" loading={submitting} onClick={() => void submit()}>
+              {m.commonSave}
+            </Button>
+          </Space>
+        }
+      >
+        {datasourceError ? (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 12 }}
+            message={m.dtDatasourceLoadFailed}
+            description={datasourceError}
+          />
+        ) : null}
+
+        <Form form={form} layout="vertical" preserve={false}>
+          <Form.Item
+            name="code"
+            label={m.commonCode}
+            rules={[{ required: true, message: format.required(m.commonCode) }]}
+          >
+            <Input placeholder="erp_sales_monthly" maxLength={64} />
+          </Form.Item>
+          <Form.Item
+            name="name"
+            label={m.commonName}
+            rules={[{ required: true, message: format.required(m.commonName) }]}
+          >
+            <Input placeholder="月度销售额" maxLength={128} />
+          </Form.Item>
+          <Form.Item
+            name="datasourceId"
+            label={m.dtFormDatasource}
+            rules={[{ required: true, message: m.dtFormDatasourcePlaceholder }]}
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              options={datasourceOptions}
+              placeholder={m.dtFormDatasourcePlaceholder}
+            />
+          </Form.Item>
+          <Form.Item
+            name="sqlText"
+            label={m.dtFormSql}
+            rules={[{ required: true, message: format.required(m.dtFormSql) }]}
+          >
+            <Input.TextArea
+              rows={8}
+              spellCheck={false}
+              placeholder={m.dtFormSqlPlaceholder}
+              style={{ fontFamily: 'Menlo, Consolas, monospace', fontSize: 13 }}
+            />
+          </Form.Item>
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item
+                name="tenantColumn"
+                label={m.dtFormTenantColumn}
+                rules={[{ required: true, message: format.required(m.dtFormTenantColumn) }]}
+              >
+                <Input placeholder={DEFAULT_TENANT_COLUMN} maxLength={64} />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="scopeType" label={m.dtFormScope}>
+                <Select options={SCOPE_OPTIONS} />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Form.Item name="description" label={m.commonDescription}>
+            <Input.TextArea rows={2} maxLength={255} />
+          </Form.Item>
+        </Form>
+
+        {validationError ? (
+          <Alert
+            type="error"
+            showIcon
+            message={m.dtValidateFailed}
+            description={validationError}
+          />
+        ) : null}
+        {validation ? (
+          <>
+            <Alert
+              type={validation.valid ? 'success' : 'error'}
+              showIcon
+              message={
+                validation.valid
+                  ? format.dtValidateOk(validation.fields.length)
+                  : m.dtValidateFailed
+              }
+              description={validation.message || undefined}
+            />
+            {validation.fields.length > 0 ? (
+              <Table<DatasetField>
+                style={{ marginTop: 12 }}
+                rowKey="key"
+                size="small"
+                pagination={false}
+                columns={fieldColumns}
+                dataSource={validation.fields}
+              />
+            ) : null}
+          </>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={detailOpen}
+        title={`${m.dtDetailTitle}：${detailDataset?.name ?? ''}`}
+        width={1000}
+        footer={null}
+        onCancel={() => setDetailOpen(false)}
+      >
+        <Spin spinning={fieldsLoading || previewLoading}>
+          {detailError ? (
+            <Alert
+              type="error"
+              showIcon
+              style={{ marginBottom: 12 }}
+              message={m.commonLoadFailed}
+              description={detailError}
+            />
+          ) : null}
+          <Tabs
+            activeKey={detailTab}
+            onChange={(key) => switchDetailTab(key as DetailTab)}
+            items={[
+              {
+                key: 'fields',
+                label: m.dtTabFields,
+                children:
+                  fields.length > 0 ? (
+                    <Table<DatasetField>
+                      rowKey="key"
+                      size="small"
+                      pagination={false}
+                      columns={fieldColumns}
+                      dataSource={fields}
+                    />
+                  ) : (
+                    <Empty description={m.dtNoFields} />
+                  ),
+              },
+              {
+                key: 'preview',
+                label: m.dtTabPreview,
+                children: preview ? (
+                  <>
+                    <Descriptions
+                      size="small"
+                      column={3}
+                      style={{ marginBottom: 12 }}
+                      items={[
+                        {
+                          key: 'total',
+                          label: m.dtPreviewTotal,
+                          children: preview.total ?? '-',
+                        },
+                        {
+                          key: 'cost',
+                          label: m.dtPreviewCost,
+                          children:
+                            preview.costMs === null || preview.costMs === undefined
+                              ? '-'
+                              : `${preview.costMs} ms`,
+                        },
+                        {
+                          key: 'cached',
+                          label: m.dtPreviewCached,
+                          children: preview.cached ? m.commonYes : m.commonNo,
+                        },
+                      ]}
+                    />
+                    <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
+                      {format.previewLimit(PREVIEW_ROW_LIMIT)}
+                    </Typography.Paragraph>
+                    <Table<PreviewRow>
+                      rowKey="rowKey"
+                      size="small"
+                      pagination={false}
+                      columns={previewColumns}
+                      dataSource={previewRows}
+                      scroll={{ x: 'max-content' }}
+                      locale={{ emptyText: m.dtPreviewEmpty }}
+                    />
+                  </>
+                ) : (
+                  <Empty description={m.dtPreviewEmpty} />
+                ),
+              },
+            ]}
+          />
+        </Spin>
+      </Modal>
+    </Card>
+  );
+}

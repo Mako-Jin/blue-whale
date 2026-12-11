@@ -1,0 +1,134 @@
+package com.bluewhale.bi.domain.exception;
+
+import com.bluewhale.common.core.exception.BizException;
+
+import java.util.Map;
+
+/**
+ * BI 服务业务错误码（HTTP 状态由全局异常处理器映射，业务码随响应体返回）。
+ *
+ * <p>段位约定：{@code 430xx} 全部为 BI 自有错误码，从 43001 起顺序分配；
+ * {@code 43013} 表示「非平台租户越权访问数据源」的 403 语义。</p>
+ *
+ * @author BlueWhale
+ */
+public final class BiErrorCode {
+
+    /** 数据源不存在或已删除 */
+    public static final int DATASOURCE_NOT_FOUND = 43001;
+
+    /** 数据源编码已存在 */
+    public static final int DATASOURCE_CODE_CONFLICT = 43002;
+
+    /** 数据源仍被数据集引用，禁止删除 */
+    public static final int DATASOURCE_IN_USE = 43003;
+
+    /** 数据源连接失败 */
+    public static final int DATASOURCE_CONNECT_FAILED = 43004;
+
+    /** 数据源主机不在白名单内或属于受限网段 */
+    public static final int DATASOURCE_HOST_FORBIDDEN = 43005;
+
+    /** 未配置数据源密码加密主密钥 */
+    public static final int SECRET_KEY_MISSING = 43006;
+
+    /** 数据源密码解密失败 */
+    public static final int SECRET_DECRYPT_FAILED = 43007;
+
+    /** 数据集不存在或已删除 */
+    public static final int DATASET_NOT_FOUND = 43008;
+
+    /** 数据集编码已存在 */
+    public static final int DATASET_CODE_CONFLICT = 43009;
+
+    /** 数据集 SQL 语法不合法或无法解析 */
+    public static final int SQL_INVALID = 43010;
+
+    /** 数据集 SQL 命中白名单禁止项（非 SELECT / 多语句 / 危险函数 / 顶层排序分页等） */
+    public static final int SQL_FORBIDDEN = 43011;
+
+    /** 数据集 SQL 结果列缺少租户列 */
+    public static final int SQL_TENANT_COLUMN_MISSING = 43012;
+
+    /** 数据源为平台级配置，仅平台租户可维护（403 语义） */
+    public static final int PLATFORM_TENANT_ONLY = 43013;
+
+    /** 数据源配置非法（端口越界 / 库名非法 / 方言不支持等） */
+    public static final int DATASOURCE_CONFIG_INVALID = 43014;
+
+    /** 查询执行失败 */
+    public static final int QUERY_FAILED = 43015;
+
+    /** 新建数据源必须提供密码 */
+    public static final int DATASOURCE_PASSWORD_REQUIRED = 43016;
+
+    /** 数据集取数模式暂不支持 */
+    public static final int SOURCE_MODE_UNSUPPORTED = 43017;
+
+    /** 数据集数据范围暂不支持 */
+    public static final int SCOPE_TYPE_UNSUPPORTED = 43018;
+
+    /** 数据源密码加密失败 */
+    public static final int SECRET_ENCRYPT_FAILED = 43019;
+
+    /** 错误码与默认提示语 */
+    private static final Map<Integer, String> MESSAGES = Map.ofEntries(
+            Map.entry(DATASOURCE_NOT_FOUND, "数据源不存在或已删除"),
+            Map.entry(DATASOURCE_CODE_CONFLICT, "数据源编码已存在"),
+            Map.entry(DATASOURCE_IN_USE, "数据源仍被数据集引用，请先删除相关数据集"),
+            Map.entry(DATASOURCE_CONNECT_FAILED, "数据源连接失败"),
+            Map.entry(DATASOURCE_HOST_FORBIDDEN, "数据源主机不在允许名单内"),
+            Map.entry(SECRET_KEY_MISSING, "未配置数据源密码加密密钥 whale.bi.security.secret-key（Base64 32 字节）"),
+            Map.entry(SECRET_DECRYPT_FAILED, "数据源密码解密失败，请检查加密密钥是否与保存时一致"),
+            Map.entry(DATASET_NOT_FOUND, "数据集不存在或已删除"),
+            Map.entry(DATASET_CODE_CONFLICT, "数据集编码已存在"),
+            Map.entry(SQL_INVALID, "数据集 SQL 无法解析，请检查语法"),
+            Map.entry(SQL_FORBIDDEN, "数据集 SQL 命中安全限制"),
+            Map.entry(SQL_TENANT_COLUMN_MISSING, "数据集 SQL 结果必须包含租户列"),
+            Map.entry(PLATFORM_TENANT_ONLY, "数据源是平台级配置，仅平台租户可维护"),
+            Map.entry(DATASOURCE_CONFIG_INVALID, "数据源配置非法"),
+            Map.entry(QUERY_FAILED, "查询执行失败"),
+            Map.entry(DATASOURCE_PASSWORD_REQUIRED, "新建数据源必须提供密码"),
+            Map.entry(SOURCE_MODE_UNSUPPORTED, "M0 仅支持 DIRECT 直连取数，抽取模式将在后续版本开放"),
+            Map.entry(SCOPE_TYPE_UNSUPPORTED, "M0 仅支持 TENANT/ALL 数据范围，行级范围需先补齐视图范围列"),
+            Map.entry(SECRET_ENCRYPT_FAILED, "数据源密码加密失败"));
+
+    /**
+     * 私有构造器：错误码常量类，禁止实例化。
+     */
+    private BiErrorCode() {
+    }
+
+    /**
+     * 查询错误码默认提示语。
+     *
+     * @param code 业务错误码
+     * @return 默认提示语；未知码返回通用失败文案
+     */
+    public static String messageOf(int code) {
+        return MESSAGES.getOrDefault(code, "BI 操作失败");
+    }
+
+    /**
+     * 以错误码构造业务异常。
+     *
+     * @param code 业务错误码
+     * @return 业务异常
+     */
+    public static BizException exception(int code) {
+        return new BizException(code, messageOf(code));
+    }
+
+    /**
+     * 以错误码与补充说明构造业务异常。
+     *
+     * <p>补充说明只用于定位（如目标主机、JDBC 异常摘要），调用方**不得**放入密码等凭据。</p>
+     *
+     * @param code 业务错误码
+     * @param detail 补充说明
+     * @return 业务异常
+     */
+    public static BizException exception(int code, String detail) {
+        return new BizException(code, messageOf(code) + "：" + detail);
+    }
+}
