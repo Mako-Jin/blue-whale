@@ -1,7 +1,7 @@
 package com.bluewhale.mail.service;
 
-import com.bluewhale.mail.entity.MailAccount;
-import com.bluewhale.mail.entity.MailFolder;
+import com.bluewhale.mail.po.MailAccountPo;
+import com.bluewhale.mail.po.MailFolderPo;
 import com.bluewhale.mail.vo.MailFolderSyncVO;
 import com.bluewhale.mail.vo.MailFolderVO;
 
@@ -28,7 +28,7 @@ public interface MailFolderService {
      *
      * @param account 邮箱账号
      */
-    void ensureSystemFolders(MailAccount account);
+    void ensureSystemFolders(MailAccountPo account);
 
     /**
      * 探测服务器文件夹并与本地对齐。
@@ -40,7 +40,7 @@ public interface MailFolderService {
      * @param account 邮箱账号
      * @return 对齐结果统计
      */
-    MailFolderSyncVO syncFromServer(MailAccount account);
+    MailFolderSyncVO syncFromServer(MailAccountPo account);
 
     /**
      * 按编码获取文件夹
@@ -49,7 +49,7 @@ public interface MailFolderService {
      * @param folderCode 文件夹编码
      * @return 文件夹实体；不存在返回 {@code null}
      */
-    MailFolder findByCode(Long accountId, String folderCode);
+    MailFolderPo findByCode(Long accountId, String folderCode);
 
     /**
      * 重算文件夹计数（未读与总数）

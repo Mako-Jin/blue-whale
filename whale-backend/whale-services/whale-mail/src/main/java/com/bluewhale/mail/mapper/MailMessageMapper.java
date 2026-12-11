@@ -1,7 +1,8 @@
 package com.bluewhale.mail.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.bluewhale.mail.entity.MailMessage;
+import com.bluewhale.mail.po.MailMessagePo;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
@@ -15,7 +16,7 @@ import java.util.List;
  *
  * @author BlueWhale
  */
-public interface MailMessageMapper extends BaseMapper<MailMessage> {
+public interface MailMessageMapper extends BaseMapper<MailMessagePo> {
 
     /**
      * 按相关度检索邮件ID。
@@ -48,4 +49,19 @@ public interface MailMessageMapper extends BaseMapper<MailMessage> {
                               @Param("folderId") Long folderId,
                               @Param("expr") String expr,
                               @Param("limit") int limit);
+
+    /**
+     * 物理删除某 IMAP 文件夹下的全部邮件（UIDVALIDITY 重建时使用）。
+     *
+     * <p>必须是物理删除：唯一键 {@code uk_tenant_account_imap_uid} 不含 {@code deleted} 列，
+     * 逻辑删除后重建同一 UID 会直接撞键。锚点用 {@code imap_folder_id}，
+     * 规则归类过的邮件同样要删——它们的 UID 空间同样失效。</p>
+     *
+     * @param accountId 账号ID
+     * @param imapFolderId 实际所在的 IMAP 文件夹ID
+     * @return 删除行数
+     */
+    @Delete("DELETE FROM mail_message WHERE account_id = #{accountId} AND imap_folder_id = #{imapFolderId}")
+    int deleteByImapFolderPhysically(@Param("accountId") Long accountId,
+                                     @Param("imapFolderId") Long imapFolderId);
 }

@@ -1,8 +1,8 @@
 package com.bluewhale.mail.overview;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.bluewhale.mail.entity.MailAccount;
-import com.bluewhale.mail.entity.MailDeliveryReport;
+import com.bluewhale.mail.po.MailAccountPo;
+import com.bluewhale.mail.po.MailDeliveryReportPo;
 import com.bluewhale.mail.mapper.MailAccountMapper;
 import com.bluewhale.mail.mapper.MailDeliveryReportMapper;
 import lombok.RequiredArgsConstructor;
@@ -84,33 +84,33 @@ public class MailOverviewStatsService {
         if (tenantId == null) {
             throw new IllegalArgumentException("tenantId is required for mail overview stats");
         }
-        long total = count(accountMapper.selectCount(new LambdaQueryWrapper<MailAccount>()));
-        long enabled = count(accountMapper.selectCount(new LambdaQueryWrapper<MailAccount>()
-                .eq(MailAccount::getStatus, STATUS_ENABLED)));
-        long syncEnabled = count(accountMapper.selectCount(new LambdaQueryWrapper<MailAccount>()
-                .eq(MailAccount::getSyncEnabled, SYNC_ON)));
-        long never = count(accountMapper.selectCount(new LambdaQueryWrapper<MailAccount>()
-                .eq(MailAccount::getSyncEnabled, SYNC_ON)
-                .isNull(MailAccount::getLastSyncTime)));
-        long overdue = count(accountMapper.selectCount(new LambdaQueryWrapper<MailAccount>()
-                .eq(MailAccount::getSyncEnabled, SYNC_ON)
-                .isNotNull(MailAccount::getLastSyncTime)
-                .lt(MailAccount::getLastSyncTime, syncSince(now))));
+        long total = count(accountMapper.selectCount(new LambdaQueryWrapper<MailAccountPo>()));
+        long enabled = count(accountMapper.selectCount(new LambdaQueryWrapper<MailAccountPo>()
+                .eq(MailAccountPo::getStatus, STATUS_ENABLED)));
+        long syncEnabled = count(accountMapper.selectCount(new LambdaQueryWrapper<MailAccountPo>()
+                .eq(MailAccountPo::getSyncEnabled, SYNC_ON)));
+        long never = count(accountMapper.selectCount(new LambdaQueryWrapper<MailAccountPo>()
+                .eq(MailAccountPo::getSyncEnabled, SYNC_ON)
+                .isNull(MailAccountPo::getLastSyncTime)));
+        long overdue = count(accountMapper.selectCount(new LambdaQueryWrapper<MailAccountPo>()
+                .eq(MailAccountPo::getSyncEnabled, SYNC_ON)
+                .isNotNull(MailAccountPo::getLastSyncTime)
+                .lt(MailAccountPo::getLastSyncTime, syncSince(now))));
         /* 三态相减得"新鲜"，比再查一次 "last_sync_time >= x" 少一条 SQL；
            万一脏数据让差值为负（同一行同时命中两个条件），夹到 0 而不是让
            柱图出现负数——负数的柱子在屏幕上会画到基线以下。 */
         long fresh = Math.max(0L, syncEnabled - never - overdue);
         /* used_bytes * 100 走不了索引，靠 mail_account 表规模小（万级）兜底；
            若账号量显著增长，应改为写入配额时维护一个 quota_warn 标记列。 */
-        long quotaTight = count(accountMapper.selectCount(new LambdaQueryWrapper<MailAccount>()
-                .gt(MailAccount::getQuotaBytes, 0L)
+        long quotaTight = count(accountMapper.selectCount(new LambdaQueryWrapper<MailAccountPo>()
+                .gt(MailAccountPo::getQuotaBytes, 0L)
                 .apply("used_bytes * 100 >= quota_bytes * {0}", QUOTA_WARN_PERCENT)));
         LocalDateTime bounceSince = bounceSince(now);
-        long bounce7d = count(reportMapper.selectCount(new LambdaQueryWrapper<MailDeliveryReport>()
-                .ge(MailDeliveryReport::getCreateTime, bounceSince)));
-        long bounceHard7d = count(reportMapper.selectCount(new LambdaQueryWrapper<MailDeliveryReport>()
-                .ge(MailDeliveryReport::getCreateTime, bounceSince)
-                .eq(MailDeliveryReport::getBounceType, BOUNCE_HARD)));
+        long bounce7d = count(reportMapper.selectCount(new LambdaQueryWrapper<MailDeliveryReportPo>()
+                .ge(MailDeliveryReportPo::getCreateTime, bounceSince)));
+        long bounceHard7d = count(reportMapper.selectCount(new LambdaQueryWrapper<MailDeliveryReportPo>()
+                .ge(MailDeliveryReportPo::getCreateTime, bounceSince)
+                .eq(MailDeliveryReportPo::getBounceType, BOUNCE_HARD)));
         return new MailOverviewStats(total, enabled, Math.max(0L, total - enabled),
                 fresh, overdue, never, Math.max(0L, total - syncEnabled),
                 quotaTight, bounce7d, bounceHard7d);

@@ -2,8 +2,8 @@ package com.bluewhale.mail.support;
 
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
-import com.bluewhale.mail.entity.MailAccount;
-import com.bluewhale.mail.entity.MailFolder;
+import com.bluewhale.mail.po.MailAccountPo;
+import com.bluewhale.mail.po.MailFolderPo;
 import jakarta.mail.Address;
 import jakarta.mail.Flags;
 import jakarta.mail.Header;
@@ -81,7 +81,7 @@ public class MailImapSupport {
      * @param account 邮箱账号
      * @return 文件夹快照列表
      */
-    public List<RemoteFolder> listFolders(MailAccount account) {
+    public List<RemoteFolder> listFolders(MailAccountPo account) {
         Store store = null;
         try {
             store = connect(account);
@@ -118,7 +118,7 @@ public class MailImapSupport {
      * @param limit 单次最多返回条数
      * @return 拉取结果
      */
-    public FetchResult fetchSince(MailAccount account, MailFolder folder, int limit) {
+    public FetchResult fetchSince(MailAccountPo account, MailFolderPo folder, int limit) {
         Store store = null;
         try {
             store = connect(account);
@@ -169,7 +169,7 @@ public class MailImapSupport {
      * @param uid IMAP UID
      * @return 正文快照；失败返回 {@link MailBody#EMPTY}
      */
-    public MailBody fetchBody(MailAccount account, MailFolder folder, long uid) {
+    public MailBody fetchBody(MailAccountPo account, MailFolderPo folder, long uid) {
         Store store = null;
         try {
             store = connect(account);
@@ -211,7 +211,7 @@ public class MailImapSupport {
      * @param uid IMAP UID
      * @return 退信回执；非退信或失败返回 {@link Optional#empty()}
      */
-    public Optional<BounceReport> fetchBounce(MailAccount account, MailFolder folder, long uid) {
+    public Optional<BounceReport> fetchBounce(MailAccountPo account, MailFolderPo folder, long uid) {
         Store store = null;
         try {
             store = connect(account);
@@ -460,7 +460,7 @@ public class MailImapSupport {
      * @param maxBytes 单个附件字节上限；超过上限的部件只保留元信息，内容为 {@code null}
      * @return 附件快照列表；拉取失败抛业务异常（下载场景需要明确失败，不能静默空列表）
      */
-    public List<FetchedAttachment> fetchAttachments(MailAccount account, MailFolder folder, long uid,
+    public List<FetchedAttachment> fetchAttachments(MailAccountPo account, MailFolderPo folder, long uid,
                                                     long maxBytes) {
         Store store = null;
         try {
@@ -729,7 +729,7 @@ public class MailImapSupport {
      * @return 已连接的 Store
      * @throws MessagingException 协议异常
      */
-    private Store connect(MailAccount account) throws MessagingException {
+    private Store connect(MailAccountPo account) throws MessagingException {
         String password = credentialResolver.resolve(account);
         boolean ssl = account.getImapSsl() != null && account.getImapSsl() == 1;
         String protocol = ssl ? "imaps" : "imap";

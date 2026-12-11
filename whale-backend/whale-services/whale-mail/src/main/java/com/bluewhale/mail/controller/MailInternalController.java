@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 平台代开邮箱内网接口。
  *
  * <p>只供 {@code whale-auth} 建用户后置动作与运维补开使用。网关对
- * {@code /mail/internal/**} 一律 403，外部无法直接调用；服务间走内网直连。</p>
+ * {@code /mail/v1/internal/**} 一律 403，外部无法直接调用；服务间走内网直连。</p>
  *
  * <p>刻意<b>不加</b> {@code @RequirePermission}：调用方是服务不是用户，没有用户权限码；
  * 访问控制由网络边界（内网 + 网关拒绝）承担。</p>
@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
  * @author BlueWhale
  */
 @RestController
-@RequestMapping("/mail/internal")
+@RequestMapping(path = "/mail/v{version}/internal", version = "1")
 @RequiredArgsConstructor
 public class MailInternalController {
 

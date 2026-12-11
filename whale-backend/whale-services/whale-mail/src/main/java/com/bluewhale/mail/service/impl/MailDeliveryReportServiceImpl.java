@@ -3,10 +3,10 @@ package com.bluewhale.mail.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bluewhale.common.core.result.PageResult;
-import com.bluewhale.mail.entity.MailAccount;
-import com.bluewhale.mail.entity.MailDeliveryReport;
-import com.bluewhale.mail.entity.MailFolder;
-import com.bluewhale.mail.entity.MailMessage;
+import com.bluewhale.mail.po.MailAccountPo;
+import com.bluewhale.mail.po.MailDeliveryReportPo;
+import com.bluewhale.mail.po.MailFolderPo;
+import com.bluewhale.mail.po.MailMessagePo;
 import com.bluewhale.mail.mapper.MailDeliveryReportMapper;
 import com.bluewhale.mail.mapper.MailMessageMapper;
 import com.bluewhale.mail.service.MailAccountService;
@@ -70,7 +70,7 @@ public class MailDeliveryReportServiceImpl implements MailDeliveryReportService 
     private final MailImapSupport imapSupport;
 
     @Override
-    public int ingest(MailAccount account, MailFolder folder, MailMessage notify) {
+    public int ingest(MailAccountPo account, MailFolderPo folder, MailMessagePo notify) {
         // UID 为负数是本地写入的已发送副本，服务器上不存在，无法回源解析
         if (notify == null || notify.getUid() == null || notify.getUid() <= 0) {
             return 0;
@@ -86,7 +86,7 @@ public class MailDeliveryReportServiceImpl implements MailDeliveryReportService 
         Long originalId = findOriginalMessageId(account.getId(), report.originalMessageId());
         int saved = 0;
         for (BounceRecipient recipient : report.recipients()) {
-            MailDeliveryReport entity = new MailDeliveryReport();
+            MailDeliveryReportPo entity = new MailDeliveryReportPo();
             entity.setAccountId(account.getId());
             entity.setNotifyMessageId(notify.getId());
             entity.setOriginalMessageId(originalId);
@@ -118,11 +118,11 @@ public class MailDeliveryReportServiceImpl implements MailDeliveryReportService 
         Long resolved = accountId == null ? accountService.requireDefaultAccountId(userId) : accountId;
         accountService.requireOwned(resolved, userId);
         long pageSize = Math.min(Math.max(size, 1L), MAX_PAGE_SIZE);
-        Page<MailDeliveryReport> page = reportMapper.selectPage(new Page<>(Math.max(current, 1L), pageSize),
-                new LambdaQueryWrapper<MailDeliveryReport>()
-                        .eq(MailDeliveryReport::getAccountId, resolved)
-                        .orderByDesc(MailDeliveryReport::getCreateTime)
-                        .orderByDesc(MailDeliveryReport::getId));
+        Page<MailDeliveryReportPo> page = reportMapper.selectPage(new Page<>(Math.max(current, 1L), pageSize),
+                new LambdaQueryWrapper<MailDeliveryReportPo>()
+                        .eq(MailDeliveryReportPo::getAccountId, resolved)
+                        .orderByDesc(MailDeliveryReportPo::getCreateTime)
+                        .orderByDesc(MailDeliveryReportPo::getId));
         return PageResult.of(page.getRecords().stream().map(MailDeliveryReportServiceImpl::toVo).toList(),
                 page.getTotal(), page.getCurrent(), page.getSize());
     }
@@ -132,9 +132,9 @@ public class MailDeliveryReportServiceImpl implements MailDeliveryReportService 
         if (notifyMessageId == null) {
             return List.of();
         }
-        return reportMapper.selectList(new LambdaQueryWrapper<MailDeliveryReport>()
-                        .eq(MailDeliveryReport::getNotifyMessageId, notifyMessageId)
-                        .orderByAsc(MailDeliveryReport::getRecipient))
+        return reportMapper.selectList(new LambdaQueryWrapper<MailDeliveryReportPo>()
+                        .eq(MailDeliveryReportPo::getNotifyMessageId, notifyMessageId)
+                        .orderByAsc(MailDeliveryReportPo::getRecipient))
                 .stream()
                 .map(MailDeliveryReportServiceImpl::toVo)
                 .toList();
@@ -156,11 +156,11 @@ public class MailDeliveryReportServiceImpl implements MailDeliveryReportService 
         }
         String bare = rfcId.trim();
         String bracketed = bare.startsWith("<") ? bare : "<" + bare + ">";
-        List<MailMessage> found = messageMapper.selectList(new LambdaQueryWrapper<MailMessage>()
-                .eq(MailMessage::getAccountId, accountId)
-                .select(MailMessage::getId)
-                .and(w -> w.eq(MailMessage::getMessageId, bare)
-                        .or().eq(MailMessage::getMessageId, bracketed))
+        List<MailMessagePo> found = messageMapper.selectList(new LambdaQueryWrapper<MailMessagePo>()
+                .eq(MailMessagePo::getAccountId, accountId)
+                .select(MailMessagePo::getId)
+                .and(w -> w.eq(MailMessagePo::getMessageId, bare)
+                        .or().eq(MailMessagePo::getMessageId, bracketed))
                 .last("LIMIT 1"));
         return found.isEmpty() ? null : found.get(0).getId();
     }
@@ -206,7 +206,7 @@ public class MailDeliveryReportServiceImpl implements MailDeliveryReportService 
      * @param entity 实体
      * @return 视图
      */
-    private static MailDeliveryReportVO toVo(MailDeliveryReport entity) {
+    private static MailDeliveryReportVO toVo(MailDeliveryReportPo entity) {
         MailDeliveryReportVO vo = new MailDeliveryReportVO();
         vo.setId(entity.getId());
         vo.setNotifyMessageId(entity.getNotifyMessageId());

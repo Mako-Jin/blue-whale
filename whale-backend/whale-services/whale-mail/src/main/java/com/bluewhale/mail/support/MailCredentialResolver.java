@@ -2,7 +2,7 @@ package com.bluewhale.mail.support;
 
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
-import com.bluewhale.mail.entity.MailAccount;
+import com.bluewhale.mail.po.MailAccountPo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.env.Environment;
@@ -41,7 +41,7 @@ public class MailCredentialResolver {
      * @param account 邮箱账号
      * @return 明文密码（仅用于本次协议连接，禁止缓存与输出）
      */
-    public String resolve(MailAccount account) {
+    public String resolve(MailAccountPo account) {
         String ref = account.getSecretRef();
         if (StringUtils.hasText(ref)) {
             return resolveFromConfig(ref);

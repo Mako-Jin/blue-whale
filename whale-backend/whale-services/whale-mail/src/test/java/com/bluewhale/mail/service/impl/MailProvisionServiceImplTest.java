@@ -4,7 +4,7 @@ import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.mail.client.MailcowClient;
 import com.bluewhale.mail.config.MailProperties;
 import com.bluewhale.mail.dto.MailProvisionRequest;
-import com.bluewhale.mail.entity.MailAccount;
+import com.bluewhale.mail.po.MailAccountPo;
 import com.bluewhale.mail.mapper.MailAccountMapper;
 import com.bluewhale.mail.service.MailFolderService;
 import com.bluewhale.mail.support.MailSecretCipher;
@@ -94,13 +94,13 @@ class MailProvisionServiceImplTest {
         properties.getMailcow().setEnabled(false);
         MailProvisionVO vo = service.provision(request());
         assertEquals(MailProvisionVO.STATE_DISABLED, vo.getState());
-        verify(accountMapper, never()).insert(any(MailAccount.class));
+        verify(accountMapper, never()).insert(any(MailAccountPo.class));
     }
 
     @Test
     @DisplayName("同一用户重复调用返回 EXISTS，不重复建邮箱")
     void shouldReturnExistsWhenUserAlreadyHasMailbox() {
-        MailAccount existing = new MailAccount();
+        MailAccountPo existing = new MailAccountPo();
         existing.setEmail("zhangsan@example.com");
         when(accountMapper.selectList(any())).thenReturn(List.of(existing));
         MailProvisionVO vo = service.provision(request());
@@ -122,9 +122,9 @@ class MailProvisionServiceImplTest {
         ArgumentCaptor<String> passwordCaptor = ArgumentCaptor.forClass(String.class);
         verify(mailcowClient).createMailbox(eq("zhangsan"), eq(DOMAIN), eq("张三"), passwordCaptor.capture());
         assertTrue(passwordCaptor.getValue().length() >= 20, "初始口令长度不足");
-        ArgumentCaptor<MailAccount> accountCaptor = ArgumentCaptor.forClass(MailAccount.class);
+        ArgumentCaptor<MailAccountPo> accountCaptor = ArgumentCaptor.forClass(MailAccountPo.class);
         verify(accountMapper).insert(accountCaptor.capture());
-        MailAccount saved = accountCaptor.getValue();
+        MailAccountPo saved = accountCaptor.getValue();
         assertEquals("ENC(cipher)", saved.getSecretCipher());
         assertEquals("AUTO", saved.getProvisionSource());
         assertEquals(2048L * 1024 * 1024, saved.getQuotaBytes());
@@ -149,7 +149,7 @@ class MailProvisionServiceImplTest {
         when(accountMapper.selectCount(any())).thenReturn(0L);
         when(mailcowClient.exists(anyString())).thenReturn(false);
         when(secretCipher.encrypt(anyString())).thenReturn("ENC(cipher)");
-        when(accountMapper.insert(any(MailAccount.class))).thenThrow(new IllegalStateException("唯一键冲突"));
+        when(accountMapper.insert(any(MailAccountPo.class))).thenThrow(new IllegalStateException("唯一键冲突"));
         assertThrows(BizException.class, () -> service.provision(request()));
         verify(mailcowClient).deleteMailboxQuietly("zhangsan@example.com");
     }

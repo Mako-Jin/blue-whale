@@ -5,7 +5,7 @@ import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.mail.config.MailProperties;
 import com.bluewhale.mail.dto.MailAccountSaveRequest;
-import com.bluewhale.mail.entity.MailAccount;
+import com.bluewhale.mail.po.MailAccountPo;
 import com.bluewhale.mail.mapper.MailAccountMapper;
 import com.bluewhale.mail.service.MailAccountService;
 import com.bluewhale.mail.service.MailFolderService;
@@ -48,19 +48,19 @@ public class MailAccountServiceImpl implements MailAccountService {
 
     @Override
     public MailAccountVO current(Long userId) {
-        List<MailAccount> accounts = accountMapper.selectList(new LambdaQueryWrapper<MailAccount>()
-                .eq(MailAccount::getUserId, userId)
-                .eq(MailAccount::getStatus, STATUS_ENABLED)
-                .orderByAsc(MailAccount::getId)
+        List<MailAccountPo> accounts = accountMapper.selectList(new LambdaQueryWrapper<MailAccountPo>()
+                .eq(MailAccountPo::getUserId, userId)
+                .eq(MailAccountPo::getStatus, STATUS_ENABLED)
+                .orderByAsc(MailAccountPo::getId)
                 .last("LIMIT 1"));
         return accounts.isEmpty() ? null : toVo(accounts.get(0));
     }
 
     @Override
     public List<MailAccountVO> listByUser(Long userId) {
-        List<MailAccount> accounts = accountMapper.selectList(new LambdaQueryWrapper<MailAccount>()
-                .eq(MailAccount::getUserId, userId)
-                .orderByAsc(MailAccount::getId));
+        List<MailAccountPo> accounts = accountMapper.selectList(new LambdaQueryWrapper<MailAccountPo>()
+                .eq(MailAccountPo::getUserId, userId)
+                .orderByAsc(MailAccountPo::getId));
         return accounts.stream().map(MailAccountServiceImpl::toVo).toList();
     }
 
@@ -68,7 +68,7 @@ public class MailAccountServiceImpl implements MailAccountService {
     @Transactional(rollbackFor = Exception.class)
     public MailAccountVO create(MailAccountSaveRequest request, Long userId) {
         String email = MailAddressUtils.normalize(request.getEmail());
-        MailAccount account = new MailAccount();
+        MailAccountPo account = new MailAccountPo();
         account.setUserId(userId);
         account.setEmail(email);
         account.setDomain(MailAddressUtils.domainOf(email));
@@ -98,7 +98,7 @@ public class MailAccountServiceImpl implements MailAccountService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public MailAccountVO update(Long id, MailAccountSaveRequest request, Long userId) {
-        MailAccount account = requireOwned(id, userId);
+        MailAccountPo account = requireOwned(id, userId);
         if (StringUtils.hasText(request.getDisplayName())) {
             account.setDisplayName(request.getDisplayName().trim());
         }
@@ -120,17 +120,17 @@ public class MailAccountServiceImpl implements MailAccountService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void remove(Long id, Long userId) {
-        MailAccount account = requireOwned(id, userId);
+        MailAccountPo account = requireOwned(id, userId);
         accountMapper.deleteById(account.getId());
         log.info("邮箱账号已解绑: id={}, email={}", id, account.getEmail());
     }
 
     @Override
-    public MailAccount requireOwned(Long accountId, Long userId) {
+    public MailAccountPo requireOwned(Long accountId, Long userId) {
         if (accountId == null) {
             throw new BizException(ErrorCode.PARAM_ERROR, "mail.account.id-required", "邮箱账号不能为空");
         }
-        MailAccount account = accountMapper.selectById(accountId);
+        MailAccountPo account = accountMapper.selectById(accountId);
         if (account == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "mail.account.not-found", "邮箱账号不存在");
         }
@@ -145,10 +145,10 @@ public class MailAccountServiceImpl implements MailAccountService {
 
     @Override
     public Long requireDefaultAccountId(Long userId) {
-        List<MailAccount> accounts = accountMapper.selectList(new LambdaQueryWrapper<MailAccount>()
-                .eq(MailAccount::getUserId, userId)
-                .eq(MailAccount::getStatus, STATUS_ENABLED)
-                .orderByAsc(MailAccount::getId)
+        List<MailAccountPo> accounts = accountMapper.selectList(new LambdaQueryWrapper<MailAccountPo>()
+                .eq(MailAccountPo::getUserId, userId)
+                .eq(MailAccountPo::getStatus, STATUS_ENABLED)
+                .orderByAsc(MailAccountPo::getId)
                 .last("LIMIT 1"));
         if (accounts.isEmpty()) {
             throw new BizException(ErrorCode.PARAM_ERROR, "mail.account.not-bound", "尚未绑定邮箱账号，请先完成邮箱绑定");
@@ -165,7 +165,7 @@ public class MailAccountServiceImpl implements MailAccountService {
      * @param account 账号实体
      * @param request 请求
      */
-    private void applyEndpoints(MailAccount account, MailAccountSaveRequest request) {
+    private void applyEndpoints(MailAccountPo account, MailAccountSaveRequest request) {
         account.setImapHost(pick(request.getImapHost(), account.getImapHost(), properties.getDefaultImapHost()));
         account.setImapPort(pick(request.getImapPort(), account.getImapPort(), properties.getDefaultImapPort()));
         account.setImapSsl(pickSsl(request.getImapSsl(), account.getImapSsl(), properties.isDefaultImapSsl()));
@@ -239,7 +239,7 @@ public class MailAccountServiceImpl implements MailAccountService {
      * @param account 账号实体
      * @return 账号视图
      */
-    private static MailAccountVO toVo(MailAccount account) {
+    private static MailAccountVO toVo(MailAccountPo account) {
         MailAccountVO vo = new MailAccountVO();
         vo.setId(account.getId());
         vo.setEmail(account.getEmail());

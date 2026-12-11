@@ -2,11 +2,12 @@ package com.bluewhale.mail.service.impl;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.bluewhale.mail.entity.MailAccount;
-import com.bluewhale.mail.entity.MailFolder;
+import com.bluewhale.mail.po.MailAccountPo;
+import com.bluewhale.mail.po.MailFolderPo;
 import com.bluewhale.mail.mapper.MailAccountMapper;
 import com.bluewhale.mail.mapper.MailFolderMapper;
 import com.bluewhale.mail.mapper.MailMessageMapper;
+import com.bluewhale.mail.service.MailSearchService;
 import com.bluewhale.mail.support.MailImapSupport;
 import com.bluewhale.mail.support.RemoteFolder;
 import com.bluewhale.mail.vo.MailFolderSyncVO;
@@ -58,9 +59,12 @@ class MailFolderServiceImplTest {
     @Mock
     private MailImapSupport imapSupport;
 
+    @Mock
+    private MailSearchService searchService;
+
     private MailFolderServiceImpl service;
 
-    private MailAccount account;
+    private MailAccountPo account;
 
     /**
      * 初始化被测对象与账号
@@ -70,9 +74,9 @@ class MailFolderServiceImplTest {
      */
     @BeforeEach
     void setUp() {
-        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), MailFolder.class);
-        service = new MailFolderServiceImpl(folderMapper, messageMapper, accountMapper, imapSupport);
-        account = new MailAccount();
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), MailFolderPo.class);
+        service = new MailFolderServiceImpl(folderMapper, messageMapper, accountMapper, imapSupport, searchService);
+        account = new MailAccountPo();
         account.setId(ACCOUNT_ID);
     }
 
@@ -95,9 +99,9 @@ class MailFolderServiceImplTest {
         MailFolderSyncVO result = service.syncFromServer(account);
 
         assertEquals(1, result.getAdded());
-        ArgumentCaptor<MailFolder> captor = ArgumentCaptor.forClass(MailFolder.class);
+        ArgumentCaptor<MailFolderPo> captor = ArgumentCaptor.forClass(MailFolderPo.class);
         verify(folderMapper).insert(captor.capture());
-        MailFolder inserted = captor.getValue();
+        MailFolderPo inserted = captor.getValue();
         assertEquals("Work", inserted.getImapName());
         assertEquals("CUSTOM", inserted.getFolderType());
         assertEquals("CUSTOM", inserted.getFolderCode());
@@ -122,7 +126,7 @@ class MailFolderServiceImplTest {
 
         service.syncFromServer(account);
 
-        ArgumentCaptor<MailFolder> captor = ArgumentCaptor.forClass(MailFolder.class);
+        ArgumentCaptor<MailFolderPo> captor = ArgumentCaptor.forClass(MailFolderPo.class);
         verify(folderMapper).insert(captor.capture());
         assertEquals("Work / 2024", captor.getValue().getName());
     }
@@ -134,8 +138,8 @@ class MailFolderServiceImplTest {
     @Test
     @DisplayName("系统文件夹改名后纠正映射并重置位点")
     void shouldCorrectSystemFolderImapName() {
-        List<MailFolder> local = systemFolders();
-        MailFolder sent = local.get(2);
+        List<MailFolderPo> local = systemFolders();
+        MailFolderPo sent = local.get(2);
         sent.setImapName("Sent");
         sent.setLastUid(100L);
         sent.setUidValidity(7L);
@@ -162,8 +166,8 @@ class MailFolderServiceImplTest {
     @Test
     @DisplayName("消失的自定义文件夹下线，系统文件夹保留")
     void shouldRetireVanishedCustomFolder() {
-        List<MailFolder> local = systemFolders();
-        MailFolder custom = new MailFolder();
+        List<MailFolderPo> local = systemFolders();
+        MailFolderPo custom = new MailFolderPo();
         custom.setId(99L);
         custom.setAccountId(ACCOUNT_ID);
         custom.setFolderCode("CUSTOM");
@@ -189,8 +193,8 @@ class MailFolderServiceImplTest {
     @Test
     @DisplayName("同名冲突时认领顶层文件夹")
     void shouldPreferTopLevelCandidate() {
-        List<MailFolder> local = systemFolders();
-        MailFolder sent = local.get(2);
+        List<MailFolderPo> local = systemFolders();
+        MailFolderPo sent = local.get(2);
         sent.setImapName("Sent-Legacy");
         when(folderMapper.selectList(any())).thenReturn(local);
         when(imapSupport.listFolders(account)).thenReturn(List.of(
@@ -212,8 +216,8 @@ class MailFolderServiceImplTest {
     @Test
     @DisplayName("Spam 与 Junk 并存时认领 Junk")
     void shouldPreferDefaultNameOverAlias() {
-        List<MailFolder> local = systemFolders();
-        MailFolder junk = local.get(3);
+        List<MailFolderPo> local = systemFolders();
+        MailFolderPo junk = local.get(3);
         junk.setImapName("JUNK_LEGACY");
         when(folderMapper.selectList(any())).thenReturn(local);
         when(imapSupport.listFolders(account)).thenReturn(List.of(
@@ -234,8 +238,8 @@ class MailFolderServiceImplTest {
      *
      * @return 系统文件夹列表
      */
-    private static List<MailFolder> systemFolders() {
-        List<MailFolder> folders = new ArrayList<>();
+    private static List<MailFolderPo> systemFolders() {
+        List<MailFolderPo> folders = new ArrayList<>();
         folders.add(folder(1L, "INBOX", "SYSTEM", "INBOX", 0));
         folders.add(folder(2L, "DRAFT", "SYSTEM", "Drafts", 10));
         folders.add(folder(3L, "SENT", "SYSTEM", "Sent", 20));
@@ -254,8 +258,8 @@ class MailFolderServiceImplTest {
      * @param sortNo 排序号
      * @return 实体
      */
-    private static MailFolder folder(long id, String code, String type, String imapName, int sortNo) {
-        MailFolder folder = new MailFolder();
+    private static MailFolderPo folder(long id, String code, String type, String imapName, int sortNo) {
+        MailFolderPo folder = new MailFolderPo();
         folder.setId(id);
         folder.setAccountId(ACCOUNT_ID);
         folder.setFolderCode(code);

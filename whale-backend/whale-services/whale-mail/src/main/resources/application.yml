@@ -100,7 +100,8 @@ whale:
       max-hits: ${WHALE_MAIL_SEARCH_MAX_HITS:2000}
       # 索引无命中/单字查询时回退 LIKE：宁可慢一点，也不能让用户以为邮件丢了
       like-fallback: ${WHALE_MAIL_SEARCH_LIKE_FALLBACK:true}
-      # lucene 引擎专用：多实例必须指向共享卷，否则各实例只看得到自己写入的部分
+      # lucene 引擎专用：只支持单实例（IndexWriter 独占目录写锁）。
+      # 多实例部署必须切回 mysql；共用同一卷时后启动的实例拿不到锁，会整体降级为 LIKE
       index-dir: ${WHALE_MAIL_SEARCH_INDEX_DIR:./data/mail-index}
       commit-interval-millis: ${WHALE_MAIL_SEARCH_COMMIT_INTERVAL_MS:30000}
     rule:
@@ -116,7 +117,7 @@ whale:
       # 单附件 25MB / 单封合计 50MB：超过的不入库但仍登记元信息并标注未缓存
       max-attachment-bytes: ${WHALE_MAIL_MAX_ATTACHMENT_BYTES:26214400}
       max-total-attachment-bytes: ${WHALE_MAIL_MAX_TOTAL_ATTACHMENT_BYTES:52428800}
-    # 平台代开邮箱：whale-auth 建用户后回调 /mail/internal/provision，由本服务调 Mailcow 建真实邮箱
+    # 平台代开邮箱：whale-auth 建用户后回调 /mail/v1/internal/provision，由本服务调 Mailcow 建真实邮箱
     # 默认关闭。关闭时手工绑定流程完全不受影响，代开是增量能力
     mailcow:
       enabled: ${WHALE_MAIL_MAILCOW_ENABLED:false}

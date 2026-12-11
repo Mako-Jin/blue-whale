@@ -1,4 +1,4 @@
-package com.bluewhale.mail.entity;
+package com.bluewhale.mail.po;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bluewhale.common.entity.BaseEntity;
@@ -22,7 +22,7 @@ import java.time.LocalDateTime;
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("mail_account")
-public class MailAccount extends BaseEntity {
+public class MailAccountPo extends BaseEntity {
 
     private static final long serialVersionUID = 1L;
 
@@ -90,4 +90,15 @@ public class MailAccount extends BaseEntity {
 
     /** 最近同步时间 */
     private LocalDateTime lastSyncTime;
+
+    /**
+     * 同步租约持有者（实例标识）。
+     *
+     * <p>{@code null} 表示无人持有。多实例部署时靠它保证同一账号同一时刻
+     * 只有一个实例在拉取，见 {@code V8__sync_lease.sql}。</p>
+     */
+    private String syncLeaseOwner;
+
+    /** 同步租约到期时间：过期后其他实例可直接抢占，进程被强杀也不会永久占锁 */
+    private LocalDateTime syncLeaseUntil;
 }

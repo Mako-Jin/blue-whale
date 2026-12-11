@@ -86,7 +86,7 @@ services:
       # 该属性此前只有代码默认值、yml 与 compose 都没声明 → 容器内导出必失败且无人知晓
       WHALE_AUTH_EXPORT_FILE_SERVICE_URL: "http://bw-file:8085"
       # 平台代开邮箱（默认关闭）：开启后 auth 回调 whale-mail 建真实邮箱。默认值已改 127.0.0.1，容器内必须给容器名，否则开启即 UnknownHost
-      WHALE_AUTH_MAIL_PROVISION_URL: "http://bw-mail:8099/mail/internal/provision"
+      WHALE_AUTH_MAIL_PROVISION_URL: "http://bw-mail:8099/mail/v1/internal/provision"
       # 内网令牌（V-02 纵深防御）：留空时 dev 按 fail-open 放行（InternalTokenGuard 告警），
       # 非 dev 环境必须注入同一随机值——各服务出站会自动携带，缺失方调用会被 403
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
@@ -1036,7 +1036,7 @@ services:
       WHALE_MAIL_FILE_BASE_URL: "http://bw-file:8085"
       # 收信同步默认关闭（whale.mail.sync-enabled 默认 false），容器化后由运维按账号启用
       WHALE_MAIL_SYNC_ENABLED: ${WHALE_MAIL_SYNC_ENABLED:-false}
-      # Lucene 索引落盘位置（引擎默认 mysql，切 lucene 时才使用；多实例必须共享卷）
+      # Lucene 索引落盘位置（引擎默认 mysql，切 lucene 时才使用；lucene 只支持单实例，多实例必须切回 mysql）
       WHALE_MAIL_SEARCH_INDEX_DIR: "/app/data/mail-index"
     volumes:
       - mail-index:/app/data/mail-index

@@ -1,4 +1,4 @@
-package com.bluewhale.mail.entity;
+package com.bluewhale.mail.po;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bluewhale.common.entity.BaseEntity;
@@ -16,7 +16,7 @@ import lombok.EqualsAndHashCode;
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("mail_attachment")
-public class MailAttachment extends BaseEntity {
+public class MailAttachmentPo extends BaseEntity {
 
     private static final long serialVersionUID = 1L;
 

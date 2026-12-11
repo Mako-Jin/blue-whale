@@ -1,9 +1,9 @@
 package com.bluewhale.mail.service;
 
-import com.bluewhale.mail.entity.MailAccount;
-import com.bluewhale.mail.entity.MailAttachment;
-import com.bluewhale.mail.entity.MailFolder;
-import com.bluewhale.mail.entity.MailMessage;
+import com.bluewhale.mail.po.MailAccountPo;
+import com.bluewhale.mail.po.MailAttachmentPo;
+import com.bluewhale.mail.po.MailFolderPo;
+import com.bluewhale.mail.po.MailMessagePo;
 
 import java.util.List;
 
@@ -28,7 +28,7 @@ public interface MailAttachmentService {
      * @param folder 所属文件夹
      * @return 附件实体列表（已入库）
      */
-    List<MailAttachment> ensureIngested(MailMessage message, MailAccount account, MailFolder folder);
+    List<MailAttachmentPo> ensureIngested(MailMessagePo message, MailAccountPo account, MailFolderPo folder);
 
     /**
      * 下载附件内容。

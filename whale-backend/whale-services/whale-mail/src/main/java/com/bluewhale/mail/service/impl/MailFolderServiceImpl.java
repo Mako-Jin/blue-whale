@@ -4,14 +4,15 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
-import com.bluewhale.mail.entity.MailAccount;
-import com.bluewhale.mail.entity.MailFolder;
-import com.bluewhale.mail.entity.MailMessage;
+import com.bluewhale.mail.po.MailAccountPo;
+import com.bluewhale.mail.po.MailFolderPo;
+import com.bluewhale.mail.po.MailMessagePo;
 import com.bluewhale.mail.enums.MailFolderType;
 import com.bluewhale.mail.mapper.MailAccountMapper;
 import com.bluewhale.mail.mapper.MailFolderMapper;
 import com.bluewhale.mail.mapper.MailMessageMapper;
 import com.bluewhale.mail.service.MailFolderService;
+import com.bluewhale.mail.service.MailSearchService;
 import com.bluewhale.mail.support.MailImapSupport;
 import com.bluewhale.mail.support.RemoteFolder;
 import com.bluewhale.mail.vo.MailFolderSyncVO;
@@ -59,6 +60,12 @@ public class MailFolderServiceImpl implements MailFolderService {
     /** 下线文件夹的名称前缀：加在原名前释放唯一键，同名文件夹重建时才不会撞 */
     private static final String RETIRED_PREFIX = "~del-";
 
+    /** 回收站编码：下线文件夹下的邮件统一挪进来，避免成为界面看不到的孤儿数据 */
+    private static final String FOLDER_TRASH = "TRASH";
+
+    /** 邮件搬迁的批大小：一次搬完整夹可能几十万行，分批避免长事务与大查询 */
+    private static final int MOVE_BATCH = 200;
+
     private final MailFolderMapper folderMapper;
 
     private final MailMessageMapper messageMapper;
@@ -67,6 +74,8 @@ public class MailFolderServiceImpl implements MailFolderService {
 
     private final MailImapSupport imapSupport;
 
+    private final MailSearchService searchService;
+
     @Override
     public List<MailFolderVO> list(Long accountId, Long userId) {
         assertOwned(accountId, userId);
@@ -74,9 +83,9 @@ public class MailFolderServiceImpl implements MailFolderService {
     }
 
     @Override
-    public void ensureSystemFolders(MailAccount account) {
+    public void ensureSystemFolders(MailAccountPo account) {
         for (MailFolderType type : SYSTEM_FOLDERS) {
-            MailFolder folder = new MailFolder();
+            MailFolderPo folder = new MailFolderPo();
             folder.setAccountId(account.getId());
             folder.setFolderCode(type.code());
             folder.setName(type.displayName());
@@ -96,11 +105,11 @@ public class MailFolderServiceImpl implements MailFolderService {
     }
 
     @Override
-    public MailFolderSyncVO syncFromServer(MailAccount account) {
+    public MailFolderSyncVO syncFromServer(MailAccountPo account) {
         List<RemoteFolder> remote = imapSupport.listFolders(account).stream()
                 .filter(RemoteFolder::selectable)
                 .toList();
-        List<MailFolder> local = selectByAccount(account.getId());
+        List<MailFolderPo> local = selectByAccount(account.getId());
         MailFolderSyncVO result = new MailFolderSyncVO();
         result.setRemote(remote.size());
 
@@ -124,14 +133,14 @@ public class MailFolderServiceImpl implements MailFolderService {
      * @param claimed 已认领的 IMAP 名称（出参）
      * @param result 统计结果（出参）
      */
-    private void claimSystemFolders(MailAccount account, List<MailFolder> local, List<RemoteFolder> remote,
+    private void claimSystemFolders(MailAccountPo account, List<MailFolderPo> local, List<RemoteFolder> remote,
                                     Set<String> claimed, MailFolderSyncVO result) {
-        Map<String, MailFolder> byCode = new HashMap<>();
-        for (MailFolder folder : local) {
+        Map<String, MailFolderPo> byCode = new HashMap<>();
+        for (MailFolderPo folder : local) {
             byCode.put(folder.getFolderCode(), folder);
         }
         for (MailFolderType type : SYSTEM_FOLDERS) {
-            MailFolder folder = byCode.get(type.code());
+            MailFolderPo folder = byCode.get(type.code());
             if (folder == null) {
                 continue;
             }
@@ -165,11 +174,11 @@ public class MailFolderServiceImpl implements MailFolderService {
      * @param claimed 已认领的 IMAP 名称（入参/出参）
      * @param result 统计结果（出参）
      */
-    private void adoptCustomFolders(MailAccount account, List<MailFolder> local, List<RemoteFolder> remote,
+    private void adoptCustomFolders(MailAccountPo account, List<MailFolderPo> local, List<RemoteFolder> remote,
                                     Set<String> claimed, MailFolderSyncVO result) {
-        Map<String, MailFolder> byImap = new HashMap<>();
+        Map<String, MailFolderPo> byImap = new HashMap<>();
         int nextSort = MailFolderType.CUSTOM.sortNo();
-        for (MailFolder folder : local) {
+        for (MailFolderPo folder : local) {
             byImap.put(folder.getImapName(), folder);
             int sortNo = folder.getSortNo() == null ? 0 : folder.getSortNo();
             nextSort = Math.max(nextSort, sortNo + 1);
@@ -179,10 +188,10 @@ public class MailFolderServiceImpl implements MailFolderService {
                 continue;
             }
             String name = displayNameOf(candidate.imapName(), candidate.delimiter());
-            MailFolder existing = byImap.get(candidate.imapName());
+            MailFolderPo existing = byImap.get(candidate.imapName());
             if (existing != null) {
                 if (!Objects.equals(name, existing.getName())) {
-                    MailFolder patch = new MailFolder();
+                    MailFolderPo patch = new MailFolderPo();
                     patch.setId(existing.getId());
                     patch.setName(name);
                     folderMapper.updateById(patch);
@@ -190,7 +199,7 @@ public class MailFolderServiceImpl implements MailFolderService {
                 }
                 continue;
             }
-            MailFolder folder = buildCustomFolder(account, candidate, name, nextSort++);
+            MailFolderPo folder = buildCustomFolder(account, candidate, name, nextSort++);
             try {
                 folderMapper.insert(folder);
                 result.setAdded(result.getAdded() + 1);
@@ -217,24 +226,83 @@ public class MailFolderServiceImpl implements MailFolderService {
      * @param remote 服务器文件夹
      * @return 下线数量
      */
-    private int retireVanished(List<MailFolder> local, List<RemoteFolder> remote) {
+    private int retireVanished(List<MailFolderPo> local, List<RemoteFolder> remote) {
         Set<String> remoteNames = new HashSet<>();
         for (RemoteFolder folder : remote) {
             remoteNames.add(folder.imapName());
         }
         int removed = 0;
-        for (MailFolder folder : local) {
+        for (MailFolderPo folder : local) {
             if (remoteNames.contains(folder.getImapName()) || !FOLDER_TYPE_CUSTOM.equals(folder.getFolderType())) {
                 continue;
             }
-            folderMapper.update(null, new LambdaUpdateWrapper<MailFolder>()
-                    .eq(MailFolder::getId, folder.getId())
-                    .set(MailFolder::getImapName, retiredImapName(folder))
-                    .set(MailFolder::getDeleted, 1));
+            folderMapper.update(null, new LambdaUpdateWrapper<MailFolderPo>()
+                    .eq(MailFolderPo::getId, folder.getId())
+                    .set(MailFolderPo::getImapName, retiredImapName(folder))
+                    .set(MailFolderPo::getDeleted, 1));
+            // 文件夹软删后 selectList 就查不到它了，夹内邮件若原地不动会变成
+            // 「检索能搜到、列表里没有任何入口」的孤儿数据，必须一起搬到回收站
+            moveMessagesToTrash(folder);
             log.info("自定义文件夹已下线: accountId={}, imapName={}", folder.getAccountId(), folder.getImapName());
             removed++;
         }
         return removed;
+    }
+
+    /**
+     * 把下线文件夹里的邮件搬到回收站。
+     *
+     * <p>只改展示位置 {@code folder_id}，不动回源锚点 {@code imap_folder_id}：邮件在服务器上
+     * 已经随文件夹一起消失，回源必然失败，但保留锚点不会造成新的错配，也能让 UniqueKey
+     * 维持原样。</p>
+     *
+     * <p>搬迁后必须重写检索索引：{@code folder_id} 是索引里的过滤字段，不重写会出现
+     * 「回收站里看不到、但跨文件夹搜索能命中」的不一致。</p>
+     *
+     * @param retired 已下线的文件夹
+     */
+    private void moveMessagesToTrash(MailFolderPo retired) {
+        MailFolderPo trash = folderMapper.selectOne(new LambdaQueryWrapper<MailFolderPo>()
+                .eq(MailFolderPo::getAccountId, retired.getAccountId())
+                .eq(MailFolderPo::getFolderCode, FOLDER_TRASH)
+                .orderByAsc(MailFolderPo::getId)
+                .last("LIMIT 1"));
+        if (trash == null) {
+            log.warn("回收站缺失，下线文件夹下的邮件保持原状: accountId={}, folderId={}",
+                    retired.getAccountId(), retired.getId());
+            return;
+        }
+        int moved = 0;
+        while (true) {
+            List<MailMessagePo> batch = messageMapper.selectList(new LambdaQueryWrapper<MailMessagePo>()
+                    .eq(MailMessagePo::getFolderId, retired.getId())
+                    .select(MailMessagePo::getId, MailMessagePo::getAccountId, MailMessagePo::getFolderId,
+                            MailMessagePo::getSubject, MailMessagePo::getFromAddr, MailMessagePo::getFromName,
+                            MailMessagePo::getPreview, MailMessagePo::getBodyText)
+                    .last("LIMIT " + MOVE_BATCH));
+            if (batch.isEmpty()) {
+                break;
+            }
+            int updated = 0;
+            for (MailMessagePo message : batch) {
+                updated += messageMapper.update(null, new LambdaUpdateWrapper<MailMessagePo>()
+                        .eq(MailMessagePo::getId, message.getId())
+                        .set(MailMessagePo::getFolderId, trash.getId()));
+                message.setFolderId(trash.getId());
+                searchService.index(message);
+                moved++;
+            }
+            if (updated == 0) {
+                // 一行都没搬动说明条件已不成立（并发改了归类），继续循环只会空转
+                log.warn("下线文件夹的邮件搬迁未生效，提前中止: folderId={}", retired.getId());
+                break;
+            }
+        }
+        if (moved > 0) {
+            refreshCounters(trash.getId());
+            log.info("下线文件夹的邮件已移入回收站: accountId={}, fromFolderId={}, moved={}",
+                    retired.getAccountId(), retired.getId(), moved);
+        }
     }
 
     /**
@@ -300,8 +368,8 @@ public class MailFolderServiceImpl implements MailFolderService {
      * @param sortNo 排序号
      * @return 实体
      */
-    private static MailFolder buildCustomFolder(MailAccount account, RemoteFolder candidate, String name, int sortNo) {
-        MailFolder folder = new MailFolder();
+    private static MailFolderPo buildCustomFolder(MailAccountPo account, RemoteFolder candidate, String name, int sortNo) {
+        MailFolderPo folder = new MailFolderPo();
         folder.setAccountId(account.getId());
         folder.setFolderCode(MailFolderType.CUSTOM.code());
         folder.setName(name);
@@ -341,7 +409,7 @@ public class MailFolderServiceImpl implements MailFolderService {
      * @param folder 文件夹
      * @return 带下线标记的名称
      */
-    private static String retiredImapName(MailFolder folder) {
+    private static String retiredImapName(MailFolderPo folder) {
         String suffix = RETIRED_PREFIX + folder.getId() + "-";
         String origin = folder.getImapName() == null ? "" : folder.getImapName();
         int room = IMAP_NAME_MAX_LENGTH - suffix.length();
@@ -349,12 +417,12 @@ public class MailFolderServiceImpl implements MailFolderService {
     }
 
     @Override
-    public MailFolder findByCode(Long accountId, String folderCode) {
+    public MailFolderPo findByCode(Long accountId, String folderCode) {
         String code = StringUtils.hasText(folderCode) ? folderCode.trim().toUpperCase() : MailFolderType.INBOX.code();
-        return folderMapper.selectOne(new LambdaQueryWrapper<MailFolder>()
-                .eq(MailFolder::getAccountId, accountId)
-                .eq(MailFolder::getFolderCode, code)
-                .orderByAsc(MailFolder::getId)
+        return folderMapper.selectOne(new LambdaQueryWrapper<MailFolderPo>()
+                .eq(MailFolderPo::getAccountId, accountId)
+                .eq(MailFolderPo::getFolderCode, code)
+                .orderByAsc(MailFolderPo::getId)
                 .last("LIMIT 1"));
     }
 
@@ -363,12 +431,12 @@ public class MailFolderServiceImpl implements MailFolderService {
         if (folderId == null) {
             return;
         }
-        Long total = messageMapper.selectCount(new LambdaQueryWrapper<MailMessage>()
-                .eq(MailMessage::getFolderId, folderId));
-        Long unread = messageMapper.selectCount(new LambdaQueryWrapper<MailMessage>()
-                .eq(MailMessage::getFolderId, folderId)
-                .eq(MailMessage::getSeen, 0));
-        MailFolder update = new MailFolder();
+        Long total = messageMapper.selectCount(new LambdaQueryWrapper<MailMessagePo>()
+                .eq(MailMessagePo::getFolderId, folderId));
+        Long unread = messageMapper.selectCount(new LambdaQueryWrapper<MailMessagePo>()
+                .eq(MailMessagePo::getFolderId, folderId)
+                .eq(MailMessagePo::getSeen, 0));
+        MailFolderPo update = new MailFolderPo();
         update.setId(folderId);
         update.setTotalCount(total == null ? 0 : total.intValue());
         update.setUnreadCount(unread == null ? 0 : unread.intValue());
@@ -381,11 +449,11 @@ public class MailFolderServiceImpl implements MailFolderService {
      * @param accountId 账号ID
      * @return 文件夹列表
      */
-    private List<MailFolder> selectByAccount(Long accountId) {
-        return folderMapper.selectList(new LambdaQueryWrapper<MailFolder>()
-                .eq(MailFolder::getAccountId, accountId)
-                .orderByAsc(MailFolder::getSortNo)
-                .orderByAsc(MailFolder::getId));
+    private List<MailFolderPo> selectByAccount(Long accountId) {
+        return folderMapper.selectList(new LambdaQueryWrapper<MailFolderPo>()
+                .eq(MailFolderPo::getAccountId, accountId)
+                .orderByAsc(MailFolderPo::getSortNo)
+                .orderByAsc(MailFolderPo::getId));
     }
 
     /**
@@ -395,7 +463,7 @@ public class MailFolderServiceImpl implements MailFolderService {
      * @param userId 当前用户ID
      */
     private void assertOwned(Long accountId, Long userId) {
-        MailAccount account = accountMapper.selectById(accountId);
+        MailAccountPo account = accountMapper.selectById(accountId);
         if (account == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "mail.account.not-found", "邮箱账号不存在");
         }
@@ -410,7 +478,7 @@ public class MailFolderServiceImpl implements MailFolderService {
      * @param folder 文件夹实体
      * @return 文件夹视图
      */
-    private static MailFolderVO toVo(MailFolder folder) {
+    private static MailFolderVO toVo(MailFolderPo folder) {
         MailFolderVO vo = new MailFolderVO();
         vo.setId(folder.getId());
         vo.setFolderCode(folder.getFolderCode());

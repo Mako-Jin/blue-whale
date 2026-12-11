@@ -1,9 +1,9 @@
 package com.bluewhale.mail.service;
 
 import com.bluewhale.common.core.result.PageResult;
-import com.bluewhale.mail.entity.MailAccount;
-import com.bluewhale.mail.entity.MailFolder;
-import com.bluewhale.mail.entity.MailMessage;
+import com.bluewhale.mail.po.MailAccountPo;
+import com.bluewhale.mail.po.MailFolderPo;
+import com.bluewhale.mail.po.MailMessagePo;
 import com.bluewhale.mail.vo.MailDeliveryReportVO;
 
 import java.util.List;
@@ -26,7 +26,7 @@ public interface MailDeliveryReportService {
      * @param notify 退信通知邮件（已入库的索引行）
      * @return 新增回执条数；非退信或已入库返回 0
      */
-    int ingest(MailAccount account, MailFolder folder, MailMessage notify);
+    int ingest(MailAccountPo account, MailFolderPo folder, MailMessagePo notify);
 
     /**
      * 分页查询退信回执。

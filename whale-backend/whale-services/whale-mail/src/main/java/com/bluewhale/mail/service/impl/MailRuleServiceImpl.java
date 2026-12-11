@@ -6,9 +6,9 @@ import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.mail.config.MailProperties;
 import com.bluewhale.mail.dto.MailRuleSaveRequest;
-import com.bluewhale.mail.entity.MailFolder;
-import com.bluewhale.mail.entity.MailMessage;
-import com.bluewhale.mail.entity.MailRule;
+import com.bluewhale.mail.po.MailFolderPo;
+import com.bluewhale.mail.po.MailMessagePo;
+import com.bluewhale.mail.po.MailRulePo;
 import com.bluewhale.mail.mapper.MailFolderMapper;
 import com.bluewhale.mail.mapper.MailMessageMapper;
 import com.bluewhale.mail.mapper.MailRuleMapper;
@@ -88,10 +88,10 @@ public class MailRuleServiceImpl implements MailRuleService {
     public List<MailRuleVO> list(Long accountId, Long userId) {
         Long resolved = accountId == null ? accountService.requireDefaultAccountId(userId) : accountId;
         accountService.requireOwned(resolved, userId);
-        List<MailRule> rules = ruleMapper.selectList(new LambdaQueryWrapper<MailRule>()
-                .eq(MailRule::getAccountId, resolved)
-                .orderByAsc(MailRule::getSortNo)
-                .orderByAsc(MailRule::getId));
+        List<MailRulePo> rules = ruleMapper.selectList(new LambdaQueryWrapper<MailRulePo>()
+                .eq(MailRulePo::getAccountId, resolved)
+                .orderByAsc(MailRulePo::getSortNo)
+                .orderByAsc(MailRulePo::getId));
         Map<Long, String> folderNames = folderNames(resolved);
         return rules.stream().map(rule -> toVo(rule, folderNames)).toList();
     }
@@ -101,7 +101,7 @@ public class MailRuleServiceImpl implements MailRuleService {
         Long resolved = request.getAccountId() == null
                 ? accountService.requireDefaultAccountId(userId) : request.getAccountId();
         accountService.requireOwned(resolved, userId);
-        MailRule rule = request.getId() == null ? new MailRule() : requireOwned(request.getId(), userId);
+        MailRulePo rule = request.getId() == null ? new MailRulePo() : requireOwned(request.getId(), userId);
         if (request.getId() != null && !Objects.equals(rule.getAccountId(), resolved)) {
             throw new BizException(ErrorCode.PARAM_ERROR, "mail.rule.not-owned", "规则不属于该邮箱账号");
         }
@@ -129,34 +129,34 @@ public class MailRuleServiceImpl implements MailRuleService {
 
     @Override
     public void remove(Long id, Long userId) {
-        MailRule rule = requireOwned(id, userId);
+        MailRulePo rule = requireOwned(id, userId);
         ruleMapper.deleteById(rule.getId());
     }
 
     @Override
     public void setEnabled(Long id, Boolean enabled, Long userId) {
-        MailRule rule = requireOwned(id, userId);
-        MailRule patch = new MailRule();
+        MailRulePo rule = requireOwned(id, userId);
+        MailRulePo patch = new MailRulePo();
         patch.setId(rule.getId());
         patch.setEnabled(Boolean.TRUE.equals(enabled) ? ENABLED_ON : FLAG_OFF);
         ruleMapper.updateById(patch);
     }
 
     @Override
-    public List<MailRule> loadEnabled(Long accountId) {
-        return ruleMapper.selectList(new LambdaQueryWrapper<MailRule>()
-                .eq(MailRule::getAccountId, accountId)
-                .eq(MailRule::getEnabled, ENABLED_ON)
-                .orderByAsc(MailRule::getSortNo)
-                .orderByAsc(MailRule::getId));
+    public List<MailRulePo> loadEnabled(Long accountId) {
+        return ruleMapper.selectList(new LambdaQueryWrapper<MailRulePo>()
+                .eq(MailRulePo::getAccountId, accountId)
+                .eq(MailRulePo::getEnabled, ENABLED_ON)
+                .orderByAsc(MailRulePo::getSortNo)
+                .orderByAsc(MailRulePo::getId));
     }
 
     @Override
-    public MailRule match(List<MailRule> rules, MailMessage message) {
+    public MailRulePo match(List<MailRulePo> rules, MailMessagePo message) {
         if (rules == null || rules.isEmpty() || message == null) {
             return null;
         }
-        for (MailRule rule : rules) {
+        for (MailRulePo rule : rules) {
             if (!matches(rule, message)) {
                 continue;
             }
@@ -174,16 +174,16 @@ public class MailRuleServiceImpl implements MailRuleService {
         result.setScanned(0);
         result.setChanged(0);
         result.setTruncated(false);
-        List<MailRule> rules = loadEnabled(resolved);
-        MailFolder inbox = folderService.findByCode(resolved, FOLDER_INBOX);
+        List<MailRulePo> rules = loadEnabled(resolved);
+        MailFolderPo inbox = folderService.findByCode(resolved, FOLDER_INBOX);
         if (rules.isEmpty() || inbox == null) {
             return result;
         }
         int limit = properties.getRule().getBackfillLimit();
-        List<MailMessage> pending = messageMapper.selectList(new LambdaQueryWrapper<MailMessage>()
-                .eq(MailMessage::getAccountId, resolved)
-                .eq(MailMessage::getFolderId, inbox.getId())
-                .orderByDesc(MailMessage::getSentTime)
+        List<MailMessagePo> pending = messageMapper.selectList(new LambdaQueryWrapper<MailMessagePo>()
+                .eq(MailMessagePo::getAccountId, resolved)
+                .eq(MailMessagePo::getFolderId, inbox.getId())
+                .orderByDesc(MailMessagePo::getSentTime)
                 .last("LIMIT " + limit));
         result.setScanned(pending.size());
         result.setTruncated(pending.size() >= limit);
@@ -191,11 +191,11 @@ public class MailRuleServiceImpl implements MailRuleService {
         Set<Long> touchedFolders = new LinkedHashSet<>();
         touchedFolders.add(inbox.getId());
         int changed = 0;
-        for (MailMessage message : pending) {
+        for (MailMessagePo message : pending) {
             Long beforeFolder = message.getFolderId();
             Integer beforeSeen = message.getSeen();
             Integer beforeFlagged = message.getFlagged();
-            MailRule hit = match(rules, message);
+            MailRulePo hit = match(rules, message);
             if (hit == null || !isChanged(message, beforeFolder, beforeSeen, beforeFlagged)) {
                 continue;
             }
@@ -220,7 +220,7 @@ public class MailRuleServiceImpl implements MailRuleService {
     }
 
     @Override
-    public void recordHit(MailRule rule) {
+    public void recordHit(MailRulePo rule) {
         if (rule == null || rule.getId() == null) {
             return;
         }
@@ -235,10 +235,10 @@ public class MailRuleServiceImpl implements MailRuleService {
      * @param count 本次命中封数
      */
     private void recordHit(Long ruleId, int count) {
-        ruleMapper.update(null, new LambdaUpdateWrapper<MailRule>()
-                .eq(MailRule::getId, ruleId)
+        ruleMapper.update(null, new LambdaUpdateWrapper<MailRulePo>()
+                .eq(MailRulePo::getId, ruleId)
                 .setSql("hit_count = hit_count + " + count)
-                .set(MailRule::getLastHitTime, LocalDateTime.now()));
+                .set(MailRulePo::getLastHitTime, LocalDateTime.now()));
     }
 
     /**
@@ -248,7 +248,7 @@ public class MailRuleServiceImpl implements MailRuleService {
      * @param message 邮件
      * @return 命中返回 {@code true}
      */
-    private boolean matches(MailRule rule, MailMessage message) {
+    private boolean matches(MailRulePo rule, MailMessagePo message) {
         if (rule.getOnlyWithAttachment() != null && rule.getOnlyWithAttachment() == FLAG_ON
                 && !Objects.equals(message.getHasAttachment(), FLAG_ON)) {
             return false;
@@ -307,7 +307,7 @@ public class MailRuleServiceImpl implements MailRuleService {
      * @param rule 规则
      * @param message 邮件
      */
-    private void apply(MailRule rule, MailMessage message) {
+    private void apply(MailRulePo rule, MailMessagePo message) {
         if (rule.getActionFolderId() != null && !Objects.equals(rule.getActionFolderId(), message.getFolderId())) {
             message.setFolderId(rule.getActionFolderId());
         }
@@ -328,7 +328,7 @@ public class MailRuleServiceImpl implements MailRuleService {
      * @param beforeFlagged 改写前星标
      * @return 有变化返回 {@code true}
      */
-    private boolean isChanged(MailMessage message, Long beforeFolder, Integer beforeSeen, Integer beforeFlagged) {
+    private boolean isChanged(MailMessagePo message, Long beforeFolder, Integer beforeSeen, Integer beforeFlagged) {
         return !Objects.equals(beforeFolder, message.getFolderId())
                 || !Objects.equals(beforeSeen, message.getSeen())
                 || !Objects.equals(beforeFlagged, message.getFlagged());
@@ -339,7 +339,7 @@ public class MailRuleServiceImpl implements MailRuleService {
      *
      * @param rule 规则
      */
-    private void validate(MailRule rule) {
+    private void validate(MailRulePo rule) {
         if (!StringUtils.hasText(rule.getName())) {
             throw new BizException(ErrorCode.PARAM_ERROR, "mail.rule.name-empty", "规则名称不能为空");
         }
@@ -368,7 +368,7 @@ public class MailRuleServiceImpl implements MailRuleService {
      * @param rule 规则
      * @return 有任一条件返回 {@code true}
      */
-    private boolean hasCondition(MailRule rule) {
+    private boolean hasCondition(MailRulePo rule) {
         return StringUtils.hasText(rule.getMatchFrom())
                 || StringUtils.hasText(rule.getMatchSubject())
                 || StringUtils.hasText(rule.getMatchTo())
@@ -381,7 +381,7 @@ public class MailRuleServiceImpl implements MailRuleService {
      * @param rule 规则
      * @return 有任一动作返回 {@code true}
      */
-    private boolean hasAction(MailRule rule) {
+    private boolean hasAction(MailRulePo rule) {
         return rule.getActionFolderId() != null
                 || Objects.equals(rule.getActionMarkSeen(), FLAG_ON)
                 || Objects.equals(rule.getActionFlagged(), FLAG_ON);
@@ -392,8 +392,8 @@ public class MailRuleServiceImpl implements MailRuleService {
      *
      * @param rule 规则
      */
-    private void validateTargetFolder(MailRule rule) {
-        MailFolder folder = folderMapper.selectById(rule.getActionFolderId());
+    private void validateTargetFolder(MailRulePo rule) {
+        MailFolderPo folder = folderMapper.selectById(rule.getActionFolderId());
         if (folder == null || !Objects.equals(folder.getAccountId(), rule.getAccountId())) {
             throw new BizException(ErrorCode.PARAM_ERROR, "mail.rule.target-folder-not-found", "目标文件夹不存在");
         }
@@ -410,8 +410,8 @@ public class MailRuleServiceImpl implements MailRuleService {
      * @param accountId 账号ID
      */
     private void validateQuota(Long accountId) {
-        Long count = ruleMapper.selectCount(new LambdaQueryWrapper<MailRule>()
-                .eq(MailRule::getAccountId, accountId));
+        Long count = ruleMapper.selectCount(new LambdaQueryWrapper<MailRulePo>()
+                .eq(MailRulePo::getAccountId, accountId));
         int limit = properties.getRule().getMaxRulesPerAccount();
         if (count != null && count >= limit) {
             throw new BizException(ErrorCode.PARAM_ERROR, "mail.rule.limit-exceeded",
@@ -426,8 +426,8 @@ public class MailRuleServiceImpl implements MailRuleService {
      * @param userId 当前用户ID
      * @return 规则实体
      */
-    private MailRule requireOwned(Long id, Long userId) {
-        MailRule rule = ruleMapper.selectById(id);
+    private MailRulePo requireOwned(Long id, Long userId) {
+        MailRulePo rule = ruleMapper.selectById(id);
         if (rule == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "mail.rule.not-found", "规则不存在");
         }
@@ -442,10 +442,10 @@ public class MailRuleServiceImpl implements MailRuleService {
      * @return 文件夹ID → 名称
      */
     private Map<Long, String> folderNames(Long accountId) {
-        List<MailFolder> folders = folderMapper.selectList(new LambdaQueryWrapper<MailFolder>()
-                .eq(MailFolder::getAccountId, accountId));
+        List<MailFolderPo> folders = folderMapper.selectList(new LambdaQueryWrapper<MailFolderPo>()
+                .eq(MailFolderPo::getAccountId, accountId));
         Map<Long, String> names = new HashMap<>();
-        for (MailFolder folder : folders) {
+        for (MailFolderPo folder : folders) {
             names.put(folder.getId(), folder.getName());
         }
         return names;
@@ -458,7 +458,7 @@ public class MailRuleServiceImpl implements MailRuleService {
      * @param folderNames 文件夹名称表
      * @return 视图
      */
-    private MailRuleVO toVo(MailRule rule, Map<Long, String> folderNames) {
+    private MailRuleVO toVo(MailRulePo rule, Map<Long, String> folderNames) {
         MailRuleVO vo = new MailRuleVO();
         vo.setId(rule.getId());
         vo.setName(rule.getName());

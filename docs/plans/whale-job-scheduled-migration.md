@@ -48,7 +48,7 @@ whale-job (8082)                       业务服务 (crm/oa/doc/...)
 | `MesOutboxDispatcher.dispatchPending` | 30s | 事务性发件箱泵，依赖本进程刚写的事务 |
 | `MessageCallbackDispatcher.dispatch` | 15s | 同上（回执回调 outbox） |
 | `PayNotifyServiceImpl.retryDueTasks` | 30s | 支付通知重试泵，延迟敏感 |
-| `MailSyncServiceImpl.scheduledSync` | 5min | 邮箱增量拉取，各实例拉自己的账户 |
+| `MailSyncServiceImpl.scheduledSync` | 5min | 邮箱增量拉取，按账号租约互斥（各实例都扫全量账号，租约保证同一账号只被一个实例拉取） |
 | `LuceneMailSearchServiceImpl.flush` | 30s | 操作**内存 IndexWriter**，跨进程无意义 |
 | `AuthPermissionCacheReconcileJob.reconcile` | 30s | 本地缓存与库对账，本质是实例自愈 |
 | `JobScheduleReconcileJob.reconcile` | 5min | job 服务自身的多实例调度重对齐 |

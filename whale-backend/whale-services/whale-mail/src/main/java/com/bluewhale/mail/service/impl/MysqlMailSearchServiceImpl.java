@@ -3,7 +3,7 @@ package com.bluewhale.mail.service.impl;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.mail.config.MailProperties;
 import com.bluewhale.mail.dto.MailSearchQuery;
-import com.bluewhale.mail.entity.MailMessage;
+import com.bluewhale.mail.po.MailMessagePo;
 import com.bluewhale.mail.mapper.MailMessageMapper;
 import com.bluewhale.mail.service.MailSearchService;
 import com.bluewhale.mail.support.MailSearchText;
@@ -68,7 +68,7 @@ public class MysqlMailSearchServiceImpl implements MailSearchService {
     }
 
     @Override
-    public void index(MailMessage message) {
+    public void index(MailMessagePo message) {
         // 索引随表维护，无需应用层写入
     }
 

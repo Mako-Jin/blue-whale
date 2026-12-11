@@ -5,10 +5,10 @@ import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.mail.client.MailFileClient;
 import com.bluewhale.mail.config.MailProperties;
-import com.bluewhale.mail.entity.MailAccount;
-import com.bluewhale.mail.entity.MailAttachment;
-import com.bluewhale.mail.entity.MailFolder;
-import com.bluewhale.mail.entity.MailMessage;
+import com.bluewhale.mail.po.MailAccountPo;
+import com.bluewhale.mail.po.MailAttachmentPo;
+import com.bluewhale.mail.po.MailFolderPo;
+import com.bluewhale.mail.po.MailMessagePo;
 import com.bluewhale.mail.mapper.MailAttachmentMapper;
 import com.bluewhale.mail.mapper.MailMessageMapper;
 import com.bluewhale.mail.service.MailAccountService;
@@ -73,7 +73,7 @@ public class MailAttachmentServiceImpl implements MailAttachmentService {
     private final MailProperties properties;
 
     @Override
-    public List<MailAttachment> ensureIngested(MailMessage message, MailAccount account, MailFolder folder) {
+    public List<MailAttachmentPo> ensureIngested(MailMessagePo message, MailAccountPo account, MailFolderPo folder) {
         // 同一封邮件的详情请求串行化：双击/并发打开会各下载一遍并各插一行，
         // 锁内二次查询能命中先完成的那次登记
         synchronized (ingestLock(message == null ? null : message.getId())) {
@@ -89,8 +89,8 @@ public class MailAttachmentServiceImpl implements MailAttachmentService {
      * @param folder 实际所在文件夹
      * @return 附件列表
      */
-    private List<MailAttachment> doEnsureIngested(MailMessage message, MailAccount account, MailFolder folder) {
-        List<MailAttachment> existing = listByMessage(message.getId());
+    private List<MailAttachmentPo> doEnsureIngested(MailMessagePo message, MailAccountPo account, MailFolderPo folder) {
+        List<MailAttachmentPo> existing = listByMessage(message.getId());
         if (!existing.isEmpty()) {
             return existing;
         }
@@ -112,7 +112,7 @@ public class MailAttachmentServiceImpl implements MailAttachmentService {
         long totalLimit = properties.getFile().getMaxTotalAttachmentBytes();
         long accumulated = 0L;
         boolean duplicated = false;
-        List<MailAttachment> saved = new ArrayList<>(fetched.size());
+        List<MailAttachmentPo> saved = new ArrayList<>(fetched.size());
         for (FetchedAttachment item : fetched) {
             Long fileId = null;
             long size = item.effectiveSize();
@@ -167,11 +167,11 @@ public class MailAttachmentServiceImpl implements MailAttachmentService {
 
     @Override
     public AttachmentContent download(Long attachmentId, Long userId) {
-        MailAttachment attachment = attachmentMapper.selectById(attachmentId);
+        MailAttachmentPo attachment = attachmentMapper.selectById(attachmentId);
         if (attachment == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "mail.attachment.not-found", "附件不存在");
         }
-        MailMessage message = messageMapper.selectById(attachment.getMessageId());
+        MailMessagePo message = messageMapper.selectById(attachment.getMessageId());
         if (message == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "mail.attachment.message-not-found", "附件所属邮件不存在");
         }
@@ -192,10 +192,10 @@ public class MailAttachmentServiceImpl implements MailAttachmentService {
      * @param messageId 邮件ID
      * @return 附件列表
      */
-    private List<MailAttachment> listByMessage(Long messageId) {
-        return attachmentMapper.selectList(new LambdaQueryWrapper<MailAttachment>()
-                .eq(MailAttachment::getMessageId, messageId)
-                .orderByAsc(MailAttachment::getId));
+    private List<MailAttachmentPo> listByMessage(Long messageId) {
+        return attachmentMapper.selectList(new LambdaQueryWrapper<MailAttachmentPo>()
+                .eq(MailAttachmentPo::getMessageId, messageId)
+                .orderByAsc(MailAttachmentPo::getId));
     }
 
     /**
@@ -207,8 +207,8 @@ public class MailAttachmentServiceImpl implements MailAttachmentService {
      * @param size 字节数
      * @return 已入库实体
      */
-    private MailAttachment insert(Long messageId, Long fileId, FetchedAttachment item, long size) {
-        MailAttachment attachment = new MailAttachment();
+    private MailAttachmentPo insert(Long messageId, Long fileId, FetchedAttachment item, long size) {
+        MailAttachmentPo attachment = new MailAttachmentPo();
         attachment.setMessageId(messageId);
         attachment.setFileId(fileId);
         attachment.setFileName(safeFileName(item.fileName()));

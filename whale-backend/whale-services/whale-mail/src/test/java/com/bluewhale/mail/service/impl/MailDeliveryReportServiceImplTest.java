@@ -1,9 +1,9 @@
 package com.bluewhale.mail.service.impl;
 
-import com.bluewhale.mail.entity.MailAccount;
-import com.bluewhale.mail.entity.MailDeliveryReport;
-import com.bluewhale.mail.entity.MailFolder;
-import com.bluewhale.mail.entity.MailMessage;
+import com.bluewhale.mail.po.MailAccountPo;
+import com.bluewhale.mail.po.MailDeliveryReportPo;
+import com.bluewhale.mail.po.MailFolderPo;
+import com.bluewhale.mail.po.MailMessagePo;
 import com.bluewhale.mail.mapper.MailDeliveryReportMapper;
 import com.bluewhale.mail.mapper.MailMessageMapper;
 import com.bluewhale.mail.service.MailAccountService;
@@ -67,11 +67,11 @@ class MailDeliveryReportServiceImplTest {
 
     private MailDeliveryReportServiceImpl service;
 
-    private MailAccount account;
+    private MailAccountPo account;
 
-    private MailFolder folder;
+    private MailFolderPo folder;
 
-    private MailMessage notify;
+    private MailMessagePo notify;
 
     /**
      * 初始化被测对象与固定入参
@@ -80,14 +80,14 @@ class MailDeliveryReportServiceImplTest {
     void setUp() {
         // LambdaQueryWrapper 依赖实体的 Lambda 缓存：纯单测没有 MyBatis 启动流程，需手工初始化
         TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""),
-                MailMessage.class);
+                MailMessagePo.class);
         service = new MailDeliveryReportServiceImpl(reportMapper, messageMapper, accountService, imapSupport);
-        account = new MailAccount();
+        account = new MailAccountPo();
         account.setId(ACCOUNT_ID);
-        folder = new MailFolder();
+        folder = new MailFolderPo();
         folder.setId(3L);
         folder.setImapName("INBOX");
-        notify = new MailMessage();
+        notify = new MailMessagePo();
         notify.setId(NOTIFY_ID);
         notify.setUid(5L);
     }
@@ -98,7 +98,7 @@ class MailDeliveryReportServiceImplTest {
     @Test
     @DisplayName("按状态码分类并关联原邮件")
     void shouldClassifyAndLinkOriginal() {
-        MailMessage original = new MailMessage();
+        MailMessagePo original = new MailMessagePo();
         original.setId(ORIGINAL_ID);
         when(messageMapper.selectList(any())).thenReturn(List.of(original));
         when(imapSupport.fetchBounce(account, folder, 5L)).thenReturn(Optional.of(new BounceReport(
@@ -107,14 +107,14 @@ class MailDeliveryReportServiceImplTest {
                                 "smtp; 550 5.1.1 user unknown", "mx.corp.com"),
                         new BounceRecipient("slow@corp.com", "delayed", "4.2.2",
                                 "smtp; 452 mailbox full", null)))));
-        when(reportMapper.insert(any(MailDeliveryReport.class))).thenReturn(1);
+        when(reportMapper.insert(any(MailDeliveryReportPo.class))).thenReturn(1);
 
         int saved = service.ingest(account, folder, notify);
 
         assertEquals(2, saved);
-        ArgumentCaptor<MailDeliveryReport> captor = ArgumentCaptor.forClass(MailDeliveryReport.class);
+        ArgumentCaptor<MailDeliveryReportPo> captor = ArgumentCaptor.forClass(MailDeliveryReportPo.class);
         verify(reportMapper, times(2)).insert(captor.capture());
-        List<MailDeliveryReport> rows = captor.getAllValues();
+        List<MailDeliveryReportPo> rows = captor.getAllValues();
         assertEquals("HARD", rows.get(0).getBounceType());
         assertEquals("SOFT", rows.get(1).getBounceType());
         assertEquals(ORIGINAL_ID, rows.get(0).getOriginalMessageId());
@@ -131,11 +131,11 @@ class MailDeliveryReportServiceImplTest {
     void shouldClassifyByActionWhenStatusMissing() {
         when(imapSupport.fetchBounce(account, folder, 5L)).thenReturn(Optional.of(new BounceReport(
                 null, null, List.of(new BounceRecipient("later@corp.com", "delayed", null, null, null)))));
-        when(reportMapper.insert(any(MailDeliveryReport.class))).thenReturn(1);
+        when(reportMapper.insert(any(MailDeliveryReportPo.class))).thenReturn(1);
 
         service.ingest(account, folder, notify);
 
-        ArgumentCaptor<MailDeliveryReport> captor = ArgumentCaptor.forClass(MailDeliveryReport.class);
+        ArgumentCaptor<MailDeliveryReportPo> captor = ArgumentCaptor.forClass(MailDeliveryReportPo.class);
         verify(reportMapper).insert(captor.capture());
         assertEquals("SOFT", captor.getValue().getBounceType());
         assertNull(captor.getValue().getOriginalMessageId());
@@ -150,7 +150,7 @@ class MailDeliveryReportServiceImplTest {
         when(messageMapper.selectList(any())).thenReturn(List.of());
         when(imapSupport.fetchBounce(account, folder, 5L)).thenReturn(Optional.of(new BounceReport(
                 "x@corp", null, List.of(new BounceRecipient("bad@corp.com", "failed", "5.0.0", "550", null)))));
-        when(reportMapper.insert(any(MailDeliveryReport.class))).thenThrow(new DuplicateKeyException("uk_tenant_notify_rcpt"));
+        when(reportMapper.insert(any(MailDeliveryReportPo.class))).thenThrow(new DuplicateKeyException("uk_tenant_notify_rcpt"));
 
         assertEquals(0, service.ingest(account, folder, notify));
     }
@@ -164,7 +164,7 @@ class MailDeliveryReportServiceImplTest {
         when(imapSupport.fetchBounce(account, folder, 5L)).thenReturn(Optional.empty());
 
         assertEquals(0, service.ingest(account, folder, notify));
-        verify(reportMapper, never()).insert(any(MailDeliveryReport.class));
+        verify(reportMapper, never()).insert(any(MailDeliveryReportPo.class));
     }
 
     /**
@@ -177,6 +177,6 @@ class MailDeliveryReportServiceImplTest {
                 .thenReturn(Optional.of(new BounceReport(null, null, List.of())));
 
         assertEquals(0, service.ingest(account, folder, notify));
-        verify(reportMapper, never()).insert(any(MailDeliveryReport.class));
+        verify(reportMapper, never()).insert(any(MailDeliveryReportPo.class));
     }
 }

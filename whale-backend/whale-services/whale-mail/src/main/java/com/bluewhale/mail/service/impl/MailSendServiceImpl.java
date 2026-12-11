@@ -7,10 +7,10 @@ import com.bluewhale.mail.client.MailFileClient;
 import com.bluewhale.mail.config.MailProperties;
 import com.bluewhale.mail.dto.MailAttachmentRequest;
 import com.bluewhale.mail.dto.MailSendRequest;
-import com.bluewhale.mail.entity.MailAccount;
-import com.bluewhale.mail.entity.MailAttachment;
-import com.bluewhale.mail.entity.MailFolder;
-import com.bluewhale.mail.entity.MailMessage;
+import com.bluewhale.mail.po.MailAccountPo;
+import com.bluewhale.mail.po.MailAttachmentPo;
+import com.bluewhale.mail.po.MailFolderPo;
+import com.bluewhale.mail.po.MailMessagePo;
 import com.bluewhale.mail.mapper.MailAttachmentMapper;
 import com.bluewhale.mail.mapper.MailMessageMapper;
 import com.bluewhale.mail.service.MailAccountService;
@@ -84,7 +84,7 @@ public class MailSendServiceImpl implements MailSendService {
 
     @Override
     public void send(MailSendRequest request, Long userId) {
-        MailAccount account = accountService.requireOwned(request.getAccountId(), userId);
+        MailAccountPo account = accountService.requireOwned(request.getAccountId(), userId);
         List<SendAttachment> attachments = loadAttachments(request.getAttachments());
         String password = credentialResolver.resolve(account);
         MimeMessage mimeMessage = buildMessage(account, password, request, attachments);
@@ -117,16 +117,37 @@ public class MailSendServiceImpl implements MailSendService {
         long total = 0L;
         for (MailAttachmentRequest item : requests) {
             byte[] content = fileClient.download(item.getFileId());
-            total += content.length;
+            // 按编码后的体积累计：SMTP 服务器的 message_size_limit 算的是整封报文字节，
+            // 而附件在 MIME 里是 Base64，25MB 原件会变成约 34MB 报文
+            total += encodedSize(content.length);
             if (properties.getMaxSendSizeBytes() > 0 && total > properties.getMaxSendSizeBytes()) {
                 throw new BizException(ErrorCode.PARAM_ERROR, "mail.send.attachment-total-exceeded",
-                        "附件总大小超出邮件上限");
+                        "附件总大小超出邮件上限（已按 Base64 编码后体积估算）");
             }
             result.add(new SendAttachment(item.getFileId(), item.getFileName(),
                     StringUtils.hasText(item.getContentType()) ? item.getContentType() : "application/octet-stream",
                     content));
         }
         return result;
+    }
+
+    /**
+     * 估算一段字节在 MIME 报文体中的实际占用。
+     *
+     * <p>附件以 Base64 传输，体积约为原文的 4/3；再加 MIME 要求的分行（每 76 字符一个
+     * CRLF），总计约膨胀 37%。只看原文字节会让「两个 15MB 附件」通过本地校验，
+     * 然后在 SMTP 端被 {@code message_size_limit} 整封拒收。</p>
+     *
+     * @param rawSize 原始字节数
+     * @return 编码后字节数
+     */
+    private static long encodedSize(long rawSize) {
+        if (rawSize <= 0) {
+            return 0L;
+        }
+        long base64 = (rawSize + 2) / 3 * 4;
+        // 每 76 字符追加 2 字节换行（含最后一个不足 76 的行）：约 2.6%，向上取整不影响结论
+        return base64 + base64 / 38;
     }
 
     /**
@@ -138,7 +159,7 @@ public class MailSendServiceImpl implements MailSendService {
      * @param attachments 已取回字节的附件
      * @return MIME 消息
      */
-    private MimeMessage buildMessage(MailAccount account, String password, MailSendRequest request,
+    private MimeMessage buildMessage(MailAccountPo account, String password, MailSendRequest request,
                                      List<SendAttachment> attachments) {
         boolean ssl = account.getSmtpSsl() != null && account.getSmtpSsl() == 1;
         Properties props = new Properties();
@@ -296,7 +317,7 @@ public class MailSendServiceImpl implements MailSendService {
     }
 
     /**
-     * 估算邮件大小（正文按字符数近似，附件按实际字节）
+     * 估算邮件大小（正文按字符数近似，附件按 Base64 编码后的体积）
      *
      * @param request 发信请求
      * @param attachments 附件
@@ -311,7 +332,7 @@ public class MailSendServiceImpl implements MailSendService {
             size += request.getBodyText().getBytes(StandardCharsets.UTF_8).length;
         }
         for (SendAttachment attachment : attachments) {
-            size += attachment.content().length;
+            size += encodedSize(attachment.content().length);
         }
         return size;
     }
@@ -327,14 +348,14 @@ public class MailSendServiceImpl implements MailSendService {
      * @param mimeMessage 已发送的消息
      * @param attachments 附件（已取回字节）
      */
-    private void indexSent(MailAccount account, MailSendRequest request, MimeMessage mimeMessage,
+    private void indexSent(MailAccountPo account, MailSendRequest request, MimeMessage mimeMessage,
                            List<SendAttachment> attachments) {
-        MailFolder sent = folderService.findByCode(account.getId(), FOLDER_SENT);
+        MailFolderPo sent = folderService.findByCode(account.getId(), FOLDER_SENT);
         if (sent == null) {
             log.warn("已发送文件夹缺失，跳过本地副本索引: accountId={}", account.getId());
             return;
         }
-        MailMessage message = new MailMessage();
+        MailMessagePo message = new MailMessagePo();
         message.setAccountId(account.getId());
         message.setFolderId(sent.getId());
         // 本地副本没有 IMAP 真实位置，锚点同样指向「已发送」：
@@ -375,7 +396,7 @@ public class MailSendServiceImpl implements MailSendService {
      */
     private void indexAttachments(Long messageId, List<SendAttachment> attachments) {
         for (SendAttachment item : attachments) {
-            MailAttachment attachment = new MailAttachment();
+            MailAttachmentPo attachment = new MailAttachmentPo();
             attachment.setMessageId(messageId);
             attachment.setFileId(item.fileId());
             attachment.setFileName(item.fileName());

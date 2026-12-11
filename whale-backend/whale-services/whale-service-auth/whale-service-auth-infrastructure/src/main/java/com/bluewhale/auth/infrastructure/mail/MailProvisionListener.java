@@ -24,7 +24,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
  *   <li>只在事务提交后触发（{@code AFTER_COMMIT}）：用户没落库就开邮箱，会留下孤儿邮箱。</li>
  *   <li>异步执行：Mailcow 慢或不可达都不能拖慢建用户。</li>
  *   <li>失败只记日志、不重试、不回滚用户：邮箱没开成是「少个功能」，用户没建成是「事故」。
- *       漏开的账号需在邮箱账号页手工绑定，或调 {@code /mail/internal/provision} 补开。</li>
+ *       漏开的账号需在邮箱账号页手工绑定，或调 {@code /mail/v1/internal/provision} 补开。</li>
  * </ul>
  *
  * @author BlueWhale

@@ -8,7 +8,7 @@ import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.mail.client.MailcowClient;
 import com.bluewhale.mail.config.MailProperties;
 import com.bluewhale.mail.dto.MailProvisionRequest;
-import com.bluewhale.mail.entity.MailAccount;
+import com.bluewhale.mail.po.MailAccountPo;
 import com.bluewhale.mail.mapper.MailAccountMapper;
 import com.bluewhale.mail.service.MailFolderService;
 import com.bluewhale.mail.service.MailProvisionService;
@@ -131,7 +131,7 @@ public class MailProvisionServiceImpl implements MailProvisionService {
      * @return 开通结果
      */
     private MailProvisionVO doProvision(MailProvisionRequest request, String domain) {
-        MailAccount existing = findByUser(request.getUserId());
+        MailAccountPo existing = findByUser(request.getUserId());
         if (existing != null) {
             return MailProvisionVO.of(MailProvisionVO.STATE_EXISTS, existing.getEmail(),
                     ResultMessages.text("result.mail.account-exists", "该用户已有邮箱账号"));
@@ -142,8 +142,8 @@ public class MailProvisionServiceImpl implements MailProvisionService {
         }
         String localPart = resolveLocalPart(request, domain);
         String email = localPart + "@" + domain;
-        if (accountMapper.selectCount(new LambdaQueryWrapper<MailAccount>()
-                .eq(MailAccount::getEmail, email)) > 0) {
+        if (accountMapper.selectCount(new LambdaQueryWrapper<MailAccountPo>()
+                .eq(MailAccountPo::getEmail, email)) > 0) {
             return MailProvisionVO.of(MailProvisionVO.STATE_CONFLICT, email,
                     ResultMessages.text("result.mail.address-conflict", "地址已被平台内其他账号占用"));
         }
@@ -157,7 +157,7 @@ public class MailProvisionServiceImpl implements MailProvisionService {
         String password = randomPassword();
         mailcowClient.createMailbox(localPart, domain, displayNameOf(request), password);
         try {
-            MailAccount account = buildAccount(request, email, domain, password);
+            MailAccountPo account = buildAccount(request, email, domain, password);
             transactionTemplate.executeWithoutResult(status -> {
                 accountMapper.insert(account);
                 folderService.ensureSystemFolders(account);
@@ -244,8 +244,8 @@ public class MailProvisionServiceImpl implements MailProvisionService {
      * @return 存在返回 true
      */
     private boolean existsInPlatform(String localPart, String domain) {
-        return accountMapper.selectCount(new LambdaQueryWrapper<MailAccount>()
-                .eq(MailAccount::getEmail, localPart + "@" + domain)) > 0;
+        return accountMapper.selectCount(new LambdaQueryWrapper<MailAccountPo>()
+                .eq(MailAccountPo::getEmail, localPart + "@" + domain)) > 0;
     }
 
     /**
@@ -257,8 +257,8 @@ public class MailProvisionServiceImpl implements MailProvisionService {
      * @param password 初始口令（明文，仅用于加密）
      * @return 账号实体
      */
-    private MailAccount buildAccount(MailProvisionRequest request, String email, String domain, String password) {
-        MailAccount account = new MailAccount();
+    private MailAccountPo buildAccount(MailProvisionRequest request, String email, String domain, String password) {
+        MailAccountPo account = new MailAccountPo();
         account.setUserId(request.getUserId());
         account.setEmail(email);
         account.setDomain(domain);
@@ -297,10 +297,10 @@ public class MailProvisionServiceImpl implements MailProvisionService {
      * @param userId 用户 ID
      * @return 账号；不存在返回 null
      */
-    private MailAccount findByUser(Long userId) {
-        List<MailAccount> accounts = accountMapper.selectList(new LambdaQueryWrapper<MailAccount>()
-                .eq(MailAccount::getUserId, userId)
-                .eq(MailAccount::getStatus, STATUS_ENABLED)
+    private MailAccountPo findByUser(Long userId) {
+        List<MailAccountPo> accounts = accountMapper.selectList(new LambdaQueryWrapper<MailAccountPo>()
+                .eq(MailAccountPo::getUserId, userId)
+                .eq(MailAccountPo::getStatus, STATUS_ENABLED)
                 .last("LIMIT 1"));
         return accounts.isEmpty() ? null : accounts.get(0);
     }

@@ -263,7 +263,7 @@ curl -sS -X POST https://mail.example.com/api/v1/add/mailbox \
 whale-auth UserAppService.create
   └─ 事务提交后 UserDomainEvent(CREATED)
        └─ MailProvisionListener（AFTER_COMMIT，异步线程池 mailProvisionExecutor）
-            └─ POST http://whale-mail:8099/mail/internal/provision
+            └─ POST http://whale-mail:8099/mail/v1/internal/provision
                  └─ MailProvisionServiceImpl：查重 → 生成地址与口令 → Mailcow add/mailbox → 落 mail_account
 ```
 
@@ -290,7 +290,7 @@ whale-auth UserAppService.create
 补开单个用户：
 
 ```bash
-curl -sS -X POST http://127.0.0.1:8099/mail/internal/provision \
+curl -sS -X POST http://127.0.0.1:8099/mail/v1/internal/provision \
   -H "Content-Type: application/json" \
   -d '{"tenantId":1,"userId":1024,"username":"zhangsan","displayName":"张三"}'
 ```
@@ -644,7 +644,7 @@ curl -sS -o /dev/null -w "%{http_code}\n" https://mail.example.com/
 | `WHALE_MAIL_MAILCOW_QUOTA_MB` | `2048` | 新邮箱配额（MiB，0=不限） | 否 |
 | `WHALE_CONFIG_ENC_KEY` | 空 | 代开口令落库加密口令（Jasypt PBE，至少 16 字符） | 代开必填 |
 | `WHALE_AUTH_MAIL_PROVISION_ENABLED` | `false` | auth 建用户后是否回调代开 | 自动开通必填 `true` |
-| `WHALE_AUTH_MAIL_PROVISION_URL` | `http://127.0.0.1:8099/mail/internal/provision` | 回调地址 | 否 |
+| `WHALE_AUTH_MAIL_PROVISION_URL` | `http://127.0.0.1:8099/mail/v1/internal/provision` | 回调地址 | 否 |
 
 > `WHALE_CONFIG_ENC_KEY` 是 Jasypt PBE 口令（≥16 字符），可用 `openssl rand -base64 32` 生成，
 > 只允许环境变量 / K8s Secret 注入。缺失时代开直接返回失败，**不会退化成明文落库**——
@@ -656,7 +656,7 @@ curl -sS -o /dev/null -w "%{http_code}\n" https://mail.example.com/
 |---|---|---|
 | `false` | `false` | 不自动开；手工绑定可用（默认，安全） |
 | `true` | `false` | auth 发起回调，mail 返回 `DISABLED`，用户照常创建 |
-| `false` | `true` | mail 具备能力但无人触发；仅手工调 `/mail/internal/provision` 可开 |
+| `false` | `true` | mail 具备能力但无人触发；仅手工调 `/mail/v1/internal/provision` 可开 |
 | `true` | `true` | 新人入职自动开邮箱（还需 `BASE_URL/API_KEY/DOMAIN/协议端点`齐全） |
 
 > LAN/公网场景如何取值、启动时是否做联通性探测，见 §15.5。
@@ -697,7 +697,7 @@ curl -sS http://whale-mail:8099/mail/overview | head -c 200
 **⑤ 代开联调（幂等，可安全重试）**
 
 ```bash
-curl -sS -X POST http://127.0.0.1:8099/mail/internal/provision \
+curl -sS -X POST http://127.0.0.1:8099/mail/v1/internal/provision \
   -H 'Content-Type: application/json' \
   -d '{"tenantId":1,"userId":990001,"username":"mailtest","displayName":"邮件联调"}'
 ```

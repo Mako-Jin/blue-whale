@@ -1,7 +1,7 @@
 package com.bluewhale.mail.service;
 
 import com.bluewhale.mail.dto.MailAccountSaveRequest;
-import com.bluewhale.mail.entity.MailAccount;
+import com.bluewhale.mail.po.MailAccountPo;
 import com.bluewhale.mail.vo.MailAccountVO;
 
 import java.util.List;
@@ -66,7 +66,7 @@ public interface MailAccountService {
      * @param userId 当前用户ID
      * @return 账号实体
      */
-    MailAccount requireOwned(Long accountId, Long userId);
+    MailAccountPo requireOwned(Long accountId, Long userId);
 
     /**
      * 解析当前用户的默认账号ID

@@ -8,10 +8,10 @@ import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.mail.config.MailProperties;
 import com.bluewhale.mail.dto.MailMessageQueryRequest;
 import com.bluewhale.mail.dto.MailSearchQuery;
-import com.bluewhale.mail.entity.MailAccount;
-import com.bluewhale.mail.entity.MailAttachment;
-import com.bluewhale.mail.entity.MailFolder;
-import com.bluewhale.mail.entity.MailMessage;
+import com.bluewhale.mail.po.MailAccountPo;
+import com.bluewhale.mail.po.MailAttachmentPo;
+import com.bluewhale.mail.po.MailFolderPo;
+import com.bluewhale.mail.po.MailMessagePo;
 import com.bluewhale.mail.mapper.MailAccountMapper;
 import com.bluewhale.mail.mapper.MailAttachmentMapper;
 import com.bluewhale.mail.mapper.MailFolderMapper;
@@ -95,7 +95,7 @@ public class MailMessageServiceImpl implements MailMessageService {
         Long accountId = request.getAccountId() == null
                 ? accountService.requireDefaultAccountId(userId) : request.getAccountId();
         accountService.requireOwned(accountId, userId);
-        MailFolder folder = resolveFolder(accountId, request);
+        MailFolderPo folder = resolveFolder(accountId, request);
 
         String keyword = MailSearchText.normalize(request.getKeyword());
         if (!keyword.isEmpty()) {
@@ -105,25 +105,25 @@ public class MailMessageServiceImpl implements MailMessageService {
             }
         }
 
-        LambdaQueryWrapper<MailMessage> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(MailMessage::getAccountId, accountId);
-        wrapper.eq(folder != null, MailMessage::getFolderId, folder == null ? null : folder.getId());
+        LambdaQueryWrapper<MailMessagePo> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(MailMessagePo::getAccountId, accountId);
+        wrapper.eq(folder != null, MailMessagePo::getFolderId, folder == null ? null : folder.getId());
         if (!keyword.isEmpty()) {
             // 走到这里说明全文检索无命中：索引没随迁移建好、或查询是单个字（ngram 切不出词项）。
             // LIKE 用不上索引，但此时「搜得到」比「搜得快」重要，且只会在无命中时触发一次
-            wrapper.and(w -> w.like(MailMessage::getSubject, keyword)
-                    .or().like(MailMessage::getFromAddr, keyword)
-                    .or().like(MailMessage::getPreview, keyword));
+            wrapper.and(w -> w.like(MailMessagePo::getSubject, keyword)
+                    .or().like(MailMessagePo::getFromAddr, keyword)
+                    .or().like(MailMessagePo::getPreview, keyword));
         }
-        wrapper.eq(request.getSeen() != null, MailMessage::getSeen, request.getSeen());
-        wrapper.eq(request.getHasAttachment() != null, MailMessage::getHasAttachment, request.getHasAttachment());
-        wrapper.eq(StringUtils.hasText(request.getFromAddr()), MailMessage::getFromAddr, request.getFromAddr());
-        wrapper.ge(request.getStartTime() != null, MailMessage::getSentTime, request.getStartTime());
-        wrapper.le(request.getEndTime() != null, MailMessage::getSentTime, request.getEndTime());
-        wrapper.orderByDesc(MailMessage::getSentTime).orderByDesc(MailMessage::getId);
+        wrapper.eq(request.getSeen() != null, MailMessagePo::getSeen, request.getSeen());
+        wrapper.eq(request.getHasAttachment() != null, MailMessagePo::getHasAttachment, request.getHasAttachment());
+        wrapper.eq(StringUtils.hasText(request.getFromAddr()), MailMessagePo::getFromAddr, request.getFromAddr());
+        wrapper.ge(request.getStartTime() != null, MailMessagePo::getSentTime, request.getStartTime());
+        wrapper.le(request.getEndTime() != null, MailMessagePo::getSentTime, request.getEndTime());
+        wrapper.orderByDesc(MailMessagePo::getSentTime).orderByDesc(MailMessagePo::getId);
 
         long size = Math.min(Math.max(request.getSize(), 1L), MAX_PAGE_SIZE);
-        Page<MailMessage> page = messageMapper.selectPage(new Page<>(request.getCurrent(), size), wrapper);
+        Page<MailMessagePo> page = messageMapper.selectPage(new Page<>(request.getCurrent(), size), wrapper);
 
         Map<Long, String> folderCodes = resolveFolderCodes(accountId, folder);
         List<MailMessageVO> records = page.getRecords().stream()
@@ -134,20 +134,20 @@ public class MailMessageServiceImpl implements MailMessageService {
 
     @Override
     public MailMessageVO detail(Long id, Long userId) {
-        MailMessage message = requireMessage(id, userId);
-        MailAccount account = accountService.requireOwned(message.getAccountId(), userId);
+        MailMessagePo message = requireMessage(id, userId);
+        MailAccountPo account = accountService.requireOwned(message.getAccountId(), userId);
         // 展示位置与真实位置要分开取：规则归类或移入回收站之后，folderId 已经不是
         // 邮件在服务器上的所在文件夹了；拿它去回源，会按「目标文件夹里同一 UID」取到另一封邮件。
-        MailFolder displayFolder = message.getFolderId() == null ? null : folderMapper.selectById(message.getFolderId());
-        MailFolder imapFolder = imapFolder(message);
+        MailFolderPo displayFolder = message.getFolderId() == null ? null : folderMapper.selectById(message.getFolderId());
+        MailFolderPo imapFolder = imapFolder(message);
         if (needsBody(message) && imapFolder != null) {
             message = hydrateBody(message, account, imapFolder);
         }
         // 附件与正文同样按需登记：首次打开详情才连 IMAP 取附件并写入文件服务，
         // 已有登记直接复用，重复打开不会产生额外下载与存储
-        List<MailAttachment> attachmentEntities = imapFolder == null
-                ? attachmentMapper.selectList(new LambdaQueryWrapper<MailAttachment>()
-                        .eq(MailAttachment::getMessageId, message.getId()))
+        List<MailAttachmentPo> attachmentEntities = imapFolder == null
+                ? attachmentMapper.selectList(new LambdaQueryWrapper<MailAttachmentPo>()
+                        .eq(MailAttachmentPo::getMessageId, message.getId()))
                 : attachmentService.ensureIngested(message, account, imapFolder);
         List<MailAttachmentVO> attachments = attachmentEntities.stream()
                 .map(MailMessageServiceImpl::toAttachmentVo)
@@ -161,7 +161,7 @@ public class MailMessageServiceImpl implements MailMessageService {
 
     @Override
     public void markSeen(Long id, Integer seen, Long userId) {
-        MailMessage message = requireMessage(id, userId);
+        MailMessagePo message = requireMessage(id, userId);
         int value = seen != null && seen == FLAG_ON ? FLAG_ON : FLAG_OFF;
         if (Objects.equals(message.getSeen(), value)) {
             return;
@@ -173,15 +173,15 @@ public class MailMessageServiceImpl implements MailMessageService {
 
     @Override
     public void markFlagged(Long id, Integer flagged, Long userId) {
-        MailMessage message = requireMessage(id, userId);
+        MailMessagePo message = requireMessage(id, userId);
         message.setFlagged(flagged != null && flagged == FLAG_ON ? FLAG_ON : FLAG_OFF);
         messageMapper.updateById(message);
     }
 
     @Override
     public void moveToTrash(Long id, Long userId) {
-        MailMessage message = requireMessage(id, userId);
-        MailFolder trash = folderService.findByCode(message.getAccountId(), "TRASH");
+        MailMessagePo message = requireMessage(id, userId);
+        MailFolderPo trash = folderService.findByCode(message.getAccountId(), "TRASH");
         if (trash == null) {
             throw new BizException(ErrorCode.SYSTEM_ERROR, "mail.folder.trash-missing", "回收站文件夹缺失，请重新初始化邮箱账号");
         }
@@ -201,21 +201,21 @@ public class MailMessageServiceImpl implements MailMessageService {
 
     @Override
     public MailUnreadVO unread(Long userId) {
-        List<MailAccount> accounts = accountMapper.selectList(new LambdaQueryWrapper<MailAccount>()
-                .eq(MailAccount::getUserId, userId)
-                .eq(MailAccount::getStatus, 1));
+        List<MailAccountPo> accounts = accountMapper.selectList(new LambdaQueryWrapper<MailAccountPo>()
+                .eq(MailAccountPo::getUserId, userId)
+                .eq(MailAccountPo::getStatus, 1));
         MailUnreadVO vo = new MailUnreadVO();
         if (accounts.isEmpty()) {
             vo.setTotal(0L);
             vo.setByFolder(Map.of());
             return vo;
         }
-        List<Long> accountIds = accounts.stream().map(MailAccount::getId).toList();
-        List<MailFolder> folders = folderMapper.selectList(new LambdaQueryWrapper<MailFolder>()
-                .in(MailFolder::getAccountId, accountIds));
+        List<Long> accountIds = accounts.stream().map(MailAccountPo::getId).toList();
+        List<MailFolderPo> folders = folderMapper.selectList(new LambdaQueryWrapper<MailFolderPo>()
+                .in(MailFolderPo::getAccountId, accountIds));
         Map<String, Long> byFolder = new HashMap<>();
         long total = 0L;
-        for (MailFolder folder : folders) {
+        for (MailFolderPo folder : folders) {
             long unread = folder.getUnreadCount() == null ? 0L : folder.getUnreadCount();
             if (unread <= 0) {
                 continue;
@@ -238,7 +238,7 @@ public class MailMessageServiceImpl implements MailMessageService {
      * @param folder 文件夹
      * @return 统计键
      */
-    private static String folderKey(MailFolder folder) {
+    private static String folderKey(MailFolderPo folder) {
         return "CUSTOM".equals(folder.getFolderType())
                 ? folder.getFolderCode() + ":" + folder.getId()
                 : folder.getFolderCode();
@@ -251,9 +251,9 @@ public class MailMessageServiceImpl implements MailMessageService {
      * @param request 查询条件
      * @return 文件夹；未指定时取收件箱
      */
-    private MailFolder resolveFolder(Long accountId, MailMessageQueryRequest request) {
+    private MailFolderPo resolveFolder(Long accountId, MailMessageQueryRequest request) {
         if (request.getFolderId() != null) {
-            MailFolder folder = folderMapper.selectById(request.getFolderId());
+            MailFolderPo folder = folderMapper.selectById(request.getFolderId());
             if (folder == null || !Objects.equals(folder.getAccountId(), accountId)) {
                 throw new BizException(ErrorCode.NOT_FOUND, "mail.folder.not-found", "文件夹不存在");
             }
@@ -270,14 +270,14 @@ public class MailMessageServiceImpl implements MailMessageService {
      * @param folder 已确定的文件夹，可为 {@code null}
      * @return 映射
      */
-    private Map<Long, String> resolveFolderCodes(Long accountId, MailFolder folder) {
+    private Map<Long, String> resolveFolderCodes(Long accountId, MailFolderPo folder) {
         if (folder != null) {
             return Map.of(folder.getId(), folder.getFolderCode());
         }
-        return folderMapper.selectList(new LambdaQueryWrapper<MailFolder>()
-                        .eq(MailFolder::getAccountId, accountId))
+        return folderMapper.selectList(new LambdaQueryWrapper<MailFolderPo>()
+                        .eq(MailFolderPo::getAccountId, accountId))
                 .stream()
-                .collect(Collectors.toMap(MailFolder::getId, MailFolder::getFolderCode, (a, b) -> a));
+                .collect(Collectors.toMap(MailFolderPo::getId, MailFolderPo::getFolderCode, (a, b) -> a));
     }
 
     /**
@@ -298,7 +298,7 @@ public class MailMessageServiceImpl implements MailMessageService {
      * @return 分页结果；无命中返回 {@code null}
      */
     private PageResult<MailMessageVO> searchPage(MailMessageQueryRequest request, Long accountId,
-                                                 MailFolder folder, String keyword) {
+                                                 MailFolderPo folder, String keyword) {
         if (MailSearchText.isTooShort(keyword)) {
             return null;
         }
@@ -321,15 +321,15 @@ public class MailMessageServiceImpl implements MailMessageService {
             return PageResult.of(List.of(), total, current, size);
         }
         List<Long> pageIds = ordered.subList(from, to);
-        Map<Long, MailMessage> byId = messageMapper.selectList(new LambdaQueryWrapper<MailMessage>()
-                        .in(MailMessage::getId, pageIds)
-                        .select(MailMessage::getId, MailMessage::getFolderId, MailMessage::getSubject,
-                                MailMessage::getFromAddr, MailMessage::getFromName, MailMessage::getToAddrs,
-                                MailMessage::getCcAddrs, MailMessage::getBccAddrs, MailMessage::getSentTime,
-                                MailMessage::getSizeBytes, MailMessage::getHasAttachment, MailMessage::getSeen,
-                                MailMessage::getFlagged, MailMessage::getPreview))
+        Map<Long, MailMessagePo> byId = messageMapper.selectList(new LambdaQueryWrapper<MailMessagePo>()
+                        .in(MailMessagePo::getId, pageIds)
+                        .select(MailMessagePo::getId, MailMessagePo::getFolderId, MailMessagePo::getSubject,
+                                MailMessagePo::getFromAddr, MailMessagePo::getFromName, MailMessagePo::getToAddrs,
+                                MailMessagePo::getCcAddrs, MailMessagePo::getBccAddrs, MailMessagePo::getSentTime,
+                                MailMessagePo::getSizeBytes, MailMessagePo::getHasAttachment, MailMessagePo::getSeen,
+                                MailMessagePo::getFlagged, MailMessagePo::getPreview))
                 .stream()
-                .collect(Collectors.toMap(MailMessage::getId, message -> message, (a, b) -> a));
+                .collect(Collectors.toMap(MailMessagePo::getId, message -> message, (a, b) -> a));
         Map<Long, String> folderCodes = resolveFolderCodes(accountId, null);
         // 按检索结果的顺序重排：数据库不保证 IN 查询的返回顺序，直接映射会丢掉相关度排序
         List<MailMessageVO> records = pageIds.stream()
@@ -357,18 +357,18 @@ public class MailMessageServiceImpl implements MailMessageService {
         if (!filtered) {
             return ids;
         }
-        Set<Long> matched = messageMapper.selectList(new LambdaQueryWrapper<MailMessage>()
-                        .in(MailMessage::getId, ids)
-                        .select(MailMessage::getId)
-                        .eq(request.getSeen() != null, MailMessage::getSeen, request.getSeen())
-                        .eq(request.getHasAttachment() != null, MailMessage::getHasAttachment,
+        Set<Long> matched = messageMapper.selectList(new LambdaQueryWrapper<MailMessagePo>()
+                        .in(MailMessagePo::getId, ids)
+                        .select(MailMessagePo::getId)
+                        .eq(request.getSeen() != null, MailMessagePo::getSeen, request.getSeen())
+                        .eq(request.getHasAttachment() != null, MailMessagePo::getHasAttachment,
                                 request.getHasAttachment())
-                        .eq(StringUtils.hasText(request.getFromAddr()), MailMessage::getFromAddr,
+                        .eq(StringUtils.hasText(request.getFromAddr()), MailMessagePo::getFromAddr,
                                 request.getFromAddr())
-                        .ge(request.getStartTime() != null, MailMessage::getSentTime, request.getStartTime())
-                        .le(request.getEndTime() != null, MailMessage::getSentTime, request.getEndTime()))
+                        .ge(request.getStartTime() != null, MailMessagePo::getSentTime, request.getStartTime())
+                        .le(request.getEndTime() != null, MailMessagePo::getSentTime, request.getEndTime()))
                 .stream()
-                .map(MailMessage::getId)
+                .map(MailMessagePo::getId)
                 .collect(Collectors.toSet());
         return ids.stream().filter(matched::contains).toList();
     }
@@ -380,8 +380,8 @@ public class MailMessageServiceImpl implements MailMessageService {
      * @param userId 当前用户ID
      * @return 邮件实体
      */
-    private MailMessage requireMessage(Long id, Long userId) {
-        MailMessage message = messageMapper.selectById(id);
+    private MailMessagePo requireMessage(Long id, Long userId) {
+        MailMessagePo message = messageMapper.selectById(id);
         if (message == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "mail.message.not-found", "邮件不存在");
         }
@@ -398,7 +398,7 @@ public class MailMessageServiceImpl implements MailMessageService {
      * @param message 邮件
      * @return 文件夹实体；无法确定返回 {@code null}
      */
-    private MailFolder imapFolder(MailMessage message) {
+    private MailFolderPo imapFolder(MailMessagePo message) {
         Long folderId = message.getImapFolderId() == null ? message.getFolderId() : message.getImapFolderId();
         return folderId == null ? null : folderMapper.selectById(folderId);
     }
@@ -409,7 +409,7 @@ public class MailMessageServiceImpl implements MailMessageService {
      * @param message 邮件
      * @return 需要回源返回 {@code true}
      */
-    private boolean needsBody(MailMessage message) {
+    private boolean needsBody(MailMessagePo message) {
         boolean empty = !StringUtils.hasText(message.getBodyText()) && !StringUtils.hasText(message.getBodyHtml());
         // uid 为负数是本地写入的已发送副本，无 IMAP 回源目标
         return empty && message.getUid() != null && message.getUid() > 0;
@@ -423,7 +423,7 @@ public class MailMessageServiceImpl implements MailMessageService {
      * @param folder 文件夹
      * @return 回填后的邮件
      */
-    private MailMessage hydrateBody(MailMessage message, MailAccount account, MailFolder folder) {
+    private MailMessagePo hydrateBody(MailMessagePo message, MailAccountPo account, MailFolderPo folder) {
         MailBody body = imapSupport.fetchBody(account, folder, message.getUid());
         if (body.isEmpty()) {
             return message;
@@ -451,7 +451,7 @@ public class MailMessageServiceImpl implements MailMessageService {
      * @param attachments 附件
      * @return 视图
      */
-    private static MailMessageVO toVo(MailMessage message, String folderCode, List<MailAttachmentVO> attachments) {
+    private static MailMessageVO toVo(MailMessagePo message, String folderCode, List<MailAttachmentVO> attachments) {
         MailMessageVO vo = new MailMessageVO();
         vo.setId(message.getId());
         vo.setFolderId(message.getFolderId());
@@ -480,7 +480,7 @@ public class MailMessageServiceImpl implements MailMessageService {
      * @param attachment 附件实体
      * @return 附件视图
      */
-    private static MailAttachmentVO toAttachmentVo(MailAttachment attachment) {
+    private static MailAttachmentVO toAttachmentVo(MailAttachmentPo attachment) {
         MailAttachmentVO vo = new MailAttachmentVO();
         vo.setId(attachment.getId());
         vo.setFileId(attachment.getFileId());

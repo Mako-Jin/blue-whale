@@ -1,8 +1,8 @@
 package com.bluewhale.mail.service;
 
 import com.bluewhale.mail.dto.MailRuleSaveRequest;
-import com.bluewhale.mail.entity.MailMessage;
-import com.bluewhale.mail.entity.MailRule;
+import com.bluewhale.mail.po.MailMessagePo;
+import com.bluewhale.mail.po.MailRulePo;
 import com.bluewhale.mail.vo.MailRuleApplyVO;
 import com.bluewhale.mail.vo.MailRuleVO;
 
@@ -62,7 +62,7 @@ public interface MailRuleService {
      * @param accountId 账号ID
      * @return 启用中的规则
      */
-    List<MailRule> loadEnabled(Long accountId);
+    List<MailRulePo> loadEnabled(Long accountId);
 
     /**
      * 对单封邮件套用规则，命中的第一个即生效
@@ -73,7 +73,7 @@ public interface MailRuleService {
      * @param message 邮件（会被改写归类与标记）
      * @return 命中的规则；未命中返回 {@code null}
      */
-    MailRule match(List<MailRule> rules, MailMessage message);
+    MailRulePo match(List<MailRulePo> rules, MailMessagePo message);
 
     /**
      * 对收件箱存量邮件回填规则
@@ -91,5 +91,5 @@ public interface MailRuleService {
      *
      * @param rule 规则
      */
-    void recordHit(MailRule rule);
+    void recordHit(MailRulePo rule);
 }

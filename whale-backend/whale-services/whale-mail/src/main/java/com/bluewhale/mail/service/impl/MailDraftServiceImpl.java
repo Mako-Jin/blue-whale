@@ -6,7 +6,7 @@ import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.mail.dto.MailDraftSaveRequest;
-import com.bluewhale.mail.entity.MailDraft;
+import com.bluewhale.mail.po.MailDraftPo;
 import com.bluewhale.mail.mapper.MailDraftMapper;
 import com.bluewhale.mail.service.MailAccountService;
 import com.bluewhale.mail.service.MailDraftService;
@@ -44,9 +44,9 @@ public class MailDraftServiceImpl implements MailDraftService {
     @Transactional(rollbackFor = Exception.class)
     public MailDraftVO save(Long id, MailDraftSaveRequest request, Long userId) {
         accountService.requireOwned(request.getAccountId(), userId);
-        MailDraft draft;
+        MailDraftPo draft;
         if (id == null) {
-            draft = new MailDraft();
+            draft = new MailDraftPo();
             draft.setAccountId(request.getAccountId());
         } else {
             draft = draftMapper.selectById(id);
@@ -80,10 +80,10 @@ public class MailDraftServiceImpl implements MailDraftService {
         Long resolvedAccountId = accountId == null ? accountService.requireDefaultAccountId(userId) : accountId;
         accountService.requireOwned(resolvedAccountId, userId);
         long pageSize = Math.min(Math.max(size, 1L), MAX_PAGE_SIZE);
-        Page<MailDraft> page = draftMapper.selectPage(new Page<>(current, pageSize),
-                new LambdaQueryWrapper<MailDraft>()
-                        .eq(MailDraft::getAccountId, resolvedAccountId)
-                        .orderByDesc(MailDraft::getUpdateTime));
+        Page<MailDraftPo> page = draftMapper.selectPage(new Page<>(current, pageSize),
+                new LambdaQueryWrapper<MailDraftPo>()
+                        .eq(MailDraftPo::getAccountId, resolvedAccountId)
+                        .orderByDesc(MailDraftPo::getUpdateTime));
         List<MailDraftVO> records = page.getRecords().stream().map(MailDraftServiceImpl::toVo).toList();
         return PageResult.of(records, page.getTotal(), page.getCurrent(), page.getSize());
     }
@@ -91,7 +91,7 @@ public class MailDraftServiceImpl implements MailDraftService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void remove(Long id, Long userId) {
-        MailDraft draft = draftMapper.selectById(id);
+        MailDraftPo draft = draftMapper.selectById(id);
         if (draft == null) {
             return;
         }
@@ -105,7 +105,7 @@ public class MailDraftServiceImpl implements MailDraftService {
      * @param draft 草稿实体
      * @return 草稿视图
      */
-    private static MailDraftVO toVo(MailDraft draft) {
+    private static MailDraftVO toVo(MailDraftPo draft) {
         MailDraftVO vo = new MailDraftVO();
         vo.setId(draft.getId());
         vo.setAccountId(draft.getAccountId());

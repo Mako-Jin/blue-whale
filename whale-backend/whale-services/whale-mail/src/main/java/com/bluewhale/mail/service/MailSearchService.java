@@ -1,7 +1,7 @@
 package com.bluewhale.mail.service;
 
 import com.bluewhale.mail.dto.MailSearchQuery;
-import com.bluewhale.mail.entity.MailMessage;
+import com.bluewhale.mail.po.MailMessagePo;
 
 import java.util.List;
 
@@ -35,7 +35,7 @@ public interface MailSearchService {
      *
      * @param message 邮件实体
      */
-    void index(MailMessage message);
+    void index(MailMessagePo message);
 
     /**
      * 删除单封邮件的索引。

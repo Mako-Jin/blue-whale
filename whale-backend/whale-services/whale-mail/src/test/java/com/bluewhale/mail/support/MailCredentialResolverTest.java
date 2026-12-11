@@ -1,7 +1,7 @@
 package com.bluewhale.mail.support;
 
 import com.bluewhale.common.core.exception.BizException;
-import com.bluewhale.mail.entity.MailAccount;
+import com.bluewhale.mail.po.MailAccountPo;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,7 +37,7 @@ class MailCredentialResolverTest {
     @Test
     @DisplayName("secretRef 有值时优先读配置，不触碰密文")
     void shouldPreferSecretRef() {
-        MailAccount account = new MailAccount();
+        MailAccountPo account = new MailAccountPo();
         account.setSecretRef("mail.pwd.ref");
         account.setSecretCipher("ENC(xxx)");
         when(environment.getProperty("mail.pwd.ref")).thenReturn("ref-password");
@@ -48,7 +48,7 @@ class MailCredentialResolverTest {
     @Test
     @DisplayName("secretRef 为空时解密 secretCipher")
     void shouldFallbackToCipher() {
-        MailAccount account = new MailAccount();
+        MailAccountPo account = new MailAccountPo();
         account.setSecretCipher("ENC(xxx)");
         when(secretCipher.decrypt("ENC(xxx)")).thenReturn("secret-password");
         assertEquals("secret-password", resolver.resolve(account));
@@ -57,7 +57,7 @@ class MailCredentialResolverTest {
     @Test
     @DisplayName("解密结果过短时拒绝")
     void shouldRejectShortDecryptedPassword() {
-        MailAccount account = new MailAccount();
+        MailAccountPo account = new MailAccountPo();
         account.setSecretCipher("ENC(xxx)");
         when(secretCipher.decrypt("ENC(xxx)")).thenReturn("123");
         assertThrows(BizException.class, () -> resolver.resolve(account));
@@ -66,7 +66,7 @@ class MailCredentialResolverTest {
     @Test
     @DisplayName("secretRef 解析不到值时拒绝")
     void shouldRejectUnresolvedRef() {
-        MailAccount account = new MailAccount();
+        MailAccountPo account = new MailAccountPo();
         account.setSecretRef("missing.ref");
         when(environment.getProperty("missing.ref")).thenReturn(null);
         assertThrows(BizException.class, () -> resolver.resolve(account));
@@ -75,7 +75,7 @@ class MailCredentialResolverTest {
     @Test
     @DisplayName("secretRef 值过短时拒绝")
     void shouldRejectShortRefValue() {
-        MailAccount account = new MailAccount();
+        MailAccountPo account = new MailAccountPo();
         account.setSecretRef("short.ref");
         when(environment.getProperty("short.ref")).thenReturn("123");
         assertThrows(BizException.class, () -> resolver.resolve(account));
@@ -84,6 +84,6 @@ class MailCredentialResolverTest {
     @Test
     @DisplayName("两种凭据都为空时拒绝")
     void shouldRejectWhenNoCredentialConfigured() {
-        assertThrows(BizException.class, () -> resolver.resolve(new MailAccount()));
+        assertThrows(BizException.class, () -> resolver.resolve(new MailAccountPo()));
     }
 }

@@ -3,7 +3,7 @@ package com.bluewhale.mail.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.bluewhale.mail.config.MailProperties;
 import com.bluewhale.mail.dto.MailSearchQuery;
-import com.bluewhale.mail.entity.MailMessage;
+import com.bluewhale.mail.po.MailMessagePo;
 import com.bluewhale.mail.mapper.MailMessageMapper;
 import com.bluewhale.mail.service.MailSearchService;
 import com.bluewhale.mail.support.MailSearchText;
@@ -35,6 +35,7 @@ import org.apache.lucene.search.TermQuery;
 import org.apache.lucene.search.TopDocs;
 import org.apache.lucene.store.Directory;
 import org.apache.lucene.store.FSDirectory;
+import org.apache.lucene.store.LockObtainFailedException;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -130,6 +131,10 @@ public class LuceneMailSearchServiceImpl implements MailSearchService, Disposabl
      *
      * <p>失败不阻断启动：索引是检索的加速层，目录不可写时邮箱本身的收发不受影响，
      * 搜索退回 LIKE 即可。这一点与知识库索引（失败即启动失败）不同——那里索引就是产品本体。</p>
+     *
+     * <p>拿不到 {@code write.lock} 是<b>多实例共享同一目录</b>的典型症状：后启动的实例
+     * 必然失败并整体退回 LIKE，于是「A 实例搜得到、B 实例搜不到」。这种情况必须
+     * 以醒目级别打出来，否则运维只会看到「搜索变慢了」而查不到根因。</p>
      */
     @PostConstruct
     public void init() {
@@ -145,6 +150,12 @@ public class LuceneMailSearchServiceImpl implements MailSearchService, Disposabl
             searcherManager = new SearcherManager(writer, new SearcherFactory());
             available = true;
             log.info("邮件索引初始化完成: dir={}, docs={}", indexDir, count());
+        } catch (LockObtainFailedException e) {
+            available = false;
+            log.error("FATAL: 邮件索引目录被其他进程持有写锁，检测到多实例冲突——"
+                            + "检索功能已整体降级为 LIKE。多实例部署必须把 whale.mail.search.engine 切回 mysql，"
+                            + "或只保留一个实例承担检索: dir={}, reason={}",
+                    properties.getSearch().getIndexDir(), e.getMessage());
         } catch (IOException e) {
             available = false;
             log.error("邮件索引初始化失败，检索将退回模糊匹配: reason={}", e.getMessage());
@@ -188,7 +199,7 @@ public class LuceneMailSearchServiceImpl implements MailSearchService, Disposabl
     }
 
     @Override
-    public void index(MailMessage message) {
+    public void index(MailMessagePo message) {
         if (!available || message == null || message.getId() == null) {
             return;
         }
@@ -235,15 +246,15 @@ public class LuceneMailSearchServiceImpl implements MailSearchService, Disposabl
         try {
             writer.deleteDocuments(new Term(F_ACCOUNT, String.valueOf(accountId)));
             while (true) {
-                List<MailMessage> rows = messageMapper.selectList(new LambdaQueryWrapper<MailMessage>()
-                        .eq(MailMessage::getAccountId, accountId)
-                        .gt(MailMessage::getId, lastId)
-                        .orderByAsc(MailMessage::getId)
+                List<MailMessagePo> rows = messageMapper.selectList(new LambdaQueryWrapper<MailMessagePo>()
+                        .eq(MailMessagePo::getAccountId, accountId)
+                        .gt(MailMessagePo::getId, lastId)
+                        .orderByAsc(MailMessagePo::getId)
                         .last("LIMIT " + batch));
                 if (rows.isEmpty()) {
                     break;
                 }
-                for (MailMessage row : rows) {
+                for (MailMessagePo row : rows) {
                     writer.updateDocument(new Term(F_ID, String.valueOf(row.getId())), toDocument(row));
                     lastId = row.getId();
                     total++;
@@ -324,7 +335,7 @@ public class LuceneMailSearchServiceImpl implements MailSearchService, Disposabl
      * @param message 邮件实体
      * @return Lucene 文档
      */
-    private Document toDocument(MailMessage message) {
+    private Document toDocument(MailMessagePo message) {
         Document document = new Document();
         document.add(new StringField(F_ID, String.valueOf(message.getId()), Field.Store.YES));
         document.add(new StringField(F_ACCOUNT, String.valueOf(message.getAccountId()), Field.Store.NO));
@@ -344,7 +355,7 @@ public class LuceneMailSearchServiceImpl implements MailSearchService, Disposabl
      * @param message 邮件实体
      * @return 发件人文本
      */
-    private String fromText(MailMessage message) {
+    private String fromText(MailMessagePo message) {
         String addr = nullToEmpty(message.getFromAddr());
         String name = nullToEmpty(message.getFromName());
         return name.isEmpty() ? addr : addr + " " + name;

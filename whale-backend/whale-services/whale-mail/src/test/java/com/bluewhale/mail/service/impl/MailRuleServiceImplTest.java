@@ -5,9 +5,9 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.mail.config.MailProperties;
 import com.bluewhale.mail.dto.MailRuleSaveRequest;
-import com.bluewhale.mail.entity.MailFolder;
-import com.bluewhale.mail.entity.MailMessage;
-import com.bluewhale.mail.entity.MailRule;
+import com.bluewhale.mail.po.MailFolderPo;
+import com.bluewhale.mail.po.MailMessagePo;
+import com.bluewhale.mail.po.MailRulePo;
 import com.bluewhale.mail.mapper.MailFolderMapper;
 import com.bluewhale.mail.mapper.MailMessageMapper;
 import com.bluewhale.mail.mapper.MailRuleMapper;
@@ -83,9 +83,9 @@ class MailRuleServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), MailRule.class);
-        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), MailFolder.class);
-        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), MailMessage.class);
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), MailRulePo.class);
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), MailFolderPo.class);
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), MailMessagePo.class);
         service = new MailRuleServiceImpl(ruleMapper, messageMapper, folderMapper,
                 accountService, folderService, searchService, new MailProperties());
     }
@@ -93,11 +93,11 @@ class MailRuleServiceImplTest {
     @Test
     @DisplayName("多值条件是或：任一值包含即命中")
     void shouldMatchAnyValueInOneCondition() {
-        MailRule rule = rule("finance@corp.com, noreply@invoice.com", "发票", null);
+        MailRulePo rule = rule("finance@corp.com, noreply@invoice.com", "发票", null);
         rule.setActionFolderId(ARCHIVE_ID);
-        MailMessage message = message("noreply@invoice.com", "本月发票", "me@corp.com");
+        MailMessagePo message = message("noreply@invoice.com", "本月发票", "me@corp.com");
 
-        MailRule hit = service.match(List.of(rule), message);
+        MailRulePo hit = service.match(List.of(rule), message);
 
         assertNotNull(hit);
         assertEquals(ARCHIVE_ID, message.getFolderId());
@@ -106,8 +106,8 @@ class MailRuleServiceImplTest {
     @Test
     @DisplayName("条件之间是且：发件人不符则不命中")
     void shouldRequireAllConditions() {
-        MailRule rule = rule("finance@corp.com", "发票", null);
-        MailMessage message = message("someone@corp.com", "本月发票", "me@corp.com");
+        MailRulePo rule = rule("finance@corp.com", "发票", null);
+        MailMessagePo message = message("someone@corp.com", "本月发票", "me@corp.com");
 
         assertNull(service.match(List.of(rule), message));
         assertEquals(INBOX_ID, message.getFolderId());
@@ -116,8 +116,8 @@ class MailRuleServiceImplTest {
     @Test
     @DisplayName("匹配不区分大小写")
     void shouldIgnoreCase() {
-        MailRule rule = rule("Finance@Corp.COM", null, null);
-        MailMessage message = message("finance@corp.com", "对账单", "me@corp.com");
+        MailRulePo rule = rule("Finance@Corp.COM", null, null);
+        MailMessagePo message = message("finance@corp.com", "对账单", "me@corp.com");
 
         assertNotNull(service.match(List.of(rule), message));
     }
@@ -125,8 +125,8 @@ class MailRuleServiceImplTest {
     @Test
     @DisplayName("收件人条件同时看抄送")
     void shouldMatchCcAsRecipient() {
-        MailRule rule = rule(null, null, "team@corp.com");
-        MailMessage message = message("boss@corp.com", "周报", "me@corp.com");
+        MailRulePo rule = rule(null, null, "team@corp.com");
+        MailMessagePo message = message("boss@corp.com", "周报", "me@corp.com");
         message.setCcAddrs("team@corp.com");
 
         assertNotNull(service.match(List.of(rule), message));
@@ -135,9 +135,9 @@ class MailRuleServiceImplTest {
     @Test
     @DisplayName("仅带附件：无附件不命中")
     void shouldSkipWhenAttachmentRequired() {
-        MailRule rule = rule(null, "invoice", null);
+        MailRulePo rule = rule(null, "invoice", null);
         rule.setOnlyWithAttachment(1);
-        MailMessage message = message("a@b.com", "invoice attached", "me@corp.com");
+        MailMessagePo message = message("a@b.com", "invoice attached", "me@corp.com");
         message.setHasAttachment(0);
 
         assertNull(service.match(List.of(rule), message));
@@ -149,18 +149,18 @@ class MailRuleServiceImplTest {
     @Test
     @DisplayName("命中即停：优先级靠前的规则先改写")
     void shouldStopAtFirstMatch() {
-        MailRule first = rule("boss@corp.com", null, null);
+        MailRulePo first = rule("boss@corp.com", null, null);
         first.setId(1L);
         first.setSortNo(10);
         first.setActionFolderId(ARCHIVE_ID);
         first.setActionFlagged(1);
-        MailRule second = rule("boss@corp.com", null, null);
+        MailRulePo second = rule("boss@corp.com", null, null);
         second.setId(2L);
         second.setSortNo(20);
         second.setActionMarkSeen(1);
-        MailMessage message = message("boss@corp.com", "通知", "me@corp.com");
+        MailMessagePo message = message("boss@corp.com", "通知", "me@corp.com");
 
-        MailRule hit = service.match(List.of(first, second), message);
+        MailRulePo hit = service.match(List.of(first, second), message);
 
         assertNotNull(hit);
         assertEquals(1L, hit.getId());
@@ -173,9 +173,9 @@ class MailRuleServiceImplTest {
     @Test
     @DisplayName("归档只改展示位置，不动回源位置")
     void shouldKeepImapFolderWhenFiling() {
-        MailRule rule = rule(null, "发票", null);
+        MailRulePo rule = rule(null, "发票", null);
         rule.setActionFolderId(ARCHIVE_ID);
-        MailMessage message = message("a@b.com", "发票", "me@corp.com");
+        MailMessagePo message = message("a@b.com", "发票", "me@corp.com");
 
         service.match(List.of(rule), message);
 
@@ -225,14 +225,14 @@ class MailRuleServiceImplTest {
     @Test
     @DisplayName("回填只处理收件箱，命中后落库并重建索引")
     void shouldApplyBackfillOnInboxOnly() {
-        MailRule rule = rule("noreply@invoice.com", null, null);
+        MailRulePo rule = rule("noreply@invoice.com", null, null);
         rule.setId(5L);
         rule.setActionFolderId(ARCHIVE_ID);
         when(accountService.requireDefaultAccountId(USER_ID)).thenReturn(ACCOUNT_ID);
         when(folderService.findByCode(ACCOUNT_ID, "INBOX")).thenReturn(folder(INBOX_ID, "INBOX"));
         when(ruleMapper.selectList(any())).thenReturn(List.of(rule));
-        MailMessage hit = message("noreply@invoice.com", "发票", "me@corp.com");
-        MailMessage miss = message("friend@corp.com", "午饭", "me@corp.com");
+        MailMessagePo hit = message("noreply@invoice.com", "发票", "me@corp.com");
+        MailMessagePo miss = message("friend@corp.com", "午饭", "me@corp.com");
         when(messageMapper.selectList(any())).thenReturn(List.of(hit, miss));
 
         MailRuleApplyVO result = service.applyToInbox(ACCOUNT_ID, USER_ID);
@@ -268,8 +268,8 @@ class MailRuleServiceImplTest {
      * @param to 收件人条件
      * @return 规则
      */
-    private MailRule rule(String from, String subject, String to) {
-        MailRule rule = new MailRule();
+    private MailRulePo rule(String from, String subject, String to) {
+        MailRulePo rule = new MailRulePo();
         rule.setId(1L);
         rule.setAccountId(ACCOUNT_ID);
         rule.setName("测试规则");
@@ -293,8 +293,8 @@ class MailRuleServiceImplTest {
      * @param to 收件人
      * @return 邮件
      */
-    private MailMessage message(String from, String subject, String to) {
-        MailMessage message = new MailMessage();
+    private MailMessagePo message(String from, String subject, String to) {
+        MailMessagePo message = new MailMessagePo();
         message.setId(1000L);
         message.setAccountId(ACCOUNT_ID);
         message.setFolderId(INBOX_ID);
@@ -316,8 +316,8 @@ class MailRuleServiceImplTest {
      * @param code 编码
      * @return 文件夹
      */
-    private MailFolder folder(long id, String code) {
-        MailFolder folder = new MailFolder();
+    private MailFolderPo folder(long id, String code) {
+        MailFolderPo folder = new MailFolderPo();
         folder.setId(id);
         folder.setAccountId(ACCOUNT_ID);
         folder.setFolderCode(code);

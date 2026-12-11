@@ -191,7 +191,7 @@ whale:
     # 默认关闭——邮件是可选能力，不能让「建用户」依赖邮件服务的健康度。
     mail:
       provision-enabled: ${WHALE_AUTH_MAIL_PROVISION_ENABLED:false}
-      provision-url: ${WHALE_AUTH_MAIL_PROVISION_URL:http://127.0.0.1:8099/mail/internal/provision}
+      provision-url: ${WHALE_AUTH_MAIL_PROVISION_URL:http://127.0.0.1:8099/mail/v1/internal/provision}
       connect-timeout-millis: ${WHALE_AUTH_MAIL_CONNECT_TIMEOUT_MS:2000}
       read-timeout-millis: ${WHALE_AUTH_MAIL_READ_TIMEOUT_MS:8000}
   # P1-3 审计跨库汇聚：审计记录转发 whale-audit:9101。

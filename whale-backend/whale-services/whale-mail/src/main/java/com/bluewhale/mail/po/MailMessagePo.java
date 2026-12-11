@@ -1,4 +1,4 @@
-package com.bluewhale.mail.entity;
+package com.bluewhale.mail.po;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bluewhale.common.entity.BaseEntity;
@@ -18,7 +18,7 @@ import java.time.LocalDateTime;
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("mail_message")
-public class MailMessage extends BaseEntity {
+public class MailMessagePo extends BaseEntity {
 
     private static final long serialVersionUID = 1L;
 

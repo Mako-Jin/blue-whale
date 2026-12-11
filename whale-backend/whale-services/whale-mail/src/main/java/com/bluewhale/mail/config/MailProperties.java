@@ -85,6 +85,15 @@ public class MailProperties {
 
         /** 自定义文件夹单次拉取上限（比收件箱小得多：归档目录的历史没必要一次回填完） */
         private int customMaxMessages = 50;
+
+        /**
+         * 单账号同步租约时长（秒）。
+         *
+         * <p>多实例部署时同一账号只允许一个实例拉取，靠 {@code mail_account} 上的
+         * 租约列互斥；进程被强杀不会永久占锁，租约到期后其他实例可直接抢占。
+         * 取值应大于单账号一轮同步的耗时上限。</p>
+         */
+        private int leaseSeconds = 600;
     }
 
     /**
