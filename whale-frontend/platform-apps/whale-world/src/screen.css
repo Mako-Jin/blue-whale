@@ -774,7 +774,6 @@ body[data-screen-engaged] .bww-speech-layer {
   white-space: nowrap;
 }
 
-
 .bwsp-detail {
   flex: 1 1 auto;
   min-height: 0;
@@ -1045,4 +1044,401 @@ body[data-screen-engaged] .bww-speech-layer {
 }
 .bwsp-note.is-bad {
   color: #8f2f1c;
+}
+
+/* ==========================================================================
+ * 霓虹纪屏风换肤（3D N3e）
+ *
+ * 31 块屏风是真实 DOM 业务页，换纪时跟着 `<html data-scene-theme>` 一起换表面：
+ * 纸窗 → 深蓝玻璃面板，木框/铜包角 → 冷蓝金属边光，墨字 → 浅冷白，印泥红 → 绛紫。
+ *
+ * 三条口径：
+ * 1. **只覆盖颜色与投影，不动任何尺寸/间距/字号**——换纪不换城，屏风布局也不该挪；
+ * 2. 全部挂在 `[data-scene-theme='neon']` 下，古韵（没有该属性）逐像素不变；
+ * 3. 语义色（好/中/差）跟着换，但仍是"绿/琥珀/红"的语义——只是调到暗底上可读的亮度，
+ *    不做成三种青，否则一屏表格失去红黄绿的扫读性。
+ * ========================================================================== */
+
+[data-scene-theme='neon'] .bws-screen {
+  color: #dce9ff;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
+}
+
+[data-scene-theme='neon'] .bws-screen::before {
+  border-image: linear-gradient(160deg, #143a52 0%, #0a1b2b 42%, #122f45 68%, #1a4666 100%) 1;
+  box-shadow:
+    inset 0 0 0 2px rgba(34, 211, 238, 0.42),
+    0 0 0 1px rgba(2, 8, 16, 0.72);
+}
+
+[data-scene-theme='neon'] .bws-screen.is-active {
+  filter: drop-shadow(0 22px 44px rgba(0, 0, 0, 0.78)) drop-shadow(0 0 26px rgba(34, 211, 238, 0.3));
+}
+
+[data-scene-theme='neon'] .bws-screen[data-enterable='true']:hover::before {
+  box-shadow:
+    inset 0 0 0 2px rgba(34, 211, 238, 0.85),
+    0 0 0 1px rgba(2, 8, 16, 0.72),
+    0 0 18px rgba(34, 211, 238, 0.28);
+}
+
+/* 背板：木背板 → 冷蓝合金板，接缝仍是竖条（结构不变，只换材质） */
+[data-scene-theme='neon'] .bws-back {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.34) 0px,
+      rgba(0, 0, 0, 0.34) 1px,
+      rgba(120, 220, 255, 0.03) 1px,
+      rgba(120, 220, 255, 0.03) 3px,
+      transparent 3px,
+      transparent 0.9em
+    ),
+    linear-gradient(178deg, #0e2234 0%, #0a1725 46%, #061019 100%);
+  box-shadow:
+    inset 0 0 0 0.9em #081520,
+    inset 0 0 0 0.96em rgba(34, 211, 238, 0.22),
+    inset 0 0 3.2em rgba(0, 0, 0, 0.7);
+}
+
+[data-scene-theme='neon'] .bws-back::before,
+[data-scene-theme='neon'] .bws-back::after {
+  background: linear-gradient(180deg, #123045 0%, #0b2032 55%, #071624 100%);
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.7),
+    0 -1px 0 rgba(120, 220, 255, 0.12),
+    0 0 0.9em rgba(0, 0, 0, 0.4);
+}
+
+/* 纸面 → 深蓝玻璃：底纹换成极淡的青色格线，方向与纸纹一致（92deg），不新增摩尔纹 */
+[data-scene-theme='neon'] .bws-paper {
+  background:
+    repeating-linear-gradient(
+      92deg,
+      rgba(34, 211, 238, 0.05) 0px,
+      rgba(34, 211, 238, 0.05) 1px,
+      transparent 1px,
+      transparent 7px
+    ),
+    linear-gradient(168deg, #0c1726 0%, #0a1421 55%, #08111c 100%);
+  box-shadow: inset 0 0 42px rgba(34, 211, 238, 0.1);
+}
+
+[data-scene-theme='neon'] .bws-paper::after {
+  background: linear-gradient(
+    180deg,
+    rgba(2, 8, 16, 0.5) 0%,
+    rgba(2, 8, 16, 0.2) 7%,
+    transparent 15%,
+    transparent 86%,
+    rgba(2, 8, 16, 0.28) 100%
+  );
+}
+
+/* 题头 / 脚注 */
+[data-scene-theme='neon'] .bws-head {
+  border-bottom-color: rgba(34, 211, 238, 0.22);
+  background: linear-gradient(180deg, rgba(34, 211, 238, 0.12), transparent);
+}
+
+[data-scene-theme='neon'] .bws-title {
+  color: #e6f6ff;
+}
+
+[data-scene-theme='neon'] .bws-sub {
+  color: rgba(34, 211, 238, 0.72);
+}
+
+[data-scene-theme='neon'] .bws-body {
+  scrollbar-color: rgba(34, 211, 238, 0.35) transparent;
+}
+
+[data-scene-theme='neon'] .bws-body::-webkit-scrollbar-thumb {
+  background: rgba(34, 211, 238, 0.3);
+}
+
+[data-scene-theme='neon'] .bws-foot {
+  border-top-color: rgba(34, 211, 238, 0.18);
+  color: rgba(170, 196, 224, 0.78);
+  background: linear-gradient(0deg, rgba(34, 211, 238, 0.08), transparent);
+}
+
+[data-scene-theme='neon'] .bws-foot kbd {
+  border-color: rgba(34, 211, 238, 0.35);
+  background: rgba(8, 18, 30, 0.8);
+  color: #cfe6f4;
+}
+
+[data-scene-theme='neon'] .bws-empty {
+  color: rgba(170, 196, 224, 0.75);
+}
+
+[data-scene-theme='neon'] .bws-enter-hint {
+  border-color: rgba(34, 211, 238, 0.4);
+  color: #dce9ff;
+}
+
+/* 通用小部件：KPI / 列表 / 输入框 */
+[data-scene-theme='neon'] .bws-kpi > div {
+  background: rgba(18, 36, 56, 0.72);
+  border-color: rgba(34, 211, 238, 0.22);
+  border-left-color: #22d3ee;
+}
+
+[data-scene-theme='neon'] .bws-kpi b {
+  color: #e6f6ff;
+}
+
+[data-scene-theme='neon'] .bws-kpi span {
+  color: rgba(170, 196, 224, 0.8);
+}
+
+[data-scene-theme='neon'] .bws-list th,
+[data-scene-theme='neon'] .bws-list td {
+  border-bottom-color: rgba(34, 211, 238, 0.12);
+}
+
+[data-scene-theme='neon'] .bws-list th {
+  color: #cfe6f4;
+  background: rgba(37, 69, 107, 0.45);
+}
+
+[data-scene-theme='neon'] .bws-list tbody tr:hover {
+  background: rgba(34, 211, 238, 0.08);
+}
+
+[data-scene-theme='neon'] .bws-list td[data-tone='good'],
+[data-scene-theme='neon'] .bwsp-kv dd[data-tone='good'],
+[data-scene-theme='neon'] .bwsp-note.is-good,
+[data-scene-theme='neon'] .bwsp-act.is-good {
+  color: #2ee6a8;
+}
+
+[data-scene-theme='neon'] .bws-list td[data-tone='warn'],
+[data-scene-theme='neon'] .bwsp-kv dd[data-tone='warn'],
+[data-scene-theme='neon'] .bwsp-act.is-warn {
+  color: #ffc46b;
+}
+
+[data-scene-theme='neon'] .bws-list td[data-tone='bad'],
+[data-scene-theme='neon'] .bwsp-kv dd[data-tone='bad'],
+[data-scene-theme='neon'] .bwsp-note.is-bad,
+[data-scene-theme='neon'] .bwsp-act.is-bad {
+  color: #ff5c78;
+}
+
+[data-scene-theme='neon'] .bws-input {
+  border-color: rgba(34, 211, 238, 0.3);
+  background: rgba(5, 9, 18, 0.62);
+  color: #dce9ff;
+}
+
+[data-scene-theme='neon'] .bws-input:focus {
+  border-color: #22d3ee;
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.22);
+}
+
+[data-scene-theme='neon'] .bws-input.is-ro {
+  background: rgba(34, 211, 238, 0.06);
+  color: rgba(206, 230, 244, 0.86);
+}
+
+[data-scene-theme='neon'] .bws-input.is-bad {
+  border-color: #ff5c78;
+  box-shadow: 0 0 0 2px rgba(255, 92, 120, 0.16);
+}
+
+/* 业务页：KPI / 图表 / 表格 / 页签 / 按钮 */
+[data-scene-theme='neon'] .bwsp-kpi {
+  background: rgba(18, 36, 56, 0.72);
+  border-color: rgba(34, 211, 238, 0.2);
+  border-left-color: #22d3ee;
+}
+
+[data-scene-theme='neon'] .bwsp-kpi[data-tone='good'] {
+  border-left-color: #2ee6a8;
+}
+
+[data-scene-theme='neon'] .bwsp-kpi[data-tone='warn'] {
+  border-left-color: #ffc46b;
+}
+
+[data-scene-theme='neon'] .bwsp-kpi[data-tone='bad'] {
+  border-left-color: #ff5c78;
+}
+
+[data-scene-theme='neon'] .bwsp-kpi-value {
+  color: #e6f6ff;
+}
+
+[data-scene-theme='neon'] .bwsp-kpi-label {
+  color: rgba(170, 196, 224, 0.8);
+}
+
+[data-scene-theme='neon'] .bwsp-chart {
+  background: rgba(10, 22, 36, 0.55);
+  border-color: rgba(34, 211, 238, 0.18);
+}
+
+[data-scene-theme='neon'] .bwsp-chart-head,
+[data-scene-theme='neon'] .bwsp-barlabel,
+[data-scene-theme='neon'] .bwsp-barlabels,
+[data-scene-theme='neon'] .bwsp-pager,
+[data-scene-theme='neon'] .bwsp-count,
+[data-scene-theme='neon'] .bwsp-formmsg {
+  color: rgba(170, 196, 224, 0.85);
+}
+
+[data-scene-theme='neon'] .bwsp-bartrack {
+  background: rgba(34, 211, 238, 0.12);
+}
+
+[data-scene-theme='neon'] .bwsp-bar {
+  background: linear-gradient(90deg, #22d3ee, #5b8cff);
+}
+
+[data-scene-theme='neon'] .bwsp-barval,
+[data-scene-theme='neon'] .bwsp-legend,
+[data-scene-theme='neon'] .bwsp-badge,
+[data-scene-theme='neon'] .bwsp-tab,
+[data-scene-theme='neon'] .bwsp-btn {
+  color: #cfe6f4;
+}
+
+[data-scene-theme='neon'] .bwsp-dot {
+  background: #22d3ee;
+}
+
+[data-scene-theme='neon'] .bwsp-tab {
+  border-color: rgba(34, 211, 238, 0.28);
+  background: rgba(10, 22, 36, 0.7);
+}
+
+[data-scene-theme='neon'] .bwsp-tab[data-active='true'] {
+  background: #22d3ee;
+  border-color: #22d3ee;
+  color: #04121a;
+}
+
+[data-scene-theme='neon'] .bwsp-btn {
+  border-color: rgba(34, 211, 238, 0.3);
+  background: rgba(10, 22, 36, 0.75);
+}
+
+[data-scene-theme='neon'] .bwsp-btn:hover:not(:disabled) {
+  border-color: #22d3ee;
+  color: #8ff2ff;
+}
+
+[data-scene-theme='neon'] .bwsp-btn.bwsp-primary {
+  border-color: #22d3ee;
+  background: #22d3ee;
+  color: #04121a;
+}
+
+[data-scene-theme='neon'] .bwsp-btn.bwsp-primary:hover:not(:disabled) {
+  border-color: #5fe8ff;
+  background: #5fe8ff;
+  color: #04121a;
+}
+
+/* 表头吸顶要自带底色：透明会让滚上来的行从字缝里透出来 */
+[data-scene-theme='neon'] .bwsp-table thead th {
+  background: #0f2436;
+  color: #cfe6f4;
+}
+
+[data-scene-theme='neon'] .bwsp-pager,
+[data-scene-theme='neon'] .bwsp-formfoot,
+[data-scene-theme='neon'] .bwsp-actions {
+  border-top-color: rgba(34, 211, 238, 0.16);
+}
+
+[data-scene-theme='neon'] .bwsp-empty {
+  color: rgba(170, 196, 224, 0.8);
+}
+
+[data-scene-theme='neon'] .bwsp-empty-card {
+  background: rgba(10, 22, 36, 0.6);
+  border-color: rgba(34, 211, 238, 0.28);
+  box-shadow:
+    inset 0 0 0 3px rgba(6, 16, 28, 0.6),
+    inset 0 0 0 4px rgba(34, 211, 238, 0.14),
+    0 0.4em 1.2em rgba(0, 0, 0, 0.4);
+}
+
+/* 封记保留"印泥"语义：礼制红转绛紫，不做成青（青是光，印是制度） */
+[data-scene-theme='neon'] .bwsp-empty-mark {
+  border-color: rgba(198, 86, 122, 0.65);
+  box-shadow: inset 0 0 0 0.14em rgba(198, 86, 122, 0.14);
+}
+
+[data-scene-theme='neon'] .bwsp-empty-mark::after {
+  background: rgba(198, 86, 122, 0.6);
+}
+
+[data-scene-theme='neon'] .bwsp-empty-title,
+[data-scene-theme='neon'] .bwsp-dtitle {
+  color: #e6f6ff;
+}
+
+[data-scene-theme='neon'] .bwsp-empty-hint,
+[data-scene-theme='neon'] .bwsp-fhint,
+[data-scene-theme='neon'] .bwsp-note,
+[data-scene-theme='neon'] .bwsp-kv dt {
+  color: rgba(170, 196, 224, 0.75);
+}
+
+[data-scene-theme='neon'] .bwsp-kv dd {
+  color: #dce9ff;
+}
+
+[data-scene-theme='neon'] .bwsp-h5,
+[data-scene-theme='neon'] .bwsp-flabel {
+  color: #cfe6f4;
+}
+
+[data-scene-theme='neon'] .bwsp-flabel.is-req::after {
+  color: #ff5c78;
+}
+
+[data-scene-theme='neon'] .bwsp-badge {
+  background: rgba(34, 211, 238, 0.12);
+}
+
+[data-scene-theme='neon'] .bwsp-badge[data-tone='good'] {
+  background: rgba(46, 230, 168, 0.14);
+  border-color: rgba(46, 230, 168, 0.35);
+  color: #2ee6a8;
+}
+
+[data-scene-theme='neon'] .bwsp-badge[data-tone='warn'] {
+  background: rgba(255, 196, 107, 0.16);
+  border-color: rgba(255, 196, 107, 0.38);
+  color: #ffc46b;
+}
+
+[data-scene-theme='neon'] .bwsp-badge[data-tone='bad'] {
+  background: rgba(255, 92, 120, 0.14);
+  border-color: rgba(255, 92, 120, 0.35);
+  color: #ff5c78;
+}
+
+[data-scene-theme='neon'] .bwsp-act.is-good {
+  border-color: rgba(46, 230, 168, 0.5);
+}
+
+[data-scene-theme='neon'] .bwsp-act.is-warn {
+  border-color: rgba(255, 196, 107, 0.55);
+}
+
+[data-scene-theme='neon'] .bwsp-act.is-bad {
+  border-color: rgba(255, 92, 120, 0.5);
+}
+
+[data-scene-theme='neon'] .bwsp-banner {
+  border-color: rgba(46, 230, 168, 0.4);
+  border-left-color: #2ee6a8;
+  background: rgba(46, 230, 168, 0.1);
+  color: #2ee6a8;
 }
