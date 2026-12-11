@@ -519,6 +519,21 @@ export interface PlaquePending {
 const plaquePending = new Map<THREE.Texture, PlaquePending>();
 let plaqueLazy = false;
 
+/** 古韵匾额两色（漆地 / 金字）：主题包与绘制默认值共用这一份，避免两处漂移 */
+export const PLAQUE_CLASSIC_COLORS: { readonly bg: string; readonly fg: string } = {
+  bg: '#221a15',
+  fg: '#d8b45a',
+};
+
+/** 已画好的单张匾贴图登记表（换纪重绘用，见 {@link reskinLivePlaques}） */
+interface LivePlaque {
+  canvas: HTMLCanvasElement;
+  texture: THREE.CanvasTexture;
+  text: string;
+}
+
+const livePlaques: LivePlaque[] = [];
+
 /** 懒建是否开启（各绘制链在建城前查一次，决定发占位还是直接画） */
 export function plaqueLazyEnabled(): boolean {
   return plaqueLazy;
@@ -555,6 +570,7 @@ export function setPlaqueLazy(on: boolean): void {
  */
 export function resetPlaques(): void {
   plaquePending.clear();
+  livePlaques.length = 0;
 }
 
 /** 待画清单。懒建驱动按 `mesh.material.map` 反查它 —— 纹理对象本身就是索引 */
@@ -575,6 +591,53 @@ export function takePlaque(tex: THREE.Texture): PlaquePending | undefined {
 }
 
 /**
+ * 按主题两色重绘所有已画的单张匾（路牌 / 坊门匾 / 外城装饰）。
+ *
+ * <p>为什么不重画成新纹理：匾材质与 UV 都已经指向这张图，换一张要改材质并触发
+ * 采样器重建；就地重绘同一张 canvas 再置 `needsUpdate`，下一次绘制即生效，
+ * 与"静态合批共用材质"的换色口径一致。</p>
+ *
+ * @returns 重绘张数（诊断用；0 表示城里没有单张匾）
+ */
+export function reskinLivePlaques(bg: string, fg: string): number {
+  let painted = 0;
+  for (const plaque of livePlaques) {
+    const ctx = plaque.canvas.getContext('2d');
+    if (!ctx) continue;
+    paintPlaqueInto(
+      ctx,
+      plaque.text,
+      0,
+      0,
+      plaque.canvas.width / PLAQUE_DESIGN.w,
+      plaque.canvas.height / PLAQUE_DESIGN.h,
+      bg,
+      fg,
+    );
+    plaque.texture.needsUpdate = true;
+    painted += 1;
+  }
+  return painted;
+}
+
+/**
+ * 还没画的懒建匾：把待画闭包换成主题两色，走近升级时就是新纪的配色。
+ *
+ * <p>城门匾（`kind === 'gate'`）的绘制参数与漆匾完全不同（尺寸/字高/渐变），
+ * 换纪暂不覆盖——它留在 N3 剩余项里，与城门楼的整体换肤一起做。</p>
+ */
+export function reskinPendingPlaques(bg: string, fg: string): void {
+  for (const [tex, info] of plaquePending) {
+    if (info.kind !== 'plaque') continue;
+    plaquePending.set(tex, {
+      kind: 'plaque',
+      text: info.text,
+      paint: () => paintPlaqueTexture(info.text, bg, fg),
+    });
+  }
+}
+
+/**
  * 生成匾额贴图（自 city.ts 抽出）。
  *
  * <p>黑底金字 + 一圈描边，设计尺寸 {@link PLAQUE_DESIGN}；文字由调用方传入，
@@ -584,7 +647,11 @@ export function takePlaque(tex: THREE.Texture): PlaquePending | undefined {
  * 所以它是"贴图档位"第一个该接的地方：低画质档按 0.75 出图（带字面板保底），
  * 绘制坐标一个不用改——开头 `setTransform` 把整幅画缩下去即可。</p>
  */
-export function plaqueTexture(text: string, bg = '#221a15', fg = '#d8b45a'): THREE.CanvasTexture {
+export function plaqueTexture(
+  text: string,
+  bg = PLAQUE_CLASSIC_COLORS.bg,
+  fg = PLAQUE_CLASSIC_COLORS.fg,
+): THREE.CanvasTexture {
   if (plaqueLazy) {
     const tex = new THREE.CanvasTexture(plaquePlaceholderCanvas(bg, fg));
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -623,8 +690,8 @@ function plaquePlaceholderCanvas(bg: string, fg: string): HTMLCanvasElement {
  */
 export function paintPlaqueTexture(
   text: string,
-  bg = '#221a15',
-  fg = '#d8b45a',
+  bg = PLAQUE_CLASSIC_COLORS.bg,
+  fg = PLAQUE_CLASSIC_COLORS.fg,
 ): THREE.CanvasTexture {
   const { w, h } = scaleTexPixels(PLAQUE_DESIGN.w, PLAQUE_DESIGN.h, textTextureScale());
   const c = document.createElement('canvas');
@@ -634,18 +701,11 @@ export function paintPlaqueTexture(
   if (!ctx) {
     throw new Error('plaqueTexture: 无法获取 2D 画布上下文');
   }
-  paintPlaqueInto(
-    ctx,
-    text,
-    0,
-    0,
-    w / PLAQUE_DESIGN.w,
-    h / PLAQUE_DESIGN.h,
-    bg,
-    fg,
-  );
+  paintPlaqueInto(ctx, text, 0, 0, w / PLAQUE_DESIGN.w, h / PLAQUE_DESIGN.h, bg, fg);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
+  // 登记进换纪重绘表：换纪时就地重画这张 canvas，材质与 UV 都不用动
+  livePlaques.push({ canvas: c, texture: tex, text });
   return tex;
 }

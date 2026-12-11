@@ -15,6 +15,7 @@ import {
   LANTERN_LIT_COLOR,
   type SkyPalette,
 } from './climate';
+import { PLAQUE_CLASSIC_COLORS } from './textures';
 
 /** 场景主题 ID（`stellar` 星河纪需要新资产，另立项） */
 export type SceneThemeId = 'classic' | 'neon';
@@ -62,6 +63,8 @@ export interface SceneThemePack {
   grade: SceneGrade;
   /** 灯笼纸罩两色（逐帧被 `city-daynight` 用于昼夜插值） */
   lantern: SceneLanternColors;
+  /** 匾额两色（漆地 / 字色）：殿匾图集与单张匾按它重绘 */
+  plaque: { bg: string; fg: string };
   /** 地面网格：不写则不加任何 draw call（古韵无网格） */
   ground?: SceneGroundGrid;
 }
@@ -75,6 +78,8 @@ export const CLASSIC_SCENE_THEME: SceneThemePack = {
   grade: { highTint: 0xffd2a0 },
   // 直接引用气候层的常量：灯笼两色只此一份，不在主题包里抄第二份
   lantern: { base: LANTERN_BASE_COLOR, lit: LANTERN_LIT_COLOR },
+  // 同上：匾额两色引用贴图层常量，古韵与"没接主题"的绘制默认值必然一致
+  plaque: { bg: PLAQUE_CLASSIC_COLORS.bg, fg: PLAQUE_CLASSIC_COLORS.fg },
 };
 
 /**
@@ -161,6 +166,8 @@ export const NEON_SCENE_THEME: SceneThemePack = {
   grade: { highTint: 0x2ee6a8 },
   // 未点亮时是深青的纸罩，点亮即青色霓虹（与 materials.lantern 同色）
   lantern: { base: 0x0e2a33, lit: 0x22d3ee },
+  // 深蓝漆地 + 青色题字：夜里匾是"发光的招牌"，不是一块暖金木牌
+  plaque: { bg: '#0b1424', fg: '#22d3ee' },
   /* 24m 格距与城内 192m 边长整除（8 格）：网格线正好落在外墙内沿一圈 */
   ground: { color: 0x22d3ee, size: 192, cell: 24, opacity: 0.14 },
 };

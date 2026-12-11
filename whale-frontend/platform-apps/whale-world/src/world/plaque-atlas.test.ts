@@ -11,10 +11,12 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { atlasizePlaques, atlasTileSize } from './plaque-atlas';
 import {
+  PLAQUE_CLASSIC_COLORS,
   PLAQUE_DESIGN,
   pendingPlaques,
   plaqueTexture,
   resetPlaques,
+  reskinLivePlaques,
   setPlaqueLazy,
 } from './textures';
 import { setTextureQuality } from './texture-quality';
@@ -159,6 +161,32 @@ describe('atlasizePlaques', () => {
     });
     handle.relabel();
     expect(updates).toBeGreaterThanOrEqual(1);
+  });
+
+  it('reskin 换两色重画图集；同色重复调用不白重画（换纪来回不抖）', () => {
+    const group = new THREE.Group();
+    group.add(plaqueMesh('户部'));
+    const handle = atlasizePlaques(group, 1);
+    let updates = 0;
+    Object.defineProperty(handle.texture, 'needsUpdate', {
+      set: () => {
+        updates += 1;
+      },
+      configurable: true,
+    });
+    handle.reskin('#0b1424', '#22d3ee');
+    expect(updates).toBe(1);
+    handle.reskin('#0b1424', '#22d3ee');
+    expect(updates).toBe(1);
+    handle.reskin(PLAQUE_CLASSIC_COLORS.bg, PLAQUE_CLASSIC_COLORS.fg);
+    expect(updates).toBe(2);
+  });
+
+  it('单张匾就地重绘：返回张数，且始终是同一张贴图（材质与 UV 不动）', () => {
+    const tex = plaqueTexture('鼓楼');
+    expect(reskinLivePlaques('#0b1424', '#22d3ee')).toBe(1);
+    expect(reskinLivePlaques(PLAQUE_CLASSIC_COLORS.bg, PLAQUE_CLASSIC_COLORS.fg)).toBe(1);
+    expect(tex).toBeInstanceOf(THREE.CanvasTexture);
   });
 
   it('只认带题字的面片：普通 mesh 与没有 plaqueText 的空壳都不进图集', () => {

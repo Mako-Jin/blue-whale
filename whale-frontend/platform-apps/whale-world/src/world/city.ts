@@ -135,7 +135,12 @@ import {
   writeStoredSceneTheme,
 } from './scene-theme-apply';
 import type { SceneThemeId } from './scene-theme';
-import { NEON_UNLOCK_STAMPS, eraToggleTarget, isEraUnlocked, neonUnlock } from './scene-theme-unlock';
+import {
+  NEON_UNLOCK_STAMPS,
+  eraToggleTarget,
+  isEraUnlocked,
+  neonUnlock,
+} from './scene-theme-unlock';
 import { batchStaticContainer } from './static-batch';
 import { installRenderProbes } from './city-debug-render';
 import { installCameraProbes } from './city-debug-camera';
@@ -198,7 +203,7 @@ import { MODEL_BASE, mountSwapBatch } from './city-assets';
 import { createWhalePet } from './whale-pet';
 import { createCityAmbient } from './city-ambient';
 import { createCityWhale } from './city-whale';
-import { plaqueTexture, setPlaqueLazy } from './textures';
+import { plaqueTexture, reskinLivePlaques, reskinPendingPlaques, setPlaqueLazy } from './textures';
 import { createPlaqueLazy, type PlaqueLazyHandle } from './plaque-lazy';
 import { atlasizePlaques, type PlaqueAtlasHandle } from './plaque-atlas';
 import type { CharPanelHandle } from './charpanel';
@@ -599,9 +604,29 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     materials: cityMaterials,
     scene,
     quality,
-    onChange: () => refreshToolbarLabels(),
+    onChange: () => {
+      refreshToolbarLabels();
+      applyPlaqueSkin();
+    },
   });
   cleanups.push(themeSwitch.dispose);
+
+  /** 殿匾图集建好之前（起手换纪时）匾还不在，先跳过；建好后补一次 */
+  let plaqueSkinReady = false;
+
+  /**
+   * 匾额换肤：殿匾图集 + 单张匾 + 待画懒建匾，三处一起按主题两色重绘。
+   *
+   * <p>与材质/天光不同，匾不是逐帧插值而是整张 canvas 重绘——0.6s 里重画两次
+   * （起手与结尾）没有意义，直接切到新纪的配色；换纪的主体仍然是那段颜色过渡。</p>
+   */
+  function applyPlaqueSkin(): void {
+    if (!plaqueSkinReady) return;
+    const { plaque } = themeSwitch.current();
+    plaqueAtlas.reskin(plaque.bg, plaque.fg);
+    reskinLivePlaques(plaque.bg, plaque.fg);
+    reskinPendingPlaques(plaque.bg, plaque.fg);
+  }
 
   /* ==========================================================================
    * 2. 水系（P5.2 第十片：条带几何与水面着色器在 city-water.ts）
@@ -2775,6 +2800,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
      放在语言订阅之前是为了让下面的 relabel 回调能直接引用它（声明先于使用）。 */
   const plaqueAtlas: PlaqueAtlasHandle = atlasizePlaques(palaceGroup);
   cleanups.push(plaqueAtlas.dispose);
+  /* 图集就位后补一次换纪换肤：起手若是霓虹（`?theme=neon` 或已解锁的偏好），
+     上面 onChange 触发时图集还没建，靠这一次补上。 */
+  plaqueSkinReady = true;
+  applyPlaqueSkin();
 
   /**
    * 语言切换后只重绘文案并刷新数据层，不重建 3D / CSS3D 场景。

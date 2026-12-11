@@ -20,6 +20,7 @@ import {
   getSceneTheme,
   isSceneThemeId,
 } from './scene-theme';
+import { PLAQUE_CLASSIC_COLORS } from './textures';
 
 /** 不碰 canvas 的贴图替身 */
 const NO_TEXTURES: MaterialTextures = {
@@ -51,6 +52,13 @@ describe('场景主题包', () => {
     expect(NEON_SCENE_THEME.grade.highTint).toBe(0x2ee6a8);
     // 礼制红保留文化锚点：只转绛紫，不做成灰
     expect(NEON_SCENE_THEME.materials.red.color).toBe(0x6e2540);
+  });
+
+  it('匾额两色：古韵引用贴图层默认值，霓虹接青色题字', () => {
+    expect(CLASSIC_SCENE_THEME.plaque.bg).toBe(PLAQUE_CLASSIC_COLORS.bg);
+    expect(CLASSIC_SCENE_THEME.plaque.fg).toBe(PLAQUE_CLASSIC_COLORS.fg);
+    expect(NEON_SCENE_THEME.plaque.bg).not.toBe(CLASSIC_SCENE_THEME.plaque.bg);
+    expect(NEON_SCENE_THEME.plaque.fg).toBe('#22d3ee');
   });
 
   it('脏主题 ID 一律回退古韵，不抛错', () => {

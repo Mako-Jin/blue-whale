@@ -31,7 +31,7 @@
  */
 import * as THREE from 'three';
 import { ct } from './city-terms';
-import { PLAQUE_DESIGN, paintPlaqueInto, takePlaque } from './textures';
+import { PLAQUE_CLASSIC_COLORS, PLAQUE_DESIGN, paintPlaqueInto, takePlaque } from './textures';
 import { scaleTexPixels, textTextureScale } from './texture-quality';
 
 /** 图集分区尺寸按贴图档位缩（与单张匾同一档，避免图集反而更清晰/更糊） */
@@ -68,6 +68,8 @@ export interface PlaqueAtlasHandle {
   stats(): PlaqueAtlasStats;
   /** 换语言：按当前语言重画整张图集 */
   relabel(): void;
+  /** 换纪：按主题两色重画整张图集（图集是一张大 canvas，就地重绘不重建材质） */
+  reskin(bg: string, fg: string): void;
   /** 释放图集纹理与材质（整页卸载时调） */
   dispose(): void;
 }
@@ -107,6 +109,7 @@ export function atlasizePlaques(root: THREE.Object3D, cols = 8): PlaqueAtlasHand
       texture: emptyTex,
       stats: () => ({ tiles: 0, width: 0, height: 0, materialName: ATLAS_MATERIAL_NAME }),
       relabel: () => undefined,
+      reskin: () => undefined,
       dispose: () => {
         emptyTex.dispose();
         emptyMat.dispose();
@@ -150,11 +153,7 @@ export function atlasizePlaques(root: THREE.Object3D, cols = 8): PlaqueAtlasHand
     for (let k = 0; k < uv.count; k += 1) {
       const u = uv.getX(k);
       const v = uv.getY(k);
-      uv.setXY(
-        k,
-        (x + u * tile.w) / atlasW,
-        1 - (y + (1 - v) * tile.h) / atlasH,
-      );
+      uv.setXY(k, (x + u * tile.w) / atlasW, 1 - (y + (1 - v) * tile.h) / atlasH);
     }
     uv.needsUpdate = true;
 
@@ -175,6 +174,9 @@ export function atlasizePlaques(root: THREE.Object3D, cols = 8): PlaqueAtlasHand
     else drop(oldMat);
   });
 
+  /* 图集当前的两色：换语言重画要沿用它们，换纪则先改两色再整张重画 */
+  let ink = { bg: PLAQUE_CLASSIC_COLORS.bg as string, fg: PLAQUE_CLASSIC_COLORS.fg as string };
+
   function repaint(): void {
     tiles.forEach((slot) => {
       paintPlaqueInto(
@@ -184,6 +186,8 @@ export function atlasizePlaques(root: THREE.Object3D, cols = 8): PlaqueAtlasHand
         slot.y,
         tile.w / PLAQUE_DESIGN.w,
         tile.h / PLAQUE_DESIGN.h,
+        ink.bg,
+        ink.fg,
       );
     });
     texture!.needsUpdate = true;
@@ -200,6 +204,11 @@ export function atlasizePlaques(root: THREE.Object3D, cols = 8): PlaqueAtlasHand
       materialName: ATLAS_MATERIAL_NAME,
     }),
     relabel: repaint,
+    reskin: (bg: string, fg: string) => {
+      if (ink.bg === bg && ink.fg === fg) return;
+      ink = { bg, fg };
+      repaint();
+    },
     dispose: () => {
       texture.dispose();
       material.dispose();

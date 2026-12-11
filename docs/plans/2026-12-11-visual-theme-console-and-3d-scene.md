@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 状态 | **2D P1/P2 已落地；3D N0/N1/N2a/N2b/N3a 已落地（2026-12-11）；浏览器观感与匾额/屏风换肤待推进** |
+| 状态 | **2D P1/P2 已落地；3D N0/N1/N2a/N2b/N3a/N3b 已落地（2026-12-11）；浏览器观感、屏风换肤与过场待推进** |
 | 日期 | 2026-12-11 |
 | 输入 | 参考实现 `ai_qc_platform`（截图 + `web/styles.css` 实测） |
 | 评审对象 | `shared-packages/whale-common-theme`、`platform-apps/whale-world` |
@@ -362,3 +362,13 @@ export interface SceneThemePack {
   - 入殿得印后刷新纪年牌；第 8 枚城印那一枚把普通「得印」换成「霓虹纪已启 · 按 Y 入霓虹纪」，解锁瞬间说清新玩法（不自动切视角，避免打断探索）。
 - 验证：`whale-world` 全量单测 **155 文件 / 1244 条全绿**（含新增 4 条）、`lint`、`tsc -b`、`build` 全绿。
 - N3 剩余（下一片）：切换过场（现在只有 0.6s 颜色过渡，无遮罩/音效）、匾额与屏风换肤、星河纪（资产级，另立项）。
+
+### 3D N3b 匾额换肤（2026-12-11 已落地）
+
+- 主题包新增 `plaque: { bg, fg }`：古韵直接引用贴图层 `PLAQUE_CLASSIC_COLORS`（`textures.ts` 的绘制默认值同源，零漂移）；霓虹 `#0b1424 / #22d3ee`（深蓝漆地 + 青题字）。
+- 两条绘制路径都改成"就地重绘同一张 canvas + `needsUpdate`"，不换材质、不动 UV、不重编译：
+  - **殿匾图集**（`plaque-atlas.ts`）：句柄新增 `reskin(bg, fg)`，记住当前两色，`relabel()`（换语言）沿用它们；同色重复调不白重画。
+  - **单张匾**（`textures.ts`）：`paintPlaqueTexture` 登记 canvas+texture+题字；新增 `reskinLivePlaques(bg, fg)` 就地重绘全部已画匾，`reskinPendingPlaques(bg, fg)` 把懒建待画闭包换成新两色（走近升级时即是新纪配色）。
+- 接线（`city.ts`）：换纪回调里调 `applyPlaqueSkin()`（图集 / 单张 / 待画三处）；图集建于主题控制器之后，用 `plaqueSkinReady` 标记 + 建好后补一次，避免起手 `?theme=neon` 漏掉匾额。
+- 验证：`whale-world` 全量 **155 文件 / 1247 条全绿**（新增匾额 3 条）、`lint`、`tsc -b`、`build` 全绿。
+- 仍未覆盖：城门匾（`kind === 'gate'`，绘制参数与漆匾完全不同，随门楼整体换肤一起做）；31 块屏风是 `.bws-*` 纸窗 DOM 业务页，换肤要重做纸张/木质层级（不属于"只换表面"的低成本项），归入后续。
