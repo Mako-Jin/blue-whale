@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
+  CLASSIC_SKY_PALETTE,
   SEASON_GROUND_TINT,
   createSkyFrame,
   computeSky,
   crownColor,
   stepWeatherMix,
+  type SkyPalette,
 } from './climate';
 
 const CLEAR = [1, 0, 0, 0];
@@ -35,6 +37,24 @@ describe('climate', () => {
     expect(frame.envSunDir.y).toBeGreaterThan(0.9);
     expect(frame.envSunIntensity).toBeCloseTo(0.15, 6);
     expect(frame.envStars).toBeCloseTo(0.95, 6);
+  });
+
+  it('传入调色盘只换色不改插值：自定义天顶/地平线在正午原样落地', () => {
+    const neon: SkyPalette = {
+      ...CLASSIC_SKY_PALETTE,
+      dayTop: new THREE.Color(0x061428),
+      dayBot: new THREE.Color(0x0e3a52),
+      bloomNight: 0.55,
+    };
+    const frame = createSkyFrame();
+
+    computeSky(frame, { time: 0.5, weatherMix: CLEAR }, neon);
+    expect(frame.top.getHex()).toBe(0x061428);
+    expect(frame.horizon.getHex()).toBe(0x0e3a52);
+
+    // 夜间泛光端点同样由调色盘给，而不是写死在插值里
+    computeSky(frame, { time: 0, weatherMix: CLEAR }, neon);
+    expect(frame.bloom).toBeCloseTo(0.55, 6);
   });
 
   it('黄昏：日角贴地平线时黄昏系数见顶，阴影染色与太阳色偏暖紫', () => {

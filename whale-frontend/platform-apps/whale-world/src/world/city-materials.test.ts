@@ -8,7 +8,14 @@
  */
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { createCityMaterials, makeBox, makeMaterial, type MaterialTextures } from './city-materials';
+import {
+  createCityMaterials,
+  makeBox,
+  makeMaterial,
+  CLASSIC_MATERIALS,
+  type MaterialPalette,
+  type MaterialTextures,
+} from './city-materials';
 
 const MATERIAL_KEYS = [
   'wall',
@@ -51,10 +58,7 @@ function spies() {
 }
 
 /** 按 uuid 把材质翻回表里的键名，断言"挂了谁"时可读。 */
-function keysOf(
-  materials: ReturnType<typeof createCityMaterials>,
-  applied: Applied[],
-): string[] {
+function keysOf(materials: ReturnType<typeof createCityMaterials>, applied: Applied[]): string[] {
   return applied.map((a) => {
     const hit = MATERIAL_KEYS.find((k) => (materials[k] as THREE.Material).uuid === a.mat.uuid);
     return `${a.kind}:${hit ?? '?'}`;
@@ -145,7 +149,14 @@ describe('createCityMaterials', () => {
     // 御道必须留纯色：RingGeometry 的圆盘 UV 会把砖纹摊成放射状拉花
     expect(applied.some((a) => a.mat === mats.road)).toBe(false);
     // 整石、琉璃瓦、水面、灯笼同样不挂图
-    for (const k of ['ashlar', 'royalRoof', 'sideRoof', 'water', 'lantern', 'lanternGlow'] as const) {
+    for (const k of [
+      'ashlar',
+      'royalRoof',
+      'sideRoof',
+      'water',
+      'lantern',
+      'lanternGlow',
+    ] as const) {
       expect(applied.some((a) => a.mat === mats[k])).toBe(false);
     }
   });
@@ -166,6 +177,31 @@ describe('createCityMaterials', () => {
       expect(a.roughness).toBe(b.roughness);
       expect(a.metalness).toBe(b.metalness);
     }
+  });
+
+  it('传入调色盘即全城换色：只改色，贴图与物理参数规则不变', () => {
+    const neon: MaterialPalette = {
+      ...CLASSIC_MATERIALS,
+      wall: { ...CLASSIC_MATERIALS.wall, color: 0x2b3440 },
+      lanternGlow: { ...CLASSIC_MATERIALS.lanternGlow, opacity: 0.22 },
+    };
+    const { applied, textures } = spies();
+    const mats = createCityMaterials('mid', textures, neon);
+
+    expect(mats.wall.color.getHex()).toBe(0x2b3440);
+    expect(mats.wall.roughness).toBe(CLASSIC_MATERIALS.wall.roughness);
+    expect(mats.lanternGlow.opacity).toBe(0.22);
+    // 未在调色盘里改写的表项仍沿用古韵取值
+    expect(mats.road.color.getHex()).toBe(CLASSIC_MATERIALS.road.color);
+    // 贴图挂载规则不随主题变化：仍是那五个材质、low 档仍不挂
+    expect(keysOf(mats, applied)).toEqual([
+      'brick:wall',
+      'brick:wallDark',
+      'stone:stone',
+      'plaster:red',
+      'plaster:redDark',
+    ]);
+    expect(applied.some((a) => a.mat === mats.road)).toBe(false);
   });
 
   it('两次调用互不共享实例（改一城的材质不会串到另一城）', () => {
@@ -193,8 +229,9 @@ describe('makeBox', () => {
   });
 
   it('UV 按米缩放：+y 面横向是 w/4，纵向是 d/4（不是 0..1）', () => {
-    const uv = (makeBox(8, 4, 2, new THREE.MeshBasicMaterial()).geometry as THREE.BufferGeometry)
-      .getAttribute('uv');
+    const uv = (
+      makeBox(8, 4, 2, new THREE.MeshBasicMaterial()).geometry as THREE.BufferGeometry
+    ).getAttribute('uv');
     // 面序 +x,-x,+y,-y,+z,-z，每面 4 顶点；+y 面从下标 8 开始
     // TEX_METERS = 4：一张砖纹盖 4 米
     expect(uv.getX(9)).toBe(2); // 8 / 4

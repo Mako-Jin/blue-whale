@@ -91,6 +91,51 @@ export interface MaterialTextures {
   plaster: (mat: THREE.Material) => void;
 }
 
+/** 单种材质的主题规格：只写差异，未写字段沿用 {@link makeMaterial} 的默认值。 */
+export interface MatSpec {
+  color: number;
+  roughness?: number;
+  metalness?: number;
+  emissive?: number;
+  emissiveIntensity?: number;
+  transparent?: boolean;
+  opacity?: number;
+}
+
+/**
+ * 全城材质调色盘：键与 {@link CityMaterials} 一一对应。
+ *
+ * <p>场景主题（古韵 / 霓虹）之间的差别只在这张表里，几何、贴图挂载规则与
+ * 明暗关系都不动——换纪不换城。</p>
+ */
+export type MaterialPalette = Record<keyof CityMaterials, MatSpec>;
+
+/** 古韵调色盘：与场景主题抽取前的取值逐位一致，默认走它。 */
+export const CLASSIC_MATERIALS: MaterialPalette = {
+  wall: { color: 0x8b8478, roughness: 0.95 },
+  wallDark: { color: 0x6f695f, roughness: 0.95 },
+  stone: { color: 0xd6cfbd, roughness: 0.85 },
+  /* matStone 是给压顶、栏板这类小构件做高光用的，整面用它在正午 IBL 下白得刺眼
+   * （批4 首轮实拍），所以门洞抱框 / 台明另给一档更暗的整石。 */
+  ashlar: { color: 0xb9b09b, roughness: 0.9 },
+  road: { color: 0x9a9384, roughness: 0.98 },
+  red: { color: 0x8f3a2c, roughness: 0.8 },
+  redDark: { color: 0x6b2a20, roughness: 0.85 },
+  gold: { color: 0xc9a13a, roughness: 0.45, metalness: 0.55 },
+  wood: { color: 0x5d3a25, roughness: 0.9 },
+  woodDark: { color: 0x3f2a1c, roughness: 0.92 },
+  leaf: { color: 0x3f6b45, roughness: 0.95 },
+  zoneEntertain: { color: 0x7a4a3c, roughness: 0.96 },
+  zoneCourier: { color: 0x4d5c66, roughness: 0.96 },
+  zoneObserve: { color: 0x3f4c63, roughness: 0.96 },
+  zoneAcademy: { color: 0x4f5d47, roughness: 0.96 },
+  royalRoof: { color: 0x9c7426, roughness: 0.58, metalness: 0.18 },
+  sideRoof: { color: 0x3c6b5a, roughness: 0.55, metalness: 0.18 },
+  water: { color: 0x2f5a66, roughness: 0.16, metalness: 0.08, transparent: true, opacity: 0.74 },
+  lantern: { color: 0xff5a3c },
+  lanternGlow: { color: 0xff6a3c, opacity: 0.16 },
+};
+
 const DEFAULT_TEXTURES: MaterialTextures = {
   brick: applyBrickMap,
   stone: applyStoneMap,
@@ -102,41 +147,38 @@ const DEFAULT_TEXTURES: MaterialTextures = {
  *
  * <p>`quality` 只决定「挂不挂贴图」，不决定颜色与物理参数——低档是**少图**不是**少色**，
  * 否则同一场景在软渲染下会变成另一座城，截图与 A/B 都没法比。</p>
+ *
+ * <p>`palette` 是场景主题的唯一换色入口：古韵走默认值，霓虹纪传入另一张表即全城换色，
+ * 材质对象与贴图挂载规则都不变（静态合批共用同一批材质对象，改色即时生效）。</p>
  */
 export function createCityMaterials(
   quality: MaterialQuality,
   textures: MaterialTextures = DEFAULT_TEXTURES,
+  palette: MaterialPalette = CLASSIC_MATERIALS,
 ): CityMaterials {
-  const wall = makeMaterial(0x8b8478, { roughness: 0.95 });
-  const wallDark = makeMaterial(0x6f695f, { roughness: 0.95 });
-  const stone = makeMaterial(0xd6cfbd, { roughness: 0.85 });
-  /* matStone 是给压顶、栏板这类小构件做高光用的，整面用它在正午 IBL 下白得刺眼
-   * （批4 首轮实拍），所以门洞抱框 / 台明另给一档更暗的整石。 */
-  const ashlar = makeMaterial(0xb9b09b, { roughness: 0.9 });
-  const road = makeMaterial(0x9a9384, { roughness: 0.98 });
-  const red = makeMaterial(0x8f3a2c, { roughness: 0.8 });
-  const redDark = makeMaterial(0x6b2a20, { roughness: 0.85 });
-  const gold = makeMaterial(0xc9a13a, { roughness: 0.45, metalness: 0.55 });
-  const wood = makeMaterial(0x5d3a25, { roughness: 0.9 });
-  const woodDark = makeMaterial(0x3f2a1c, { roughness: 0.92 });
-  const leaf = makeMaterial(0x3f6b45, { roughness: 0.95 });
-  const zoneEntertain = makeMaterial(0x7a4a3c, { roughness: 0.96 });
-  const zoneCourier = makeMaterial(0x4d5c66, { roughness: 0.96 });
-  const zoneObserve = makeMaterial(0x3f4c63, { roughness: 0.96 });
-  const zoneAcademy = makeMaterial(0x4f5d47, { roughness: 0.96 });
-  const royalRoof = makeMaterial(0x9c7426, { roughness: 0.58, metalness: 0.18 });
-  const sideRoof = makeMaterial(0x3c6b5a, { roughness: 0.55, metalness: 0.18 });
-  const water = makeMaterial(0x2f5a66, {
-    roughness: 0.16,
-    metalness: 0.08,
-    transparent: true,
-    opacity: 0.74,
-  });
-  const lantern = new THREE.MeshBasicMaterial({ color: 0xff5a3c });
+  const wall = makeMaterial(palette.wall.color, palette.wall);
+  const wallDark = makeMaterial(palette.wallDark.color, palette.wallDark);
+  const stone = makeMaterial(palette.stone.color, palette.stone);
+  const ashlar = makeMaterial(palette.ashlar.color, palette.ashlar);
+  const road = makeMaterial(palette.road.color, palette.road);
+  const red = makeMaterial(palette.red.color, palette.red);
+  const redDark = makeMaterial(palette.redDark.color, palette.redDark);
+  const gold = makeMaterial(palette.gold.color, palette.gold);
+  const wood = makeMaterial(palette.wood.color, palette.wood);
+  const woodDark = makeMaterial(palette.woodDark.color, palette.woodDark);
+  const leaf = makeMaterial(palette.leaf.color, palette.leaf);
+  const zoneEntertain = makeMaterial(palette.zoneEntertain.color, palette.zoneEntertain);
+  const zoneCourier = makeMaterial(palette.zoneCourier.color, palette.zoneCourier);
+  const zoneObserve = makeMaterial(palette.zoneObserve.color, palette.zoneObserve);
+  const zoneAcademy = makeMaterial(palette.zoneAcademy.color, palette.zoneAcademy);
+  const royalRoof = makeMaterial(palette.royalRoof.color, palette.royalRoof);
+  const sideRoof = makeMaterial(palette.sideRoof.color, palette.sideRoof);
+  const water = makeMaterial(palette.water.color, palette.water);
+  const lantern = new THREE.MeshBasicMaterial({ color: palette.lantern.color });
   const lanternGlow = new THREE.MeshBasicMaterial({
-    color: 0xff6a3c,
+    color: palette.lanternGlow.color,
     transparent: true,
-    opacity: 0.16,
+    opacity: palette.lanternGlow.opacity ?? 0.16,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });

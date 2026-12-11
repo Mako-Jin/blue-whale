@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 状态 | **2D P1/P2 已落地（2026-12-11）；3D 待启动** |
+| 状态 | **2D P1/P2 已落地；3D N0/N1 已落地（2026-12-11）；N2 起待推进** |
 | 日期 | 2026-12-11 |
 | 输入 | 参考实现 `ai_qc_platform`（截图 + `web/styles.css` 实测） |
 | 评审对象 | `shared-packages/whale-common-theme`、`platform-apps/whale-world` |
@@ -313,3 +313,14 @@ export interface SceneThemePack {
 - 首个接入方：`whale-ops`（`stylePack="console"` + `defaultThemeId="ABYSS_CYBER"`，登录页与内容区挂 `.console-surface`），顺手把登录页浅蓝渐变与顶栏 `#fff` 改为主题变量。
 - 验证：主题包 `test`（10 条）/`build`/`lint`、`prettier --check`、`whale-ops build` 全绿；浏览器实测 `<html>` 三属性齐全、背景 `#050912`、42px 网格、卡片 `rgba(11,20,36,.84)` + `blur(7px)`，控制台无错误。
 - 下一步：`admin` / `whale-platform` 工作台按同一 prop 逐个接入（先截图核对既有页面，不批量铺）；`whale-portal` 视需要。
+
+### 3D N0/N1（2026-12-11 已落地）
+
+- N0 决策：[ADR-005 场景主题只换表面](../design/adr/ADR-005-scene-theme-surface-only.md)（古韵 / 霓虹 / 星河；允许色值位置清单；整城未来化另立项）。
+- N1 换色入口：
+  - `createCityMaterials(quality, textures?, palette = CLASSIC_MATERIALS)`：20 项材质集中成 `MaterialPalette`（色值 + 粗糙度/金属度/自发光/透明度），贴图挂载规则不随主题变化。
+  - `computeSky(frame, input, sky = CLASSIC_SKY_PALETTE)`：天空六色 + 日月/半球光 + 雾/暗部染色 + 泛光/暗角/环境光端点集中成 `SkyPalette`，插值逻辑不含色值。
+- 默认值逐位等于抽取前取值，古韵行为零变化；新增 2 条单测（自定义调色盘只换色、贴图规则不变；自定义天光在正午/夜间按调色盘落地）。
+- 验证：`vitest` 材质/天光/昼夜 28 条全绿、`whale-world lint`、`tsc -b` 通过。
+- 已知阻塞（既有，非本次引入）：`node scripts/check-world-debt.mjs` 在本次改动前即为红——`city.ts` 3027 行 > 基线 2454 行；本次未改 `city.ts`，未加剧。N2 接线前需先决策"拆分 city.ts"或"评审后重定基线"。
+- 下一步 N2：新增 `scene-theme.ts`（classic + neon 主题包）、`applySceneTheme()`（0.6s 插值 / 天空 uniform / 地面网格 / `data-scene-theme`）、HUD「城池纪年」入口与持久化。

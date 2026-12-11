@@ -41,23 +41,72 @@ export const SEASON_GROUND_TINT: readonly number[] = [0xc8e8a8, 0xffffff, 0xe8c9
 export const LANTERN_BASE_COLOR = 0x4a3226;
 export const LANTERN_LIT_COLOR = 0xff5a3c;
 
-/* 下面这些 Color 是只读的调色盘底稿：所有插值都先 copy 到目标再 lerp，
-   本身永不被修改，因此可以安全地做模块级单例。 */
-const DAY_TOP = new THREE.Color(SKY_DAY_TOP);
-const DAY_BOT = new THREE.Color(SKY_DAY_BOT);
-const NIGHT_TOP = new THREE.Color(SKY_NIGHT_TOP);
-const NIGHT_BOT = new THREE.Color(SKY_NIGHT_BOT);
-const DUSK_TOP = new THREE.Color(SKY_DUSK_TOP);
-const DUSK_BOT = new THREE.Color(SKY_DUSK_BOT);
-const SUN_LOW = new THREE.Color(0xffe0b0);
-const SUN_NOON = new THREE.Color(0xfff6e0);
-const SUN_DUSK = new THREE.Color(0xff8a3c);
-const HEMI_NIGHT = new THREE.Color(0x2a3f6b);
-const HEMI_DAY = new THREE.Color(0xa8ccff);
-const FOG_HAZE = new THREE.Color(0x8f9aa0);
-const SHADOW_BASE = new THREE.Color(0x1a2440);
-const SHADOW_DUSK = new THREE.Color(0x2a1f3e);
-const MOON_COLOR = new THREE.Color(ENV_MOON_COLOR);
+/**
+ * 天光调色盘：天空六色 + 日月/半球光 + 雾与暗部染色 + 泛光/暗角/环境光端点。
+ *
+ * <p>场景主题（古韵 / 霓虹）的差别全在这张表里；{@link computeSky} 只做插值，
+ * 不写死任何色值。字段是预分配的只读 Color，逐帧只 copy，不再 new。</p>
+ */
+export interface SkyPalette {
+  dayTop: THREE.Color;
+  dayBot: THREE.Color;
+  nightTop: THREE.Color;
+  nightBot: THREE.Color;
+  duskTop: THREE.Color;
+  duskBot: THREE.Color;
+  sunLow: THREE.Color;
+  sunNoon: THREE.Color;
+  sunDusk: THREE.Color;
+  hemiNight: THREE.Color;
+  hemiDay: THREE.Color;
+  fogHaze: THREE.Color;
+  shadowBase: THREE.Color;
+  shadowDusk: THREE.Color;
+  /** 夜间送进 PMREM env 的受光色（月盘/月路同源） */
+  moon: THREE.Color;
+  cloudLit: THREE.Color;
+  cloudShade: THREE.Color;
+  /** 泛光：白天 → 夜间 */
+  bloomDay: number;
+  bloomNight: number;
+  /** 暗角：白天 → 夜间 */
+  vignetteDay: number;
+  vignetteNight: number;
+  /** IBL 环境光强度：夜间 → 白天 */
+  envNight: number;
+  envDay: number;
+}
+
+/**
+ * 古韵调色盘：与场景主题抽取前的取值逐位一致，默认走它。
+ *
+ * <p>只读单例：所有插值都先 copy 到目标再 lerp，本身永不被修改。</p>
+ */
+export const CLASSIC_SKY_PALETTE: SkyPalette = {
+  dayTop: new THREE.Color(SKY_DAY_TOP),
+  dayBot: new THREE.Color(SKY_DAY_BOT),
+  nightTop: new THREE.Color(SKY_NIGHT_TOP),
+  nightBot: new THREE.Color(SKY_NIGHT_BOT),
+  duskTop: new THREE.Color(SKY_DUSK_TOP),
+  duskBot: new THREE.Color(SKY_DUSK_BOT),
+  sunLow: new THREE.Color(0xffe0b0),
+  sunNoon: new THREE.Color(0xfff6e0),
+  sunDusk: new THREE.Color(0xff8a3c),
+  hemiNight: new THREE.Color(0x2a3f6b),
+  hemiDay: new THREE.Color(0xa8ccff),
+  fogHaze: new THREE.Color(0x8f9aa0),
+  shadowBase: new THREE.Color(0x1a2440),
+  shadowDusk: new THREE.Color(0x2a1f3e),
+  moon: new THREE.Color(ENV_MOON_COLOR),
+  cloudLit: new THREE.Color(0xffffff),
+  cloudShade: new THREE.Color(0x9aa4b0),
+  bloomDay: 0.22,
+  bloomNight: 0.7,
+  vignetteDay: 0.32,
+  vignetteNight: 0.44,
+  envNight: 0.64,
+  envDay: 0.85,
+};
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
@@ -157,8 +206,14 @@ export interface SkyInput {
  * <p>太阳沿东→西弧线：{@code x = cos(角)·0.85}、{@code y = sin(角)}、
  * {@code z = 0.42·cos(角/2)}——横向压到 0.85、纵向不压，是为了让城内的
  * 影子在正午更短、清晨更长，同时东升西落的方位不被拉斜。</p>
+ *
+ * @param sky 天光调色盘；缺省古韵。场景主题只换这一张表，插值逻辑不变
  */
-export function computeSky(frame: SkyFrame, input: SkyInput): SkyFrame {
+export function computeSky(
+  frame: SkyFrame,
+  input: SkyInput,
+  sky: SkyPalette = CLASSIC_SKY_PALETTE,
+): SkyFrame {
   const mix = input.weatherMix;
   const ang = input.time * Math.PI * 2 - Math.PI / 2;
   frame.sunDir.set(Math.cos(ang) * 0.85, Math.sin(ang), 0.42 * Math.cos(ang * 0.5)).normalize();
@@ -170,22 +225,22 @@ export function computeSky(frame: SkyFrame, input: SkyInput): SkyFrame {
   frame.duskF = duskF;
 
   frame.top
-    .copy(NIGHT_TOP)
-    .lerp(DAY_TOP, dayF)
-    .lerp(DUSK_TOP, duskF * 0.75);
+    .copy(sky.nightTop)
+    .lerp(sky.dayTop, dayF)
+    .lerp(sky.duskTop, duskF * 0.75);
   frame.horizon
-    .copy(NIGHT_BOT)
-    .lerp(DAY_BOT, dayF)
-    .lerp(DUSK_BOT, duskF * 0.8);
+    .copy(sky.nightBot)
+    .lerp(sky.dayBot, dayF)
+    .lerp(sky.duskBot, duskF * 0.8);
 
   const haze = mix[WEATHER_HAZE];
   frame.haze = haze;
 
   frame.sunIntensity = lerp(0.05, 2.5, dayF);
   frame.sunColor
-    .copy(SUN_LOW)
-    .lerp(SUN_NOON, smooth(h, 0, 0.4))
-    .lerp(SUN_DUSK, duskF * 0.7);
+    .copy(sky.sunLow)
+    .lerp(sky.sunNoon, smooth(h, 0, 0.4))
+    .lerp(sky.sunDusk, duskF * 0.7);
 
   /* 夜间底光：原先 hemi 0.06 + 月 0.55 + env 0.55，实机画面平均亮度只有 4/255，
      除了灯笼自己亮以外什么都看不见。抬到 0.11 / 0.78 / 0.64 后仍有明确的夜色
@@ -193,17 +248,17 @@ export function computeSky(frame: SkyFrame, input: SkyInput): SkyFrame {
      那些地方靠这三档兜住。 */
   frame.moonIntensity = lerp(0.78, 0, dayF);
   frame.hemiIntensity = lerp(0.11, 0.2, dayF);
-  frame.hemiColor.copy(HEMI_NIGHT).lerp(HEMI_DAY, dayF);
+  frame.hemiColor.copy(sky.hemiNight).lerp(sky.hemiDay, dayF);
   frame.starsOpacity = clamp(1 - dayF * 1.5, 0, 0.95) * (1 - haze * 0.9);
 
-  frame.fogColor.copy(frame.horizon).lerp(FOG_HAZE, haze * 0.6);
+  frame.fogColor.copy(frame.horizon).lerp(sky.fogHaze, haze * 0.6);
   frame.fogDensity =
     lerp(0.0016, 0.0052, haze) + mix[WEATHER_RAIN] * 0.0016 + mix[WEATHER_SNOW] * 0.0012;
 
   frame.lanternOn = 1 - dayF;
-  frame.bloom = lerp(0.22, 0.7, frame.lanternOn);
-  frame.vignette = lerp(0.32, 0.44, frame.lanternOn);
-  frame.shadowTint.copy(SHADOW_BASE).lerp(SHADOW_DUSK, duskF * 0.6);
+  frame.bloom = lerp(sky.bloomDay, sky.bloomNight, frame.lanternOn);
+  frame.vignette = lerp(sky.vignetteDay, sky.vignetteNight, frame.lanternOn);
+  frame.shadowTint.copy(sky.shadowBase).lerp(sky.shadowDusk, duskF * 0.6);
   frame.tintBlend = lerp(0.22, 0.3, duskF);
 
   /* env 与可见天空同源：白天太阳方向烘日景，夜里换月亮方向——
@@ -211,7 +266,7 @@ export function computeSky(frame: SkyFrame, input: SkyInput): SkyFrame {
   frame.envSunDir.copy(frame.sunDir);
   if (h < -0.02) {
     frame.envSunDir.multiplyScalar(-1);
-    frame.envSunColor.copy(MOON_COLOR);
+    frame.envSunColor.copy(sky.moon);
     frame.envSunIntensity = 0.15;
     frame.envStars = frame.starsOpacity;
   } else {
@@ -223,11 +278,11 @@ export function computeSky(frame: SkyFrame, input: SkyInput): SkyFrame {
   /* 云量：晴天给一点底云，雨/雪按权重加厚；受光色随昼夜与太阳色走。 */
   frame.cloud = clamp(0.22 + mix[WEATHER_RAIN] * 0.7 + mix[WEATHER_SNOW] * 0.55, 0, 0.95);
   frame.cloudLight
-    .setHex(0xffffff)
+    .copy(sky.cloudLit)
     .lerp(frame.sunColor, 0.35)
     .multiplyScalar(0.2 + dayF * 0.8);
-  frame.cloudShade.setHex(0x9aa4b0).multiplyScalar(0.15 + dayF * 0.85);
-  frame.environmentIntensity = lerp(0.64, 0.85, dayF);
+  frame.cloudShade.copy(sky.cloudShade).multiplyScalar(0.15 + dayF * 0.85);
+  frame.environmentIntensity = lerp(sky.envNight, sky.envDay, dayF);
   return frame;
 }
 
