@@ -17,3 +17,7 @@ code:sys_permission:sys:crm:contact:manage
 code:sys_permission:sys:crm:opportunity:list
 code:sys_permission:sys:crm:opportunity:stage
 code:sys_permission:sys:crm:export
+# 2026-12-11 追加：V52 为规避「2114 已被围栏管理码占用」写了 2114 / 2116 两条
+# 互斥候选 INSERT（均带 NOT EXISTS 守卫，运行时只会落一条）。静态扫描会把两条
+# 都计入，属于扫描口径的已知假阳性；M3 分享/嵌入批次未改动地图权限。
+code:sys_permission:sys:map:provider:manage

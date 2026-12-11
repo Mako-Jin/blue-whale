@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 状态 | **规划已评审修订（2026-12-11）；M0/M1/M2 已交付，M3 待开工** |
+| 状态 | **规划已评审修订（2026-12-11）；M0/M1/M2/M3 已交付，M4 待开工** |
 | 决策来源 | 用户 2026-12-11：**不与业务系统耦合**，独立可配置 BI；数据源配置、大屏拖拽与自定义样式、图表自选；平台内查看 + 通过 API / 嵌入进其他系统与主平台 |
 | 评审结论 | [2026-12-11-bi-platform-plan-review.md](../reviews/2026-12-11-bi-platform-plan-review.md)；本版已吸收 P0/P1 修订 |
 | 取代关系 | 取代 ERP M6「外部 BI 接入」的 D14 悬置。`docs/design/erp-external-bi-contract.md`（V67 数据集注册 + `v_erp_bi_*` 视图 + 收权模板）**原样保留**，作为「外部只读接口」继续有效，不被本方案作废 |
@@ -174,7 +174,7 @@
 - **版本只增不改**：回滚 = 复制旧快照**新建版本**；禁止复用历史 `version_no`。
 - **并发控制**：大屏/数据集编辑保存使用 `version` 乐观锁（CAS）；两个设计者同时保存时后写失败并返回可读提示。
 - **引用保护**：删除数据源/数据集/图表/主题/目录前必须检查引用并拒绝（返回引用清单），不做级联删除。
-- **分享令牌**：绑定 `dashboardId + tenantId + userId + 数据范围快照 + audience`，TTL 300s，过期即废；撤销分享后已签发令牌最多存活 300s。
+- **分享令牌**：绑定 `dashboardId + tenantId + userId + 数据范围快照 + audience`，TTL 300s，过期即废；撤销分享立即失效（不等待票据 TTL，已签发票据最长存活不超过 300s）。
 - **审计不可缺省**：每次渲染取数写 `bi_query_log`（被拦截也要写，`blocked_reason` 非空）；配置变更另挂 `@AuditLog`。
 - **降级不造假**：数据源超时/宕机时组件返回错误态，禁止用 0 或假数据填充。
 
@@ -481,3 +481,33 @@ whale-bi：校验 dashboard 可见性 + 解析 auth data-scope
 
 > M2 已知边界：文件夹树、分享/嵌入票据、组件级过滤与跳转、组合/撤销重做未开放（按 §1.2 与
 > §12 留到 M3/M4）；`map` 仍以排行兜底。真实 MySQL 联调见 M2 交付记录 §三。
+
+---
+
+## 22. M3 落地清单（分享 / 嵌入 / 开放 API）
+
+1. 分享配置：`/bi/v1/share/**`（分页/详情/新建/编辑/撤销），落表 `bi_share`；编辑走 `version` CAS；
+   匿名嵌入默认关闭，开启必须 `anonymous + 域名白名单 + 过期时间` 三项齐全；
+2. 嵌入票据：`POST /bi/v1/share/{code}/ticket`，Redis `whale:bi:ticket:{uuid}` TTL 300s，
+   载荷绑定 `dashboardId + dashboardCode + tenantId + userId + scopeType + audience`；
+3. 匿名链接：`GET /bi/v1/share/{code}/anonymous-link`，签名
+   `HMAC-SHA256(masterKey, shareCode|ts|nonce)`；时间窗 ±300s、nonce 一次性、来源域名白名单；
+4. 嵌入取数：`POST /bi/open/v1/embed/{code}/data`（无登录态），票据通道与匿名通道都只渲染
+   `bi_dashboard_version` 已发布快照；撤销分享立即失效；
+5. 开放应用：`/bi/v1/open-app/**`（分页/详情/新建/编辑/删除/轮换密钥），AppKey + AppSecret
+   AES-256-GCM 落库，Secret 只在创建/轮换响应出现一次；绑定租户、最大范围、数据集白名单、限流；
+6. 开放 API：`POST /bi/open/v1/query`（只接受 `datasetId + 维度/度量/过滤`）与
+   `GET /bi/open/v1/dashboard/{code}/spec`；签名 `HMAC-SHA256(secret, appKey|ts|nonce|sha256(body))`，
+   常量时间比较；链路为 AppKey → 启停 → 时间窗 → 签名 → nonce → 限流 → 白名单/范围；
+7. spec 脱敏：开放 API 的 `datasets` 移除 `sqlText`，外部取数只能走 `/query`；
+8. 前端：`/bi/share`「分享与开放」页（分享配置 / 开放应用两个页签、票据与匿名链接弹窗、密钥轮换），
+   `/bi/embed/{code}` 嵌入页（票据 60s 自动刷新，匿名不自动刷新）；`App.tsx` 增加导航与嵌入深链；
+9. 权限与菜单：复用 `sys:bi:dashboard:share`（2469）与 `sys:bi:openapp:manage`（2471）；
+   `V61__bi_share_menu_visible.sql` 将 `/bi/share` 菜单置为可见（幂等 UPDATE，不新增号段）；
+10. 错误码扩展 43039–43064（分享/票据/开放应用/签名/时间窗/nonce/限流/白名单/范围/版本冲突）；
+11. 门禁：后端 41 单测 + Checkstyle；前端 lint / 48 单测 / build；API 漂移、权限映射、qiankun、
+    长 ID、JSON ID、号段、Redis 绑定、文档一致性；真实 MySQL + Redis 端到端 38 项断言。
+
+> M3 已知边界：`bi_query_log` 审计落库、CSP `frame-ancestors` 下发、JS SDK（高度/主题透传）、
+> AppKey 换票、滑动窗口限流留到 M4；开放应用的数据集白名单当前填数据集 ID，管理页暂无下拉选择器。
+> 真实 MySQL + Redis 联调见 M3 交付记录 §三。

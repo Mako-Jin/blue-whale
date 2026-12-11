@@ -128,6 +128,84 @@ public final class BiErrorCode {
     /** 大屏引用的图表不存在或已停用 */
     public static final int DASHBOARD_CHART_MISSING = 43038;
 
+    /** 分享配置不存在或已删除 */
+    public static final int SHARE_NOT_FOUND = 43039;
+
+    /** 分享编码已存在 */
+    public static final int SHARE_CODE_CONFLICT = 43040;
+
+    /** 分享配置非法（匿名三项不齐 / 域名白名单格式错误等） */
+    public static final int SHARE_CONFIG_INVALID = 43041;
+
+    /** 分享已撤销 */
+    public static final int SHARE_REVOKED = 43042;
+
+    /** 分享已过期 */
+    public static final int SHARE_EXPIRED = 43043;
+
+    /** 该分享未开启匿名嵌入 */
+    public static final int SHARE_ANONYMOUS_DISABLED = 43044;
+
+    /** 嵌入来源域名不在白名单内 */
+    public static final int SHARE_DOMAIN_FORBIDDEN = 43045;
+
+    /** 票据无效或已被使用 */
+    public static final int TICKET_INVALID = 43046;
+
+    /** 票据已过期 */
+    public static final int TICKET_EXPIRED = 43047;
+
+    /** 票据 / nonce 存储不可用（Redis 异常，失败关闭） */
+    public static final int TICKET_STORE_UNAVAILABLE = 43048;
+
+    /** 开放应用不存在或已删除 */
+    public static final int OPEN_APP_NOT_FOUND = 43049;
+
+    /** AppKey 已存在 */
+    public static final int OPEN_APP_KEY_CONFLICT = 43050;
+
+    /** 开放应用已停用 */
+    public static final int OPEN_APP_DISABLED = 43051;
+
+    /** 开放 API 缺少签名头 */
+    public static final int OPEN_API_SIGNATURE_MISSING = 43052;
+
+    /** 开放 API 签名不合法 */
+    public static final int OPEN_API_SIGNATURE_INVALID = 43053;
+
+    /** 开放 API 时间戳超出允许窗口 */
+    public static final int OPEN_API_TIMESTAMP_INVALID = 43054;
+
+    /** 开放 API nonce 重复（重放） */
+    public static final int OPEN_API_NONCE_REPLAYED = 43055;
+
+    /** 开放 API 超出限流 */
+    public static final int OPEN_API_RATE_LIMITED = 43056;
+
+    /** 数据集不在开放应用的访问白名单内 */
+    public static final int OPEN_API_DATASET_FORBIDDEN = 43057;
+
+    /** 开放应用配置非法（max_scope / 限流 / 白名单格式） */
+    public static final int OPEN_APP_CONFIG_INVALID = 43058;
+
+    /** 分享配置已被他人修改（行版本号不一致） */
+    public static final int SHARE_VERSION_CONFLICT = 43059;
+
+    /** 开放应用已被他人修改（行版本号不一致） */
+    public static final int OPEN_APP_VERSION_CONFLICT = 43060;
+
+    /** 匿名嵌入签名不合法 */
+    public static final int SHARE_SIGNATURE_INVALID = 43061;
+
+    /** 匿名嵌入签名已过期 */
+    public static final int SHARE_SIGNATURE_EXPIRED = 43062;
+
+    /** 匿名嵌入 nonce 重复（重放） */
+    public static final int SHARE_NONCE_REPLAYED = 43063;
+
+    /** 数据集数据范围超出开放应用授权范围 */
+    public static final int OPEN_API_SCOPE_FORBIDDEN = 43064;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(DATASOURCE_NOT_FOUND, "数据源不存在或已删除"),
@@ -167,7 +245,33 @@ public final class BiErrorCode {
             Map.entry(DASHBOARD_VERSION_CONFLICT, "大屏已被他人修改，请刷新后重试"),
             Map.entry(DASHBOARD_NOT_PUBLISHED, "大屏尚未发布，暂不可查看"),
             Map.entry(DASHBOARD_VERSION_NOT_FOUND, "大屏发布版本不存在"),
-            Map.entry(DASHBOARD_CHART_MISSING, "大屏引用的图表不存在或已停用"));
+            Map.entry(DASHBOARD_CHART_MISSING, "大屏引用的图表不存在或已停用"),
+            Map.entry(SHARE_NOT_FOUND, "分享配置不存在或已删除"),
+            Map.entry(SHARE_CODE_CONFLICT, "分享编码已存在"),
+            Map.entry(SHARE_CONFIG_INVALID, "分享配置非法"),
+            Map.entry(SHARE_REVOKED, "分享已撤销"),
+            Map.entry(SHARE_EXPIRED, "分享已过期"),
+            Map.entry(SHARE_ANONYMOUS_DISABLED, "该分享未开启匿名嵌入"),
+            Map.entry(SHARE_DOMAIN_FORBIDDEN, "嵌入来源域名不在白名单内"),
+            Map.entry(TICKET_INVALID, "嵌入票据无效"),
+            Map.entry(TICKET_EXPIRED, "嵌入票据已过期，请重新获取"),
+            Map.entry(TICKET_STORE_UNAVAILABLE, "嵌入票据服务暂不可用，请稍后重试"),
+            Map.entry(OPEN_APP_NOT_FOUND, "开放应用不存在或已删除"),
+            Map.entry(OPEN_APP_KEY_CONFLICT, "AppKey 已存在"),
+            Map.entry(OPEN_APP_DISABLED, "开放应用已停用"),
+            Map.entry(OPEN_API_SIGNATURE_MISSING, "缺少开放 API 签名头"),
+            Map.entry(OPEN_API_SIGNATURE_INVALID, "开放 API 签名不合法"),
+            Map.entry(OPEN_API_TIMESTAMP_INVALID, "开放 API 时间戳超出允许窗口"),
+            Map.entry(OPEN_API_NONCE_REPLAYED, "开放 API nonce 重复，已拒绝重放"),
+            Map.entry(OPEN_API_RATE_LIMITED, "开放 API 调用超出限流"),
+            Map.entry(OPEN_API_DATASET_FORBIDDEN, "数据集不在开放应用的访问白名单内"),
+            Map.entry(OPEN_APP_CONFIG_INVALID, "开放应用配置非法"),
+            Map.entry(SHARE_VERSION_CONFLICT, "分享配置已被他人修改，请刷新后重试"),
+            Map.entry(OPEN_APP_VERSION_CONFLICT, "开放应用已被他人修改，请刷新后重试"),
+            Map.entry(SHARE_SIGNATURE_INVALID, "匿名嵌入签名不合法"),
+            Map.entry(SHARE_SIGNATURE_EXPIRED, "匿名嵌入签名已过期，请重新生成链接"),
+            Map.entry(SHARE_NONCE_REPLAYED, "匿名嵌入链接已使用过，请重新生成"),
+            Map.entry(OPEN_API_SCOPE_FORBIDDEN, "数据集数据范围超出应用授权范围"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。

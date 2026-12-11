@@ -285,7 +285,40 @@ public class BiDashboardServiceImpl implements BiDashboardService {
 
     @Override
     public DashboardDataView publishedData(String code, Integer versionNo) {
-        long tenantId = TenantContext.requireId();
+        return publishedDataInternal(code, versionNo, TenantContext.requireId());
+    }
+
+    @Override
+    public DashboardDataView publishedDataForTenant(String code, Integer versionNo, long tenantId) {
+        Long previous = TenantContext.get();
+        TenantContext.set(tenantId);
+        try {
+            return publishedDataInternal(code, versionNo, tenantId);
+        } finally {
+            TenantContext.set(previous);
+        }
+    }
+
+    @Override
+    public JsonNode publishedSnapshotForTenant(String code, Integer versionNo, long tenantId) {
+        Long previous = TenantContext.get();
+        TenantContext.set(tenantId);
+        try {
+            return loadSnapshot(code, versionNo).snapshot;
+        } finally {
+            TenantContext.set(previous);
+        }
+    }
+
+    /**
+     * 以显式租户渲染已发布快照。
+     *
+     * @param code 大屏编码
+     * @param versionNo 版本号（可空）
+     * @param tenantId 租户
+     * @return 组件数据
+     */
+    private DashboardDataView publishedDataInternal(String code, Integer versionNo, long tenantId) {
         SnapshotContext context = loadSnapshot(code, versionNo);
         DashboardDataView view = new DashboardDataView();
         view.setCode(context.dashboard.getCode());

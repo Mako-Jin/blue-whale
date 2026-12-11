@@ -42,6 +42,11 @@ spring:
     clean-disabled: true
     placeholder-replacement: false
     connect-retries: 10
+  data:
+    # M3 嵌入票据 / nonce 去重 / AppKey 限流：Redis 不可用时嵌入与开放 API 失败关闭
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
   cloud:
     nacos:
       discovery:
@@ -78,6 +83,18 @@ whale:
       # 数据源目标主机白名单。默认仅 127.0.0.1 仅供本机开发联调；
       # 生产必须通过 WHALE_BI_ALLOWED_HOSTS 显式配置业务库网段，禁止留空或使用默认值。
       allowed-hosts: ${WHALE_BI_ALLOWED_HOSTS:127.0.0.1}
+    embed:
+      # 嵌入页地址前缀（前端 8126 承接 /bi/embed/:code），票据与匿名链接都基于它拼装
+      base-url: ${WHALE_BI_EMBED_BASE_URL:http://localhost:8126/bi/embed}
+      # 票据 TTL（秒）：与方案 §8.1 的 300s 对齐
+      ticket-ttl-seconds: ${WHALE_BI_EMBED_TICKET_TTL:300}
+      # 匿名签名时间窗（秒）：ts 偏差超过该值直接拒绝
+      anonymous-skew-seconds: ${WHALE_BI_EMBED_SKEW:300}
+    open-api:
+      # AppKey 签名时间窗（秒）
+      timestamp-skew-seconds: ${WHALE_BI_OPENAPI_SKEW:300}
+      # 未单独配置时的默认限流（次/分钟/AppKey）
+      default-rate-limit: ${WHALE_BI_OPENAPI_RATE_LIMIT:60}
 
 mybatis-plus:
   configuration:

@@ -11,6 +11,7 @@ import com.bluewhale.bi.application.view.DashboardVersionView;
 import com.bluewhale.bi.application.view.DashboardView;
 import com.bluewhale.bi.application.view.PublishedDashboardView;
 import com.bluewhale.common.core.result.PageResult;
+import com.fasterxml.jackson.databind.JsonNode;
 
 import java.util.List;
 
@@ -125,4 +126,24 @@ public interface BiDashboardService {
      * @return 组件数据
      */
     DashboardDataView publishedData(String code, Integer versionNo);
+
+    /**
+     * 以指定租户渲染已发布快照（嵌入 / 开放通道无登录态，租户来自票据或分享配置）。
+     *
+     * @param code 大屏编码
+     * @param versionNo 版本号（可空）
+     * @param tenantId 票据/分享绑定的租户
+     * @return 组件数据
+     */
+    DashboardDataView publishedDataForTenant(String code, Integer versionNo, long tenantId);
+
+    /**
+     * 以指定租户读取已发布快照原始 JSON（开放 API 输出 spec 时脱敏 SQL 用）。
+     *
+     * @param code 大屏编码
+     * @param versionNo 版本号（可空）
+     * @param tenantId 应用绑定的租户
+     * @return 快照根节点
+     */
+    JsonNode publishedSnapshotForTenant(String code, Integer versionNo, long tenantId);
 }

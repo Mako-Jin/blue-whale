@@ -27,6 +27,12 @@ public class BiProperties {
     /** 数据源接入闸门 */
     private Datasource datasource = new Datasource();
 
+    /** 嵌入配置 */
+    private Embed embed = new Embed();
+
+    /** 开放 API 配置 */
+    private OpenApi openApi = new OpenApi();
+
     /**
      * 查询资源闸门：超时与行数上限共同兜住业务库压力。
      */
@@ -61,5 +67,34 @@ public class BiProperties {
 
         /** 允许连接的主机白名单 */
         private List<String> allowedHosts = List.of("127.0.0.1");
+    }
+
+    /**
+     * 嵌入配置（票据与匿名签名）。
+     */
+    @Data
+    public static class Embed {
+
+        /** 嵌入页地址前缀（不含末尾斜杠） */
+        private String baseUrl = "http://localhost:8126/bi/embed";
+
+        /** 票据 TTL（秒），方案 §8.1 约定 300s */
+        private long ticketTtlSeconds = 300L;
+
+        /** 匿名签名时间窗（秒），ts 偏差超过该值拒绝 */
+        private long anonymousSkewSeconds = 300L;
+    }
+
+    /**
+     * 开放 API 配置（AppKey 签名 + 限流）。
+     */
+    @Data
+    public static class OpenApi {
+
+        /** 签名时间窗（秒） */
+        private long timestampSkewSeconds = 300L;
+
+        /** 未单独配置时的默认限流（次/分钟/AppKey） */
+        private int defaultRateLimit = 60;
     }
 }

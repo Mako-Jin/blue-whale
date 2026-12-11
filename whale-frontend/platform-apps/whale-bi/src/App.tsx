@@ -11,24 +11,28 @@ import ChartPage from './pages/ChartPage';
 import DashboardPage from './pages/DashboardPage';
 import DashboardEditorPage from './pages/DashboardEditorPage';
 import DashboardViewPage from './pages/DashboardViewPage';
+import SharePage from './pages/SharePage';
+import EmbedPage from './pages/EmbedPage';
 import { messages as m } from './messages';
 
 const { Header, Sider, Content } = Layout;
 
-type NavKey = 'datasource' | 'dataset' | 'chart' | 'dashboard';
+type NavKey = 'datasource' | 'dataset' | 'chart' | 'dashboard' | 'share';
 
-/** 当前视图：普通页面 / 大屏编辑器 / 已发布查看 */
+/** 当前视图：普通页面 / 大屏编辑器 / 已发布查看 / 嵌入页 */
 type Route =
   | { view: 'page'; nav: NavKey }
   | { view: 'editor'; id: string }
-  | { view: 'viewer'; code: string };
+  | { view: 'viewer'; code: string }
+  | { view: 'embed'; code: string };
 
-/** 侧边菜单（M2 增加大屏看板） */
+/** 侧边菜单（M2 增加大屏看板，M3 增加分享与开放） */
 const NAV_ITEMS = [
   { key: 'datasource', label: m.navDatasource },
   { key: 'dataset', label: m.navDataset },
   { key: 'chart', label: m.navChart },
   { key: 'dashboard', label: m.navDashboard },
+  { key: 'share', label: m.navShare },
 ];
 
 /** 菜单 path 由 auth 种子下发，子应用需按 URL 还原当前页（如 /bi/chart）。 */
@@ -36,14 +40,21 @@ function navFromPath(pathname: string): NavKey {
   if (pathname.includes('/dashboard')) {
     return 'dashboard';
   }
+  if (pathname.includes('/share')) {
+    return 'share';
+  }
   if (pathname.includes('/chart')) {
     return 'chart';
   }
   return pathname.includes('/dataset') ? 'dataset' : 'datasource';
 }
 
-/** URL → 视图（编辑器/查看页优先） */
+/** URL → 视图（嵌入页/编辑器/查看页优先） */
 function routeFromPath(pathname: string): Route {
+  const embed = pathname.match(/\/embed\/([^/?]+)/);
+  if (embed) {
+    return { view: 'embed', code: embed[1] };
+  }
   const editor = pathname.match(/\/dashboard\/([^/]+)\/edit\/?$/);
   if (editor) {
     return { view: 'editor', id: editor[1] };
@@ -61,6 +72,7 @@ const NAV_PATHS: Record<NavKey, string> = {
   dataset: '/bi/dataset',
   chart: '/bi/chart',
   dashboard: '/bi/dashboard',
+  share: '/bi/share',
 };
 
 export default function App() {
@@ -91,6 +103,10 @@ export default function App() {
     setRoute({ view: 'page', nav: 'dashboard' });
     window.history.replaceState(null, '', NAV_PATHS.dashboard);
   };
+
+  if (route.view === 'embed') {
+    return <EmbedPage code={route.code} />;
+  }
 
   if (route.view === 'editor') {
     return (
@@ -129,6 +145,7 @@ export default function App() {
               onView={(code) => go({ view: 'viewer', code }, `${NAV_PATHS.dashboard}/${code}/view`)}
             />
           ) : null}
+          {route.nav === 'share' ? <SharePage /> : null}
         </Content>
       </Layout>
     </Layout>

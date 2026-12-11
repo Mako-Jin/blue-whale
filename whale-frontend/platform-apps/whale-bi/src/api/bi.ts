@@ -593,3 +593,174 @@ export function fetchPublishedDashboardData(
     method: 'POST',
   });
 }
+
+// ---------------------------------------------------------------------------
+// M3：分享 / 嵌入 / 开放 API
+// ---------------------------------------------------------------------------
+
+/** 分享配置 */
+export interface Share {
+  id: string;
+  dashboardId: string;
+  dashboardCode?: string | null;
+  dashboardName?: string | null;
+  shareCode: string;
+  scopeJson?: string | null;
+  anonymous: boolean;
+  domainWhitelist?: string | null;
+  expireAt?: string | null;
+  anonymousReady: boolean;
+  status: number;
+  description?: string | null;
+  version: number | string;
+  createTime?: string | null;
+  updateTime?: string | null;
+}
+
+/** 新建分享配置 */
+export interface SharePayload {
+  dashboardId: string;
+  shareCode?: string;
+  scopeJson?: string;
+  anonymous: boolean;
+  domainWhitelist?: string;
+  expireAt?: string | null;
+  description?: string;
+}
+
+/** 编辑分享配置（行版本乐观锁） */
+export interface ShareUpdatePayload {
+  scopeJson?: string;
+  anonymous: boolean;
+  domainWhitelist?: string;
+  expireAt?: string | null;
+  description?: string;
+  version: number | string;
+}
+
+/** 嵌入票据 */
+export interface ShareTicket {
+  ticket: string;
+  embedUrl: string;
+  expiresIn: number;
+  audience: string;
+}
+
+/** 匿名嵌入链接 */
+export interface ShareLink {
+  embedUrl: string;
+  expireAt?: string | null;
+  validSeconds: number;
+}
+
+/** 分享分页 */
+export function pageShares(query: PageQuery = {}): Promise<PageResult<Share>> {
+  return request<PageResult<Share>>(`/bi/v1/share/page?${pageQuery(query)}`);
+}
+
+/** 新建分享 */
+export function createShare(body: SharePayload): Promise<Share> {
+  return request<Share>('/bi/v1/share', { method: 'POST', body });
+}
+
+/** 编辑分享 */
+export function updateShare(id: string, body: ShareUpdatePayload): Promise<Share> {
+  return request<Share>(`/bi/v1/share/${id}`, { method: 'PUT', body });
+}
+
+/** 撤销分享 */
+export function revokeShare(id: string): Promise<void> {
+  return request<void>(`/bi/v1/share/${id}`, { method: 'DELETE' });
+}
+
+/** 签发一次性嵌入票据（TTL 300s） */
+export function issueShareTicket(shareCode: string): Promise<ShareTicket> {
+  return request<ShareTicket>(`/bi/v1/share/${shareCode}/ticket`, { method: 'POST' });
+}
+
+/** 生成匿名嵌入链接（ts + nonce + sign，短时有效） */
+export function createShareAnonymousLink(shareCode: string): Promise<ShareLink> {
+  return request<ShareLink>(`/bi/v1/share/${shareCode}/anonymous-link`);
+}
+
+/** 开放应用 */
+export interface OpenApp {
+  id: string;
+  appKey: string;
+  appName: string;
+  maxScope: ScopeType;
+  datasetWhitelist?: string | null;
+  rateLimit: number;
+  status: number;
+  description?: string | null;
+  version: number | string;
+  updateTime?: string | null;
+}
+
+/** 新建开放应用 */
+export interface OpenAppPayload {
+  appName: string;
+  maxScope: ScopeType;
+  datasetWhitelist?: string;
+  rateLimit?: number;
+  description?: string;
+}
+
+/** 编辑开放应用（行版本乐观锁） */
+export interface OpenAppUpdatePayload extends OpenAppPayload {
+  status?: number;
+  version: number | string;
+}
+
+/** 开放应用密钥（仅创建/轮换返回一次） */
+export interface OpenAppSecret {
+  id: string;
+  appName: string;
+  appKey: string;
+  appSecret: string;
+}
+
+/** 开放应用分页 */
+export function pageOpenApps(query: PageQuery = {}): Promise<PageResult<OpenApp>> {
+  return request<PageResult<OpenApp>>(`/bi/v1/open-app/page?${pageQuery(query)}`);
+}
+
+/** 新建开放应用 */
+export function createOpenApp(body: OpenAppPayload): Promise<OpenAppSecret> {
+  return request<OpenAppSecret>('/bi/v1/open-app', { method: 'POST', body });
+}
+
+/** 编辑开放应用 */
+export function updateOpenApp(id: string, body: OpenAppUpdatePayload): Promise<OpenApp> {
+  return request<OpenApp>(`/bi/v1/open-app/${id}`, { method: 'PUT', body });
+}
+
+/** 删除开放应用 */
+export function deleteOpenApp(id: string): Promise<void> {
+  return request<void>(`/bi/v1/open-app/${id}`, { method: 'DELETE' });
+}
+
+/** 轮换 AppSecret（旧密钥立即失效） */
+export function rotateOpenAppSecret(id: string): Promise<OpenAppSecret> {
+  return request<OpenAppSecret>(`/bi/v1/open-app/${id}/rotate-secret`, { method: 'POST' });
+}
+
+/** 嵌入访问凭证（票据或匿名签名） */
+export interface EmbedAccessPayload {
+  ticket?: string;
+  ts?: string;
+  nonce?: string;
+  sign?: string;
+  origin?: string;
+}
+
+/** 嵌入页取数（无登录态，凭证即鉴权） */
+export function fetchEmbedData(
+  code: string,
+  body: EmbedAccessPayload,
+): Promise<PublishedDashboardData> {
+  return request<PublishedDashboardData>(`/bi/open/v1/embed/${code}/data`, {
+    method: 'POST',
+    body,
+  });
+}
