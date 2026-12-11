@@ -30,7 +30,7 @@
 | 文档 | 主题 |
 |---|---|
 | [wave6-iot-twin-ai-assistant-plan.md](wave6-iot-twin-ai-assistant-plan.md) | IoT / 孪生 / AI 助手三平台总纲 |
-| [2026-12-11-self-hosted-bi-platform.md](2026-12-11-self-hosted-bi-platform.md) | **自建 BI 平台（`whale-bi`，Wave 6.44）**：独立服务 + 独立库 + 独立前端，可配置数据源/数据集/图表/大屏，`CANVAS`/`GRID` 双布局，iframe/SDK/OpenAPI 嵌入（M0–M5，规划） |
+| [2026-12-11-self-hosted-bi-platform.md](2026-12-11-self-hosted-bi-platform.md) | **自建 BI 平台（`whale-bi`，Wave 6.44）**：独立服务 + 独立库 + 独立前端，可配置数据源/数据集/图表/大屏，`CANVAS`/`GRID` 双布局，iframe/SDK/OpenAPI 嵌入（M0–M2 已交付，M3–M5 规划） |
 | [wave6.03-twin.md](wave6.03-twin.md)（及 6.01/6.02/6.04–6.17） | 孪生告警体系、知识助手、内网边界门禁、权限映射门禁等（详见 roadmap Phase 14） |
 | [2026-11-12-auth-permission-center-expansion.md](2026-11-12-auth-permission-center-expansion.md) | 权限中心扩展：品牌配置 / OAuth2.0 / 三方登录 / 用户档案与导入导出（M0–M4 分里程碑） |
 | [whale-job-scheduled-migration.md](whale-job-scheduled-migration.md) | 各服务 @Scheduled 迁移 whale-job 调度中心 |

@@ -9,23 +9,35 @@ const { requestMock } = vi.hoisted(() => ({ requestMock: vi.fn() }));
 vi.mock('./client', () => ({ request: requestMock }));
 
 import {
+  copyDashboard,
   createChart,
+  createDashboard,
   createDataset,
   createDatasource,
   deleteChart,
+  deleteDashboard,
   deleteDatasource,
   discoverFields,
   fetchMeta,
+  fetchPublishedDashboardData,
   getChart,
+  getDashboard,
   getDataset,
+  getPublishedDashboard,
+  listDashboardVersions,
   pageCharts,
+  pageDashboards,
   pageDatasets,
   pageDatasources,
   previewChartData,
   previewDataset,
+  publishDashboard,
+  rollbackDashboard,
+  saveDashboardLayout,
   testDatasource,
   testDatasourceConfig,
   updateChart,
+  updateDashboard,
   updateDatasource,
   validateDataset,
 } from './bi';
@@ -203,5 +215,113 @@ describe('图表接口', () => {
     expect(requestMock).toHaveBeenCalledWith('/bi/v1/chart/9101/preview-data', {
       method: 'POST',
     });
+  });
+});
+
+describe('大屏接口', () => {
+  it('分页透传关键词与状态', async () => {
+    await pageDashboards({ current: 2, size: 20, keyword: 'ops', status: 1 });
+    expect(requestMock).toHaveBeenCalledWith(
+      '/bi/v1/dashboard/page?current=2&size=20&keyword=ops&status=1',
+    );
+  });
+
+  it('详情走 GET /bi/v1/dashboard/{id}', async () => {
+    await getDashboard('9201');
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/dashboard/9201');
+  });
+
+  it('新建走 POST /bi/v1/dashboard', async () => {
+    const payload = {
+      code: 'ops_overview',
+      name: '经营大屏',
+      layoutMode: 'CANVAS' as const,
+      designWidth: 1920,
+      designHeight: 1080,
+    };
+    await createDashboard(payload);
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/dashboard', {
+      method: 'POST',
+      body: payload,
+    });
+  });
+
+  it('保存布局走 PUT /bi/v1/dashboard/{id}/save-layout', async () => {
+    const payload = {
+      layoutMode: 'CANVAS' as const,
+      designWidth: 1920,
+      designHeight: 1080,
+      layoutJson: '{"themeCode":"dark","components":[]}',
+      version: '3',
+    };
+    await saveDashboardLayout('9201', payload);
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/dashboard/9201/save-layout', {
+      method: 'PUT',
+      body: payload,
+    });
+  });
+
+  it('发布走 POST /bi/v1/dashboard/{id}/publish', async () => {
+    await publishDashboard('9201', '首次发布');
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/dashboard/9201/publish', {
+      method: 'POST',
+      body: { remark: '首次发布' },
+    });
+  });
+
+  it('版本列表走 GET /bi/v1/dashboard/{id}/versions', async () => {
+    await listDashboardVersions('9201');
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/dashboard/9201/versions');
+  });
+
+  it('回滚走 POST /bi/v1/dashboard/{id}/rollback 并带版本号', async () => {
+    await rollbackDashboard('9201', 2);
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/dashboard/9201/rollback', {
+      method: 'POST',
+      body: { versionNo: 2 },
+    });
+  });
+
+  it('复制走 POST /bi/v1/dashboard/{id}/copy', async () => {
+    await copyDashboard('9201', { code: 'ops_copy', name: '经营大屏（副本）' });
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/dashboard/9201/copy', {
+      method: 'POST',
+      body: { code: 'ops_copy', name: '经营大屏（副本）' },
+    });
+  });
+
+  it('查看已发布快照支持指定版本', async () => {
+    await getPublishedDashboard('ops_overview', 3);
+    expect(requestMock).toHaveBeenCalledWith(
+      '/bi/v1/dashboard/published/ops_overview?versionNo=3',
+    );
+  });
+
+  it('渲染数据走 POST /bi/v1/dashboard/published/{code}/data', async () => {
+    await fetchPublishedDashboardData('ops_overview');
+    expect(requestMock).toHaveBeenCalledWith(
+      '/bi/v1/dashboard/published/ops_overview/data',
+      { method: 'POST' },
+    );
+  });
+
+  it('编辑元信息走 PUT /bi/v1/dashboard/{id}', async () => {
+    const payload = {
+      name: '经营大屏',
+      layoutMode: 'CANVAS' as const,
+      designWidth: 1920,
+      designHeight: 1080,
+      version: '2',
+    };
+    await updateDashboard('9201', payload);
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/dashboard/9201', {
+      method: 'PUT',
+      body: payload,
+    });
+  });
+
+  it('删除走 DELETE /bi/v1/dashboard/{id}', async () => {
+    await deleteDashboard('9201');
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/dashboard/9201', { method: 'DELETE' });
   });
 });

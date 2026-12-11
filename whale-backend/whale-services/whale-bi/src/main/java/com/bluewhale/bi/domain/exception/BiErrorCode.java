@@ -107,6 +107,27 @@ public final class BiErrorCode {
     /** 数据集租户列非法 */
     public static final int DATASET_TENANT_COLUMN_INVALID = 43031;
 
+    /** 大屏不存在或已删除 */
+    public static final int DASHBOARD_NOT_FOUND = 43032;
+
+    /** 大屏编码已存在 */
+    public static final int DASHBOARD_CODE_CONFLICT = 43033;
+
+    /** 大屏布局非法（组件数量/坐标/类型/样式越界） */
+    public static final int DASHBOARD_LAYOUT_INVALID = 43034;
+
+    /** 大屏已被他人修改（行版本号不一致） */
+    public static final int DASHBOARD_VERSION_CONFLICT = 43035;
+
+    /** 大屏尚未发布 */
+    public static final int DASHBOARD_NOT_PUBLISHED = 43036;
+
+    /** 大屏发布版本不存在 */
+    public static final int DASHBOARD_VERSION_NOT_FOUND = 43037;
+
+    /** 大屏引用的图表不存在或已停用 */
+    public static final int DASHBOARD_CHART_MISSING = 43038;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(DATASOURCE_NOT_FOUND, "数据源不存在或已删除"),
@@ -139,7 +160,14 @@ public final class BiErrorCode {
             Map.entry(CHART_FILTER_INVALID, "图表过滤条件非法"),
             Map.entry(CHART_STYLE_INVALID, "图表样式配置非法"),
             Map.entry(DATASET_IN_USE, "数据集仍被图表引用，请先删除相关图表"),
-            Map.entry(DATASET_TENANT_COLUMN_INVALID, "数据集租户列非法，请重新保存数据集"));
+            Map.entry(DATASET_TENANT_COLUMN_INVALID, "数据集租户列非法，请重新保存数据集"),
+            Map.entry(DASHBOARD_NOT_FOUND, "大屏不存在或已删除"),
+            Map.entry(DASHBOARD_CODE_CONFLICT, "大屏编码已存在"),
+            Map.entry(DASHBOARD_LAYOUT_INVALID, "大屏布局配置非法"),
+            Map.entry(DASHBOARD_VERSION_CONFLICT, "大屏已被他人修改，请刷新后重试"),
+            Map.entry(DASHBOARD_NOT_PUBLISHED, "大屏尚未发布，暂不可查看"),
+            Map.entry(DASHBOARD_VERSION_NOT_FOUND, "大屏发布版本不存在"),
+            Map.entry(DASHBOARD_CHART_MISSING, "大屏引用的图表不存在或已停用"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。

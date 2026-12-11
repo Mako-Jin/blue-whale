@@ -1,32 +1,58 @@
-// BI 子应用根组件：左侧「数据源 / 数据集 / 图表库」，右侧渲染对应页面
+// BI 子应用根组件：左侧「数据源 / 数据集 / 图表库 / 大屏看板」
 //
-// 基座以 activeRule=/bi 挂载；M1 仍是页内导航（本地 state），不引 react-router
-// （子应用只有三级视图，路由库反而增加 qiankun 下的 basename 麻烦）。
+// 基座以 activeRule=/bi 挂载；仍不引 react-router（子应用只有少量视图，路由库反而
+// 增加 qiankun 下的 basename 麻烦）。编辑器与查看页用 pathname 解析，支持直接刷新/深链。
 
 import { useEffect, useState } from 'react';
 import { Layout, Menu, Typography } from 'antd';
 import DatasourcePage from './pages/DatasourcePage';
 import DatasetPage from './pages/DatasetPage';
 import ChartPage from './pages/ChartPage';
+import DashboardPage from './pages/DashboardPage';
+import DashboardEditorPage from './pages/DashboardEditorPage';
+import DashboardViewPage from './pages/DashboardViewPage';
 import { messages as m } from './messages';
 
 const { Header, Sider, Content } = Layout;
 
-type NavKey = 'datasource' | 'dataset' | 'chart';
+type NavKey = 'datasource' | 'dataset' | 'chart' | 'dashboard';
 
-/** 侧边菜单（M1 增加图表库） */
+/** 当前视图：普通页面 / 大屏编辑器 / 已发布查看 */
+type Route =
+  | { view: 'page'; nav: NavKey }
+  | { view: 'editor'; id: string }
+  | { view: 'viewer'; code: string };
+
+/** 侧边菜单（M2 增加大屏看板） */
 const NAV_ITEMS = [
   { key: 'datasource', label: m.navDatasource },
   { key: 'dataset', label: m.navDataset },
   { key: 'chart', label: m.navChart },
+  { key: 'dashboard', label: m.navDashboard },
 ];
 
 /** 菜单 path 由 auth 种子下发，子应用需按 URL 还原当前页（如 /bi/chart）。 */
 function navFromPath(pathname: string): NavKey {
+  if (pathname.includes('/dashboard')) {
+    return 'dashboard';
+  }
   if (pathname.includes('/chart')) {
     return 'chart';
   }
   return pathname.includes('/dataset') ? 'dataset' : 'datasource';
+}
+
+/** URL → 视图（编辑器/查看页优先） */
+function routeFromPath(pathname: string): Route {
+  const editor = pathname.match(/\/dashboard\/([^/]+)\/edit\/?$/);
+  if (editor) {
+    return { view: 'editor', id: editor[1] };
+  }
+  const viewer = pathname.match(/\/dashboard\/([^/]+)\/view\/?$/);
+  if (viewer) {
+    return { view: 'viewer', code: viewer[1] };
+  }
+  return { view: 'page', nav: navFromPath(pathname) };
 }
 
 /** 导航键 → 菜单 path */
@@ -34,24 +60,49 @@ const NAV_PATHS: Record<NavKey, string> = {
   datasource: '/bi/datasource',
   dataset: '/bi/dataset',
   chart: '/bi/chart',
+  dashboard: '/bi/dashboard',
 };
 
 export default function App() {
-  const [nav, setNav] = useState<NavKey>(() => navFromPath(window.location.pathname));
+  const [route, setRoute] = useState<Route>(() => routeFromPath(window.location.pathname));
 
   useEffect(() => {
-    const syncFromPath = () => setNav(navFromPath(window.location.pathname));
+    const syncFromPath = () => setRoute(routeFromPath(window.location.pathname));
     window.addEventListener('popstate', syncFromPath);
     return () => window.removeEventListener('popstate', syncFromPath);
   }, []);
 
+  const go = (next: Route, path: string) => {
+    setRoute(next);
+    if (window.location.pathname !== path) {
+      window.history.pushState(null, '', path);
+    }
+  };
+
   const changeNav = (key: NavKey) => {
-    setNav(key);
     const path = NAV_PATHS[key];
+    setRoute({ view: 'page', nav: key });
     if (window.location.pathname !== path) {
       window.history.replaceState(null, '', path);
     }
   };
+
+  const backToList = () => {
+    setRoute({ view: 'page', nav: 'dashboard' });
+    window.history.replaceState(null, '', NAV_PATHS.dashboard);
+  };
+
+  if (route.view === 'editor') {
+    return (
+      <div className="bi-editor-shell">
+        <DashboardEditorPage id={route.id} onBack={backToList} />
+      </div>
+    );
+  }
+
+  if (route.view === 'viewer') {
+    return <DashboardViewPage code={route.code} onBack={backToList} />;
+  }
 
   return (
     <Layout className="bi-layout">
@@ -62,16 +113,22 @@ export default function App() {
         <Sider className="bi-sider" width={200} theme="light">
           <Menu
             mode="inline"
-            selectedKeys={[nav]}
+            selectedKeys={[route.nav]}
             items={NAV_ITEMS}
             onClick={({ key }) => changeNav(key as NavKey)}
             style={{ borderInlineEnd: 'none' }}
           />
         </Sider>
         <Content className="bi-content">
-          {nav === 'datasource' ? <DatasourcePage /> : null}
-          {nav === 'dataset' ? <DatasetPage /> : null}
-          {nav === 'chart' ? <ChartPage /> : null}
+          {route.nav === 'datasource' ? <DatasourcePage /> : null}
+          {route.nav === 'dataset' ? <DatasetPage /> : null}
+          {route.nav === 'chart' ? <ChartPage /> : null}
+          {route.nav === 'dashboard' ? (
+            <DashboardPage
+              onEdit={(id) => go({ view: 'editor', id }, `${NAV_PATHS.dashboard}/${id}/edit`)}
+              onView={(code) => go({ view: 'viewer', code }, `${NAV_PATHS.dashboard}/${code}/view`)}
+            />
+          ) : null}
         </Content>
       </Layout>
     </Layout>

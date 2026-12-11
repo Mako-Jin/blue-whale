@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 状态 | **规划已评审修订（2026-12-11）；M0/M1 已交付，M2 待开工** |
+| 状态 | **规划已评审修订（2026-12-11）；M0/M1/M2 已交付，M3 待开工** |
 | 决策来源 | 用户 2026-12-11：**不与业务系统耦合**，独立可配置 BI；数据源配置、大屏拖拽与自定义样式、图表自选；平台内查看 + 通过 API / 嵌入进其他系统与主平台 |
 | 评审结论 | [2026-12-11-bi-platform-plan-review.md](../reviews/2026-12-11-bi-platform-plan-review.md)；本版已吸收 P0/P1 修订 |
 | 取代关系 | 取代 ERP M6「外部 BI 接入」的 D14 悬置。`docs/design/erp-external-bi-contract.md`（V67 数据集注册 + `v_erp_bi_*` 视图 + 收权模板）**原样保留**，作为「外部只读接口」继续有效，不被本方案作废 |
@@ -454,3 +454,30 @@ whale-bi：校验 dashboard 可见性 + 解析 auth data-scope
 > M1 已知边界：`map` 未内置底图数据，先以横向排行呈现（M2 随地理数据包接入）；图表过滤条件后端已支持，
 > 前端编辑面板暂未开放。真实 MySQL 联调已完成（见 M1 交付记录 §三），生产部署仍需注入
 > `WHALE_BI_SECRET_KEY`/`WHALE_BI_ALLOWED_HOSTS` 并配置 Nacos 与网关路由。
+
+---
+
+## 21. M2 落地清单（大屏编辑器）
+
+1. 后端大屏 CRUD：`/bi/v1/dashboard/**`（分页/详情/新建/编辑/删除/复制），落表 `bi_dashboard`；
+2. 布局保存 `PUT /{id}/save-layout`：服务端归一化（组件 ≤100、类型、坐标/栅格、层级、锁定、
+   样式白名单），`version` 行版本 CAS，冲突返回 `43035`；
+3. 发布 `POST /{id}/publish`：校验组件引用的图表/数据集可用后，把「布局 + 图表 spec + 数据集字段快照」
+   内联进 `bi_dashboard_version.snapshot_json`，版本号只增；并发发布撞唯一键同样返回 `43035`；
+4. 版本与回滚：`GET /{id}/versions`；`POST /{id}/rollback` 复制旧快照**新建版本**并恢复草稿布局，
+   历史版本只增不改；
+5. 已发布查看：`GET /published/{code}` 与 `POST /published/{code}/data`；渲染按快照 spec 重新编译取数，
+   组件级失败只返回该组件错误态，不用 0 或假数据填充；
+6. 布局双模式：`CANVAS` 按设计稿等比缩放（8px 吸附），`GRID` 12 列栅格；主题三级覆盖
+   （组件样式 > `themeCode` token > 系统默认），内置 default/dark/tech/light 四套；
+7. 前端：大屏列表 `/bi/dashboard`（新建/发布/版本回滚/复制/删除）、三栏编辑器
+   `/bi/dashboard/{id}/edit`（组件库 / 拖拽缩放画布 / 数据与样式面板）、全屏查看
+   `/bi/dashboard/{code}/view`（60s 自动刷新），`App.tsx` 支持深链解析；
+8. 权限与菜单：复用 V58 的 `sys:bi:dashboard:list/manage/publish`；`V60__bi_dashboard_menu_visible.sql`
+   将 `/bi/dashboard` 菜单置为可见；
+9. 门禁：后端 37 个单测 + Checkstyle；前端 lint / 48 单测 / build；API 漂移、权限映射、qiankun、
+   长 ID、JSON ID、角色覆盖、号段扫描；
+10. 错误码扩展 43032–43038（大屏不存在/编码冲突/布局非法/版本冲突/未发布/版本不存在/引用图表失效）。
+
+> M2 已知边界：文件夹树、分享/嵌入票据、组件级过滤与跳转、组合/撤销重做未开放（按 §1.2 与
+> §12 留到 M3/M4）；`map` 仍以排行兜底。真实 MySQL 联调见 M2 交付记录 §三。

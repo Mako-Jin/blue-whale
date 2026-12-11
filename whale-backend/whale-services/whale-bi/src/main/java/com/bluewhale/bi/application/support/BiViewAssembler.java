@@ -3,6 +3,8 @@ package com.bluewhale.bi.application.support;
 import com.bluewhale.bi.application.view.ChartColumnView;
 import com.bluewhale.bi.application.view.ChartDataView;
 import com.bluewhale.bi.application.view.ChartView;
+import com.bluewhale.bi.application.view.DashboardVersionView;
+import com.bluewhale.bi.application.view.DashboardView;
 import com.bluewhale.bi.application.view.DatasetFieldView;
 import com.bluewhale.bi.application.view.DatasetValidateView;
 import com.bluewhale.bi.application.view.DatasetView;
@@ -10,6 +12,8 @@ import com.bluewhale.bi.application.view.DatasourceView;
 import com.bluewhale.bi.application.view.PreviewColumnView;
 import com.bluewhale.bi.application.view.PreviewView;
 import com.bluewhale.bi.domain.model.BiChart;
+import com.bluewhale.bi.domain.model.BiDashboard;
+import com.bluewhale.bi.domain.model.BiDashboardVersion;
 import com.bluewhale.bi.domain.model.BiDataset;
 import com.bluewhale.bi.domain.model.BiDatasetField;
 import com.bluewhale.bi.domain.model.BiDatasource;
@@ -124,6 +128,45 @@ public final class BiViewAssembler {
         view.setStatus(chart.getStatus());
         view.setDescription(chart.getDescription());
         view.setUpdateTime(chart.getUpdateTime());
+        return view;
+    }
+
+    /**
+     * 装配大屏视图。
+     *
+     * @param dashboard 大屏
+     * @return 大屏视图
+     */
+    public static DashboardView toDashboardView(BiDashboard dashboard) {
+        DashboardView view = new DashboardView();
+        view.setId(dashboard.getId());
+        view.setCode(dashboard.getCode());
+        view.setName(dashboard.getName());
+        view.setLayoutMode(dashboard.getLayoutMode());
+        view.setDesignWidth(dashboard.getDesignWidth());
+        view.setDesignHeight(dashboard.getDesignHeight());
+        view.setLayoutJson(dashboard.getLayoutJson());
+        view.setThemeId(dashboard.getThemeId());
+        view.setFolderId(dashboard.getFolderId());
+        view.setStatus(dashboard.getStatus());
+        view.setDescription(dashboard.getDescription());
+        view.setVersion(dashboard.getVersion());
+        view.setUpdateTime(dashboard.getUpdateTime());
+        return view;
+    }
+
+    /**
+     * 装配发布版本视图。
+     *
+     * @param version 版本
+     * @return 版本视图
+     */
+    public static DashboardVersionView toDashboardVersionView(BiDashboardVersion version) {
+        DashboardVersionView view = new DashboardVersionView();
+        view.setVersionNo(version.getVersionNo());
+        view.setPublishedBy(version.getPublishedBy());
+        view.setPublishedAt(version.getPublishedAt());
+        view.setRemark(version.getRemark());
         return view;
     }
 

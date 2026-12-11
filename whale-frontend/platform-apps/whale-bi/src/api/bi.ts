@@ -20,6 +20,8 @@ export interface PageQuery {
   size?: number;
   /** 编码/名称模糊匹配 */
   keyword?: string;
+  /** 状态过滤（1 启用/已发布，0 停用/草稿） */
+  status?: number;
 }
 
 /** 启停状态（后端 M0 返回 1/0，兼容后续字符串枚举） */
@@ -143,6 +145,9 @@ function pageQuery(query: PageQuery): string {
   search.set('size', String(query.size ?? 10));
   if (query.keyword) {
     search.set('keyword', query.keyword);
+  }
+  if (query.status !== undefined && query.status !== null) {
+    search.set('status', String(query.status));
   }
   return search.toString();
 }
@@ -357,4 +362,234 @@ export function deleteChart(id: string): Promise<void> {
 /** 按图表配置取数（后端强制租户隔离） */
 export function previewChartData(id: string): Promise<ChartData> {
   return request<ChartData>(`/bi/v1/chart/${id}/preview-data`, { method: 'POST' });
+}
+
+// ---------------------------------------------------------------------------
+// 大屏（M2）
+// ---------------------------------------------------------------------------
+
+/** 布局模式：CANVAS 设计稿绝对坐标 / GRID 12 栅格 */
+export type DashboardLayoutMode = 'CANVAS' | 'GRID';
+
+/** 组件级样式（服务端白名单 key） */
+export interface DashboardComponentStyle {
+  background?: string;
+  titleColor?: string;
+  borderColor?: string;
+  borderRadius?: number;
+  padding?: number;
+  fontSize?: number;
+  opacity?: number;
+  showTitle?: boolean;
+}
+
+/** 文本组件属性（只支持纯文本与基础排版） */
+export interface DashboardTextProps {
+  text?: string;
+  align?: 'left' | 'center' | 'right';
+  fontSize?: number;
+  color?: string;
+}
+
+/** 大屏组件 */
+export interface DashboardComponent {
+  id: string;
+  type: 'chart' | 'text';
+  /** 图表主键（字符串避免雪花 ID 精度丢失） */
+  chartId?: string | null;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  zIndex: number;
+  locked: boolean;
+  title?: string | null;
+  style?: DashboardComponentStyle;
+  props?: DashboardTextProps;
+}
+
+/** 大屏布局 */
+export interface DashboardLayout {
+  /** 内置主题编码：default / dark / tech / light */
+  themeCode?: string;
+  background?: string | null;
+  components: DashboardComponent[];
+}
+
+/** 大屏定义 */
+export interface Dashboard {
+  id: string;
+  code: string;
+  name: string;
+  layoutMode: DashboardLayoutMode;
+  designWidth: number;
+  designHeight: number;
+  layoutJson?: string | null;
+  themeId?: string | null;
+  folderId?: string | null;
+  status: BiStatus | string;
+  description?: string | null;
+  /** 行版本号（保存时回传做乐观锁） */
+  version: number | string;
+  /** 最新发布版本号（从未发布为空） */
+  publishedVersionNo?: number | string | null;
+  updateTime?: string | null;
+}
+
+/** 大屏新建体 */
+export interface DashboardPayload {
+  code: string;
+  name: string;
+  layoutMode: DashboardLayoutMode;
+  designWidth: number;
+  designHeight: number;
+  description?: string;
+}
+
+/** 大屏元信息更新体（version 为读取时的行版本号） */
+export interface DashboardMetaPayload {
+  name: string;
+  layoutMode: DashboardLayoutMode;
+  designWidth: number;
+  designHeight: number;
+  description?: string;
+  version: string | number;
+}
+
+/** 大屏布局保存体 */
+export interface DashboardLayoutPayload {
+  layoutMode: DashboardLayoutMode;
+  designWidth: number;
+  designHeight: number;
+  layoutJson: string;
+  version: string | number;
+}
+
+/** 大屏发布版本 */
+export interface DashboardVersion {
+  versionNo: number;
+  publishedBy?: string | null;
+  publishedAt?: string | null;
+  remark?: string | null;
+}
+
+/** 已发布大屏（只读快照） */
+export interface PublishedDashboard {
+  code: string;
+  name: string;
+  layoutMode: DashboardLayoutMode;
+  designWidth: number;
+  designHeight: number;
+  layoutJson: string;
+  themeId?: string | null;
+  versionNo: number;
+  publishedAt?: string | null;
+}
+
+/** 大屏单组件取数结果（失败只影响当前组件） */
+export interface DashboardComponentData {
+  componentId: string;
+  chartId?: string | null;
+  chartName?: string | null;
+  chartType?: string | null;
+  styleJson?: string | null;
+  data?: ChartData | null;
+  error?: string | null;
+}
+
+/** 已发布大屏渲染数据 */
+export interface PublishedDashboardData {
+  code: string;
+  name: string;
+  layoutMode: DashboardLayoutMode;
+  designWidth: number;
+  designHeight: number;
+  layoutJson: string;
+  themeId?: string | null;
+  versionNo: number;
+  components: DashboardComponentData[];
+}
+
+/** 大屏分页 */
+export function pageDashboards(
+  query: PageQuery = {},
+): Promise<PageResult<Dashboard>> {
+  return request<PageResult<Dashboard>>(`/bi/v1/dashboard/page?${pageQuery(query)}`);
+}
+
+/** 大屏详情 */
+export function getDashboard(id: string): Promise<Dashboard> {
+  return request<Dashboard>(`/bi/v1/dashboard/${id}`);
+}
+
+/** 新建大屏 */
+export function createDashboard(body: DashboardPayload): Promise<Dashboard> {
+  return request<Dashboard>('/bi/v1/dashboard', { method: 'POST', body });
+}
+
+/** 更新大屏元信息（乐观锁） */
+export function updateDashboard(id: string, body: DashboardMetaPayload): Promise<Dashboard> {
+  return request<Dashboard>(`/bi/v1/dashboard/${id}`, { method: 'PUT', body });
+}
+
+/** 保存布局（乐观锁） */
+export function saveDashboardLayout(
+  id: string,
+  body: DashboardLayoutPayload,
+): Promise<Dashboard> {
+  return request<Dashboard>(`/bi/v1/dashboard/${id}/save-layout`, { method: 'PUT', body });
+}
+
+/** 删除大屏 */
+export function deleteDashboard(id: string): Promise<void> {
+  return request<void>(`/bi/v1/dashboard/${id}`, { method: 'DELETE' });
+}
+
+/** 发布大屏（生成不可变快照版本） */
+export function publishDashboard(id: string, remark?: string): Promise<DashboardVersion> {
+  return request<DashboardVersion>(`/bi/v1/dashboard/${id}/publish`, {
+    method: 'POST',
+    body: { remark: remark ?? null },
+  });
+}
+
+/** 发布版本列表 */
+export function listDashboardVersions(id: string): Promise<DashboardVersion[]> {
+  return request<DashboardVersion[]>(`/bi/v1/dashboard/${id}/versions`);
+}
+
+/** 回滚到指定版本（复制旧快照新建版本） */
+export function rollbackDashboard(id: string, versionNo: number): Promise<DashboardVersion> {
+  return request<DashboardVersion>(`/bi/v1/dashboard/${id}/rollback`, {
+    method: 'POST',
+    body: { versionNo },
+  });
+}
+
+/** 复制大屏（只复制草稿布局） */
+export function copyDashboard(
+  id: string,
+  body: { code: string; name: string },
+): Promise<Dashboard> {
+  return request<Dashboard>(`/bi/v1/dashboard/${id}/copy`, { method: 'POST', body });
+}
+
+/** 查看已发布快照（默认最新版本） */
+export function getPublishedDashboard(
+  code: string,
+  versionNo?: number,
+): Promise<PublishedDashboard> {
+  const search = versionNo ? `?versionNo=${versionNo}` : '';
+  return request<PublishedDashboard>(`/bi/v1/dashboard/published/${code}${search}`);
+}
+
+/** 渲染已发布快照的组件数据（默认最新版本） */
+export function fetchPublishedDashboardData(
+  code: string,
+  versionNo?: number,
+): Promise<PublishedDashboardData> {
+  const search = versionNo ? `?versionNo=${versionNo}` : '';
+  return request<PublishedDashboardData>(`/bi/v1/dashboard/published/${code}/data${search}`, {
+    method: 'POST',
+  });
 }
