@@ -30,7 +30,6 @@ import { installPointerControls } from './city-pointer';
 import { TALK_RANGE, createTalkAction, findNearestNpc } from './city-npc-talk';
 import { createHallOpener } from './city-hall-focus';
 import { createSeasonTint } from './city-season-tint';
-import { buildGuideStopSources, createGuideHud } from './city-guide-hud';
 import { createCityHalls } from './city-halls';
 import { createSpeech } from './speech';
 import { mountSayPanel } from './saypanel';
@@ -38,10 +37,10 @@ import { createWorldAudio } from './audio';
 import { createCityAudioZone } from './city-audio-zone';
 import { CITY_SIDE_NAMES, createCityRenderScope } from './city-render-scope';
 import { frameGates } from './city-frame-gate';
-import { cityName, citySub, ct, ctf, guideLine } from './city-terms';
+import { cityName, citySub, ct, ctf } from './city-terms';
 import { groundAt, terrainHeight } from './terrain';
 import { GATE_TOWERS, nearestGate } from './landmarks';
-import { CITY_GEOMETRY, GATE_HALF, MAIN_HALL, MAIN_PORTAL, PALACES } from './layout';
+import { CITY_GEOMETRY, GATE_HALF, MAIN_HALL, PALACES } from './layout';
 import { createBlockers, segmentBlocked } from './collision';
 import { getGlobalLogSdk } from '@bluewhale/whale-log-sdk';
 import { createQuestSystem } from './quests';
@@ -49,7 +48,7 @@ import { createScreenLayer } from './screen';
 import type { ScreenHandle } from './screen';
 import { refreshScreenPages, relabelScreenPages } from './screenpage';
 import { setupCityScreens } from './city-screens';
-import { getUiLanguage, languageButtonText, setUiLanguage, subscribeUiLanguage } from './uiLang';
+import { getUiLanguage, languageButtonText, subscribeUiLanguage } from './uiLang';
 import { createSceneEnv, type SceneEnv } from './env';
 import { createPostFx, type PostFx } from './postfx';
 import { createSky } from './env-sky';
@@ -57,8 +56,6 @@ import { createWeatherFx } from './weather-fx';
 import { createCityDayNight } from './city-daynight';
 import { createCityPortals, createPortalFocus, type PortalEntry } from './city-portals';
 import { createCityHud } from './city-hud';
-import { createPortalUi } from './city-portal-ui';
-import { createPortalLabels } from './city-portal-labels';
 import { createVegetation } from './vegetation';
 import { buildWallSide, createWallBatch, flushMerlons } from './city-wall';
 import { dayFractionOf, nextWorldTime } from './world-clock';
@@ -75,7 +72,7 @@ import {
   writeLiveWeatherPref,
 } from './city-calendar';
 import { createClimateActions } from './city-climate-toolbar';
-import { createCityToolbar } from './city-toolbar';
+import { createCityTopbar } from './city-topbar';
 import { createNpcLabels } from './city-npc-labels';
 import {
   createActorStep,
@@ -110,7 +107,6 @@ import { createStageShow } from './stage-show';
 import { createSeatController } from './seat';
 import { mountShowHud } from './show-hud';
 import { SOUVENIR_PINGSHA, addSouvenir, hasSouvenir, type SouvenirStorage } from './souvenirs';
-import { isTypingTarget } from './proximity';
 import {
   countFrame,
   createFrameStats,
@@ -121,7 +117,6 @@ import {
   stepJsMs,
 } from './frame-policy';
 import { projectLabelToScreen } from './label-projection';
-import { dispatchKeyIntents, resolveKeyIntents, type KeyHandlers } from './input-keys';
 import { createQuestUi } from './quest-ui';
 import { createCityHint } from './city-hint';
 import { TUNE_LEVELS, createCityTune } from './city-tune';
@@ -132,15 +127,9 @@ import {
   createSceneThemeSwitch,
   parseSceneThemeParam,
   readStoredSceneTheme,
-  writeStoredSceneTheme,
 } from './scene-theme-apply';
 import type { SceneThemeId } from './scene-theme';
-import {
-  NEON_UNLOCK_STAMPS,
-  eraToggleTarget,
-  isEraUnlocked,
-  neonUnlock,
-} from './scene-theme-unlock';
+import { NEON_UNLOCK_STAMPS, isEraUnlocked, neonUnlock } from './scene-theme-unlock';
 import { createEraFade } from './city-era-fade';
 import { batchStaticContainer } from './static-batch';
 import { installRenderProbes } from './city-debug-render';
@@ -163,39 +152,9 @@ import {
 } from './city-hall-entries';
 import { createHallWarm } from './city-hall-warm';
 import { createCityWalk } from './city-walk';
-import { createFarm } from './farm';
-import { allCrops, cropOf, cropForSeason } from './farm-crops';
+import { createFarmController } from './city-farm';
+import { installCityInput } from './city-input';
 import { FARM, nearestFarmPlot } from './farm-layout';
-import {
-  growthOf,
-  harvestPlot,
-  plantPlot,
-  plotActionOf,
-  waterPlot,
-  type PlotState,
-} from './farm-plots';
-import { FARM_IMPORT_KEY, hasFarmProgress, loadFarm, recordHarvest, saveFarm } from './farm-save';
-import {
-  FarmApiError,
-  applyCropCatalog,
-  fetchFarmNeighbors,
-  fetchFarmState,
-  fetchPlayerFarm,
-  harvestPlotRemote,
-  helpWaterNeighbor,
-  importFarmState,
-  plantCrop as plantCropRemote,
-  stealFromNeighbor,
-  streamFarmEvents,
-  toFarmStore,
-  toPlotStates,
-  waterPlotRemote,
-  type FarmImportPayload,
-  type FarmServerPublicState,
-  type FarmServerState,
-} from './farm-api';
-import { visitActionOf, visitHintOf } from './farm-visit';
-import { mountFarmVisitPanel } from './farm-visit-panel';
 import { NAV_BOUND, isWalkable } from './walkable';
 import { createCityTeleport } from './city-teleport';
 import { createCityNightShows } from './city-night-shows';
@@ -901,50 +860,24 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   cleanups.push(lanternFair.dispose);
 
   /* ---- 南郊农庄（城外第一个游戏类）：静态件在 farm.ts 合并成 1 个 mesh，
-     32 块菜畦的苗情用 1 个 InstancedMesh；状态机与存档各自独立。 ---- */
-  const farmStore = loadFarm(souvenirStorage);
-  /* 登录态下农场以服务端为权威；游客/离线继续走本地存档，功能不退化。 */
-  let farmOnline = false;
-  let farmVersion = 1;
-  let farmSeason = world.season;
-  let farmSyncBusy = false;
-  let farmPollTicks = 0;
-  /** 参观中的邻居农庄（null 表示在自家）；自己的存档始终独立保留 */
-  let visit: {
-    playerId: number;
-    season: number;
-    version: number;
-    plots: PlotState[];
-  } | null = null;
-  let visitSyncBusy = false;
-  /** SSE 长连接中止器：登录态下同一时刻只保留一条 */
-  let farmEventsAbort: AbortController | null = null;
-  const farm = createFarm({
-    sign: (name) =>
-      new THREE.MeshBasicMaterial({
-        map: plaqueTexture(name),
-        toneMapped: false,
-        side: THREE.DoubleSide,
-      }),
+     32 块菜畦的苗情用 1 个 InstancedMesh；状态机与存档各自独立。
+     服务端同步 / 邻居参观 / 农事动作与院门木牌面板整块收在 city-farm.ts——
+     那几件事共用同一份可变状态（在线态 / 版本号 / 参观快照），散在主场景里
+     读不出边界。这里只留句柄：`farm` 供碰撞、匾额懒建与主循环刷新，
+     `farmPanel` 供按键开合。 ---- */
+  const farmCtl = createFarmController({
+    scene,
+    host,
+    storage: souvenirStorage,
+    getToken: () => opts.getToken?.() ?? null,
+    worldSeason: () => world.season,
+    playerPos: () => player.pos,
+    farmHintIndex: () => hint.state().farm,
+    applyQuestFarm: (action) => questUi.applyEvents(quests.farm(action)),
+    toast: showToast,
   });
-  scene.add(farm.group);
-  farm.update(farmStore.plots, Date.now(), world.season);
-  cleanups.push(farm.dispose);
-  cleanups.push(() => {
-    farmEventsAbort?.abort();
-    farmEventsAbort = null;
-  });
-  /* 院门内侧木牌：查看粮仓 / 农事册，并从这里去邻居家（P4） */
-  const farmPanel = mountFarmVisitPanel(host, {
-    x: FARM.board.x,
-    z: FARM.board.z,
-    onOpen: () => void loadFarmPanel(),
-    onVisit: (playerId) => void enterVisit(playerId),
-    onHome: () => goHome(),
-  });
-  cleanups.push(farmPanel.dispose);
-  // 有登录令牌就异步拉一次服务端农场；失败时静默回退本地存档
-  void syncFarmFromServer(true);
+  const { farm, panel: farmPanel } = farmCtl;
+  cleanups.push(farmCtl.dispose);
 
   /* 阅读案前按 E 翻开《蓝鲸城志》，读完记入本地典籍存档。 */
   const classicPanel = mountClassicPanel(host, BLUE_WHALE_CHRONICLE, {
@@ -1459,7 +1392,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     );
   }
 
-  const keys = new Set();
+  const keys = new Set<string>();
 
   /** 开数据厅：默认第一厅；站在某殿坊前时优先开那一厅（已开卡且最近的）。
       选厅口径（返回的是卡片序号、不是宫殿序号；没开卡的殿要跳过而不是回第一厅）
@@ -1469,594 +1402,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     palaces: PALACES,
     playerPos: () => player.pos,
     open: (index) => dataHall?.open(index),
-  });
-
-  /* 键盘意图的执行端：判定（优先级 / 互斥）与分发都在 ./input-keys，这里只把 26 个动作接到具体对象上 */
-
-  /** 当前生效季节：登录态用服务端季节，游客用世界季节 */
-  function currentSeason(): number {
-    return farmOnline ? farmSeason : world.season;
-  }
-
-  /** 把服务端状态套用到渲染与本地缓存（登录后服务端是唯一权威） */
-  function applyServerFarm(state: FarmServerState): void {
-    farmOnline = true;
-    // 后端 Long 序列化为字符串，版本号显式转 number 后再参与请求
-    farmVersion = Number(state.stateVersion);
-    farmSeason = Number(state.season);
-    applyCropCatalog(state.crops);
-    const next = toFarmStore(state);
-    farmStore.plots = next.plots;
-    farmStore.granary = next.granary;
-    farmStore.album = next.album;
-    // 参观中自己的 SSE / 轮询照常推进版本与粮仓，但画面仍停留在邻居家，
-    // 回家时再统一重绘（见 goHome）。
-    if (!visit) farm.update(farmStore.plots, Date.now(), currentSeason());
-    // 首次拿到服务端状态后建立 SSE；重连/失败由轮询兜底
-    startFarmEvents();
-  }
-
-  /** 服务端农场是否仍是一张白纸（可接收本地旧存档） */
-  function isServerPristine(state: FarmServerState): boolean {
-    return (
-      Number(state.stateVersion) === 1 &&
-      state.plots.every((plot) => !plot.cropCode) &&
-      Object.keys(state.granary ?? {}).length === 0 &&
-      (state.album ?? []).length === 0
-    );
-  }
-
-  /** 把本地 bww-farm 存档整理成一次性导入请求；没有进度返回 null */
-  function legacyImportPayload(state: FarmServerState): FarmImportPayload | null {
-    if (!hasFarmProgress(farmStore)) return null;
-    const plots: FarmImportPayload['plots'] = [];
-    for (let i = 0; i < farmStore.plots.length; i += 1) {
-      const plot = farmStore.plots[i];
-      if (!plot.cropId) continue;
-      plots.push({
-        index: i,
-        cropCode: plot.cropId,
-        plantedAt: plot.plantedAt || Date.now(),
-        watered: plot.wateredAt != null,
-      });
-    }
-    return {
-      expectedVersion: Number(state.stateVersion),
-      plots,
-      granary: { ...farmStore.granary },
-      album: [...farmStore.album],
-    };
-  }
-
-  /**
-   * 首次登录把本地农事进度一次性迁移到服务端。
-   *
-   * <p>只在服务端空白、本地有进度且未迁移过时触发；失败不写标记，下一轮轮询重试。
-   * 服务端会忽略未知作物与非法下标，并把本地时间按服务端季节折算，避免改本地时钟催熟。</p>
-   */
-  async function maybeImportLegacy(
-    token: string,
-    state: FarmServerState,
-    quiet: boolean,
-  ): Promise<FarmServerState> {
-    const storage = souvenirStorage;
-    if (storage?.getItem(FARM_IMPORT_KEY)) return state;
-    if (!isServerPristine(state)) {
-      storage?.setItem(FARM_IMPORT_KEY, '1');
-      return state;
-    }
-    const payload = legacyImportPayload(state);
-    if (!payload) {
-      storage?.setItem(FARM_IMPORT_KEY, '1');
-      return state;
-    }
-    try {
-      const imported = await importFarmState(token, payload);
-      storage?.setItem(FARM_IMPORT_KEY, '1');
-      if (!quiet) showToast(ct('农庄已上云'), ct('本地农事进度已同步到服务端'));
-      return imported;
-    } catch {
-      // 导入失败（网络或并发首登）时重拉一次，避免把空白状态当成权威
-      try {
-        return await fetchFarmState(token);
-      } catch {
-        return state;
-      }
-    }
-  }
-
-  /** 拉取服务端农场；无令牌或正在拉取时跳过，失败静默回退本地存档 */
-  async function syncFarmFromServer(quiet: boolean): Promise<void> {
-    const token = opts.getToken?.() ?? null;
-    if (!token || farmSyncBusy) return;
-    farmSyncBusy = true;
-    try {
-      const fetched = await fetchFarmState(token);
-      const state = await maybeImportLegacy(token, fetched, quiet);
-      applyServerFarm(state);
-    } catch {
-      if (!quiet) showToast(ct('农庄'), ct('暂时连不上农庄服务，先按本地存档继续'));
-    } finally {
-      farmSyncBusy = false;
-    }
-  }
-
-  /**
-   * 建立农庄 SSE 长连接：事件版本领先时重拉最新状态。
-   *
-   * <p>断线（或后端未启用 SSE）3 秒后重连；15 秒轮询与聚焦补拉仍然保留，
-   * 长连接只是把「别人改了农场」的感知延迟从最多 15 秒降到一次推送。</p>
-   */
-  function startFarmEvents(): void {
-    if (farmEventsAbort) return;
-    const token = opts.getToken?.() ?? null;
-    if (!token) return;
-    const controller = new AbortController();
-    farmEventsAbort = controller;
-    void (async () => {
-      while (!controller.signal.aborted) {
-        try {
-          await streamFarmEvents(
-            token,
-            (version) => {
-              if (version > farmVersion) void syncFarmFromServer(true);
-            },
-            controller.signal,
-          );
-        } catch {
-          // 断线或服务端未开 SSE：交给退避重连，轮询继续兜底
-        }
-        if (controller.signal.aborted) break;
-        await new Promise((resolve) => setTimeout(resolve, 3_000));
-      }
-      if (farmEventsAbort === controller) farmEventsAbort = null;
-    })();
-  }
-
-  /** 参观状态套用到画面（围观数据只读，不回写自家存档） */
-  function applyVisitState(state: FarmServerPublicState): void {
-    visit = {
-      playerId: Number(state.playerId),
-      season: Number(state.season),
-      version: Number(state.stateVersion),
-      plots: toPlotStates(state.plots),
-    };
-    applyCropCatalog(state.crops);
-    farm.update(visit.plots, Date.now(), visit.season);
-    farmPanel.setVisiting(visit.playerId);
-  }
-
-  /** 重拉当前邻居的农庄（版本冲突 / 轮询 / 回到前台） */
-  async function refreshVisit(playerId: number, quiet = true): Promise<void> {
-    const token = opts.getToken?.() ?? null;
-    if (!token || visitSyncBusy) return;
-    visitSyncBusy = true;
-    try {
-      const state = await fetchPlayerFarm(token, playerId);
-      if (visit && visit.playerId === playerId) applyVisitState(state);
-    } catch {
-      if (!quiet) showToast(ct('参观的农庄'), ct('暂时连不上，稍后再试'));
-    } finally {
-      visitSyncBusy = false;
-    }
-  }
-
-  /** 进入邻居农庄参观；无登录态时不显示入口 */
-  async function enterVisit(playerId: number): Promise<void> {
-    const token = opts.getToken?.() ?? null;
-    if (!token) {
-      showToast(ct('需要登录'), ct('登录后才能去邻居家'));
-      return;
-    }
-    if (!farmOnline) {
-      showToast(ct('农庄还在加载'), ct('稍等片刻再去邻居家'));
-      return;
-    }
-    try {
-      const state = await fetchPlayerFarm(token, playerId);
-      applyVisitState(state);
-      farmPanel.close();
-      showToast(
-        ctf('来到邻居 #{id} 的农庄', { id: playerId }),
-        ct('成熟的菜可以偷一份，生长中的可以帮忙浇水'),
-      );
-    } catch (error) {
-      const message = error instanceof FarmApiError ? error.message : ct('邻居农庄暂时打不开');
-      showToast(ct('去不了邻居家'), message);
-    }
-  }
-
-  /** 回家：恢复自家画面并补拉一次，避免参观期间错过自家变化 */
-  function goHome(): void {
-    if (!visit) return;
-    visit = null;
-    farmPanel.setVisiting(null);
-    farm.update(farmStore.plots, Date.now(), currentSeason());
-    showToast(ct('回到自家农庄'), '');
-    void syncFarmFromServer(true);
-  }
-
-  /** 木牌面板打开：刷新粮仓 / 农事册摘要，并异步拉邻居列表 */
-  async function loadFarmPanel(): Promise<void> {
-    farmPanel.setLedger(farmLedgerText());
-    if (visit) {
-      farmPanel.setVisiting(visit.playerId);
-      return;
-    }
-    const token = opts.getToken?.() ?? null;
-    if (!token) {
-      farmPanel.setNeighbors([], ct('登录后才能拜访邻居'));
-      return;
-    }
-    if (!farmOnline) {
-      farmPanel.setNeighbors([], ct('农庄还在加载，稍后再试'));
-      return;
-    }
-    farmPanel.setLoading();
-    try {
-      const neighbors = await fetchFarmNeighbors(token);
-      const ids = neighbors
-        .map((item) => Number(item.playerId))
-        .filter((id) => Number.isFinite(id) && id > 0);
-      farmPanel.setNeighbors(ids, ct('附近还没有其他农庄'));
-    } catch {
-      farmPanel.setNeighbors([], ct('邻居列表暂时取不到'));
-    }
-  }
-
-  /** 参观时按 E：帮浇 / 偷菜 / 空地与已帮浇只给提示 */
-  async function handleVisitAct(index: number): Promise<void> {
-    const current = visit;
-    if (!current) return;
-    const token = opts.getToken?.() ?? null;
-    if (!token) return;
-    const plot = current.plots[index];
-    if (!plot) return;
-    const action = visitActionOf(plot, Date.now(), current.season);
-    try {
-      if (action === 'water') {
-        const state = await helpWaterNeighbor(token, current.playerId, index, current.version);
-        applyVisitState(state);
-        showToast(ct('帮邻居浇过水了'), ct('这一畦会早一点熟'));
-      } else if (action === 'steal') {
-        const result = await stealFromNeighbor(token, current.playerId, index, current.version);
-        applyVisitState(result.state);
-        const crop = cropOf(result.cropCode);
-        showToast(
-          ctf('偷到{crop} ×{n}', {
-            crop: crop ? ct(crop.zh) : ct(result.cropCode),
-            n: Number(result.amount) || 1,
-          }),
-          ct('已悄悄放进自家粮仓'),
-        );
-        // 自家粮仓已变化，补拉一次；参观画面不会被覆盖（applyServerFarm 已守卫）
-        void syncFarmFromServer(true);
-      } else if (action === 'look') {
-        showToast(ct('空菜畦'), ct('别人家的地，别乱种'));
-      } else {
-        const crop = cropOf(plot.cropId);
-        showToast(crop ? ct(crop.zh) : ct('菜畦'), ct('已经帮浇过了，等它熟'));
-      }
-    } catch (error) {
-      if (error instanceof FarmApiError && error.code === 41901) {
-        await refreshVisit(current.playerId);
-        showToast(ct('邻居的农庄刚被更新过'), ct('已为你刷新，再按一次 E'));
-        return;
-      }
-      const message = error instanceof FarmApiError ? error.message : ct('农庄服务暂时不可用');
-      showToast(ct('农事未成'), message);
-    }
-  }
-
-  /** 菜畦提示：参观时按邻居的只读状态，自家按本地 / 服务端状态 */
-  function farmHintOf(index: number): { title: string; action: string } | null {
-    if (visit) return visitHintOf(visit.plots[index], Date.now(), visit.season);
-    const plot = farmStore.plots[index];
-    if (!plot) return null;
-    const now = Date.now();
-    const action = plotActionOf(plot, now, currentSeason());
-    const crop = cropOf(plot.cropId);
-    const verb =
-      action === 'plant'
-        ? ct('播种')
-        : action === 'water'
-          ? ct('浇水')
-          : action === 'harvest'
-            ? ct('收获')
-            : ct('等它长');
-    return { title: crop ? ct(crop.zh) : ct('菜畦'), action: verb };
-  }
-
-  /** 本地存档模式下的农事动作（游客 / 离线） */
-  function handleFarmActLocal(index: number, plot: PlotState): void {
-    const now = Date.now();
-    const action = plotActionOf(plot, now, world.season);
-    let done: 'plant' | 'water' | 'harvest' | null = null;
-    /* 农事回执先攒着，等委托事件推完再弹：否则「委托 · …」会把
-       「收获萝卜 ×2」这类直接结果顶掉，玩家看不到自己刚收了多少。 */
-    let feedback: { title: string; sub: string } | null = null;
-    if (action === 'plant') {
-      const crop = cropForSeason(world.season);
-      farmStore.plots[index] = plantPlot(plot, crop.id, now);
-      feedback = {
-        title: ctf('播下{crop}', { crop: ct(crop.zh) }),
-        sub: ct('按 E 浇水，会早一点熟'),
-      };
-      done = 'plant';
-    } else if (action === 'water') {
-      farmStore.plots[index] = waterPlot(plot, now, world.season);
-      feedback = { title: ct('浇过水了'), sub: ct('这一畦会早一点熟') };
-      done = 'water';
-    } else if (action === 'harvest') {
-      const result = harvestPlot(plot, now, world.season);
-      if (!result) return;
-      farmStore.plots[index] = result.plot;
-      const first = recordHarvest(farmStore, result.crop.id, result.amount);
-      feedback = {
-        title: ctf('收获{crop} ×{n}', { crop: ct(result.crop.zh), n: result.amount }),
-        sub: first ? ct('新作物已记入农事册') : ct('已收入农庄粮仓'),
-      };
-      done = 'harvest';
-    } else {
-      const crop = cropOf(plot.cropId);
-      const growth = growthOf(plot, now, world.season);
-      feedback = {
-        title: crop ? ct(crop.zh) : ct('菜畦'),
-        sub: growth.paused ? ct('这一季不长，等换季吧') : ct('还在长，等它熟'),
-      };
-    }
-    saveFarm(souvenirStorage, farmStore);
-    farm.update(farmStore.plots, now, world.season);
-    // 农事事件推进委托链（播种 → 浇水 → 收获）；未接委托时状态机不动
-    if (done) questUi.applyEvents(quests.farm(done));
-    if (feedback) showToast(feedback.title, feedback.sub);
-  }
-
-  /** 农事 E：登录态走服务端权威，游客/离线走本地存档 */
-  async function handleFarmAct(): Promise<void> {
-    const index = hint.state().farm;
-    if (index === null) return;
-    // 参观中所有菜畦动作作用于邻居家，绝不写自家存档
-    if (visit) {
-      await handleVisitAct(index);
-      return;
-    }
-    const plot = farmStore.plots[index];
-    if (!plot) return;
-    const token = opts.getToken?.() ?? null;
-    if (!token || !farmOnline) {
-      handleFarmActLocal(index, plot);
-      return;
-    }
-    const season = currentSeason();
-    const now = Date.now();
-    const action = plotActionOf(plot, now, season);
-    let done: 'plant' | 'water' | 'harvest' | null = null;
-    let feedback: { title: string; sub: string } | null = null;
-    try {
-      if (action === 'plant') {
-        const crop = cropForSeason(season);
-        const state = await plantCropRemote(token, index, crop.id, farmVersion);
-        applyServerFarm(state);
-        feedback = {
-          title: ctf('播下{crop}', { crop: ct(crop.zh) }),
-          sub: ct('按 E 浇水，会早一点熟'),
-        };
-        done = 'plant';
-      } else if (action === 'water') {
-        const state = await waterPlotRemote(token, index, farmVersion);
-        applyServerFarm(state);
-        feedback = { title: ct('浇过水了'), sub: ct('这一畦会早一点熟') };
-        done = 'water';
-      } else if (action === 'harvest') {
-        const result = await harvestPlotRemote(token, index, farmVersion);
-        applyServerFarm(result.state);
-        const crop = cropOf(result.cropCode);
-        feedback = {
-          title: ctf('收获{crop} ×{n}', {
-            crop: crop ? ct(crop.zh) : ct(result.cropCode),
-            n: result.amount,
-          }),
-          sub: result.firstTime ? ct('新作物已记入农事册') : ct('已收入农庄粮仓'),
-        };
-        done = 'harvest';
-      } else {
-        const crop = cropOf(plot.cropId);
-        const growth = growthOf(plot, now, season);
-        feedback = {
-          title: crop ? ct(crop.zh) : ct('菜畦'),
-          sub: growth.paused ? ct('这一季不长，等换季吧') : ct('还在长，等它熟'),
-        };
-      }
-    } catch (error) {
-      if (error instanceof FarmApiError && error.code === 41901) {
-        await syncFarmFromServer(true);
-        showToast(ct('这块地刚被更新过'), ct('已为你刷新农庄，再按一次 E'));
-        return;
-      }
-      const message = error instanceof FarmApiError ? error.message : ct('农庄服务暂时不可用');
-      showToast(ct('农事未成'), message);
-      return;
-    }
-    // 农事事件推进委托链（播种 → 浇水 → 收获）；未接委托时状态机不动
-    if (done) questUi.applyEvents(quests.farm(done));
-    if (feedback) showToast(feedback.title, feedback.sub);
-  }
-
-  /** 农事册木牌：粮仓有货就报清单，没开张就明说还空着 */
-  function farmLedgerText(): string {
-    const parts: string[] = [];
-    const crops = allCrops();
-    for (const crop of crops) {
-      const count = farmStore.granary[crop.id] ?? 0;
-      if (count > 0) parts.push(`${ct(crop.zh)} ×${count}`);
-    }
-    if (parts.length === 0) return ct('农事册还空着，收一茬就记一笔。');
-    return ctf('粮仓：{list} · 农事册 {n}/{total}', {
-      list: parts.join(' · '),
-      n: farmStore.album.length,
-      total: crops.length,
-    });
-  }
-
-  const keyHandlers: KeyHandlers = {
-    walk: (code) => keys.add(code),
-    blur: (target) => {
-      if (target instanceof HTMLElement) target.blur();
-    },
-    closeNpcChat: () => npcChat?.close(),
-    closeSayPanel: () => sayPanel?.close(),
-    dataHallKey: (code) => dataHall?.handleKey(code),
-    exitHall: () => exitHall(),
-    openDataHall: () => openNearestDataHall(),
-    enterScreen: () => {
-      // 殿内开屏：推进「在某殿翻开公案屏风」这类事件型委托目标
-      const hallKey = indoorSession.nodeKey();
-      if (indoorSession.active() && hallKey) {
-        questUi.applyEvents(quests.screen(hallKey));
-      }
-      hint.state().screen?.enter();
-    },
-    readClassic: () => {
-      closePortalPanel();
-      charPanel?.close();
-      npcChat?.close();
-      sayPanel?.close();
-      mailPanel.close();
-      classicPanel.toggle();
-    },
-    openMail: () => {
-      closePortalPanel();
-      charPanel?.close();
-      npcChat?.close();
-      sayPanel?.close();
-      classicPanel.close();
-      mailPanel.toggle();
-    },
-    drinkTea: () => {
-      showToast(ct('一盏新茶'), ct('临风坐下，看半城檐角'));
-    },
-    farmAct: () => {
-      void handleFarmAct();
-    },
-    readFarmLedger: () => {
-      closePortalPanel();
-      charPanel?.close();
-      npcChat?.close();
-      sayPanel?.close();
-      classicPanel.close();
-      mailPanel.close();
-      farmPanel.toggle();
-    },
-    readDesk: () => {
-      showToast(ct('耳房旧档'), ct('案上摊着一册未归档的旧抄，翻两页又合上。'));
-    },
-    toggleLamp: () => {
-      const on = indoorSession.toggleLights();
-      interior.setLights(on);
-      showToast(on ? ct('灯已拨亮') : ct('灯已拨暗'), ct('按 E 再拨一次'));
-    },
-    toggleIncense: () => {
-      const on = indoorSession.toggleIncense();
-      interior.setIncense(on);
-      showToast(on ? ct('香已添上') : ct('香已熄灭'), ct('按 E 再点一次'));
-    },
-    gateToastAndPortalPanel: () => {
-      /* 城门楼（S5/T5.10）：E 在这里是"过门"（开传送门列表），但先补一句解释——
-         否则站在门洞里按 E 弹出一张殿宇清单，会被读成"门楼里还藏着一座殿"，而它其实只是通道。 */
-      const gate = hint.state().gate;
-      if (gate) {
-        showToast(ctf('城门楼 · {name}', { name: ct(gate.spec.name) }), ct(gate.spec.duty));
-      }
-      togglePortalPanel();
-    },
-    togglePortalPanel: () => togglePortalPanel(),
-    enterHall: () => {
-      const entry = hint.state().hallEntry;
-      if (entry) enterHall(entry);
-    },
-    talkNpc: () => talkToNearestNpc(),
-    talkPet: () => talkToPet(),
-    toggleGuide: () => toggleGuide(),
-    toggleSay: () => {
-      closePortalPanel();
-      charPanel?.close();
-      npcChat?.close();
-      sayPanel?.toggle();
-    },
-    closePanels: () => {
-      closePortalPanel();
-      charPanel?.close();
-      npcChat?.close();
-      sayPanel?.close();
-      classicPanel.close();
-      mailPanel.close();
-      farmPanel.close();
-      // Esc 也是"停步"：自动寻路中按一下就停在原地（标记会跟着淡出）
-      cancelAutoWalk('已停止寻路');
-      // 导览中按 Esc 直接收工（不弹提示，HUD 消失本身就是反馈）
-      if (guide.isActive()) {
-        guide.stop();
-        renderGuideHud();
-      }
-    },
-    resetView: () => Object.assign(cam, resetView(indoorSession.active(), player.yaw, viewMode)),
-    toggleView: () => toggleView(),
-    toggleTheme: () => toggleTheme(),
-    toggleChar: () => {
-      closePortalPanel();
-      charPanel?.toggle();
-    },
-    toggleMap: () => minimap.toggle(),
-    toggleSound: () => toggleSound(),
-    teleport: (idx) => {
-      if (portals[idx]) teleportTo(portals[idx]);
-    },
-  };
-
-  on(window, 'keydown', (e) => {
-    const ke = e as KeyboardEvent;
-    // 任何按键都算用户手势，顺手解锁音频（否则第一次听到声音要等到拖拽）
-    kickAudio();
-    /* 状态全部现取：这里每读一次都是"此刻"的值，缓存成常量会让殿内外的互斥判定过期 */
-    const near = hint.state();
-    const intents = resolveKeyIntents(
-      {
-        npcChatOpen: Boolean(npcChat?.isOpen()),
-        sayPanelOpen: Boolean(sayPanel?.isOpen()),
-        typing: isTypingTarget(ke.target),
-        indoor: indoorSession.active(),
-        indoorBusy: indoorSession.busy(),
-        screensControlling: screens.isControlling(),
-        hasNearbyScreen: Boolean(near.screen),
-        hasNearbyClassic: near.classic,
-        hasNearbyMail: near.mail,
-        hasNearbyTea: near.tea,
-        hasNearbyFarm: near.farm !== null,
-        hasNearbyFarmBoard: near.farmBoard,
-        hasNearbyDesk: near.desk,
-        hasNearbyLamp: near.lamp,
-        hasNearbyIncense: near.incense,
-        hasNearbyGate: Boolean(near.gate),
-        hasNearbyHallEntry: Boolean(near.hallEntry),
-        portalCount: portals.length,
-        dataHallHandlesKey: (code) => Boolean(dataHall?.isActive() && dataHall.handleKey(code)),
-      },
-      ke.code,
-    );
-    dispatchKeyIntents(intents, keyHandlers, ke);
-  });
-  on(window, 'keyup', (e) => keys.delete((e as KeyboardEvent).code));
-  on(window, 'blur', () => keys.clear());
-  // 回到前台/窗口获得焦点时补拉一次农庄，避免隐藏期间错过作物成熟
-  on(document, 'visibilitychange', () => {
-    if (document.hidden) return;
-    void syncFarmFromServer(true);
-    if (visit) void refreshVisit(visit.playerId);
-  });
-  on(window, 'focus', () => {
-    void syncFarmFromServer(true);
-    if (visit) void refreshVisit(visit.playerId);
   });
 
   /* ==========================================================================
@@ -2108,8 +1453,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * ========================================================================== */
   const portalHint = document.getElementById('bww-portal-hint')!;
   const portalPanel = document.getElementById('bww-portal-panel')!;
-  const portalList = document.getElementById('bww-portal-list')!;
-  const guideHud = document.getElementById('bww-guide');
 
   /* 时辰 / 季候 / 天象词表与 HUD 文案见 hud-text.ts；
      HUD 三槽位、toast 与小鲸宝气泡已拆到 city-hud.ts（P5.2） */
@@ -2124,119 +1467,56 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     cityHud.petSay(text);
   }
 
-  /* ---- 带路导览（P5.2 第五十片）：站点表构建、按语言重写、HUD 文案与 G 键开合
-     全在 city-guide-hud.ts（有单测）。这里只递三样东西进去：站点原文、HUD 容器、
-     说话通道——路线顺序（八方宫署 → 数枢殿）与「切语言只改文本不动进度」的口径
-     在那边注释里。 ---- */
-  const guideLayer = createGuideHud({
-    stopsZh: buildGuideStopSources(PALACES, MAIN_PORTAL),
-    hud: guideHud,
-    i18n: { name: cityName, sub: citySub, line: guideLine, t: ct, tf: ctf },
-    say: whaleSay,
-  });
-  const guide = guideLayer.guide;
-  /** 站点表本体：鲸鱼层与 e2e 探针拿的是同一个数组，切语言就地改 */
-  const GUIDE_STOPS = guideLayer.stops;
-  const relabelGuideStops = guideLayer.relabel;
-  const renderGuideHud = guideLayer.render;
-  const toggleGuide = guideLayer.toggle;
-
-  // 传送面板（P5.2：列表与开合已拆到 city-portal-ui.ts）
-  const portalUi = createPortalUi({
-    panel: portalPanel,
-    list: portalList,
+  /* 导览 / 传送面板 / 传送门标签 / 工具栏整块收在 city-topbar.ts（P5.2）：
+     它们共用同一份面板互斥规则与「点谁调谁」的分派表，散在 HUD 段里既读不出边界，
+     也让主场景越过技术债行数门禁。这里只递宿主、传送门数据、说话/提示通道、
+     工具栏要读的世界状态与换纪用的两个句柄。 */
+  const topbar = createCityTopbar({
+    root: uiRoot,
+    portalPanel,
+    portalList: document.getElementById('bww-portal-list')!,
+    guideHud: document.getElementById('bww-guide'),
     portals,
-    teleport: (p) => teleportTo(p),
+    teleportTo,
+    camera,
+    viewport: () => ({ w: renderer.domElement.clientWidth, h: renderer.domElement.clientHeight }),
     navigate: (route) => opts.navigate(route),
     poweredByQiankun: opts.poweredByQiankun,
-    notify: (title, sub) => showToast(title, sub),
+    say: whaleSay,
+    toast: showToast,
+    world,
+    muted: () => audio.isMuted(),
+    viewMode: () => viewMode,
+    sceneTheme: () => themeSwitch.current().id,
+    themeMissing: () => neonUnlock(stampsNow()).missing,
+    cycleWeather: () => climateActions.cycleWeather(),
+    cycleSeason: () => climateActions.cycleSeason(),
+    callPet: () => talkToPet(),
+    getCharPanel: () => charPanel,
+    npcChat,
+    sayPanel,
+    toggleMap: () => minimap.toggle(),
+    resetView: () => Object.assign(cam, resetView(indoorSession.active(), player.yaw, viewMode)),
+    toggleView: () => toggleView(),
+    themeSwitch,
+    eraFade,
+    portalSound: () => audio.portal(),
+    stampsNow,
+    toggleSound: () => toggleSound(),
   });
-  function togglePortalPanel() {
-    portalUi.toggle();
-  }
-  function closePortalPanel() {
-    portalUi.close();
-  }
-
-  // 传送门世界坐标标签（P5.2：投影与 DOM 已拆到 city-portal-labels.ts）
-  const portalLabels = createPortalLabels({
-    layer: document.getElementById('bww-labels')!,
-    portals,
-    labelFor: (p) => cityName(p.nodeKey, p.name),
-    project: (pos, o) =>
-      projectLabelToScreen(
-        pos,
-        camera,
-        renderer.domElement.clientWidth,
-        renderer.domElement.clientHeight,
-        o,
-      ),
-  });
-
-  /* 工具栏（P5.2 第三十七片）：点击分派与四块牌子 / 视角牌的文案规则都在 city-toolbar.ts。
-     面板互斥写在各动作里——模块只保证「点谁调谁」，谁先关谁由这里决定。 */
-  const toolbar = createCityToolbar({
-    root: uiRoot,
-    state: () => ({
-      weather: world.weather,
-      weatherPin: world.weatherPin,
-      weatherLive: world.weatherLive,
-      season: world.season,
-      seasonPin: world.seasonPin,
-      realTime: world.realTime,
-      muted: audio.isMuted(),
-      viewMode,
-      sceneTheme: themeSwitch.current().id,
-      themeMissing: neonUnlock(stampsNow()).missing,
-    }),
-    actions: {
-      /* 切换只写共享偏好并广播；刷新统一由语言订阅完成，避免两处重复拉接口 */
-      toggleLanguage: () => setUiLanguage(getUiLanguage() === 'en-US' ? 'zh-CN' : 'en-US'),
-      cycleWeather: () => climateActions.cycleWeather(),
-      cycleSeason: () => climateActions.cycleSeason(),
-      /* 实时 ↔ 疾行。默认实时（与现实时钟同步）；疾行给需要快速看昼夜的人，
-         切档时清掉探针钉的相位，否则表停在那儿不动。 */
-      toggleTimeMode: () => {
-        world.realTime = !world.realTime;
-        world.pin = null;
-        showToast(ct(world.realTime ? '时辰 · 实时' : '时辰 · 疾行'));
-        refreshToolbarLabels();
-      },
-      togglePortal: () => togglePortalPanel(),
-      callPet: () => talkToPet(),
-      toggleGuide: () => {
-        closePortalPanel();
-        toggleGuide();
-      },
-      toggleSay: () => {
-        closePortalPanel();
-        charPanel?.close();
-        npcChat?.close();
-        sayPanel?.toggle();
-      },
-      toggleChar: () => {
-        closePortalPanel();
-        sayPanel?.close();
-        charPanel?.toggle();
-      },
-      toggleMap: () => minimap.toggle(),
-      resetView: () => Object.assign(cam, resetView(indoorSession.active(), player.yaw, viewMode)),
-      toggleView: () => toggleView(),
-      toggleTheme: () => toggleTheme(),
-      toggleSound: () => toggleSound(),
-    },
-    text: ct,
-    format: ctf,
-  });
-  toolbar.bind();
-
-  /* 工具栏四块牌子（天象 / 时节 / 时辰 / 声音）的状态文案由城里托管：
-     React 只留空按钮，避免语言切换重渲染时把"天象：雨"刷回 JSX 里的"天象：晴"。
-     静音偏好存在 localStorage，重进页面时按钮也得跟上，否则写着"声：开"其实还是静音。 */
-  function refreshToolbarLabels(): void {
-    toolbar.refresh();
-  }
-  refreshToolbarLabels();
+  const {
+    guide,
+    guideStops: GUIDE_STOPS, // 站点表本体：鲸鱼层与 e2e 探针拿的是同一个数组，切语言就地改
+    relabelGuideStops,
+    renderGuideHud,
+    toggleGuide,
+    portalUi,
+    togglePortalPanel,
+    closePortalPanel,
+    portalLabels,
+    refreshToolbarLabels,
+    toggleTheme,
+  } = topbar;
   /* 上次退出去时是第一人称的话，进来就还站在第一人称：偏好存在本地，
      但不弹 toast（进场景第一秒就浮一块提示是噪音）。 */
   applyViewMode();
@@ -2246,27 +1526,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
      本地偏好要过门槛（改一行 localStorage 不等于通关）；`?theme=` 是验收通道，覆盖门槛。 */
   const bootThemeAllowed = bootThemeParam !== null || isEraUnlocked(bootTheme, stampsNow());
   themeSwitch.apply(bootThemeAllowed ? bootTheme : 'classic', true);
-
-  /** 古韵 ↔ 霓虹：过门槛、写偏好、换表面、弹一句说明。 */
-  function toggleTheme(): void {
-    const { next, locked } = eraToggleTarget(themeSwitch.current().id, stampsNow());
-    if (locked) {
-      showToast(
-        ct('霓虹纪未启'),
-        ctf('再集 {missing} 枚城印解锁', { missing: neonUnlock(stampsNow()).missing }),
-      );
-      return;
-    }
-    themeSwitch.apply(next);
-    writeStoredSceneTheme(next);
-    // 过场与音效走"启动"那一套：换纪是一次世界切换，不是点了个开关
-    eraFade.play(themeSwitch.current());
-    audio.portal();
-    showToast(
-      ct(next === 'neon' ? '城池纪年 · 霓虹' : '城池纪年 · 古韵'),
-      ct(next === 'neon' ? '古建轮廓已换霓虹光语言 · 按 Y 返回' : '砖瓦木石已复原 · 按 Y 入霓虹纪'),
-    );
-  }
 
   /* 换季染色（P5.2 第五十四片）：树冠逐棵重染 + 记着告诉 GPU + 地面换色
      全在 city-season-tint.ts（有单测）。这里只递植被、地面与一个复用的临时色。 */
@@ -2579,8 +1838,51 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     portal: () => ({ entry: portalFocus.nearest(), dist: portalFocus.nearestDist() }),
     screenTitleOf,
     farmNearest: (x, z) => nearestFarmPlot(x, z),
-    farmHint: (index) => farmHintOf(index),
+    farmHint: (index) => farmCtl.hintOf(index),
     farmBoard: FARM.board,
+  });
+
+  /* 键盘执行端（P5.2：26 个动作的接表与五个监听器已拆到 city-input.ts）。
+     放在这里是因为它要读的东西此时全部就位——句柄都是现取或现调，
+     注册本身仍是同步完成，第一帧之前就已生效。 */
+  installCityInput({
+    keys,
+    on,
+    hint,
+    indoorSession,
+    interior,
+    quests,
+    questUi,
+    npcChat,
+    getCharPanel: () => charPanel,
+    sayPanel,
+    classicPanel,
+    mailPanel,
+    farmPanel,
+    dataHall,
+    minimap,
+    screens,
+    guide,
+    renderGuideHud,
+    portals,
+    teleportTo,
+    closePortalPanel,
+    togglePortalPanel,
+    enterHall,
+    exitHall,
+    openNearestDataHall,
+    toggleGuide,
+    talkToNearestNpc,
+    talkToPet,
+    toggleView,
+    toggleTheme,
+    toggleSound,
+    resetView: () => Object.assign(cam, resetView(indoorSession.active(), player.yaw, viewMode)),
+    cancelAutoWalk,
+    farmAct: () => void farmCtl.act(),
+    refreshFarm: () => farmCtl.refresh(),
+    kickAudio,
+    toast: showToast,
   });
 
   const updateLabels = () => portalLabels.update();
@@ -2632,8 +1934,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /* 帧诊断与阴影节流的策略在 frame-policy.ts（有单测）：这里只持有状态并接线。 */
   const frameStats = createFrameStats();
   const shadowRefresh = createShadowRefresh(0, 0, 66);
-  /** 农庄苗情秒级刷新：实例矩阵与颜色不必每帧上传 */
-  let farmTick = 0;
 
   function animate() {
     rafId = requestAnimationFrame(animate);
@@ -2709,25 +2009,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     classicPanel.tick(player.pos.x, player.pos.z);
     // 寄信面板同样走远合上；回信每秒查一次到期，避免每帧读本地存档
     mailPanel.tick(player.pos.x, player.pos.z);
-    farmPanel.tick(player.pos.x, player.pos.z);
-    // 农庄苗情每秒刷一次；参观中刷新的是邻居家的只读快照
-    farmTick += dt;
-    if (farmTick >= 1) {
-      farmTick = 0;
-      farm.update(
-        visit ? visit.plots : farmStore.plots,
-        Date.now(),
-        visit ? visit.season : currentSeason(),
-      );
-      // 每 15 秒与服务端对一次状态（无令牌时自动跳过）；参观中自己的农场照常同步，
-      // 邻居家的农庄另外补拉，避免主人家里刚变过、访客还在旧画面里点。
-      farmPollTicks += 1;
-      if (farmPollTicks >= 15) {
-        farmPollTicks = 0;
-        void syncFarmFromServer(true);
-        if (visit) void refreshVisit(visit.playerId);
-      }
-    }
+    /* 农庄：木牌面板走远合上 + 苗情每秒刷一次 + 每 15 秒与服务端对账，
+       顺序与节流口径都在 city-farm.ts 的 tick 里。 */
+    farmCtl.tick(dt);
     // 灯会起灯与驿信回信收口到 city-ambient.ts（P5.2 第二十九片）：当晚只提示一次、
     // 回信每秒查一次，两条时间口径与中心点半径都在那边。
     ambient.update(dt);

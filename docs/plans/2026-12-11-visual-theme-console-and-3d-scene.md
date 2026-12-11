@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 状态 | **2D P1/P2 已落地；3D N0→N3e 已落地（2026-12-11）；浏览器观感待补采** |
+| 状态 | **2D P1/P2 已落地；3D N0→N3f 已落地（2026-12-11，含 city.ts 拆分、技术债门禁转绿）；浏览器观感待补采** |
 | 日期 | 2026-12-11 |
 | 输入 | 参考实现 `ai_qc_platform`（截图 + `web/styles.css` 实测） |
 | 评审对象 | `shared-packages/whale-common-theme`、`platform-apps/whale-world` |
@@ -357,7 +357,7 @@ export interface SceneThemePack {
 - 入口：工具栏新增「纪年：古韵/霓虹 · Y」牌子（React 留空、文案由 `city-toolbar.ts` 托管）+ `Y` 键（`input-keys.ts` 新意图 `toggle-theme`）；切换弹 toast（英文文案已进 `CITY_TERMS`）。
 - 验证：`whale-world` 全量单测 **154 文件 / 1239 条全绿**（含新增 12 条）、`lint`、`tsc -b`、`build` 全绿。
 - 已知未完成/边界：
-  - 技术债门禁仍是既有红：`city.ts` 3027 → **3084 行**（基线 2454 早于本次工作即超）。本片把换纪逻辑全部放新模块，`city.ts` 仅留接线；是否拆分 `city.ts` 或评审后重定基线待决策。
+  - 技术债门禁当时为既有红：`city.ts` 3027 → **3084 行**（基线 2454 早于本次工作即超）。本片把换纪逻辑全部放新模块，`city.ts` 仅留接线；后续已在 N3f 拆分收口（3141 → 2425 行，门禁转绿）。
   - 匾额（`plaqueTexture`/图集）与 31 块屏风换肤按 §4.4 归入 N3（匾额要逐块重绘贴图并重建图集，屏风应先接 2D 风格包）；灯笼光池（`night-lamps.ts`）与门楼檐灯仍是暖色，随 N3 一起收口。
   - 浏览器观感（`?theme=neon` 实机截图）尚未采；N2b 验收以此为准，不做像素级承诺。
 
@@ -398,7 +398,18 @@ export interface SceneThemePack {
   - 新增 `setGatePlaqueInk()`：已画的 canvas 就地重绘（先 `clearRect` 再画，材质与 UV 不动），已建材质 `emissive.setHex` 换自发光色，返回重绘张数。
 - 主题包 `plaque` 从「两色」扩成 `{ bg, fg, gate }`：古韵的 `gate` 直接引用 `GATE_PLAQUE_CLASSIC`（`toBe` 钉死），霓虹给青漆（边框 `rgba(34,211,238,.62)`、渐变 `#d6f9ff → #67e8f9 → #22b8d4`、描边深蓝、自发光 `#22d3ee`）。
 - `city.ts#applyPlaqueSkin` 多一行 `setGatePlaqueInk(plaque.gate)`：五座门楼与殿匾、单张匾在同一次换纪里一起换，不会出现"青殿匾 + 金城门匾"。
-- 验证：`whale-world` 全量 **156 文件 / 1253 条全绿**（新增 2 条：漆色引用关系、就地重绘 + 自发光复位）、`lint`、`tsc -b`、`build` 全绿。`city.ts` 因接线 +2 行，技术债门禁仍是既有红（未新增模块级超线）。
+- 验证：`whale-world` 全量 **156 文件 / 1253 条全绿**（新增 2 条：漆色引用关系、就地重绘 + 自发光复位）、`lint`、`tsc -b`、`build` 全绿。`city.ts` 因接线 +2 行；技术债门禁的红已在下一节（N3f）收口。
+
+### 技术债 N3f `city.ts` 拆分（2026-12-11 已落地，门禁转绿）
+
+- 问题：`city.ts` 3141 行 > 基线 2454 行，`node scripts/check-world-debt.mjs` 自 2026-11 起长期为红（红线早于视觉主题工作，但与后续几片接线叠加）。决策：**拆分，不重定基线**。
+- 拆法（新模块全部 < 2000 行、头部写明"为什么拆"、不 import `city.ts`，依赖一律 `options` 注入）：
+  - [city-farm.ts](../../whale-frontend/platform-apps/whale-world/src/world/city-farm.ts)（约 625 行）：农庄几何装配 + 服务端同步（SSE / 15 秒对账 / 旧存档一次性导入）+ 邻居参观 + 农事动作 + 木牌面板 + 逐帧 tick + dispose；在线态、版本号、参观快照、忙标、SSE 中止器收成同一份闭包状态。
+  - [city-input.ts](../../whale-frontend/platform-apps/whale-world/src/world/city-input.ts)（约 288 行）：26 个 `KeyHandlers` 动作表 + keydown/keyup/blur/visibilitychange/focus 五个监听器。
+  - [city-topbar.ts](../../whale-frontend/platform-apps/whale-world/src/world/city-topbar.ts)（约 284 行）：导览 HUD、传送面板、传送门标签、工具栏与 `toggleTheme`（换纪解锁判定 + 过场 + 音效）。
+- `city.ts` **3141 → 2425 行**（−716），`git diff` +118 / −834；门禁 `PASS`（超 2000 行的 3 个文件均未增长，`@ts-nocheck` 与文件级 `eslint-disable` 仍为 0）。
+- 行为口径：只做"搬运 + 依赖注入"，不改逻辑/参数/文案；为打通类型仅有 `Set<string>` 显式标注、`charPanel` 改 getter 现取、`viewport()` 注入三处等价调整。监听器注册点从第 12 节前下移到 `hint` 之后，仍在同一次同步构造内、首帧前生效。
+- 验证：`whale-world` 156 文件 / 1253 条单测、`lint`（0 warning）、`tsc -b`、`build` 全绿；`node scripts/check-world-debt.mjs` PASS。
 - 剩余：实机截图观感验收（登录页需要账号，浏览器实测未采）；31 块屏风已在 N3e 收口。
 
 ### 3D N3e 屏风换肤（2026-12-11 已落地）
