@@ -93,7 +93,7 @@ Maven 模块目录名 == artifactId == spring.application.name == Nacos 服务�
 |---|---|---|
 | `8080` | API 网关（唯一入口） | whale-service-gateway |
 | `8081–8099` | 核心服务 | auth 8081、job 8082、workflow 8083、form 8084、file 8085、pay 8086（8087 随 `whale-i18n` 删除释放，Wave 5.50）、agent 8090、im 8091、ai 8092（Python，仅内网）、archive 8093、message 8094、**doc 8095（Wave 5.74 M1 骨架）**、**music 8096（Wave 5.75 M0 骨架）**、**scene 8097（Wave 5.77 M1/M2 2D 已落地）**、**video 8098（Wave 5.77 M0–M5 已落地）** |
-| `9001–9099` | 业务应用 | erp 9001、mes 9002、pdm 9003、oa 9004、pm 9005、contract 9006、**crm 9007（Wave 5.77 门禁骨架）**、**lms 9008（Wave 5.87 学习培训考试）**、**party 9009（Wave 5.88 党政工会）**、**mall 9010（Wave 5.94 商城）**、**forum 9011（Wave 6.43 员工论坛；8081–8099 已满，例外借用本段，见 service-catalog §七）** |
+| `9001–9099` | 业务应用 | erp 9001、mes 9002、pdm 9003、oa 9004、pm 9005、contract 9006、**crm 9007（Wave 5.77 门禁骨架）**、**lms 9008（Wave 5.87 学习培训考试）**、**party 9009（Wave 5.88 党政工会）**、**mall 9010（Wave 5.94 商城）**、**forum 9011（Wave 6.43 员工论坛；8081–8099 已满，例外借用本段，见 service-catalog §七）**、**farm 9012**、**bi 9013（Wave 6.44 自建 BI，前端 8126）** |
 | `9101–9199` | 运维服务 | audit 9101、monitor 9102、alert 9103 |
 | `9201–9299` | 注册/配置类辅助服务 | config 9201 |
 | `8848/8849/9848/9849` | Nacos 基础设施（非本平台服务） | Nacos 3.2.4 |
@@ -215,6 +215,7 @@ Maven 模块目录名 == artifactId == spring.application.name == Nacos 服务�
 | apps | **whale-party**（Wave 5.88 党政工会；原计划并入 OA，改独立） | `whale-party` | `bluewhale_party` | `com.bluewhale.party` | 9009 |
 | apps | **whale-mall**（Wave 5.94 商城；一套内核兼容零售 / 经销订货 / 员工福利） | `whale-mall` | `bluewhale_mall` | `com.bluewhale.mall` | 9010 |
 | services | **whale-forum**（Wave 6.43 员工论坛「鲸议台」；表前缀 **`fm_`**，端口 9011 为例外登记——8081–8100 已满、8101–8199 归前端子应用段） | `whale-forum` | `bluewhale_forum` | `com.bluewhale.forum` | 9011 |
+| services | **whale-bi**（Wave 6.44 自建 BI；表前缀 **`bi_`**，独立库 + 独立前端 8126） | `whale-bi` | `bluewhale_bi` | `com.bluewhale.bi` | 9013 |
 | infra | Nacos 3.2.4 | — | **`bluewhale_nacos`**（本波次整改，原 `nacos`） | — | 8848 / 8849（9848 / 9849） |
 | infra | Redis / MySQL | — | 不建业务库 | — | 6379 / 3306 |
 

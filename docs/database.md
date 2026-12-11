@@ -4,6 +4,7 @@
 
 - **命名**：库名 `bluewhale_<域>`（基础设施同前缀：`bluewhale_nacos`）；表名 `<域>_<实体>` 或领域内小写下划线（`pay_order`、`msg_template`）；字段小写下划线（[naming-conventions.md](naming-conventions.md)）。
 - **一服务一库**：跨服务禁止直连对方库，集成走内网 REST；库名登记见 [service-catalog.md](service-catalog.md) §一。
+  - **唯一例外**：`whale-bi` 允许以**只读账号 + 契约视图**跨库消费业务数据；只读、不写、不 JOIN 基表，且必须通过 SQL 白名单与强制租户过滤。详见 [自建 BI 平台方案](plans/2026-12-11-self-hosted-bi-platform.md) §4。
 - **字符集**：`utf8mb4`，连接串统一 `connectionCollation=utf8mb4_general_ci`、`serverTimezone=Asia/Shanghai`。
 
 ## 惯例（各服务一致）
