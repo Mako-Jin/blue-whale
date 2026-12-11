@@ -24,9 +24,10 @@ export function getAntdTheme(isDark = false, themeId: ThemeId = DEFAULT_THEME_ID
     algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
     token: {
       colorPrimary: palette.primary,
-      colorSuccess: tokens.colorSuccess,
-      colorWarning: tokens.colorWarning,
-      colorError: tokens.colorError,
+      // 语义色优先取主题覆盖：深色科技风里的默认绿/黄/红与冷色主色不同源，会显突兀
+      colorSuccess: palette.success ?? tokens.colorSuccess,
+      colorWarning: palette.warning ?? tokens.colorWarning,
+      colorError: palette.error ?? tokens.colorError,
       colorInfo: palette.accent,
       colorText: palette.text,
       colorTextSecondary: isDark ? DARK_TEXT_SECONDARY : tokens.colorTextSecondary,

@@ -194,6 +194,42 @@ export const THEME_PALETTES: Record<ThemeId, ThemeConfig> = {
       border: '#AA0033',
     },
   },
+
+  // 深空指挥舱：深底 + 青蓝强调（参考 ai_qc_platform 的运维指挥台）
+  // 亮色只是兜底形态：这套视觉的语言（网格底纹 / 辉光 / 等宽小标签）为深色设计，
+  // 所以 preferredMode 固定 dark，选中即切暗色（用户手动切过明暗时尊重用户）。
+  ABYSS_CYBER: {
+    id: 'ABYSS_CYBER',
+    light: {
+      primary: '#0E7490',
+      secondary: '#2563EB',
+      accent: '#0F766E',
+      neutralDark: '#0B1B26',
+      neutralLight: '#E6F2F7',
+      background: '#F2F7FA',
+      cardBackground: '#FFFFFF',
+      text: '#0B1B26',
+      border: '#C7DBE6',
+      success: '#15803D',
+      warning: '#B45309',
+      error: '#DC2626',
+    },
+    dark: {
+      primary: '#22D3EE',
+      secondary: '#5B8CFF',
+      accent: '#2EE6A8',
+      neutralDark: '#DCE9FF',
+      neutralLight: '#0B1424',
+      background: '#050912',
+      cardBackground: '#0B1424',
+      text: '#DCE9FF',
+      border: '#1C2F4B',
+      success: '#34D399',
+      warning: '#FFC46B',
+      error: '#FF5C78',
+    },
+    preferredMode: 'dark',
+  },
 };
 
 /** 主题中文名称（中文基线，同时作为键） */
@@ -205,6 +241,7 @@ const THEME_NAMES: Record<ThemeId, string> = {
   OCHRE_BROWN: '橙木',
   PINE_GREEN: '翠影松青',
   PEONY_RED: '朱砂牡丹红',
+  ABYSS_CYBER: '深空指挥舱',
 };
 
 /** 主题英文名称：键集合由中文基线在编译期约束 */
@@ -216,6 +253,7 @@ const THEME_NAMES_EN: Record<ThemeId, string> = {
   OCHRE_BROWN: 'Ochre',
   PINE_GREEN: 'Pine Green',
   PEONY_RED: 'Peony Red',
+  ABYSS_CYBER: 'Abyss Console',
 };
 
 /** 全部可用主题 ID */

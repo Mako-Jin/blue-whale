@@ -161,7 +161,12 @@ export const themeCore = {
       this.currentMode = getDefaultModeByTime();
       this.isUserCustomMode = false;
     }
-    applyTheme(getThemeById(this.currentThemeId), this.currentMode);
+    const theme = getThemeById(this.currentThemeId);
+    // 主题自带偏好模式（如深色专属主题）：用户没手动选过明暗时以主题为准
+    if (!this.isUserCustomMode && theme.preferredMode && theme.preferredMode !== this.currentMode) {
+      this.currentMode = theme.preferredMode;
+    }
+    applyTheme(theme, this.currentMode);
     this.isInitialized = true;
   },
 
@@ -203,9 +208,19 @@ export const themeCore = {
    */
   setTheme(themeId: ThemeId): void {
     const nextId = isValidThemeId(themeId) ? themeId : DEFAULT_THEME_ID;
+    const theme = getThemeById(nextId);
+    const preferred = theme.preferredMode;
+    // 只在用户没有手动选过明暗时跟随主题偏好，避免"我刚切成亮色又被弹回暗色"
+    const adoptPreferred =
+      !this.isUserCustomMode && preferred !== undefined && preferred !== this.currentMode;
     this.currentThemeId = nextId;
-    applyTheme(getThemeById(nextId), this.currentMode);
-    setStoredPreference({ themeId: nextId });
+    if (adoptPreferred && preferred) {
+      this.currentMode = preferred;
+    }
+    applyTheme(theme, this.currentMode);
+    setStoredPreference(
+      adoptPreferred ? { themeId: nextId, mode: this.currentMode } : { themeId: nextId },
+    );
     this.isInitialized = true;
     this._notifyListeners();
     broadcast(this.getState());

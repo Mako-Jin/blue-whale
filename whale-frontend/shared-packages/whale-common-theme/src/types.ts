@@ -8,7 +8,8 @@ export type ThemeId =
   | 'NAVY_ROSE'
   | 'OCHRE_BROWN'
   | 'PINE_GREEN'
-  | 'PEONY_RED';
+  | 'PEONY_RED'
+  | 'ABYSS_CYBER';
 
 /** 明暗模式类型 */
 export type ThemeMode = 'light' | 'dark';
@@ -24,6 +25,16 @@ export interface ThemePalette {
   cardBackground: string;
   text: string;
   border: string;
+  /**
+   * 语义色覆盖（可选）。
+   *
+   * <p>不填时沿用 antd 默认的绿/黄/红——那是为白底设计的，在深色科技风主题里
+   * 会显得"一眼假"（青蓝底上出现原味 AntD 绿）。需要语义色与主色同一色系的主题
+   * 在此给出即可，`getAntdTheme` 会优先采用。</p>
+   */
+  success?: string;
+  warning?: string;
+  error?: string;
 }
 
 /** 主题完整配置（亮/暗两套配色） */
@@ -31,6 +42,13 @@ export interface ThemeConfig {
   id: ThemeId;
   light: ThemePalette;
   dark: ThemePalette;
+  /**
+   * 主题偏好的明暗模式（可选）。
+   *
+   * <p>给"只在深色下成立"的主题用（如深空指挥舱：亮色只是兜底形态）。
+   * 用户没有手动切过明暗时，选中该主题会自动落到这个模式；用户手动切过则尊重用户选择。</p>
+   */
+  preferredMode?: ThemeMode;
 }
 
 /** 主题核心状态 */

@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 状态 | **规划态，待评审（V0.1，未启动）** |
+| 状态 | **2D P1 已落地（2026-12-11）；3D 与 P2 待启动** |
 | 日期 | 2026-12-11 |
 | 输入 | 参考实现 `ai_qc_platform`（截图 + `web/styles.css` 实测） |
 | 评审对象 | `shared-packages/whale-common-theme`、`platform-apps/whale-world` |
@@ -290,3 +290,17 @@ export interface SceneThemePack {
 2. 3D N0/N1（ADR + classic 等价重构 + 色值扫描）——把地基打平，后续才敢换肤。
 3. 3D N2（霓虹纪 MVP）与 2D P2（`console` 风格包）并行——两者共用"表面语言"，一起验收最省事。
 4. N3 进化叙事接入城印与等级，形成"城池进化"的完整叙事。
+
+---
+
+## 9. 实施进展
+
+### P1 2D 配色（2026-12-11 已落地）
+
+- `whale-common-theme` 新增 `ABYSS_CYBER`（深空指挥舱 / Abyss Console）：亮暗两套 9 色 + 语义色 `success/warning/error`。
+- `ThemeConfig.preferredMode`：用户未手动选过明暗时，选中该主题自动切暗色；手动选过则尊重用户（`init` 与 `setTheme` 同口径）。
+- `getAntdTheme` 优先采用主题语义色，避免青蓝底上出现 AntD 默认绿黄红。
+- 新增 `palettes.test.ts` / `core.test.ts`（10 条）：色值完整性、WCAG AA 对比度、双语名称、偏好模式行为。
+- 验证：`pnpm --filter @bluewhale/whale-common-theme test|build|lint` 全绿。
+- 效果范围：29 个依赖主题包的应用顶栏下拉自动出现该主题，无需逐应用改动。
+- 待办（P2）：`console` 风格包（网格底纹 / 等宽标签 / 描边层级 / 辉光），先接 `whale-ops`、`admin`、`whale-platform`。
