@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 状态 | **规划已评审修订（2026-12-11）；M0 已交付，M1 待开工** |
+| 状态 | **规划已评审修订（2026-12-11）；M0/M1 已交付，M2 待开工** |
 | 决策来源 | 用户 2026-12-11：**不与业务系统耦合**，独立可配置 BI；数据源配置、大屏拖拽与自定义样式、图表自选；平台内查看 + 通过 API / 嵌入进其他系统与主平台 |
 | 评审结论 | [2026-12-11-bi-platform-plan-review.md](../reviews/2026-12-11-bi-platform-plan-review.md)；本版已吸收 P0/P1 修订 |
 | 取代关系 | 取代 ERP M6「外部 BI 接入」的 D14 悬置。`docs/design/erp-external-bi-contract.md`（V67 数据集注册 + `v_erp_bi_*` 视图 + 收权模板）**原样保留**，作为「外部只读接口」继续有效，不被本方案作废 |
@@ -434,3 +434,22 @@ whale-bi：校验 dashboard 可见性 + 解析 auth data-scope
 6. 网关路由 `/bi/**`、白名单 `/bi/embed/**`、`/bi/open/**`；
 7. 前端 `platform-apps/whale-bi`（8126）壳 + 数据源/数据集页面；
 8. 单测/ArchUnit/迁移测试 + 构建 + 文档登记。
+
+---
+
+## 20. M1 落地清单（图表引擎）
+
+1. 后端图表 CRUD：`/bi/v1/chart/**`（分页/详情/新建/编辑/删除/`preview-data`），落表 `bi_chart`；
+2. 查询编译器 `BiChartQueryCompiler`：字段白名单、聚合白名单（SUM/AVG/COUNT/COUNT_DISTINCT/MAX/MIN）、
+   过滤操作符白名单（参数绑定）、排序/TOP N、按方言引用标识符；租户条件固定为第一个绑定参数；
+3. 保存链路：解析槽位/过滤 JSON → 白名单校验 → 序列化规范化落库；样式 JSON 只接受对象；
+   数据集详情接口补 `fields`，数据集删除增加图表引用保护；
+4. 取数链路：读配置 → 重新编译 → 只读连接执行 → 返回 `{columns, rows, total, cached, truncated, costMs}`，
+   列元数据带 `field/role/agg/format`；
+5. 前端图表库 `/bi/chart`：14 个组件注册表、槽位映射、聚合/排序/TOP N、色板与样式面板、列表与预览；
+6. ECharts 按需注册并动态加载（首屏不加载图表运行时），表格/指标卡/进度排行走 React 渲染；
+7. 权限与菜单：复用 V58 的 `sys:bi:chart:list/manage`；`V59__bi_chart_menu_visible.sql` 将 `/bi/chart` 菜单置为可见；
+8. 门禁：后端单测 + Checkstyle；前端 lint/test/build；API 漂移、权限映射、qiankun、长 ID、号段扫描。
+
+> M1 已知边界：`map` 未内置底图数据，先以横向排行呈现（M2 随地理数据包接入）；图表过滤条件后端已支持，
+> 前端编辑面板暂未开放；真实 MySQL 联调仍依赖 M0 的 `WHALE_BI_SECRET_KEY`/`WHALE_BI_ALLOWED_HOSTS` 配置。

@@ -13,6 +13,7 @@ import com.bluewhale.bi.domain.model.BiDatasetField;
 import com.bluewhale.bi.domain.model.BiDatasource;
 import com.bluewhale.bi.domain.model.BiQueryResult;
 import com.bluewhale.bi.domain.query.BiQueryEngine;
+import com.bluewhale.bi.domain.repository.BiChartRepository;
 import com.bluewhale.bi.domain.repository.BiDatasetFieldRepository;
 import com.bluewhale.bi.domain.repository.BiDatasetRepository;
 import com.bluewhale.bi.domain.repository.BiDatasourceRepository;
@@ -62,6 +63,8 @@ public class BiDatasetServiceImpl implements BiDatasetService {
 
     private final BiDatasetFieldRepository fieldRepository;
 
+    private final BiChartRepository chartRepository;
+
     private final BiDatasourceRepository datasourceRepository;
 
     private final BiSecretCipher secretCipher;
@@ -86,7 +89,8 @@ public class BiDatasetServiceImpl implements BiDatasetService {
     public DatasetView detail(Long id) {
         TenantContext.requireId();
         BiDataset dataset = requireDataset(id);
-        return BiViewAssembler.toDatasetView(dataset, requireDatasource(dataset.getDatasourceId()));
+        return BiViewAssembler.toDatasetView(dataset, requireDatasource(dataset.getDatasourceId()),
+                fieldRepository.listByDatasetId(id));
     }
 
     @Override
@@ -127,6 +131,9 @@ public class BiDatasetServiceImpl implements BiDatasetService {
     public void delete(Long id) {
         TenantContext.requireId();
         requireDataset(id);
+        if (chartRepository.existsByDatasetId(id)) {
+            throw BiErrorCode.exception(BiErrorCode.DATASET_IN_USE);
+        }
         fieldRepository.replace(id, List.of());
         datasetRepository.deleteById(id);
     }

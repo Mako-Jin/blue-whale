@@ -89,6 +89,8 @@ export interface Dataset {
   description?: string | null;
   status: BiStatus | string;
   updateTime?: string | null;
+  /** 字段明细（仅详情接口返回） */
+  fields?: DatasetField[] | null;
 }
 
 /** 数据集写入体 */
@@ -236,4 +238,123 @@ export function discoverFields(id: string): Promise<DatasetValidateResult> {
 /** 前 N 行预览（后端限 50 行） */
 export function previewDataset(id: string): Promise<DatasetPreview> {
   return request<DatasetPreview>(`/bi/v1/dataset/${id}/preview`, { method: 'POST' });
+}
+
+// ---------------------------------------------------------------------------
+// 图表（M1）
+// ---------------------------------------------------------------------------
+
+/** 聚合函数白名单（与后端 AggregateType 一致） */
+export type AggregateCode = 'SUM' | 'AVG' | 'COUNT' | 'COUNT_DISTINCT' | 'MAX' | 'MIN';
+
+/** 图表度量槽位 */
+export interface ChartMeasure {
+  field: string;
+  agg: AggregateCode;
+}
+
+/** 图表槽位（槽位只存字段键，不存 SQL） */
+export interface ChartSlot {
+  dimensions: string[];
+  measures: ChartMeasure[];
+  sortField?: string | null;
+  sortOrder?: 'ASC' | 'DESC' | null;
+  topN?: number | null;
+}
+
+/** 图表样式覆盖（仅白名单 key） */
+export interface ChartStyle {
+  palette?: string[];
+  title?: string;
+  showLegend?: boolean;
+  smooth?: boolean;
+  background?: string;
+}
+
+/** 图表定义 */
+export interface Chart {
+  id: string;
+  code: string;
+  name: string;
+  datasetId: string;
+  datasetCode?: string | null;
+  datasetName?: string | null;
+  chartType: string;
+  slotJson?: string | null;
+  styleJson?: string | null;
+  filterJson?: string | null;
+  topN?: number | null;
+  status: BiStatus | string;
+  description?: string | null;
+  updateTime?: string | null;
+}
+
+/** 图表写入体 */
+export interface ChartPayload {
+  code: string;
+  name: string;
+  datasetId: string;
+  chartType: string;
+  slotJson?: string;
+  styleJson?: string;
+  filterJson?: string;
+  topN?: number | null;
+  description?: string;
+}
+
+/** 图表数据列（含字段键、角色与聚合，渲染据此映射轴与系列） */
+export interface ChartColumn {
+  key: string;
+  label: string;
+  type?: string | null;
+  field?: string | null;
+  role?: string | null;
+  agg?: AggregateCode | string | null;
+  format?: string | null;
+}
+
+/** 图表取数结果 */
+export interface ChartData {
+  columns: ChartColumn[];
+  rows: Array<Array<string | number | boolean | null>>;
+  total?: number | string | null;
+  cached?: boolean;
+  truncated?: boolean;
+  costMs?: number | null;
+}
+
+/** 图表分页 */
+export function pageCharts(
+  query: PageQuery & { datasetId?: string } = {},
+): Promise<PageResult<Chart>> {
+  const search = new URLSearchParams(pageQuery(query));
+  if (query.datasetId) {
+    search.set('datasetId', query.datasetId);
+  }
+  return request<PageResult<Chart>>(`/bi/v1/chart/page?${search.toString()}`);
+}
+
+/** 图表详情 */
+export function getChart(id: string): Promise<Chart> {
+  return request<Chart>(`/bi/v1/chart/${id}`);
+}
+
+/** 新建图表 */
+export function createChart(body: ChartPayload): Promise<Chart> {
+  return request<Chart>('/bi/v1/chart', { method: 'POST', body });
+}
+
+/** 编辑图表 */
+export function updateChart(id: string, body: ChartPayload): Promise<Chart> {
+  return request<Chart>(`/bi/v1/chart/${id}`, { method: 'PUT', body });
+}
+
+/** 删除图表 */
+export function deleteChart(id: string): Promise<void> {
+  return request<void>(`/bi/v1/chart/${id}`, { method: 'DELETE' });
+}
+
+/** 按图表配置取数（后端强制租户隔离） */
+export function previewChartData(id: string): Promise<ChartData> {
+  return request<ChartData>(`/bi/v1/chart/${id}/preview-data`, { method: 'POST' });
 }

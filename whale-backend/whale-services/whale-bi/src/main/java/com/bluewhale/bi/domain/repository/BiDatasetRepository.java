@@ -4,6 +4,7 @@ import com.bluewhale.bi.domain.model.BiDataset;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * 数据集仓储端口。
@@ -46,6 +47,14 @@ public interface BiDatasetRepository {
      * @return 数据集
      */
     Optional<BiDataset> findById(Long id);
+
+    /**
+     * 按主键批量查询。
+     *
+     * @param ids 主键集合
+     * @return 数据集列表
+     */
+    List<BiDataset> listByIds(Set<Long> ids);
 
     /**
      * 按编码查询。

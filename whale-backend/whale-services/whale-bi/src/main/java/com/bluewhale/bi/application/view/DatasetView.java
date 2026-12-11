@@ -3,6 +3,7 @@ package com.bluewhale.bi.application.view;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 数据集视图（与前端契约字段一致）。
@@ -47,4 +48,7 @@ public class DatasetView {
 
     /** 更新时间 */
     private LocalDateTime updateTime;
+
+    /** 字段明细（仅详情接口返回；列表接口为空） */
+    private List<DatasetFieldView> fields;
 }

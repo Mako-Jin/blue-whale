@@ -52,6 +52,20 @@ public interface BiQueryEngine {
                           String tenantColumn, long tenantId);
 
     /**
+     * 执行编译后的只读查询（图表取数）。
+     *
+     * @param datasource 数据源配置
+     * @param plainPassword 明文密码
+     * @param sql 编译层产出的 SQL（仅含 {@code ?} 占位）
+     * @param params 按顺序绑定的参数
+     * @param maxRows 行数上限
+     * @return 查询结果
+     * @throws com.bluewhale.common.core.exception.BizException 查询失败
+     */
+    BiQueryResult query(BiDatasource datasource, String plainPassword, String sql,
+                        List<Object> params, int maxRows);
+
+    /**
      * 关闭并移除数据源连接池（数据源更新 / 删除后调用）。
      *
      * @param datasourceId 数据源主键

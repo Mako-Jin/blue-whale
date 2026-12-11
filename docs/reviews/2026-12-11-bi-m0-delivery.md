@@ -61,7 +61,7 @@
 1. **真实库联调**：本机无 `mysql` 客户端且 root 口令未知，V1/V58 未在真实 MySQL 执行；需在可访问的 MySQL 上跑 Flyway + 试连。
 2. **M0 契约视图**：ERP 补 `v_erp_bi_hr_headcount`，PM 补 `v_pm_bi_project_fact`；SELF/DEPT 范围列按 §4.4 补齐后才能开放。
 3. **运行配置**：设置 `WHALE_BI_SECRET_KEY`（Base64 32 字节）、`WHALE_BI_ALLOWED_HOSTS`、Nacos 注册与网关动态路由。
-4. **M1**：14 个图表组件、槽位映射、样式面板、图表库页。
+4. **M1**：已交付 14 个图表组件、槽位映射、样式面板、图表库页，见 [2026-12-11-bi-m1-delivery.md](2026-12-11-bi-m1-delivery.md)。
 5. **后续安全**：OpenAPI 签名/AppKey 租户绑定、分享票据、CSP、行级范围、导出脱敏、查询审计落表（表已建，M0 未写日志）。
 6. **工程化**：Docker Compose/K8s、CI 构建与迁移流水线、Grafana 看板、i18n 资源包。
 

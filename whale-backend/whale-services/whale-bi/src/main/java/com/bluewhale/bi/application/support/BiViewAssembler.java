@@ -1,11 +1,15 @@
 package com.bluewhale.bi.application.support;
 
+import com.bluewhale.bi.application.view.ChartColumnView;
+import com.bluewhale.bi.application.view.ChartDataView;
+import com.bluewhale.bi.application.view.ChartView;
 import com.bluewhale.bi.application.view.DatasetFieldView;
 import com.bluewhale.bi.application.view.DatasetValidateView;
 import com.bluewhale.bi.application.view.DatasetView;
 import com.bluewhale.bi.application.view.DatasourceView;
 import com.bluewhale.bi.application.view.PreviewColumnView;
 import com.bluewhale.bi.application.view.PreviewView;
+import com.bluewhale.bi.domain.model.BiChart;
 import com.bluewhale.bi.domain.model.BiDataset;
 import com.bluewhale.bi.domain.model.BiDatasetField;
 import com.bluewhale.bi.domain.model.BiDatasource;
@@ -67,6 +71,19 @@ public final class BiViewAssembler {
      * @return 数据集视图
      */
     public static DatasetView toDatasetView(BiDataset dataset, BiDatasource datasource) {
+        return toDatasetView(dataset, datasource, null);
+    }
+
+    /**
+     * 装配数据集视图（详情带字段明细）。
+     *
+     * @param dataset 数据集
+     * @param datasource 所属数据源（可能为空）
+     * @param fields 字段明细（列表页传 {@code null} 避免 N+1）
+     * @return 数据集视图
+     */
+    public static DatasetView toDatasetView(BiDataset dataset, BiDatasource datasource,
+                                            List<BiDatasetField> fields) {
         DatasetView view = new DatasetView();
         view.setId(dataset.getId());
         view.setCode(dataset.getCode());
@@ -80,6 +97,62 @@ public final class BiViewAssembler {
         view.setDescription(dataset.getDescription());
         view.setStatus(dataset.getStatus());
         view.setUpdateTime(dataset.getUpdateTime());
+        view.setFields(fields == null ? null : toFieldViews(fields));
+        return view;
+    }
+
+    /**
+     * 装配图表视图。
+     *
+     * @param chart 图表
+     * @param dataset 所属数据集（可能为空，仅影响展示字段）
+     * @return 图表视图
+     */
+    public static ChartView toChartView(BiChart chart, BiDataset dataset) {
+        ChartView view = new ChartView();
+        view.setId(chart.getId());
+        view.setCode(chart.getCode());
+        view.setName(chart.getName());
+        view.setDatasetId(chart.getDatasetId());
+        view.setDatasetCode(dataset == null ? null : dataset.getCode());
+        view.setDatasetName(dataset == null ? null : dataset.getName());
+        view.setChartType(chart.getChartType());
+        view.setSlotJson(chart.getSlotJson());
+        view.setStyleJson(chart.getStyleJson());
+        view.setFilterJson(chart.getFilterJson());
+        view.setTopN(chart.getTopN());
+        view.setStatus(chart.getStatus());
+        view.setDescription(chart.getDescription());
+        view.setUpdateTime(chart.getUpdateTime());
+        return view;
+    }
+
+    /**
+     * 装配图表取数视图。
+     *
+     * @param result 查询结果（列元数据已由编译层覆盖）
+     * @return 图表数据视图
+     */
+    public static ChartDataView toChartDataView(BiQueryResult result) {
+        ChartDataView view = new ChartDataView();
+        List<ChartColumnView> columns = new ArrayList<>(result.getColumns().size());
+        for (BiQueryColumn column : result.getColumns()) {
+            ChartColumnView columnView = new ChartColumnView();
+            columnView.setKey(column.getKey());
+            columnView.setLabel(column.getLabel());
+            columnView.setType(column.getType());
+            columnView.setField(column.getField());
+            columnView.setRole(column.getRole());
+            columnView.setAgg(column.getAgg());
+            columnView.setFormat(column.getFormat());
+            columns.add(columnView);
+        }
+        view.setColumns(columns);
+        view.setRows(result.getRows());
+        view.setTotal(result.getRows().size());
+        view.setCached(false);
+        view.setTruncated(result.isTruncated());
+        view.setCostMs(result.getCostMs());
         return view;
     }
 

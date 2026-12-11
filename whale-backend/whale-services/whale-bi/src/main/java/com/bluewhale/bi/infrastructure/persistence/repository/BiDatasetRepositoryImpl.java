@@ -12,6 +12,7 @@ import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * 数据集仓储实现（MyBatis-Plus，租户级隔离）。
@@ -46,6 +47,14 @@ public class BiDatasetRepositoryImpl implements BiDatasetRepository {
     @Override
     public Optional<BiDataset> findById(Long id) {
         return Optional.ofNullable(datasetMapper.selectById(id)).map(this::toDomain);
+    }
+
+    @Override
+    public List<BiDataset> listByIds(Set<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return datasetMapper.selectByIds(ids).stream().map(this::toDomain).toList();
     }
 
     @Override

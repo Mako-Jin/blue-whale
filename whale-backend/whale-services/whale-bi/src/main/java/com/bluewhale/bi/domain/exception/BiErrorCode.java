@@ -71,6 +71,42 @@ public final class BiErrorCode {
     /** 数据源密码加密失败 */
     public static final int SECRET_ENCRYPT_FAILED = 43019;
 
+    /** 图表不存在或已删除 */
+    public static final int CHART_NOT_FOUND = 43020;
+
+    /** 图表编码已存在 */
+    public static final int CHART_CODE_CONFLICT = 43021;
+
+    /** 图表类型不受支持 */
+    public static final int CHART_TYPE_UNSUPPORTED = 43022;
+
+    /** 图表槽位配置非法（维度/度量数量、字段重复等） */
+    public static final int CHART_SLOT_INVALID = 43023;
+
+    /** 图表引用的数据集字段不存在 */
+    public static final int CHART_FIELD_NOT_FOUND = 43024;
+
+    /** 聚合函数不受支持或与字段类型不匹配 */
+    public static final int CHART_AGG_UNSUPPORTED = 43025;
+
+    /** TOP N 取值越界 */
+    public static final int CHART_TOP_N_INVALID = 43026;
+
+    /** 排序字段不在已选槽位内 */
+    public static final int CHART_SORT_INVALID = 43027;
+
+    /** 过滤条件非法 */
+    public static final int CHART_FILTER_INVALID = 43028;
+
+    /** 样式配置非法 */
+    public static final int CHART_STYLE_INVALID = 43029;
+
+    /** 数据集仍被图表引用，禁止删除 */
+    public static final int DATASET_IN_USE = 43030;
+
+    /** 数据集租户列非法 */
+    public static final int DATASET_TENANT_COLUMN_INVALID = 43031;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(DATASOURCE_NOT_FOUND, "数据源不存在或已删除"),
@@ -91,7 +127,19 @@ public final class BiErrorCode {
             Map.entry(DATASOURCE_PASSWORD_REQUIRED, "新建数据源必须提供密码"),
             Map.entry(SOURCE_MODE_UNSUPPORTED, "M0 仅支持 DIRECT 直连取数，抽取模式将在后续版本开放"),
             Map.entry(SCOPE_TYPE_UNSUPPORTED, "M0 仅支持 TENANT/ALL 数据范围，行级范围需先补齐视图范围列"),
-            Map.entry(SECRET_ENCRYPT_FAILED, "数据源密码加密失败"));
+            Map.entry(SECRET_ENCRYPT_FAILED, "数据源密码加密失败"),
+            Map.entry(CHART_NOT_FOUND, "图表不存在或已删除"),
+            Map.entry(CHART_CODE_CONFLICT, "图表编码已存在"),
+            Map.entry(CHART_TYPE_UNSUPPORTED, "图表类型不受支持"),
+            Map.entry(CHART_SLOT_INVALID, "图表槽位配置非法"),
+            Map.entry(CHART_FIELD_NOT_FOUND, "图表引用的数据集字段不存在"),
+            Map.entry(CHART_AGG_UNSUPPORTED, "聚合函数不受支持或与字段类型不匹配"),
+            Map.entry(CHART_TOP_N_INVALID, "TOP N 取值必须在 1-1000 之间"),
+            Map.entry(CHART_SORT_INVALID, "排序字段必须来自已选维度或度量"),
+            Map.entry(CHART_FILTER_INVALID, "图表过滤条件非法"),
+            Map.entry(CHART_STYLE_INVALID, "图表样式配置非法"),
+            Map.entry(DATASET_IN_USE, "数据集仍被图表引用，请先删除相关图表"),
+            Map.entry(DATASET_TENANT_COLUMN_INVALID, "数据集租户列非法，请重新保存数据集"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。

@@ -39,3 +39,58 @@
   padding: 16px;
   overflow: auto;
 }
+
+/* 指标卡：度量单值平铺，宽度不足时自动换行 */
+.bi-metric-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.bi-metric-card {
+  flex: 1 1 180px;
+  min-width: 160px;
+  padding: 16px;
+  background: var(--bi-header-bg);
+  border: 1px solid var(--bi-border);
+  border-radius: 8px;
+}
+
+.bi-metric-value {
+  margin: 8px 0 0 !important;
+  font-size: 28px !important;
+  line-height: 1.2 !important;
+}
+
+/* 进度排行：名称 + 进度条 + 数值 */
+.bi-progress-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 420px;
+  overflow: auto;
+  padding: 4px 0;
+}
+
+.bi-progress-row {
+  display: grid;
+  grid-template-columns: 120px 1fr 96px;
+  align-items: center;
+  gap: 12px;
+}
+
+.bi-progress-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bi-progress-row .ant-progress {
+  margin: 0;
+}
+
+.bi-progress-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

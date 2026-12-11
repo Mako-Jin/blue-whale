@@ -113,8 +113,51 @@ public class JdbcBiQueryEngine implements BiQueryEngine {
     }
 
     @Override
+    public BiQueryResult query(BiDatasource datasource, String plainPassword, String sql,
+                               List<Object> params, int maxRows) {
+        int limit = Math.max(1, maxRows);
+        long start = System.currentTimeMillis();
+        try (Connection connection = poolManager.obtain(datasource, plainPassword).getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setQueryTimeout(queryTimeoutSeconds());
+            bind(statement, params);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                BiQueryResult result = new BiQueryResult();
+                result.setColumns(readColumns(resultSet.getMetaData()));
+                result.setRows(readRows(resultSet, limit));
+                result.setCostMs(System.currentTimeMillis() - start);
+                result.setTruncated(result.getRows().size() >= limit);
+                return result;
+            }
+        } catch (SQLException exception) {
+            throw BiErrorCode.exception(BiErrorCode.QUERY_FAILED, exception.getMessage());
+        }
+    }
+
+    @Override
     public void evict(Long datasourceId) {
         poolManager.evict(datasourceId);
+    }
+
+    /**
+     * 按顺序绑定参数。
+     *
+     * @param statement 预编译语句
+     * @param params 参数列表（可空）
+     * @throws SQLException 绑定失败
+     */
+    private void bind(PreparedStatement statement, List<Object> params) throws SQLException {
+        if (params == null) {
+            return;
+        }
+        for (int index = 0; index < params.size(); index++) {
+            Object value = params.get(index);
+            if (value == null) {
+                statement.setNull(index + 1, Types.NULL);
+            } else {
+                statement.setObject(index + 1, value);
+            }
+        }
     }
 
     /**

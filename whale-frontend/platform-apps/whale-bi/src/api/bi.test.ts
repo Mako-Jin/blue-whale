@@ -2,24 +2,30 @@
 // 网关不剥 `/bi` 一级前缀，路径写错不会编译报错，只在点开页面时 404，故用单测钉死。
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DatasetPayload, DatasourcePayload } from './bi';
+import type { ChartPayload, DatasetPayload, DatasourcePayload } from './bi';
 
 const { requestMock } = vi.hoisted(() => ({ requestMock: vi.fn() }));
 
 vi.mock('./client', () => ({ request: requestMock }));
 
 import {
+  createChart,
   createDataset,
   createDatasource,
+  deleteChart,
   deleteDatasource,
   discoverFields,
   fetchMeta,
+  getChart,
   getDataset,
+  pageCharts,
   pageDatasets,
   pageDatasources,
+  previewChartData,
   previewDataset,
   testDatasource,
   testDatasourceConfig,
+  updateChart,
   updateDatasource,
   validateDataset,
 } from './bi';
@@ -42,6 +48,15 @@ const DATASET_PAYLOAD: DatasetPayload = {
   sqlText: 'select tenant_id, month, amount from v_erp_bi_sales',
   tenantColumn: 'tenant_id',
   scopeType: 'TENANT',
+};
+
+const CHART_PAYLOAD: ChartPayload = {
+  code: 'sales_monthly_trend',
+  name: '月度销售趋势',
+  datasetId: '9002',
+  chartType: 'line',
+  slotJson: '{"dimensions":["month"],"measures":[{"field":"amount","agg":"SUM"}]}',
+  topN: 10,
 };
 
 beforeEach(() => {
@@ -141,5 +156,52 @@ describe('门面元信息', () => {
   it('走 GET /bi/v1/meta', async () => {
     await fetchMeta();
     expect(requestMock).toHaveBeenCalledWith('/bi/v1/meta');
+  });
+});
+
+describe('图表接口', () => {
+  it('分页默认下发 current/size', async () => {
+    await pageCharts();
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/chart/page?current=1&size=10');
+  });
+
+  it('分页透传数据集过滤', async () => {
+    await pageCharts({ current: 2, size: 20, keyword: 'sales', datasetId: '9002' });
+    expect(requestMock).toHaveBeenCalledWith(
+      '/bi/v1/chart/page?current=2&size=20&keyword=sales&datasetId=9002',
+    );
+  });
+
+  it('详情走 GET /bi/v1/chart/{id}', async () => {
+    await getChart('9101');
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/chart/9101');
+  });
+
+  it('新建走 POST /bi/v1/chart', async () => {
+    await createChart(CHART_PAYLOAD);
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/chart', {
+      method: 'POST',
+      body: CHART_PAYLOAD,
+    });
+  });
+
+  it('编辑走 PUT /bi/v1/chart/{id}', async () => {
+    await updateChart('9101', CHART_PAYLOAD);
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/chart/9101', {
+      method: 'PUT',
+      body: CHART_PAYLOAD,
+    });
+  });
+
+  it('删除走 DELETE /bi/v1/chart/{id}', async () => {
+    await deleteChart('9101');
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/chart/9101', { method: 'DELETE' });
+  });
+
+  it('取数走 POST /bi/v1/chart/{id}/preview-data', async () => {
+    await previewChartData('9101');
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/chart/9101/preview-data', {
+      method: 'POST',
+    });
   });
 });

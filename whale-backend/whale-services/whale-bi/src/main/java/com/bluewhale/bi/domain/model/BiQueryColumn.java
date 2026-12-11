@@ -18,4 +18,16 @@ public class BiQueryColumn {
 
     /** 数据源列类型名（VARCHAR / DECIMAL / DATETIME 等） */
     private String type;
+
+    /** 来源数据集字段键（图表编译时填充，预览接口为空） */
+    private String field;
+
+    /** 字段角色：DIMENSION / MEASURE / TIME / DETAIL（图表编译时填充） */
+    private String role;
+
+    /** 聚合函数编码（维度列与预览接口为空） */
+    private String agg;
+
+    /** 展示格式（可选） */
+    private String format;
 }
