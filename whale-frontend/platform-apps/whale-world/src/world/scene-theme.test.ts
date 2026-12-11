@@ -21,6 +21,7 @@ import {
   isSceneThemeId,
 } from './scene-theme';
 import { PLAQUE_CLASSIC_COLORS } from './textures';
+import { GATE_PLAQUE_CLASSIC } from './plaque';
 
 /** 不碰 canvas 的贴图替身 */
 const NO_TEXTURES: MaterialTextures = {
@@ -59,6 +60,15 @@ describe('场景主题包', () => {
     expect(CLASSIC_SCENE_THEME.plaque.fg).toBe(PLAQUE_CLASSIC_COLORS.fg);
     expect(NEON_SCENE_THEME.plaque.bg).not.toBe(CLASSIC_SCENE_THEME.plaque.bg);
     expect(NEON_SCENE_THEME.plaque.fg).toBe('#22d3ee');
+  });
+
+  it('城门匾漆色：古韵引用绘制层默认值，霓虹把金换青', () => {
+    // 古韵不做拷贝：绘制默认值与主题包必须是同一份数据
+    expect(CLASSIC_SCENE_THEME.plaque.gate).toBe(GATE_PLAQUE_CLASSIC);
+    expect(NEON_SCENE_THEME.plaque.gate.emissive).toBe(0x22d3ee);
+    expect(NEON_SCENE_THEME.plaque.gate.grad).not.toEqual(GATE_PLAQUE_CLASSIC.grad);
+    // 渐变的语义是"上亮下沉"，两纪都是三色，不能退化成纯色
+    expect(NEON_SCENE_THEME.plaque.gate.grad).toHaveLength(3);
   });
 
   it('脏主题 ID 一律回退古韵，不抛错', () => {

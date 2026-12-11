@@ -9,13 +9,28 @@
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPlaqueLazy, PLAQUE_NEAR_METERS } from './plaque-lazy';
-import { drawGoldPlaqueTexture, GATE_PREVIEW_PX_PER_M, plaqueCanvasSize } from './plaque';
-import { paintPlaqueTexture, pendingPlaques, plaqueTexture, resetPlaques, setPlaqueLazy } from './textures';
+import {
+  drawGoldPlaqueTexture,
+  GATE_PLAQUE_CLASSIC,
+  GATE_PREVIEW_PX_PER_M,
+  goldSignMaterial,
+  paintGoldPlaqueTexture,
+  plaqueCanvasSize,
+  setGatePlaqueInk,
+} from './plaque';
+import {
+  paintPlaqueTexture,
+  pendingPlaques,
+  plaqueTexture,
+  resetPlaques,
+  setPlaqueLazy,
+} from './textures';
 
 /** node 环境没有 2D 画布：给一个方法全空的替身，够两条绘制链跑通 */
 function stubCanvas() {
   const ctx = {
     setTransform: () => undefined,
+    clearRect: () => undefined,
     fillRect: () => undefined,
     strokeRect: () => undefined,
     fillText: () => undefined,
@@ -43,6 +58,8 @@ beforeEach(() => {
 afterEach(() => {
   setPlaqueLazy(false);
   resetPlaques();
+  // 城门匾漆色是模块级状态：不reset会把上一用例的青色带进下一条
+  setGatePlaqueInk(GATE_PLAQUE_CLASSIC);
   vi.unstubAllGlobals();
 });
 
@@ -158,7 +175,9 @@ describe('直接画路径（paintPlaqueTexture）', () => {
     const tex = plaqueTexture('杏坛');
     const [info] = pendingPlaques().values()!;
     const painted = info.paint();
-    expect((painted.image as { width: number }).width).toBe((tex.image as { width: number }).width * 64);
+    expect((painted.image as { width: number }).width).toBe(
+      (tex.image as { width: number }).width * 64,
+    );
   });
 });
 
@@ -233,5 +252,33 @@ describe('城门匾懒建（plaque.ts 链，P5.3 第十片）', () => {
     expect(handle.stats().gate).toEqual({ total: 1, built: 0, pending: 1 });
     const image = material.map!.image as { width: number };
     expect(image.width).toBe(plaqueCanvasSize(SIGN_W, SIGN_H, GATE_PREVIEW_PX_PER_M).w);
+  });
+});
+
+describe('城门匾换纪（setGatePlaqueInk）', () => {
+  const SIGN_W = 4.1;
+  const SIGN_H = 1.07;
+  const CHAR_H = 0.74;
+
+  /** 霓虹纪的城门匾漆色（与 scene-theme.ts 同值，这里只钉换纪行为） */
+  const NEON_GATE = {
+    ...GATE_PLAQUE_CLASSIC,
+    grad: ['#d6f9ff', '#67e8f9', '#22b8d4'] as [string, string, string],
+    emissive: 0x22d3ee,
+  };
+
+  it('已画的匾就地重绘、材质自发光换色；切回古韵复位且不换贴图', () => {
+    setPlaqueLazy(false);
+    const tex = paintGoldPlaqueTexture('南薰門', SIGN_W, SIGN_H, CHAR_H);
+    const material = goldSignMaterial(tex, 'gatePlaque-南薰門');
+    expect(material.emissive.getHex()).toBe(GATE_PLAQUE_CLASSIC.emissive);
+
+    expect(setGatePlaqueInk(NEON_GATE)).toBeGreaterThan(0);
+    expect(material.emissive.getHex()).toBe(0x22d3ee);
+
+    setGatePlaqueInk(GATE_PLAQUE_CLASSIC);
+    expect(material.emissive.getHex()).toBe(GATE_PLAQUE_CLASSIC.emissive);
+    // 换纪只重绘画布：材质与 UV 都不动，否则采样器要重建
+    expect(material.map).toBe(tex);
   });
 });

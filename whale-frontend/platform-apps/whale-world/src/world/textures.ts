@@ -623,8 +623,9 @@ export function reskinLivePlaques(bg: string, fg: string): number {
 /**
  * 还没画的懒建匾：把待画闭包换成主题两色，走近升级时就是新纪的配色。
  *
- * <p>城门匾（`kind === 'gate'`）的绘制参数与漆匾完全不同（尺寸/字高/渐变），
- * 换纪暂不覆盖——它留在 N3 剩余项里，与城门楼的整体换肤一起做。</p>
+ * <p>城门匾（`kind === 'gate'`）不走本函数：它的闭包不带颜色参数，画的那一刻读
+ * `plaque.ts` 的当前漆色（`setGatePlaqueInk`），换纪后走近自然就是新纪的匾；
+ * 已经画出来的城门匾由 `setGatePlaqueInk` 就地重绘。</p>
  */
 export function reskinPendingPlaques(bg: string, fg: string): void {
   for (const [tex, info] of plaquePending) {

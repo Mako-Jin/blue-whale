@@ -53,6 +53,59 @@ export function plaqueCanvasSize(
 }
 
 /**
+ * 城门金字匾的漆色（描金渐变 + 边框 + 描边 + 落影 + 自发光）。
+ *
+ * <p>古韵是暖金，霓虹纪换青——字的结构不变，只是"招牌发光"的语言变了。
+ * 三色渐变不是随便调色：檐下受光上亮下沉，纯色金反而像塑料。</p>
+ */
+export interface GatePlaqueInk {
+  /** 描金边框（半透明细线） */
+  border: string;
+  /** 字面渐变：上 / 中 / 下 */
+  grad: [string, string, string];
+  /** 笔画外的深色描边：把字从渐变里托出来 */
+  outline: string;
+  /** 落影：字凸出漆面几毫米，光从上来时下缘有影 */
+  shadow: string;
+  /** 材质自发光色（夜里字上那层光，乘同一张贴图的 alpha） */
+  emissive: number;
+}
+
+/** 古韵城门匾漆色：与接入主题前的硬编码逐位一致 */
+export const GATE_PLAQUE_CLASSIC: GatePlaqueInk = {
+  border: 'rgba(216,181,102,0.62)',
+  grad: ['#fae7ae', '#ecc97c', '#d1a752'],
+  outline: 'rgba(43,31,25,0.75)',
+  shadow: 'rgba(0,0,0,0.45)',
+  emissive: 0xffcf8a,
+};
+
+/**
+ * 当前生效的城门匾漆色。
+ *
+ * <p>懒建登记的是闭包，画的那一刻才调 {@link paintGoldPlaqueTexture}，闭包里不带颜色；
+ * 读的正是这里——于是"先换纪、再走近城门"画出来的仍是新纪的匾，不会退回金色。</p>
+ */
+let gateInk: GatePlaqueInk = GATE_PLAQUE_CLASSIC;
+
+/** 已画的城门匾（换纪时就地重绘同一张 canvas） */
+interface LiveGatePlaque {
+  canvas: HTMLCanvasElement;
+  texture: THREE.CanvasTexture;
+  text: string;
+  signW: number;
+  signH: number;
+  charH: number;
+  pxPerM: number;
+  dim: number;
+}
+
+const liveGatePlaques: LiveGatePlaque[] = [];
+
+/** 已建的城门匾材质（换纪改自发光色） */
+const liveSignMaterials: THREE.MeshStandardMaterial[] = [];
+
+/**
  * 金字漆匾贴图：描金边框 + 金漆渐变楷体题字。
  *
  * <p>字距 = 字高 × 1.185（净距 0.185 字高）。showcase 在牌坊上实测的比例，
@@ -61,20 +114,23 @@ export function plaqueCanvasSize(
  * <p>这是**直接画**的那一半。对外入口是 {@link drawGoldPlaqueTexture}：懒建开着
  * 时它先发占位图，等玩家走到 60 米内再由 `plaque-lazy` 回调本函数补真图。</p>
  *
+ * <p>画好的 canvas 会登记进 {@link setGatePlaqueInk} 的重绘表：换纪时就地重画同一张图，
+ * 材质与 UV 都不用动（与漆地匾 `reskinLivePlaques` 同一口径）。</p>
+ *
  * @param pxPerM 像素密度（默认 {@link PLAQUE_PX_PER_M}）；占位图用同一套绘制代码
  *   只降密度出图，见 {@link GATE_PREVIEW_PX_PER_M}
  * @param dim 字的整体不透明度（默认 1）。占位图要压到 0.6：12px 的字一笔一像素，
  *   笔画连成实心块，等比缩小后比真图（细笔画）明显更亮；压暗后平均亮度才对得上
+ * @param ink 漆色（默认取当前生效主题；懒建闭包不带颜色参数，画的那一刻才读）
  */
 export function paintGoldPlaqueTexture(
   text: string,
   signW: number,
   signH: number,
   charH: number,
-  /** 金漆渐变：檐下阴影里的匾用提亮版（默认），见调用处 */
-  grad: [string, string, string] = ['#fae7ae', '#ecc97c', '#d1a752'],
   pxPerM = PLAQUE_PX_PER_M,
   dim = 1,
+  ink: GatePlaqueInk = gateInk,
 ): THREE.CanvasTexture {
   const { w, h } = plaqueCanvasSize(signW, signH, pxPerM);
   const canvas = document.createElement('canvas');
@@ -82,58 +138,118 @@ export function paintGoldPlaqueTexture(
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const m = h / signH; // 像素/米
-    const size = Math.round(charH * m); // 字要占半块匾，"字大匾小"才压得住
-    ctx.font = `${size}px "KaiTi","STKaiti","楷体","FangSong","SimSun",serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    // 沿匾横向均布，中心间距 = 字高 × 1.185
-    const cxm = [...text].map((_, i) => (i - (text.length - 1) / 2) * charH * 1.185);
-
-    // 描金边框：漆地四周一道细金线。没有它深漆地就是一块"黑板"；
-    // 太粗会变镜框。
-    //
-    // 宽度按米算（不设绝对像素下限）：这里原来是 `Math.max(3, 0.006*m)`，3px 的
-    // 绝对下限在 440 px/m 的画布上等于 6.8mm，缩到屏幕上不足 1 像素——**边框其实
-    // 一直被采样吞着，玩家没看见过**。降到 180 px/m 后同一个 3px 变成了 16.7mm，
-    // 突然显形且比设计粗 2.8 倍。改成 9mm 并按分辨率换算：最近机位约 1.1 屏幕像素，
-    // 是一道"线"而不是"框"，也不会再随贴图分辨率漂移。
-    ctx.strokeStyle = 'rgba(216,181,102,0.62)';
-    ctx.lineWidth = Math.max(1, Math.round(0.009 * m));
-    const inset = Math.round(0.055 * m);
-    ctx.strokeRect(inset, inset, w - inset * 2, h - inset * 2);
-
-    // 金漆渐变：上亮下沉。真描金的字在檐下看顶部受光多，纯色金反而像塑料
-    const gold = ctx.createLinearGradient(0, h / 2 - size / 2, 0, h / 2 + size / 2);
-    gold.addColorStop(0, grad[0]);
-    gold.addColorStop(0.55, grad[1]);
-    gold.addColorStop(1, grad[2]);
-
-    for (const [i, x] of cxm.entries()) {
-      const ch = text[i];
-      const px = w / 2 + x * m;
-      const py = h / 2;
-      // 落影：字凸出漆面几毫米，光从上来时下缘有影——没有这层，字像印上去的
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
-      ctx.fillText(ch, px + size * 0.02, py + size * 0.035);
-      // 深色描边与地子同色系：把笔画从渐变里"托"出来
-      ctx.strokeStyle = 'rgba(43,31,25,0.75)';
-      ctx.lineWidth = Math.max(2, size * 0.012);
-      ctx.strokeText(ch, px, py);
-      // 占位图压暗：眼睛读的是平均亮度，12px 的实心笔画必须比细笔画暗才等价
-      ctx.globalAlpha = dim;
-      ctx.fillStyle = gold;
-      ctx.fillText(ch, px, py);
-      ctx.globalAlpha = 1;
-    }
+    paintGoldInto(ctx, text, w, h, signH, charH, dim, ink);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   tex.name = `plaque-gold-${text}`;
+  liveGatePlaques.push({ canvas, texture: tex, text, signW, signH, charH, pxPerM, dim });
   return tex;
+}
+
+/**
+ * 把一块城门匾画进画布：真图、占位图与换纪重绘共用这一份。
+ *
+ * @param w 画布宽（px）
+ * @param h 画布高（px）
+ * @param signH 匾面高（米）：像素/米由它与 h 推出来
+ * @param charH 字高（米）
+ * @param dim 字的整体不透明度
+ * @param ink 漆色
+ */
+function paintGoldInto(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  w: number,
+  h: number,
+  signH: number,
+  charH: number,
+  dim: number,
+  ink: GatePlaqueInk,
+): void {
+  const m = h / signH; // 像素/米
+  const size = Math.round(charH * m); // 字要占半块匾，"字大匾小"才压得住
+  ctx.font = `${size}px "KaiTi","STKaiti","楷体","FangSong","SimSun",serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // 沿匾横向均布，中心间距 = 字高 × 1.185
+  const cxm = [...text].map((_, i) => (i - (text.length - 1) / 2) * charH * 1.185);
+
+  // 描金边框：漆地四周一道细金线。没有它深漆地就是一块"黑板"；
+  // 太粗会变镜框。
+  //
+  // 宽度按米算（不设绝对像素下限）：这里原来是 `Math.max(3, 0.006*m)`，3px 的
+  // 绝对下限在 440 px/m 的画布上等于 6.8mm，缩到屏幕上不足 1 像素——**边框其实
+  // 一直被采样吞着，玩家没看见过**。降到 180 px/m 后同一个 3px 变成了 16.7mm，
+  // 突然显形且比设计粗 2.8 倍。改成 9mm 并按分辨率换算：最近机位约 1.1 屏幕像素，
+  // 是一道"线"而不是"框"，也不会再随贴图分辨率漂移。
+  ctx.strokeStyle = ink.border;
+  ctx.lineWidth = Math.max(1, Math.round(0.009 * m));
+  const inset = Math.round(0.055 * m);
+  ctx.strokeRect(inset, inset, w - inset * 2, h - inset * 2);
+
+  // 金漆渐变：上亮下沉。真描金的字在檐下看顶部受光多，纯色金反而像塑料
+  const gold = ctx.createLinearGradient(0, h / 2 - size / 2, 0, h / 2 + size / 2);
+  gold.addColorStop(0, ink.grad[0]);
+  gold.addColorStop(0.55, ink.grad[1]);
+  gold.addColorStop(1, ink.grad[2]);
+
+  for (const [i, x] of cxm.entries()) {
+    const ch = text[i];
+    const px = w / 2 + x * m;
+    const py = h / 2;
+    // 落影：字凸出漆面几毫米，光从上来时下缘有影——没有这层，字像印上去的
+    ctx.fillStyle = ink.shadow;
+    ctx.fillText(ch, px + size * 0.02, py + size * 0.035);
+    // 深色描边与地子同色系：把笔画从渐变里"托"出来
+    ctx.strokeStyle = ink.outline;
+    ctx.lineWidth = Math.max(2, size * 0.012);
+    ctx.strokeText(ch, px, py);
+    // 占位图压暗：眼睛读的是平均亮度，12px 的实心笔画必须比细笔画暗才等价
+    ctx.globalAlpha = dim;
+    ctx.fillStyle = gold;
+    ctx.fillText(ch, px, py);
+    ctx.globalAlpha = 1;
+  }
+}
+
+/**
+ * 切换城门匾漆色（换纪用）。
+ *
+ * <p>已画的就地重绘同一张 canvas（材质与 UV 不动），已建材质换自发光色，
+ * 待画的懒建闭包下次绘制自动读新漆色。</p>
+ *
+ * @param ink 漆色
+ * @returns 重绘张数（诊断用；0 表示城里还没画过城门匾）
+ */
+export function setGatePlaqueInk(ink: GatePlaqueInk): number {
+  gateInk = ink;
+  for (const mat of liveSignMaterials) {
+    mat.emissive.setHex(ink.emissive);
+  }
+  let painted = 0;
+  for (const plaque of liveGatePlaques) {
+    const ctx = plaque.canvas.getContext('2d');
+    if (!ctx) continue;
+    // 旧笔画要先擦掉：粘上重绘会在边缘留下上一层颜色的描边
+    ctx.clearRect(0, 0, plaque.canvas.width, plaque.canvas.height);
+    paintGoldInto(
+      ctx,
+      plaque.text,
+      plaque.canvas.width,
+      plaque.canvas.height,
+      plaque.signH,
+      plaque.charH,
+      plaque.dim,
+      ink,
+    );
+    plaque.texture.needsUpdate = true;
+    painted += 1;
+  }
+  return painted;
 }
 
 /* ==========================================================================
@@ -181,26 +297,23 @@ export const GATE_PREVIEW_DIM = 0.6;
  * <p>懒建开着（默认）时发占位图并登记真图闭包，玩家走近 60 米由 `plaque-lazy`
  * 换上真图；`?plaque=all` 关掉懒建后本函数与以前逐位一致（直接画）。</p>
  *
- * <p>登记的是**闭包**：`grad` 是檐下/檐外两套渐变，闭包里带着调用方给的那一套，
- * 驱动不必知道城门匾有几个绘制参数。</p>
+ * <p>登记的是**闭包**，闭包里不带漆色——画的那一刻才读当前漆色（{@link setGatePlaqueInk}），
+ * 于是"先换纪、再走近"不会画回金色；驱动也不必知道城门匾有几个绘制参数。</p>
  */
 export function drawGoldPlaqueTexture(
   text: string,
   signW: number,
   signH: number,
   charH: number,
-  /** 金漆渐变：檐下阴影里的匾用提亮版（默认），见调用处 */
-  grad: [string, string, string] = ['#fae7ae', '#ecc97c', '#d1a752'],
 ): THREE.CanvasTexture {
   if (!plaqueLazyEnabled()) {
-    return paintGoldPlaqueTexture(text, signW, signH, charH, grad);
+    return paintGoldPlaqueTexture(text, signW, signH, charH);
   }
   const preview = paintGoldPlaqueTexture(
     text,
     signW,
     signH,
     charH,
-    grad,
     GATE_PREVIEW_PX_PER_M,
     GATE_PREVIEW_DIM,
   );
@@ -208,7 +321,7 @@ export function drawGoldPlaqueTexture(
   return registerPendingPlaque(preview, {
     kind: 'gate',
     text,
-    paint: () => paintGoldPlaqueTexture(text, signW, signH, charH, grad),
+    paint: () => paintGoldPlaqueTexture(text, signW, signH, charH),
   });
 }
 
@@ -232,11 +345,13 @@ export function goldSignMaterial(
     side: THREE.FrontSide,
     /* 笔画自发光：夜里匾额挂在檐下，仅有的光离匾面还有几米，纯漫反射时整块匾
      * 是个黑洞。贴图的 alpha 只覆盖笔画，自发光只落在字上；亮度压在 bloom 阈值
-     * （0.92）之下，白天只是"金字略提亮"，不会发光溢边。 */
-    emissive: new THREE.Color(0xffcf8a),
+     * （0.92）之下，白天只是"金字略提亮"，不会发光溢边。
+     * 颜色跟当前纪的漆色走（换纪时由 setGatePlaqueInk 就地把已建材质改掉）。 */
+    emissive: new THREE.Color(gateInk.emissive),
     emissiveMap: map,
     emissiveIntensity: 0.42,
   });
   mat.name = name;
+  liveSignMaterials.push(mat);
   return mat;
 }

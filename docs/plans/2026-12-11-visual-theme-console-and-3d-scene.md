@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 状态 | **2D P1/P2 已落地；3D N0→N3c 已落地（2026-12-11）；浏览器观感与屏风换肤待推进** |
+| 状态 | **2D P1/P2 已落地；3D N0→N3d 已落地（2026-12-11）；浏览器观感与屏风换肤待推进** |
 | 日期 | 2026-12-11 |
 | 输入 | 参考实现 `ai_qc_platform`（截图 + `web/styles.css` 实测） |
 | 评审对象 | `shared-packages/whale-common-theme`、`platform-apps/whale-world` |
@@ -380,7 +380,7 @@ export interface SceneThemePack {
   - **单张匾**（`textures.ts`）：`paintPlaqueTexture` 登记 canvas+texture+题字；新增 `reskinLivePlaques(bg, fg)` 就地重绘全部已画匾，`reskinPendingPlaques(bg, fg)` 把懒建待画闭包换成新两色（走近升级时即是新纪配色）。
 - 接线（`city.ts`）：换纪回调里调 `applyPlaqueSkin()`（图集 / 单张 / 待画三处）；图集建于主题控制器之后，用 `plaqueSkinReady` 标记 + 建好后补一次，避免起手 `?theme=neon` 漏掉匾额。
 - 验证：`whale-world` 全量 **155 文件 / 1247 条全绿**（新增匾额 3 条）、`lint`、`tsc -b`、`build` 全绿。
-- 仍未覆盖：城门匾（`kind === 'gate'`，绘制参数与漆匾完全不同，随门楼整体换肤一起做）；31 块屏风是 `.bws-*` 纸窗 DOM 业务页，换肤要重做纸张/木质层级（不属于"只换表面"的低成本项），归入后续。
+- 仍未覆盖：31 块屏风是 `.bws-*` 纸窗 DOM 业务页，换肤要重做纸张/木质层级（不属于"只换表面"的低成本项），归入后续；城门匾已在 N3d 收口。
 
 ### 3D N3c 换纪过场与音效（2026-12-11 已落地）
 
@@ -389,3 +389,14 @@ export interface SceneThemePack {
 - 音效复用「传送门启动」那一声（`audio.portal()`）：换纪是一次世界切换，不是点了个开关；不引入新音频资源。
 - 出屏时机：`themeSwitch.apply()` 之后立刻播——HUD 换肤与过场同时起，3D 颜色在 0.6s 内落定，过场 0.9s 收尾。
 - 验证：**156 文件 / 1251 条全绿**（新增 4 条）、`lint`、`tsc -b`、`build` 全绿。
+
+### 3D N3d 城门匾换肤（2026-12-11 已落地）
+
+- `plaque.ts` 把城门金字匾的漆色抽成 `GatePlaqueInk`（描金边框 / 三色渐变 / 深色描边 / 落影 / 自发光）：
+  - `GATE_PLAQUE_CLASSIC` 逐位等于原硬编码，古韵零变化；
+  - 新增模块级「当前漆色」：懒建闭包不带颜色参数，画的那一刻才读它——先换纪、再走近城门，升级出来就是新纪的匾，不会退回金色；
+  - 新增 `setGatePlaqueInk()`：已画的 canvas 就地重绘（先 `clearRect` 再画，材质与 UV 不动），已建材质 `emissive.setHex` 换自发光色，返回重绘张数。
+- 主题包 `plaque` 从「两色」扩成 `{ bg, fg, gate }`：古韵的 `gate` 直接引用 `GATE_PLAQUE_CLASSIC`（`toBe` 钉死），霓虹给青漆（边框 `rgba(34,211,238,.62)`、渐变 `#d6f9ff → #67e8f9 → #22b8d4`、描边深蓝、自发光 `#22d3ee`）。
+- `city.ts#applyPlaqueSkin` 多一行 `setGatePlaqueInk(plaque.gate)`：五座门楼与殿匾、单张匾在同一次换纪里一起换，不会出现"青殿匾 + 金城门匾"。
+- 验证：`whale-world` 全量 **156 文件 / 1253 条全绿**（新增 2 条：漆色引用关系、就地重绘 + 自发光复位）、`lint`、`tsc -b`、`build` 全绿。`city.ts` 因接线 +2 行，技术债门禁仍是既有红（未新增模块级超线）。
+- 剩余：31 块 `.bws-*` 屏风换肤（成本高，优先复用 2D 页面级 `StylePackScope`）。

@@ -206,6 +206,7 @@ import { createCityAmbient } from './city-ambient';
 import { createCityWhale } from './city-whale';
 import { plaqueTexture, reskinLivePlaques, reskinPendingPlaques, setPlaqueLazy } from './textures';
 import { createPlaqueLazy, type PlaqueLazyHandle } from './plaque-lazy';
+import { setGatePlaqueInk } from './plaque';
 import { atlasizePlaques, type PlaqueAtlasHandle } from './plaque-atlas';
 import type { CharPanelHandle } from './charpanel';
 import type { AvatarParams } from './avatar';
@@ -619,7 +620,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   let plaqueSkinReady = false;
 
   /**
-   * 匾额换肤：殿匾图集 + 单张匾 + 待画懒建匾，三处一起按主题两色重绘。
+   * 匾额换肤：殿匾图集 + 单张匾 + 城门金字匾 + 待画懒建匾，按主题重绘。
    *
    * <p>与材质/天光不同，匾不是逐帧插值而是整张 canvas 重绘——0.6s 里重画两次
    * （起手与结尾）没有意义，直接切到新纪的配色；换纪的主体仍然是那段颜色过渡。</p>
@@ -630,6 +631,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     plaqueAtlas.reskin(plaque.bg, plaque.fg);
     reskinLivePlaques(plaque.bg, plaque.fg);
     reskinPendingPlaques(plaque.bg, plaque.fg);
+    setGatePlaqueInk(plaque.gate);
   }
 
   /* ==========================================================================
