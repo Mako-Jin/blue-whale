@@ -348,10 +348,25 @@ for (const { key, name, r } of royalRects) {
 /* ------------------------------------------------------------------ */
 /* 4. 节点坐标是否落在城内                                             */
 /* ------------------------------------------------------------------ */
+/*
+ * 城内节点（BUILDING）必须在外城墙以内；REGION 是区域锚点，不参与。
+ *
+ * 城郊 SCENERY 例外（2026-12-13 修 nanjiao-farm 越界）：南郊农庄是**设计在城外**的场景，
+ * 由出城通道抵达（744d99693「南郊农庄落地，32 块菜畦与出城通道」），z=149 本就是它的
+ * 落点；此前把「所有非 REGION」一刀切要求半径 ≤ outerWall，等于要求南郊农庄搬进城里，
+ * 与场景语义冲突。
+ * 但不能按 nodeType=SCENERY 一刀放行——那样以后把建筑错标成 SCENERY 就能逃过城内约束。
+ * 所以放宽条件收紧为「SCENERY 且 parentKey 属于城郊（outer-city）」，即只有显式归属
+ * 城郊的场景点才允许落在外城墙之外；其余节点仍严格判定。
+ */
+const OUTSIDE_PARENTS = new Set(['outer-city']);
 for (const b of buildings) {
   if (b.nodeType === 'REGION') continue;
   const radius = Math.hypot(b.x, b.z);
-  if (radius > G.outerWall) {
+  if (radius <= G.outerWall) continue;
+  const isOutsideScenery =
+    b.nodeType === 'SCENERY' && OUTSIDE_PARENTS.has(b.parentKey);
+  if (!isOutsideScenery) {
     errors.push(`${b.nodeKey} 落在城外：半径 ${radius.toFixed(2)} > ${G.outerWall}`);
   }
 }

@@ -84,7 +84,7 @@
         if (index >= 0) {
           instances.splice(index, 1);
         }
-      }
+      },
     };
     instances.push(instance);
     return instance;
