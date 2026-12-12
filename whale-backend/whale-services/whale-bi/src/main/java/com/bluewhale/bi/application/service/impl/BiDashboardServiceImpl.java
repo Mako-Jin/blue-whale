@@ -9,6 +9,8 @@ import com.bluewhale.bi.application.command.DashboardUpdateCommand;
 import com.bluewhale.bi.application.service.BiDashboardService;
 import com.bluewhale.bi.application.service.BiPreAggregateService;
 import com.bluewhale.bi.application.service.BiQueryAuditService;
+import com.bluewhale.bi.application.support.BiQueryRouter;
+import com.bluewhale.bi.application.support.BiScopeSupport;
 import com.bluewhale.bi.application.support.BiViewAssembler;
 import com.bluewhale.bi.application.support.DashboardComponent;
 import com.bluewhale.bi.application.support.DashboardLayout;
@@ -19,7 +21,6 @@ import com.bluewhale.bi.application.view.ChartDataView;
 import com.bluewhale.bi.application.view.DashboardComponentDataView;
 import com.bluewhale.bi.application.view.DashboardDataView;
 import com.bluewhale.bi.application.view.DashboardVersionView;
-import com.bluewhale.bi.application.support.BiQueryRouter;
 import com.bluewhale.bi.application.view.DashboardView;
 import com.bluewhale.bi.application.view.PublishedDashboardView;
 import com.bluewhale.bi.config.BiProperties;
@@ -47,6 +48,7 @@ import com.bluewhale.bi.domain.repository.BiDatasetRepository;
 import com.bluewhale.bi.domain.repository.BiDatasourceRepository;
 import com.bluewhale.bi.domain.repository.BiFolderRepository;
 import com.bluewhale.bi.domain.repository.BiThemeRepository;
+import com.bluewhale.bi.domain.scope.BiScopeFilter;
 import com.bluewhale.common.context.RequestContextHolder;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.result.PageResult;
@@ -112,6 +114,8 @@ public class BiDashboardServiceImpl implements BiDashboardService {
     private final BiDatasourceRepository datasourceRepository;
 
     private final BiQueryRouter queryRouter;
+
+    private final BiScopeSupport scopeSupport;
 
     private final BiProperties properties;
 
@@ -309,12 +313,23 @@ public class BiDashboardServiceImpl implements BiDashboardService {
 
     @Override
     public DashboardDataView publishedData(String code, Integer versionNo) {
-        return publishedDataInternal(code, versionNo, TenantContext.requireId(), QueryTrace.admin());
+        return publishedDataInternal(code, versionNo, TenantContext.requireId(), adminTrace());
     }
 
     @Override
     public DashboardDataView publishedDataForTenant(String code, Integer versionNo, long tenantId) {
-        return publishedDataForTenant(code, versionNo, tenantId, QueryTrace.admin());
+        return publishedDataForTenant(code, versionNo, tenantId, adminTrace());
+    }
+
+    /**
+     * 平台内登录态链路：带上当前请求用户，行级范围按此人收窄。
+     *
+     * @return 追踪信息
+     */
+    private QueryTrace adminTrace() {
+        QueryTrace trace = QueryTrace.admin();
+        trace.setUserId(RequestContextHolder.getUserId());
+        return trace;
     }
 
     @Override
@@ -324,7 +339,7 @@ public class BiDashboardServiceImpl implements BiDashboardService {
         TenantContext.set(tenantId);
         try {
             return publishedDataInternal(code, versionNo, tenantId,
-                    trace == null ? QueryTrace.admin() : trace);
+                    trace == null ? adminTrace() : trace);
         } finally {
             TenantContext.set(previous);
         }
@@ -484,6 +499,7 @@ public class BiDashboardServiceImpl implements BiDashboardService {
         node.put("sqlText", dataset.getSqlText());
         node.put("tenantColumn", dataset.getTenantColumn());
         node.put("scopeType", dataset.getScopeType());
+        node.put("scopeColumn", dataset.getScopeColumn());
         ArrayNode fieldNodes = node.putArray("fields");
         for (BiDatasetField field : fields) {
             ObjectNode fieldNode = fieldNodes.addObject();
@@ -624,7 +640,8 @@ public class BiDashboardServiceImpl implements BiDashboardService {
             view.setChartName(chart.getName());
             view.setChartType(chart.getChartType());
             view.setStyleJson(chart.getStyleJson());
-            String cacheKey = renderCacheKey(tenantId, context, component.getChartId());
+            BiScopeFilter scope = scopeSupport.filterOf(dataset, scopeUserId(trace));
+            String cacheKey = renderCacheKey(tenantId, context, component.getChartId(), scope);
             if (properties.getCache().isRenderEnabled()) {
                 Optional<String> cached = renderCache.get(cacheKey);
                 if (cached.isPresent()) {
@@ -634,7 +651,7 @@ public class BiDashboardServiceImpl implements BiDashboardService {
                         cachedData.setCostMs(0L);
                         view.setData(cachedData);
                         recordAudit(context, component, trace, tenantId, datasetId, null, null,
-                                dataset.getScopeType(), cachedData.getTotal(), 0L);
+                                dataset.getScopeType(), scope.digest(), cachedData.getTotal(), 0L);
                         return view;
                     }
                 }
@@ -648,9 +665,9 @@ public class BiDashboardServiceImpl implements BiDashboardService {
             ChartSlot slot = parseSlot(chart.getSlotJson());
             List<ChartFilter> filters = parseFilters(chart.getFilterJson());
             BiAggregateSource aggSource = preAggregateService
-                    .match(dataset.getId(), slot, filters).orElse(null);
+                    .match(dataset, slot, filters).orElse(null);
             CompiledQuery compiled = BiChartQueryCompiler.compile(dataset, datasource.getDialect(), tenantId,
-                    fields, chart, slot, filters, properties.getQuery().getMaxRows(), aggSource);
+                    fields, chart, slot, filters, properties.getQuery().getMaxRows(), aggSource, scope);
             BiQueryResult result = queryRouter.query(dataset, datasource, compiled.getSql(),
                     compiled.getParams(), compiled.getLimit(), aggSource != null);
             result.setColumns(compiled.getColumns());
@@ -660,8 +677,8 @@ public class BiDashboardServiceImpl implements BiDashboardService {
                         properties.getCache().getRenderTtlSeconds());
             }
             recordAudit(context, component, trace, tenantId, datasetId, compiled.getSql(),
-                    compiled.getParams(), dataset.getScopeType(), view.getData().getTotal(),
-                    view.getData().getCostMs());
+                    compiled.getParams(), dataset.getScopeType(), scope.digest(),
+                    view.getData().getTotal(), view.getData().getCostMs());
         } catch (BizException exception) {
             view.setError(exception.getMessage());
             recordBlockedAudit(context, component, trace, tenantId, datasetId, chartId, exception.getMessage());
@@ -673,16 +690,35 @@ public class BiDashboardServiceImpl implements BiDashboardService {
     }
 
     /**
-     * 渲染缓存键（租户隔离 + 版本隔离）。
+     * 解析行级范围使用的用户身份。
+     *
+     * <p>平台内链路优先用请求用户（{@code trace} 可能来自调度线程而没有用户）；
+     * 嵌入/匿名链路只信票据载荷，不回落请求上下文，避免串号。</p>
+     *
+     * @param trace 取数链路追踪
+     * @return 用户 ID；无法确定返回 {@code null}（行级范围数据集将失败关闭）
+     */
+    private Long scopeUserId(QueryTrace trace) {
+        if (trace.getUserId() != null) {
+            return trace.getUserId();
+        }
+        return trace.getChannel() == com.bluewhale.bi.domain.model.QueryChannel.ADMIN
+                ? RequestContextHolder.getUserId() : null;
+    }
+
+    /**
+     * 渲染缓存键（租户隔离 + 版本隔离 + 行级范围隔离）。
      *
      * @param tenantId 租户
      * @param context 快照上下文
      * @param chartId 图表 ID 文本
+     * @param scope 行级范围条件
      * @return 缓存键
      */
-    private String renderCacheKey(long tenantId, SnapshotContext context, String chartId) {
+    private String renderCacheKey(long tenantId, SnapshotContext context, String chartId,
+                                  BiScopeFilter scope) {
         return tenantId + ":" + context.dashboard.getId() + ":"
-                + context.version.getVersionNo() + ":" + chartId;
+                + context.version.getVersionNo() + ":" + chartId + ":" + scope.digest();
     }
 
     /**
@@ -724,16 +760,18 @@ public class BiDashboardServiceImpl implements BiDashboardService {
      * @param sql 原始 SQL（仅用于摘要）
      * @param params 绑定参数（仅用于摘要）
      * @param scopeType 数据范围类型
+     * @param scopeKey 行级范围摘要
      * @param rows 返回行数
      * @param costMs 耗时
      */
     private void recordAudit(SnapshotContext context, DashboardComponent component, QueryTrace trace,
                              long tenantId, Long datasetId, String sql, List<Object> params,
-                             String scopeType, int rows, long costMs) {
+                             String scopeType, String scopeKey, int rows, long costMs) {
         QueryAuditEntry entry = auditEntry(context, component, trace, tenantId, datasetId);
         entry.setSql(sql);
         entry.setParams(params);
         entry.setScopeType(scopeType);
+        entry.setScopeKey(scopeKey);
         entry.setRowCount(rows);
         entry.setCostMs(costMs);
         queryAuditService.record(entry);
@@ -881,6 +919,7 @@ public class BiDashboardServiceImpl implements BiDashboardService {
         dataset.setSqlText(node.path("sqlText").asText());
         dataset.setTenantColumn(node.path("tenantColumn").asText("tenant_id"));
         dataset.setScopeType(node.path("scopeType").asText("TENANT"));
+        dataset.setScopeColumn(textOrNull(node.path("scopeColumn").asText(null)));
         return dataset;
     }
 

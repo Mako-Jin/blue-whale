@@ -26,6 +26,7 @@ import com.bluewhale.bi.domain.repository.BiDatasetFieldRepository;
 import com.bluewhale.bi.domain.repository.BiDatasetRepository;
 import com.bluewhale.bi.domain.repository.BiDatasourceRepository;
 import com.bluewhale.bi.domain.repository.BiPreAggregateRepository;
+import com.bluewhale.bi.domain.scope.BiScopeRules;
 import com.bluewhale.bi.domain.sql.BiSqlGuard;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.result.PageResult;
@@ -134,6 +135,7 @@ public class BiPreAggregateServiceImpl implements BiPreAggregateService {
             throw BiErrorCode.exception(BiErrorCode.PRE_AGGREGATE_CODE_CONFLICT);
         }
         BiDataset dataset = requireDataset(command.getDatasetId());
+        requireRowScopeSupported(dataset);
         List<BiDatasetField> fields = requireFields(dataset.getId());
         List<String> dimensions = normalizeDimensions(dataset, fields, command.getDimensions());
         List<PreAggregateMeasure> measures = normalizeMeasures(dataset, fields, command.getMeasures());
@@ -167,6 +169,7 @@ public class BiPreAggregateServiceImpl implements BiPreAggregateService {
             throw BiErrorCode.exception(BiErrorCode.PRE_AGGREGATE_CODE_CONFLICT);
         }
         BiDataset dataset = requireDataset(command.getDatasetId());
+        requireRowScopeSupported(dataset);
         List<BiDatasetField> fields = requireFields(dataset.getId());
         List<String> dimensions = normalizeDimensions(dataset, fields, command.getDimensions());
         List<PreAggregateMeasure> measures = normalizeMeasures(dataset, fields, command.getMeasures());
@@ -221,10 +224,11 @@ public class BiPreAggregateServiceImpl implements BiPreAggregateService {
     }
 
     @Override
-    public Optional<BiAggregateSource> match(Long datasetId, ChartSlot slot, List<ChartFilter> filters) {
-        if (datasetId == null) {
+    public Optional<BiAggregateSource> match(BiDataset dataset, ChartSlot slot, List<ChartFilter> filters) {
+        if (dataset == null || dataset.getId() == null || BiScopeRules.isRowScoped(dataset.getScopeType())) {
             return Optional.empty();
         }
+        Long datasetId = dataset.getId();
         TenantContext.requireId();
         List<BiPreAggregate> aggregates = repository.listByDatasetId(datasetId).stream()
                 .filter(BiPreAggregate::isEnabled)
@@ -568,6 +572,18 @@ public class BiPreAggregateServiceImpl implements BiPreAggregateService {
         }
         return repository.findById(id)
                 .orElseThrow(() -> BiErrorCode.exception(BiErrorCode.PRE_AGGREGATE_NOT_FOUND));
+    }
+
+    /**
+     * 行级范围数据集不允许建预聚合。
+     *
+     * @param dataset 数据集
+     * @throws BizException 行级范围数据集
+     */
+    private void requireRowScopeSupported(BiDataset dataset) {
+        if (BiScopeRules.isRowScoped(dataset.getScopeType())) {
+            throw BiErrorCode.exception(BiErrorCode.PRE_AGGREGATE_SCOPE_UNSUPPORTED, dataset.getCode());
+        }
     }
 
     /**

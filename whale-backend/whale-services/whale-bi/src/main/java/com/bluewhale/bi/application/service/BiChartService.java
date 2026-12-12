@@ -56,10 +56,22 @@ public interface BiChartService {
     void delete(Long id);
 
     /**
-     * 按图表配置取数（强制租户隔离）。
+     * 按图表配置取数（强制租户隔离 + 当前登录用户的行级范围）。
      *
      * @param id 图表主键
      * @return 图表数据
      */
     ChartDataView previewData(Long id);
+
+    /**
+     * 按图表配置取数（强制租户隔离 + 指定用户的行级范围）。
+     *
+     * <p>导出与订阅没有请求线程，必须显式传发起人；传 {@code null} 时行级范围数据集
+     * 按失败关闭拒绝，不会退化成「不过滤」。</p>
+     *
+     * @param id 图表主键
+     * @param userId 取数身份（可空）
+     * @return 图表数据
+     */
+    ChartDataView previewData(Long id, Long userId);
 }

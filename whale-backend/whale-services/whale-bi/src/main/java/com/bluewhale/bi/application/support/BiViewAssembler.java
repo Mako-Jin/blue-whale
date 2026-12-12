@@ -100,6 +100,7 @@ public final class BiViewAssembler {
         view.setSqlText(dataset.getSqlText());
         view.setTenantColumn(dataset.getTenantColumn());
         view.setScopeType(dataset.getScopeType());
+        view.setScopeColumn(dataset.getScopeColumn());
         view.setDescription(dataset.getDescription());
         view.setStatus(dataset.getStatus());
         view.setUpdateTime(dataset.getUpdateTime());

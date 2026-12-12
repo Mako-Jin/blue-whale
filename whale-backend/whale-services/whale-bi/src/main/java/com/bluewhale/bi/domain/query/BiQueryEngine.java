@@ -3,6 +3,7 @@ package com.bluewhale.bi.domain.query;
 import com.bluewhale.bi.domain.model.BiDatasetField;
 import com.bluewhale.bi.domain.model.BiDatasource;
 import com.bluewhale.bi.domain.model.BiQueryResult;
+import com.bluewhale.bi.domain.scope.BiScopeFilter;
 
 import java.util.List;
 
@@ -38,18 +39,19 @@ public interface BiQueryEngine {
     List<BiDatasetField> discoverFields(BiDatasource datasource, String plainPassword, String sql);
 
     /**
-     * 预览前 N 行：{@code SELECT * FROM (<sql>) bi_ds WHERE bi_ds.<tenantColumn> = ? LIMIT 50}。
+     * 预览前 N 行：{@code SELECT * FROM (<sql>) bi_ds WHERE bi_ds.<tenantColumn> = ? [AND scope] LIMIT 50}。
      *
      * @param datasource 数据源配置
      * @param plainPassword 明文密码
      * @param sql 已校验的数据集 SQL
      * @param tenantColumn 租户列（必须已在结果列中出现）
      * @param tenantId 当前租户
+     * @param scope 行级范围条件（无行级范围传 {@link BiScopeFilter#none()}）
      * @return 预览结果
      * @throws com.bluewhale.common.core.exception.BizException 查询失败
      */
     BiQueryResult preview(BiDatasource datasource, String plainPassword, String sql,
-                          String tenantColumn, long tenantId);
+                          String tenantColumn, long tenantId, BiScopeFilter scope);
 
     /**
      * 执行编译后的只读查询（图表取数）。

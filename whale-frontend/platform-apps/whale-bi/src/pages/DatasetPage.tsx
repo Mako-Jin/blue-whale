@@ -59,7 +59,12 @@ const DATASOURCE_OPTION_SIZE = 200;
 const SCOPE_OPTIONS: Array<{ value: ScopeType; label: string }> = [
   { value: 'TENANT', label: m.dtScopeTenant },
   { value: 'ALL', label: m.dtScopeAll },
+  { value: 'SELF', label: m.dtScopeSelf },
+  { value: 'DEPT', label: m.dtScopeDept },
 ];
+
+/** 需要范围列的行级范围 */
+const ROW_SCOPED: ScopeType[] = ['SELF', 'DEPT'];
 
 const SOURCE_MODE_OPTIONS: Array<{ value: SourceMode; label: string }> = [
   { value: 'DIRECT', label: m.dtSourceDirect },
@@ -80,6 +85,7 @@ interface FormValues {
   sqlText: string;
   tenantColumn: string;
   scopeType: ScopeType;
+  scopeColumn?: string;
   sourceMode: SourceMode;
   watermarkField?: string;
   description?: string;
@@ -94,6 +100,9 @@ function toPayload(values: FormValues): DatasetPayload {
     sqlText: values.sqlText.trim(),
     tenantColumn: values.tenantColumn.trim(),
     scopeType: values.scopeType,
+    scopeColumn: ROW_SCOPED.includes(values.scopeType)
+      ? values.scopeColumn?.trim() || undefined
+      : undefined,
     sourceMode: values.sourceMode ?? 'DIRECT',
     watermarkField:
       values.sourceMode === 'EXTRACT' ? values.watermarkField?.trim() || undefined : undefined,
@@ -116,6 +125,7 @@ export default function DatasetPage() {
   const { message } = AntdApp.useApp();
   const [form] = Form.useForm<FormValues>();
   const sourceMode = Form.useWatch('sourceMode', form);
+  const scopeType = Form.useWatch('scopeType', form);
 
   const [rows, setRows] = useState<Dataset[]>([]);
   const [total, setTotal] = useState(0);
@@ -195,6 +205,7 @@ export default function DatasetPage() {
     form.setFieldsValue({
       tenantColumn: DEFAULT_TENANT_COLUMN,
       scopeType: 'TENANT',
+      scopeColumn: undefined,
       sourceMode: 'DIRECT',
       description: '',
     });
@@ -213,6 +224,7 @@ export default function DatasetPage() {
       sqlText: record.sqlText,
       tenantColumn: record.tenantColumn || DEFAULT_TENANT_COLUMN,
       scopeType: record.scopeType,
+      scopeColumn: record.scopeColumn ?? undefined,
       sourceMode: record.sourceMode ?? 'DIRECT',
       watermarkField: undefined,
       description: record.description ?? '',
@@ -606,6 +618,19 @@ export default function DatasetPage() {
               </Form.Item>
             </Col>
           </Row>
+          {scopeType && ROW_SCOPED.includes(scopeType) ? (
+            <Form.Item
+              name="scopeColumn"
+              label={m.dtFormScopeColumn}
+              extra={m.dtFormScopeColumnHint}
+              rules={[{ required: true, message: format.required(m.dtFormScopeColumn) }]}
+            >
+              <Input
+                placeholder={scopeType === 'SELF' ? 'owner_user_id' : 'dept_id'}
+                maxLength={64}
+              />
+            </Form.Item>
+          ) : null}
           <Form.Item name="description" label={m.commonDescription}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>

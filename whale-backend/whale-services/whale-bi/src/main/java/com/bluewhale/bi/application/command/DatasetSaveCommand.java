@@ -49,9 +49,13 @@ public class DatasetSaveCommand {
     @Pattern(regexp = "^[A-Za-z_][A-Za-z0-9_]{0,63}$", message = "租户列必须是合法标识符")
     private String tenantColumn;
 
-    /** 范围类型：TENANT / ALL（M0 仅这两种） */
-    @Pattern(regexp = "^(TENANT|ALL)$", message = "范围类型取值为 TENANT 或 ALL")
+    /** 范围类型：TENANT / ALL / SELF / DEPT（CUSTOM 暂未开放） */
+    @Pattern(regexp = "^(TENANT|ALL|SELF|DEPT)$", message = "范围类型取值为 TENANT、ALL、SELF 或 DEPT")
     private String scopeType;
+
+    /** 范围列（SELF 填用户列，DEPT 填部门列；TENANT/ALL 忽略） */
+    @Pattern(regexp = "^$|^[A-Za-z_][A-Za-z0-9_]{0,63}$", message = "范围列必须是合法标识符")
+    private String scopeColumn;
 
     /** 说明 */
     @Size(max = 500, message = "说明最多 500 个字符")

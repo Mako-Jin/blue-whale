@@ -5,6 +5,7 @@ import com.bluewhale.bi.application.service.BiChartService;
 import com.bluewhale.bi.application.service.BiPreAggregateService;
 import com.bluewhale.bi.application.service.BiQueryAuditService;
 import com.bluewhale.bi.application.support.BiQueryRouter;
+import com.bluewhale.bi.application.support.BiScopeSupport;
 import com.bluewhale.bi.application.support.BiViewAssembler;
 import com.bluewhale.bi.application.support.QueryAuditEntry;
 import com.bluewhale.bi.application.view.ChartDataView;
@@ -27,6 +28,8 @@ import com.bluewhale.bi.domain.repository.BiChartRepository;
 import com.bluewhale.bi.domain.repository.BiDatasetFieldRepository;
 import com.bluewhale.bi.domain.repository.BiDatasetRepository;
 import com.bluewhale.bi.domain.repository.BiDatasourceRepository;
+import com.bluewhale.bi.domain.scope.BiScopeFilter;
+import com.bluewhale.common.context.RequestContextHolder;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.tenant.TenantContext;
@@ -71,6 +74,8 @@ public class BiChartServiceImpl implements BiChartService {
     private final BiDatasourceRepository datasourceRepository;
 
     private final BiQueryRouter queryRouter;
+
+    private final BiScopeSupport scopeSupport;
 
     private final BiProperties properties;
 
@@ -144,6 +149,11 @@ public class BiChartServiceImpl implements BiChartService {
 
     @Override
     public ChartDataView previewData(Long id) {
+        return previewData(id, RequestContextHolder.getUserId());
+    }
+
+    @Override
+    public ChartDataView previewData(Long id, Long userId) {
         long tenantId = TenantContext.requireId();
         BiChart chart = null;
         BiDataset dataset = null;
@@ -156,15 +166,16 @@ public class BiChartServiceImpl implements BiChartService {
             List<ChartFilter> filters = parseFilters(chart.getFilterJson());
             ChartType type = ChartType.fromCode(chart.getChartType());
             BiChartQueryCompiler.validate(type, slot, filters, fields);
+            BiScopeFilter scope = scopeSupport.filterOf(dataset, userId);
             BiAggregateSource aggSource = preAggregateService
-                    .match(dataset.getId(), slot, filters).orElse(null);
+                    .match(dataset, slot, filters).orElse(null);
             CompiledQuery compiled = BiChartQueryCompiler.compile(dataset, datasource.getDialect(), tenantId,
-                    fields, chart, slot, filters, properties.getQuery().getMaxRows(), aggSource);
+                    fields, chart, slot, filters, properties.getQuery().getMaxRows(), aggSource, scope);
             BiQueryResult result = queryRouter.query(dataset, datasource, compiled.getSql(),
                     compiled.getParams(), compiled.getLimit(), aggSource != null);
             result.setColumns(compiled.getColumns());
             ChartDataView view = BiViewAssembler.toChartDataView(result);
-            recordPreviewAudit(tenantId, chart, dataset, compiled, view);
+            recordPreviewAudit(tenantId, chart, dataset, compiled, view, scope);
             return view;
         } catch (BizException exception) {
             recordPreviewBlocked(tenantId, chart, dataset, exception.getMessage());
@@ -180,16 +191,19 @@ public class BiChartServiceImpl implements BiChartService {
      * @param dataset 数据集
      * @param compiled 编译结果
      * @param view 取数结果
+     * @param scope 行级范围条件
      */
     private void recordPreviewAudit(long tenantId, BiChart chart, BiDataset dataset,
-                                    CompiledQuery compiled, ChartDataView view) {
+                                    CompiledQuery compiled, ChartDataView view, BiScopeFilter scope) {
         QueryAuditEntry entry = QueryAuditEntry.of(QueryChannel.ADMIN);
         entry.setTenantId(tenantId);
+        entry.setUserId(RequestContextHolder.getUserId());
         entry.setChartId(chart.getId());
         entry.setDatasetId(dataset.getId());
         entry.setSql(compiled.getSql());
         entry.setParams(compiled.getParams());
         entry.setScopeType(dataset.getScopeType());
+        entry.setScopeKey(scope.digest());
         entry.setRowCount(view.getTotal());
         entry.setCostMs(view.getCostMs());
         queryAuditService.record(entry);

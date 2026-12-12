@@ -7,12 +7,14 @@ import com.bluewhale.bi.domain.model.BiDatasource;
 import com.bluewhale.bi.domain.model.BiQueryResult;
 import com.bluewhale.bi.domain.query.BiQueryEngine;
 import com.bluewhale.bi.domain.query.BiWarehouseQueryEngine;
+import com.bluewhale.bi.domain.scope.BiScopeFilter;
 import com.bluewhale.bi.domain.security.BiSecretCipher;
 import com.bluewhale.bi.domain.sql.BiSqlGuard;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -83,7 +85,7 @@ public class BiQueryRouter {
     }
 
     /**
-     * 数据集预览（强制租户条件）。
+     * 数据集预览（强制租户条件，不追加行级范围）。
      *
      * @param dataset 数据集
      * @param datasource 数据源
@@ -91,17 +93,36 @@ public class BiQueryRouter {
      * @return 预览结果
      */
     public BiQueryResult preview(BiDataset dataset, BiDatasource datasource, long tenantId) {
+        return preview(dataset, datasource, tenantId, BiScopeFilter.none());
+    }
+
+    /**
+     * 数据集预览（强制租户条件 + 行级范围）。
+     *
+     * @param dataset 数据集
+     * @param datasource 数据源
+     * @param tenantId 租户
+     * @param scope 行级范围条件（恒非空）
+     * @return 预览结果
+     */
+    public BiQueryResult preview(BiDataset dataset, BiDatasource datasource, long tenantId,
+                                 BiScopeFilter scope) {
         if (dataset == null || !dataset.isExtract()) {
             String password = secretCipher.decrypt(datasource.getPasswordCipher());
             return queryEngine.preview(datasource, password, dataset.getSqlText(),
-                    dataset.getTenantColumn(), tenantId);
+                    dataset.getTenantColumn(), tenantId, scope);
         }
         String table = BiExtractNames.requireTable(dataset.getExtractTable());
         String tenantColumn = StringUtils.hasText(dataset.getTenantColumn())
                 ? BiExtractNames.requireIdentifier(dataset.getTenantColumn(), "租户列")
                 : BiSqlGuard.DEFAULT_TENANT_COLUMN;
         int limit = Math.min(PREVIEW_ROWS, Math.max(1, properties.getQuery().getMaxRows()));
-        String sql = "SELECT * FROM `" + table + "` WHERE `" + tenantColumn + "` = ? LIMIT " + limit;
-        return warehouseQueryEngine.query(sql, List.of(tenantId), limit);
+        StringBuilder sql = new StringBuilder("SELECT * FROM `").append(table)
+                .append("` bi_ds WHERE bi_ds.`").append(tenantColumn).append("` = ?");
+        List<Object> params = new ArrayList<>();
+        params.add(tenantId);
+        scope.append(sql, params, "MYSQL");
+        sql.append(" LIMIT ").append(limit);
+        return warehouseQueryEngine.query(sql.toString(), params, limit);
     }
 }

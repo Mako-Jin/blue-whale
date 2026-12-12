@@ -2,6 +2,7 @@ package com.bluewhale.bi.application.service;
 
 import com.bluewhale.bi.application.command.PreAggregateSaveCommand;
 import com.bluewhale.bi.application.view.PreAggregateView;
+import com.bluewhale.bi.domain.model.BiDataset;
 import com.bluewhale.bi.domain.model.ChartFilter;
 import com.bluewhale.bi.domain.model.ChartSlot;
 import com.bluewhale.bi.domain.preagg.BiAggregateSource;
@@ -79,12 +80,15 @@ public interface BiPreAggregateService {
     /**
      * 命中判定：本次图表查询能否改读汇总表。
      *
-     * @param datasetId 数据集主键
+     * <p>行级范围数据集恒不命中：汇总表按维度组合聚合，范围列通常不在维度内，
+     * 改读汇总表会让范围谓词无处可落（或落到不存在的列上）。</p>
+     *
+     * @param dataset 数据集
      * @param slot 图表槽位
      * @param filters 过滤条件（可空）
      * @return 命中结果
      */
-    Optional<BiAggregateSource> match(Long datasetId, ChartSlot slot, List<ChartFilter> filters);
+    Optional<BiAggregateSource> match(BiDataset dataset, ChartSlot slot, List<ChartFilter> filters);
 
     /**
      * 数据集删除或取值变化时清理预聚合（删汇总表 + 删定义）。

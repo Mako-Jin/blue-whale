@@ -326,6 +326,24 @@ public final class BiErrorCode {
     /** 导出文件读写失败（whale-file 不可用或响应异常） */
     public static final int EXPORT_FILE_FAILED = 43104;
 
+    /** SELF/DEPT 范围必须声明范围列 */
+    public static final int SCOPE_COLUMN_REQUIRED = 43105;
+
+    /** 范围列不是合法标识符 */
+    public static final int SCOPE_COLUMN_INVALID = 43106;
+
+    /** 数据集结果列不包含所声明的范围列 */
+    public static final int SCOPE_COLUMN_MISSING = 43107;
+
+    /** 数据范围解析失败（auth 不可用，失败关闭） */
+    public static final int SCOPE_RESOLVE_FAILED = 43108;
+
+    /** 行级范围取数缺少登录用户身份（定时任务 / 开放 API / 匿名嵌入） */
+    public static final int SCOPE_IDENTITY_MISSING = 43109;
+
+    /** 行级范围数据集不支持预聚合 */
+    public static final int PRE_AGGREGATE_SCOPE_UNSUPPORTED = 43110;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(DATASOURCE_NOT_FOUND, "数据源不存在或已删除"),
@@ -345,7 +363,7 @@ public final class BiErrorCode {
             Map.entry(QUERY_FAILED, "查询执行失败"),
             Map.entry(DATASOURCE_PASSWORD_REQUIRED, "新建数据源必须提供密码"),
             Map.entry(SOURCE_MODE_UNSUPPORTED, "M0 仅支持 DIRECT 直连取数，抽取模式将在后续版本开放"),
-            Map.entry(SCOPE_TYPE_UNSUPPORTED, "M0 仅支持 TENANT/ALL 数据范围，行级范围需先补齐视图范围列"),
+            Map.entry(SCOPE_TYPE_UNSUPPORTED, "数据集数据范围仅支持 TENANT/ALL/SELF/DEPT，CUSTOM 暂未开放"),
             Map.entry(SECRET_ENCRYPT_FAILED, "数据源密码加密失败"),
             Map.entry(CHART_NOT_FOUND, "图表不存在或已删除"),
             Map.entry(CHART_CODE_CONFLICT, "图表编码已存在"),
@@ -431,7 +449,13 @@ public final class BiErrorCode {
             Map.entry(EXPORT_FORMAT_UNSUPPORTED, "导出格式不支持，当前仅支持 CSV"),
             Map.entry(EXPORT_TARGET_INVALID, "导出目标非法，图表与数据集必须二选一且存在"),
             Map.entry(EXPORT_RUN_FAILED, "导出执行失败"),
-            Map.entry(EXPORT_FILE_FAILED, "导出文件上传或读取失败"));
+            Map.entry(EXPORT_FILE_FAILED, "导出文件上传或读取失败"),
+            Map.entry(SCOPE_COLUMN_REQUIRED, "SELF/DEPT 范围必须声明范围列"),
+            Map.entry(SCOPE_COLUMN_INVALID, "范围列必须是合法标识符"),
+            Map.entry(SCOPE_COLUMN_MISSING, "数据集结果列不包含所声明的范围列，请检查 SQL 或重新发现字段"),
+            Map.entry(SCOPE_RESOLVE_FAILED, "数据范围解析失败，请稍后重试"),
+            Map.entry(SCOPE_IDENTITY_MISSING, "行级范围数据集需要登录用户身份，定时推送/开放接口/匿名嵌入暂不支持"),
+            Map.entry(PRE_AGGREGATE_SCOPE_UNSUPPORTED, "行级范围数据集不能建预聚合，汇总会抹掉范围列"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。

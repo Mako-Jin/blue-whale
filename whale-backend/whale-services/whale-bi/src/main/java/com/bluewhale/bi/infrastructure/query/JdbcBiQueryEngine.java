@@ -8,6 +8,7 @@ import com.bluewhale.bi.domain.model.BiQueryColumn;
 import com.bluewhale.bi.domain.model.BiQueryResult;
 import com.bluewhale.bi.domain.model.DatasetFieldType;
 import com.bluewhale.bi.domain.query.BiQueryEngine;
+import com.bluewhale.bi.domain.scope.BiScopeFilter;
 import com.bluewhale.bi.domain.sql.BiSqlGuard;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -89,16 +90,21 @@ public class JdbcBiQueryEngine implements BiQueryEngine {
 
     @Override
     public BiQueryResult preview(BiDatasource datasource, String plainPassword, String sql,
-                                 String tenantColumn, long tenantId) {
+                                 String tenantColumn, long tenantId, BiScopeFilter scope) {
         String column = validateIdentifier(tenantColumn);
         int limit = previewLimit();
-        String wrapped = "SELECT * FROM (\n" + BiSqlGuard.stripTrailingSemicolon(sql) + "\n) bi_ds"
-                + " WHERE bi_ds." + column + " = ? LIMIT " + limit;
+        StringBuilder wrapped = new StringBuilder("SELECT * FROM (\n")
+                .append(BiSqlGuard.stripTrailingSemicolon(sql)).append("\n) bi_ds")
+                .append(" WHERE bi_ds.").append(column).append(" = ?");
+        List<Object> params = new ArrayList<>();
+        params.add(tenantId);
+        scope.append(wrapped, params, "MYSQL");
+        wrapped.append(" LIMIT ").append(limit);
         long start = System.currentTimeMillis();
         try (Connection connection = poolManager.obtain(datasource, plainPassword).getConnection();
-             PreparedStatement statement = connection.prepareStatement(wrapped)) {
+             PreparedStatement statement = connection.prepareStatement(wrapped.toString())) {
             statement.setQueryTimeout(queryTimeoutSeconds());
-            statement.setLong(1, tenantId);
+            bind(statement, params);
             try (ResultSet resultSet = statement.executeQuery()) {
                 BiQueryResult result = new BiQueryResult();
                 result.setColumns(readColumns(resultSet.getMetaData()));

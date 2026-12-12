@@ -6,6 +6,7 @@ import com.bluewhale.bi.application.service.BiDatasetService;
 import com.bluewhale.bi.application.service.BiExtractService;
 import com.bluewhale.bi.application.service.BiPreAggregateService;
 import com.bluewhale.bi.application.support.BiQueryRouter;
+import com.bluewhale.bi.application.support.BiScopeSupport;
 import com.bluewhale.bi.application.support.BiViewAssembler;
 import com.bluewhale.bi.application.view.DatasetValidateView;
 import com.bluewhale.bi.application.view.DatasetView;
@@ -22,8 +23,11 @@ import com.bluewhale.bi.domain.repository.BiChartRepository;
 import com.bluewhale.bi.domain.repository.BiDatasetFieldRepository;
 import com.bluewhale.bi.domain.repository.BiDatasetRepository;
 import com.bluewhale.bi.domain.repository.BiDatasourceRepository;
+import com.bluewhale.bi.domain.scope.BiScopeFilter;
+import com.bluewhale.bi.domain.scope.BiScopeRules;
 import com.bluewhale.bi.domain.security.BiSecretCipher;
 import com.bluewhale.bi.domain.sql.BiSqlGuard;
+import com.bluewhale.common.context.RequestContextHolder;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.tenant.TenantContext;
@@ -61,12 +65,6 @@ public class BiDatasetServiceImpl implements BiDatasetService {
     /** 抽取模式 */
     private static final String EXTRACT = "EXTRACT";
 
-    /** 租户级范围 */
-    private static final String SCOPE_TENANT = "TENANT";
-
-    /** 全量范围（平台租户显式授权场景） */
-    private static final String SCOPE_ALL = "ALL";
-
     private final BiDatasetRepository datasetRepository;
 
     private final BiDatasetFieldRepository fieldRepository;
@@ -80,6 +78,8 @@ public class BiDatasetServiceImpl implements BiDatasetService {
     private final BiQueryEngine queryEngine;
 
     private final BiQueryRouter queryRouter;
+
+    private final BiScopeSupport scopeSupport;
 
     private final BiExtractService extractService;
 
@@ -191,7 +191,8 @@ public class BiDatasetServiceImpl implements BiDatasetService {
         long tenantId = TenantContext.requireId();
         BiDataset dataset = requireDataset(id);
         BiDatasource datasource = requireDatasource(dataset.getDatasourceId());
-        BiQueryResult result = queryRouter.preview(dataset, datasource, tenantId);
+        BiScopeFilter scope = scopeSupport.filterOf(dataset, RequestContextHolder.getUserId());
+        BiQueryResult result = queryRouter.preview(dataset, datasource, tenantId, scope);
         return BiViewAssembler.toPreviewView(result);
     }
 
@@ -201,17 +202,19 @@ public class BiDatasetServiceImpl implements BiDatasetService {
     }
 
     /**
-     * 校验 SQL 并发现字段，同时强制结果列包含租户列。
+     * 校验 SQL 并发现字段，同时强制结果列包含租户列与所声明的范围列。
      *
      * @param datasource 数据源
-     * @param dataset 数据集（SQL 与租户列已填充）
+     * @param dataset 数据集（SQL、租户列与范围声明已填充）
      * @return 字段发现结果
-     * @throws BizException SQL 不合法或缺少租户列
+     * @throws BizException SQL 不合法、缺少租户列或范围列
      */
     private List<BiDatasetField> validateAndDiscover(BiDatasource datasource, BiDataset dataset) {
         BiSqlGuard.validate(dataset.getSqlText());
         List<BiDatasetField> fields = discover(datasource, dataset.getSqlText());
         BiSqlGuard.requireTenantColumn(labels(fields), dataset.getTenantColumn());
+        dataset.setScopeColumn(BiScopeRules.normalizeScopeColumn(dataset.getScopeType(),
+                dataset.getScopeColumn(), fields));
         return fields;
     }
 
@@ -313,8 +316,9 @@ public class BiDatasetServiceImpl implements BiDatasetService {
         dataset.setSqlText(command.getSqlText().trim());
         dataset.setTenantColumn(StringUtils.hasText(command.getTenantColumn())
                 ? command.getTenantColumn().trim() : BiSqlGuard.DEFAULT_TENANT_COLUMN);
-        dataset.setScopeType(normalizeScopeType(command.getScopeType()));
-        dataset.setScopeColumn(null);
+        dataset.setScopeType(BiScopeRules.normalizeScopeType(command.getScopeType()));
+        dataset.setScopeColumn(StringUtils.hasText(command.getScopeColumn())
+                ? command.getScopeColumn().trim() : null);
         dataset.setDescription(StringUtils.hasText(command.getDescription())
                 ? command.getDescription().trim() : null);
         if (dataset.getId() == null) {
@@ -363,24 +367,5 @@ public class BiDatasetServiceImpl implements BiDatasetService {
             throw BiErrorCode.exception(BiErrorCode.EXTRACT_WATERMARK_FIELD_INVALID,
                     "水位字段必须是数据集内的时间或数值字段：" + watermark);
         }
-    }
-
-    /**
-     * 归一化数据范围，M0 只支持租户级与全量。
-     *
-     * <p>拒绝 SELF/DEPT/CUSTOM：M0 预览模板只注入租户条件，若放行这些声明会得到
-     * 「声明更严、实际更宽」的越权结果，因此失败关闭。</p>
-     *
-     * @param value 范围类型
-     * @return 归一化后的范围类型
-     * @throws BizException 非 TENANT/ALL
-     */
-    private String normalizeScopeType(String value) {
-        String normalized = StringUtils.hasText(value)
-                ? value.trim().toUpperCase(Locale.ROOT) : SCOPE_TENANT;
-        if (!SCOPE_TENANT.equals(normalized) && !SCOPE_ALL.equals(normalized)) {
-            throw BiErrorCode.exception(BiErrorCode.SCOPE_TYPE_UNSUPPORTED);
-        }
-        return normalized;
     }
 }

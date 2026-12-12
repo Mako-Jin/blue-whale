@@ -42,6 +42,9 @@ public class BiProperties {
     /** 外部服务集成配置 */
     private Integration integration = new Integration();
 
+    /** 行级数据范围解析配置 */
+    private Scope scope = new Scope();
+
     /**
      * 查询资源闸门：超时与行数上限共同兜住业务库压力。
      */
@@ -143,6 +146,31 @@ public class BiProperties {
 
         /** 读超时（毫秒） */
         private int readTimeoutMs = 30_000;
+    }
+
+    /**
+     * 行级数据范围解析：调用 auth 内网 {@code /user/v1/internal/{id}/data-scope}。
+     *
+     * <p>服务名走注册中心而不是写死地址：BI 与 auth 扩缩容时固定 baseUrl 会打到
+     * 已下线实例。缓存只缓存成功结果；失败做短负缓存，避免 auth 抖动时被反复打。</p>
+     */
+    @Data
+    public static class Scope {
+
+        /** auth 服务名（{@code auth-base-url} 为空时走注册中心） */
+        private String authServiceName = "whale-service-auth";
+
+        /** auth 固定地址（本地联调/无注册中心场景；留空走服务发现） */
+        private String authBaseUrl = "";
+
+        /** 成功结果缓存 TTL（秒），0 表示不缓存 */
+        private long cacheTtlSeconds = 300L;
+
+        /** 失败结果负缓存 TTL（秒），0 表示不缓存 */
+        private long failureCacheTtlSeconds = 30L;
+
+        /** 缓存条目上限 */
+        private int cacheMaxEntries = 1_000;
     }
 
     /**

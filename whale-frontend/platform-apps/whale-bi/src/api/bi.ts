@@ -29,8 +29,8 @@ export interface PageQuery {
 /** 启停状态（后端 M0 返回 1/0，兼容后续字符串枚举） */
 export type BiStatus = number | 'ENABLED' | 'DISABLED';
 
-/** 数据集数据范围（M0 只开 TENANT/ALL） */
-export type ScopeType = 'TENANT' | 'ALL';
+/** 数据集数据范围：租户内 / 全量 / 仅本人 / 按部门 */
+export type ScopeType = 'TENANT' | 'ALL' | 'SELF' | 'DEPT';
 
 /** 字段角色：维度/度量 */
 export type FieldRole = 'DIMENSION' | 'MEASURE' | string;
@@ -94,6 +94,8 @@ export interface Dataset {
   /** 租户列，默认 tenant_id；查询编译时强制注入条件 */
   tenantColumn: string;
   scopeType: ScopeType;
+  /** 范围列（SELF 为用户列，DEPT 为部门列；TENANT/ALL 为空） */
+  scopeColumn?: string | null;
   description?: string | null;
   status: BiStatus | string;
   updateTime?: string | null;
@@ -182,6 +184,8 @@ export interface DatasetPayload {
   sqlText: string;
   tenantColumn: string;
   scopeType: ScopeType;
+  /** 范围列（SELF/DEPT 必填，且必须是结果列） */
+  scopeColumn?: string;
   /** 取数模式，留空按 DIRECT */
   sourceMode?: SourceMode;
   /** 抽取模式下的增量水位字段，留空表示全量覆盖 */

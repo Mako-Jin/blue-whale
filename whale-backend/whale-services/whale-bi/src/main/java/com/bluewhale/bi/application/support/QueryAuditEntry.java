@@ -55,6 +55,9 @@ public class QueryAuditEntry {
     /** 数据范围类型 */
     private String scopeType;
 
+    /** 数据范围摘要键（用户/部门条件，不落原文） */
+    private String scopeKey;
+
     /** 返回行数 */
     private Integer rowCount;
 

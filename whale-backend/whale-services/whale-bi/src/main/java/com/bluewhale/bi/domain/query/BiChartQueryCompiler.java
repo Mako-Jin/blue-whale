@@ -13,6 +13,7 @@ import com.bluewhale.bi.domain.model.ChartType;
 import com.bluewhale.bi.domain.model.DatasetFieldType;
 import com.bluewhale.bi.domain.preagg.BiAggregateSource;
 import com.bluewhale.bi.domain.preagg.BiPreAggregateNames;
+import com.bluewhale.bi.domain.scope.BiScopeFilter;
 import com.bluewhale.bi.domain.sql.BiSqlGuard;
 
 import java.math.BigDecimal;
@@ -148,6 +149,33 @@ public final class BiChartQueryCompiler {
     public static CompiledQuery compile(BiDataset dataset, String dialect, long tenantId, List<BiDatasetField> fields,
                                         BiChart chart, ChartSlot slot, List<ChartFilter> filters, int maxRows,
                                         BiAggregateSource aggSource) {
+        return compile(dataset, dialect, tenantId, fields, chart, slot, filters, maxRows, aggSource,
+                BiScopeFilter.none());
+    }
+
+    /**
+     * 编译图表查询（追加行级范围条件）。
+     *
+     * <p>绑定顺序固定为「租户参数 → 范围参数 → 图表过滤参数」：范围参数由
+     * {@link BiScopeFilter} 自行追加，图表过滤参数紧随其后，任何一处插入条件都必须
+     * 保持这个顺序，否则参数会错位。</p>
+     *
+     * @param dataset 数据集
+     * @param dialect SQL 方言（MYSQL / KINGBASE / POSTGRESQL）
+     * @param tenantId 当前租户
+     * @param fields 数据集字段
+     * @param chart 图表定义
+     * @param slot 槽位
+     * @param filters 过滤条件（可空）
+     * @param maxRows 服务端行数上限
+     * @param aggSource 预聚合命中结果（可空；为空表示走数据集原始来源）
+     * @param scope 行级范围条件（恒非空；无行级范围传 {@link BiScopeFilter#none()}）
+     * @return 编译结果（SQL + 绑定参数 + 列元数据）
+     * @throws com.bluewhale.common.core.exception.BizException 配置非法
+     */
+    public static CompiledQuery compile(BiDataset dataset, String dialect, long tenantId, List<BiDatasetField> fields,
+                                        BiChart chart, ChartSlot slot, List<ChartFilter> filters, int maxRows,
+                                        BiAggregateSource aggSource, BiScopeFilter scope) {
         ChartType type = ChartType.fromCode(chart.getChartType());
         ChartSlot target = slot == null ? new ChartSlot() : slot;
         validate(type, target, filters, fields);
@@ -158,10 +186,12 @@ public final class BiChartQueryCompiler {
         CompiledQuery compiled = new CompiledQuery();
         compiled.setLimit(resolveLimit(target.getTopN(), maxRows));
         compiled.setColumns(buildColumns(dimensions, measures, aggregates));
+        List<Object> scopeParams = new ArrayList<>();
         compiled.setSql(buildSql(dataset, target, dimensions, measures,
                 sqlAggregates(aggregates, measures, aggSource), filters, compiled.getLimit(), dialect,
-                aggSource));
+                aggSource, scope, scopeParams));
         compiled.getParams().add(tenantId);
+        compiled.getParams().addAll(scopeParams);
         appendFilterParams(compiled.getParams(), filters);
         return compiled;
     }
@@ -576,7 +606,7 @@ public final class BiChartQueryCompiler {
     }
 
     /**
-     * 构建完整 SQL。
+     * 构建完整 SQL（租户条件 → 行级范围 → 图表过滤）。
      *
      * @param dataset 数据集
      * @param slot 槽位
@@ -587,18 +617,21 @@ public final class BiChartQueryCompiler {
      * @param limit 行数上限
      * @param dialect SQL 方言
      * @param aggSource 预聚合命中结果（可空）
+     * @param scope 行级范围条件
+     * @param scopeParams 范围绑定参数（输出）
      * @return SQL
      */
     private static String buildSql(BiDataset dataset, ChartSlot slot, List<BiDatasetField> dimensions,
                                    List<BiDatasetField> measures, List<AggregateType> aggregates,
                                    List<ChartFilter> filters, int limit, String dialect,
-                                   BiAggregateSource aggSource) {
+                                   BiAggregateSource aggSource, BiScopeFilter scope, List<Object> scopeParams) {
         StringBuilder sql = new StringBuilder("SELECT ");
         appendSelect(sql, dimensions, measures, aggregates, dialect);
         sql.append(" FROM (\n").append(sourceSql(dataset, aggSource))
                 .append("\n) ").append(DERIVED_ALIAS)
                 .append(" WHERE ").append(DERIVED_ALIAS).append('.')
                 .append(quote(tenantColumn(dataset), dialect)).append(" = ?");
+        scope.append(sql, scopeParams, dialect);
         appendFilters(sql, filters, dialect);
         appendGroupBy(sql, dimensions, dialect);
         appendOrderBy(sql, slot, dimensions, measures, dialect);

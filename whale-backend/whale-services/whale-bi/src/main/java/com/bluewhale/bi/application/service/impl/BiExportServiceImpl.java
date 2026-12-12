@@ -22,9 +22,11 @@ import com.bluewhale.bi.domain.repository.BiDatasetFieldRepository;
 import com.bluewhale.bi.domain.repository.BiDatasetRepository;
 import com.bluewhale.bi.domain.repository.BiDatasourceRepository;
 import com.bluewhale.bi.domain.repository.BiExportTaskRepository;
+import com.bluewhale.bi.domain.scope.BiScopeFilter;
 import com.bluewhale.bi.domain.sql.BiSqlGuard;
 import com.bluewhale.bi.domain.extract.BiExtractNames;
 import com.bluewhale.bi.application.support.BiQueryRouter;
+import com.bluewhale.bi.application.support.BiScopeSupport;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.tenant.TenantContext;
@@ -85,6 +87,8 @@ public class BiExportServiceImpl implements BiExportService {
 
     private final BiQueryRouter queryRouter;
 
+    private final BiScopeSupport scopeSupport;
+
     private final BiFilePort filePort;
 
     private final BiProperties properties;
@@ -100,6 +104,7 @@ public class BiExportServiceImpl implements BiExportService {
      * @param fieldRepository 字段仓储
      * @param datasourceRepository 数据源仓储
      * @param queryRouter 取数路由
+     * @param scopeSupport 行级范围
      * @param filePort 文件端口
      * @param properties BI 配置
      * @param executor 导出线程池
@@ -110,6 +115,7 @@ public class BiExportServiceImpl implements BiExportService {
                                BiDatasetFieldRepository fieldRepository,
                                BiDatasourceRepository datasourceRepository,
                                BiQueryRouter queryRouter,
+                               BiScopeSupport scopeSupport,
                                BiFilePort filePort,
                                BiProperties properties,
                                @Qualifier("biExportExecutor") ThreadPoolTaskExecutor executor) {
@@ -119,6 +125,7 @@ public class BiExportServiceImpl implements BiExportService {
         this.fieldRepository = fieldRepository;
         this.datasourceRepository = datasourceRepository;
         this.queryRouter = queryRouter;
+        this.scopeSupport = scopeSupport;
         this.filePort = filePort;
         this.properties = properties;
         this.executor = executor;
@@ -197,7 +204,7 @@ public class BiExportServiceImpl implements BiExportService {
         repository.update(task);
         try {
             ExportData data = BiExportTask.TARGET_DATASET.equals(task.getTargetType())
-                    ? datasetData(task.getDatasetId()) : chartData(task.getChartId());
+                    ? datasetData(task.getDatasetId(), userId) : chartData(task.getChartId(), userId);
             byte[] csv = BiCsvBuilder.build(data.headers(), data.rows(), data.maskedColumns());
             String fileName = fileName(task, data);
             long fileId = filePort.upload(csv, fileName, userId);
@@ -224,11 +231,12 @@ public class BiExportServiceImpl implements BiExportService {
      * 取图表数据。
      *
      * @param chartId 图表主键
+     * @param userId 发起人（行级范围按此人收窄）
      * @return 导出数据
      */
-    private ExportData chartData(Long chartId) {
+    private ExportData chartData(Long chartId, Long userId) {
         ChartView chart = requireChart(chartId);
-        ChartDataView data = chartService.previewData(chartId);
+        ChartDataView data = chartService.previewData(chartId, userId);
         List<ChartColumnView> columns = data.getColumns() == null ? List.of() : data.getColumns();
         List<String> headers = new ArrayList<>(columns.size());
         Set<String> sensitive = sensitiveFields(chart.getDatasetId());
@@ -245,12 +253,13 @@ public class BiExportServiceImpl implements BiExportService {
     }
 
     /**
-     * 取数据集数据（强制租户条件 + 行数上限）。
+     * 取数据集数据（强制租户条件 + 行级范围 + 行数上限）。
      *
      * @param datasetId 数据集主键
+     * @param userId 发起人（行级范围按此人收窄）
      * @return 导出数据
      */
-    private ExportData datasetData(Long datasetId) {
+    private ExportData datasetData(Long datasetId, Long userId) {
         BiDataset dataset = requireDataset(datasetId);
         List<BiDatasetField> fields = fieldRepository.listByDatasetId(dataset.getId());
         if (fields == null || fields.isEmpty()) {
@@ -264,9 +273,14 @@ public class BiExportServiceImpl implements BiExportService {
                 ? dataset.getTenantColumn().trim() : BiSqlGuard.DEFAULT_TENANT_COLUMN;
         String column = BiExtractNames.requireIdentifier(tenantColumn, "租户列");
         int maxRows = Math.max(properties.getQuery().getMaxRows(), 1);
-        String sql = "SELECT * FROM (\n" + BiQuerySources.source(dataset)
-                + "\n) bi_ds WHERE bi_ds.`" + column + "` = ? LIMIT " + (maxRows + 1);
-        BiQueryResult result = queryRouter.query(dataset, datasource, sql, List.of(tenantId),
+        BiScopeFilter scope = scopeSupport.filterOf(dataset, userId);
+        StringBuilder sql = new StringBuilder("SELECT * FROM (\n").append(BiQuerySources.source(dataset))
+                .append("\n) bi_ds WHERE bi_ds.`").append(column).append("` = ?");
+        List<Object> params = new ArrayList<>();
+        params.add(tenantId);
+        scope.append(sql, params, datasource.getDialect());
+        sql.append(" LIMIT ").append(maxRows + 1);
+        BiQueryResult result = queryRouter.query(dataset, datasource, sql.toString(), params,
                 maxRows + 1, false);
         List<String> headers = new ArrayList<>(fields.size());
         Set<Integer> masked = new HashSet<>();

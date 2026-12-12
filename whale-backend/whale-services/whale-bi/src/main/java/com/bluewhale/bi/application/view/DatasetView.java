@@ -46,6 +46,9 @@ public class DatasetView {
     /** 范围类型 */
     private String scopeType;
 
+    /** 范围列（SELF/DEPT 必填） */
+    private String scopeColumn;
+
     /** 说明 */
     private String description;
 

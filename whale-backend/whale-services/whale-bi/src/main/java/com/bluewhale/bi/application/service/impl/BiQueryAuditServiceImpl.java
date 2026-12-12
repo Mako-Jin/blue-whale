@@ -124,8 +124,12 @@ public class BiQueryAuditServiceImpl implements BiQueryAuditService {
         if (!StringUtils.hasText(entry.getScopeType())) {
             return null;
         }
-        return entry.getScopeType().trim().toUpperCase(java.util.Locale.ROOT)
+        String text = entry.getScopeType().trim().toUpperCase(java.util.Locale.ROOT)
                 + ":tenant=" + entry.getTenantId();
+        if (StringUtils.hasText(entry.getScopeKey())) {
+            text = text + ":" + entry.getScopeKey().trim();
+        }
+        return text;
     }
 
     /**

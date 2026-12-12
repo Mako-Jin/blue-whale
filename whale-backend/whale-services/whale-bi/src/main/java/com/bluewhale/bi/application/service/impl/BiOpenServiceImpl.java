@@ -37,6 +37,7 @@ import com.bluewhale.bi.domain.repository.BiDatasetRepository;
 import com.bluewhale.bi.domain.repository.BiDatasourceRepository;
 import com.bluewhale.bi.domain.repository.BiOpenAppRepository;
 import com.bluewhale.bi.domain.repository.BiShareRepository;
+import com.bluewhale.bi.domain.scope.BiScopeRules;
 import com.bluewhale.bi.domain.security.BiHmacSigner;
 import com.bluewhale.bi.domain.security.BiSecretCipher;
 import com.bluewhale.bi.domain.security.BiTicketStore;
@@ -220,6 +221,7 @@ public class BiOpenServiceImpl implements BiOpenService {
                     .filter(item -> item.getStatus() == STATUS_ENABLED)
                     .orElseThrow(() -> BiErrorCode.exception(BiErrorCode.DATASET_NOT_FOUND));
             requireDatasetAllowed(app, dataset);
+            requireRowScopeSupported(dataset);
             List<BiDatasetField> fields = fieldRepository.listByDatasetId(dataset.getId());
             BiDatasource datasource = datasourceRepository.findById(dataset.getDatasourceId())
                     .orElseThrow(() -> BiErrorCode.exception(BiErrorCode.DATASOURCE_NOT_FOUND));
@@ -235,7 +237,7 @@ public class BiOpenServiceImpl implements BiOpenService {
             chart.setDatasetId(dataset.getId());
             chart.setTopN(command.getTopN());
             BiAggregateSource aggSource = preAggregateService
-                    .match(dataset.getId(), slot, filters).orElse(null);
+                    .match(dataset, slot, filters).orElse(null);
             CompiledQuery compiled = BiChartQueryCompiler.compile(dataset, datasource.getDialect(), tenantId,
                     fields, chart, slot, filters, properties.getQuery().getMaxRows(), aggSource);
             BiQueryResult result = queryRouter.query(dataset, datasource, compiled.getSql(),
@@ -430,6 +432,19 @@ public class BiOpenServiceImpl implements BiOpenService {
         entry.setClientIp(clientIp);
         entry.setUserAgent(userAgent);
         queryAuditService.recordBlocked(entry, reason);
+    }
+
+    /**
+     * 开放 API 无登录身份，行级范围数据集一律拒绝（失败关闭，不退化成「不过滤」）。
+     *
+     * @param dataset 数据集
+     * @throws BizException 行级范围数据集
+     */
+    private void requireRowScopeSupported(BiDataset dataset) {
+        if (BiScopeRules.isRowScoped(dataset.getScopeType())) {
+            throw BiErrorCode.exception(BiErrorCode.OPEN_API_SCOPE_FORBIDDEN,
+                    "数据集 " + dataset.getCode() + " 声明行级范围，开放 API 无登录身份");
+        }
     }
 
     /**

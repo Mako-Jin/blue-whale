@@ -10,6 +10,7 @@ import com.bluewhale.bi.domain.model.ChartMeasure;
 import com.bluewhale.bi.domain.model.ChartSlot;
 import com.bluewhale.bi.domain.model.DatasetFieldType;
 import com.bluewhale.bi.domain.preagg.BiAggregateSource;
+import com.bluewhale.bi.domain.scope.BiScopeFilter;
 import com.bluewhale.common.core.exception.BizException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -225,6 +226,47 @@ class BiChartQueryCompilerTest {
                 fields(), chart("line"), slot, List.of(), MAX_ROWS, null);
         assertTrue(compiled.getSql().contains("FROM (\nSELECT tenant_id, month, region, amount"));
         assertTrue(compiled.getSql().contains("SUM(bi_ds.`amount`) AS `measure_0`"));
+    }
+
+    @Test
+    @DisplayName("行级 SELF 范围追加等值条件，绑定顺序为租户 → 范围 → 过滤")
+    void shouldAppendSelfScopeAfterTenant() {
+        ChartSlot slot = slot(List.of("month"), List.of(measure("amount", "SUM")), null, null, null);
+        ChartFilter filter = filter("region", "IN", List.of("华东", "华南"));
+        CompiledQuery compiled = BiChartQueryCompiler.compile(dataset(), "MYSQL", TENANT_ID,
+                fields(), chart("line"), slot, List.of(filter), MAX_ROWS, null,
+                BiScopeFilter.equals("owner_user_id", 77L));
+
+        assertTrue(compiled.getSql().contains("bi_ds.`tenant_id` = ? AND bi_ds.`owner_user_id` = ?"));
+        assertTrue(compiled.getSql().contains("AND bi_ds.`region` IN (?, ?)"));
+        assertEquals(List.of(TENANT_ID, 77L, "华东", "华南"), compiled.getParams());
+    }
+
+    @Test
+    @DisplayName("行级 DEPT 范围展开为 IN，参数排在过滤参数之前")
+    void shouldAppendDeptScopeBeforeFilters() {
+        ChartSlot slot = slot(List.of("month"), List.of(measure("amount", "SUM")), null, null, null);
+        CompiledQuery compiled = BiChartQueryCompiler.compile(dataset(), "MYSQL", TENANT_ID,
+                fields(), chart("line"), slot, List.of(filter("amount", "GT", List.of("10"))), MAX_ROWS,
+                null, BiScopeFilter.in("dept_id", List.of(5L, 6L)));
+
+        assertTrue(compiled.getSql().contains("bi_ds.`dept_id` IN (?, ?)"));
+        assertEquals(TENANT_ID, compiled.getParams().get(0));
+        assertEquals(5L, compiled.getParams().get(1));
+        assertEquals(6L, compiled.getParams().get(2));
+        assertEquals(BigDecimal.TEN, compiled.getParams().get(3));
+    }
+
+    @Test
+    @DisplayName("无法映射的行级范围编译为恒假条件，仍保留租户条件")
+    void shouldCompileDenyScopeAsAlwaysFalse() {
+        ChartSlot slot = slot(List.of("month"), List.of(measure("amount", "SUM")), null, null, null);
+        CompiledQuery compiled = BiChartQueryCompiler.compile(dataset(), "MYSQL", TENANT_ID,
+                fields(), chart("line"), slot, List.of(), MAX_ROWS, null,
+                BiScopeFilter.deny("no-dept"));
+
+        assertTrue(compiled.getSql().contains("bi_ds.`tenant_id` = ? AND 1 = 0"));
+        assertEquals(List.of(TENANT_ID), compiled.getParams());
     }
 
     /**
