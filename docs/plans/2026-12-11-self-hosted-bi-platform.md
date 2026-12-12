@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 状态 | **规划已评审修订（2026-12-11）；M0–M4、M5a（抽取与对账）、M5b-1（预聚合与调度）、M5b-2（订阅推送与导出）、M6a（行级范围 SELF/DEPT）、M6b（导出 XLSX 与文件保留期）、M6c（导出卡死任务回收）、M6d（开放应用白名单校验）、M7a（行级范围 CUSTOM 映射）均已交付**；部署侧接入（Nacos 路由制品、开放 API 白名单、CI 镜像清单、compose 服务段、Nginx 三路分流）已于 2026-12-12 落盘并在真实 Docker + 网关 + Nginx 下验证，剩余前端镜像构建与 §13 验收场景 2/3（[记录](../reviews/2026-12-12-bi-deploy-integration.md)） |
+| 状态 | **规划已评审修订（2026-12-11）；M0–M4、M5a（抽取与对账）、M5b-1（预聚合与调度）、M5b-2（订阅推送与导出）、M6a（行级范围 SELF/DEPT）、M6b（导出 XLSX 与文件保留期）、M6c（导出卡死任务回收）、M6d（开放应用白名单校验）、M7a（行级范围 CUSTOM 映射）均已交付**；部署侧接入（Nacos 路由制品、开放 API 白名单、CI 镜像清单、compose 服务段、Nginx 三路分流、前端镜像 `whale-fe-bi`）已于 2026-12-12 落盘并在真实 Docker + 网关 + Nginx + 浏览器下验证，**§13 场景 2/3 已实测通过**（[记录](../reviews/2026-12-12-bi-deploy-integration.md)） |
 | 决策来源 | 用户 2026-12-11：**不与业务系统耦合**，独立可配置 BI；数据源配置、大屏拖拽与自定义样式、图表自选；平台内查看 + 通过 API / 嵌入进其他系统与主平台 |
 | 评审结论 | [2026-12-11-bi-platform-plan-review.md](../reviews/2026-12-11-bi-platform-plan-review.md)；本版已吸收 P0/P1 修订 |
 | 取代关系 | 取代 ERP M6「外部 BI 接入」的 D14 悬置。`docs/design/erp-external-bi-contract.md`（V67 数据集注册 + `v_erp_bi_*` 视图 + 收权模板）**原样保留**，作为「外部只读接口」继续有效，不被本方案作废 |
@@ -362,7 +362,11 @@ whale-bi：校验 dashboard 可见性 + 解析 auth data-scope
 
 1. **跨域经营大屏**：销售（ERP）→ 库存（ERP）→ 应收（ERP）→ 质量（ERP）→ 人力（ERP）→ 项目（PM），6 个数据集、8 个组件，1920×1080，深色主题。
 2. **嵌入主平台**：以 `GRID` 模式做一个「今日经营」卡片，嵌到基座门户首页，宽度 360px 时不溢出、字体不小于 11px。
+   — **2026-12-12 已实测**：`scripts/bi-embed-grid-setup.py` 建 `embed_card_board`（GRID）+ `embed_card_share`，
+   `whale-frontend/e2e/tools/bi-embed-360.mjs` 在真浏览器里量到 scrollWidth=clientWidth=360、body 344、最小字号 12px、图表 canvas 324px。
 3. **嵌入外部系统**：用匿名签名链接嵌进一个非本平台页面，域名白名单生效（换域名 403），令牌过期后刷新失败并给出可读提示。
+   — **2026-12-12 已实测**：换宿主 `evil.localhost` 时页面显示「嵌入来源域名不在白名单内」且无图表数据；
+   接口层 `scripts/bi-embed-chain-smoke.py` 16/16（含 43045/43061/43062/43063）。
 4. **安全**：以 `bi_viewer` 身份尝试越权（改 `tenantId`、改 `dashboardCode`、伪造 ticket、直接调 `/bi/open/v1/query` 不带签名），全部拒绝并留审计。
 
 ---

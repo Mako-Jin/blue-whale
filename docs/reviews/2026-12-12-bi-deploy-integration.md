@@ -1,11 +1,13 @@
-# BI 部署接入缺口修复（路由制品 / 开放 API 白名单 / 镜像清单）
+# BI 部署接入缺口修复（路由制品 / 白名单 / 镜像清单 / 前端容器 / 浏览器验收）
 
 > 日期：2026-12-12
 > 范围：`whale-bi` 在「部署侧」的接入——网关路由 Nacos 制品漂移、开放 API 白名单缺失、
 > CI 镜像清单缺 BI、按改动筛选镜像的后端口径失效、网关单测长期红灯；
-> 以及 `docker-compose.services.yml` 的 `bi` 服务段与 Nginx 前端三路分流（含 `/bi/embed` 的 CSP）。
-> 结论：七处**全部落盘并在真实环境验证**——BI 容器按 compose 起服 healthy，Flyway 真跑通 V60–V66，
-> 网关放行矩阵与 Nginx 三路分流均为预期结果。
+> `docker-compose.services.yml` 的 `bi` 服务段、Nginx 前端三路分流（含 `/bi/embed` 的 CSP）、
+> 前端镜像 `bluewhale/whale-fe-bi`，以及 §13 场景 2/3 的真机（浏览器）验收。
+> 结论：九处**全部落盘并验证**——BI 容器 healthy、Flyway 真跑通 V60–V66、网关放行矩阵与
+> Nginx 三路分流符合预期、前端镜像可构建且页面可用、360px 卡片与外部宿主嵌入在真实浏览器中
+> 逐个断言通过（8/8）。
 
 ## 一、问题
 
@@ -92,32 +94,119 @@ BI 的 M0–M7a 十一个里程碑都在「服务自身」范围内完成，`doc
 | --- | --- |
 | `https://app.localhost/bi/v1/dataset/page` | **401 未认证**（Nginx → 网关 → BI，证明接口段走网关而非前端容器） |
 | `https://app.localhost/bi/open/v1/query` | **200 + 43052**（开放段放行） |
-| `https://app.localhost/bi/dataset` | **502**（走前端容器分支，`whale-fe-bi` 尚未部署） |
-| `https://app.localhost/bi/embed/abc` | **502 + `Referrer-Policy: no-referrer` + `Content-Security-Policy: frame-ancestors 'self'`**，且**无 `X-Frame-Options`** |
+| `https://app.localhost/bi/dataset` | **200**，返回 1432 字节的 SPA 外壳（前端容器 `bw-fe-bi` 就位后） |
+| `https://app.localhost/bi/assets/index-CwPTullI.js` | **200** `application/javascript`（产物按 `/bi` 前缀托管，静态资源没 404） |
+| `https://app.localhost/bi/embed/abc` | **200**，带 `Referrer-Policy: strict-origin` + `Content-Security-Policy: frame-ancestors *`，且**无 `X-Frame-Options`** |
 
 对照：`/bi/dataset`（server 级头）仍为 `X-Frame-Options: SAMEORIGIN` + `Referrer-Policy: strict-origin-when-cross-origin`，
 说明嵌入页的例外没有扩散到其他页面。
 
-## 四、剩余（本轮未做）
+### 3.4 前端镜像 `bluewhale/whale-fe-bi`（2026-12-12 20:1x）
 
-1. **前端镜像 `bluewhale/whale-fe-bi`**：
-   `docker build -f deploy/frontend/Dockerfile --build-arg APP_NAME=whale-bi --build-arg APP_DIR=platform-apps/whale-bi --build-arg APP_BASE=/bi -t bluewhale/whale-fe-bi .`。
-   该模板已被其余 20 个前端应用使用，未单独重建（全 workspace `pnpm install` 成本高、需外网）。
-   构建前把容器别名定为 `whale-fe-bi`（Nginx 按 `whale-fe-$fe_app` 拼）。
-2. **§13 验收场景 2/3**：嵌入基座 360px 不溢出、外部系统匿名嵌入 + 换域名 403，需要前端容器就位后跑。
-3. **`frame-ancestors` 与分享域名白名单的联动**：目前是部署侧静态值（默认 `'self'`）。
-   若要做到「每个分享配置各自的域名白名单」，需要 Nginx 侧改成模板渲染（envsubst）或把页面级
-   CSP 交给前端（`<meta http-equiv>` 不能下发 `frame-ancestors`，只能靠响应头），属于下一轮设计题。
+| 项 | 结果 |
+| --- | --- |
+| `docker build -f deploy/frontend/Dockerfile`（`APP_NAME=whale-bi`、`APP_DIR=platform-apps/whale-bi`、`APP_BASE=/bi`） | 成功，`bluewhale/whale-fe-bi:dev` **108MB**；`pnpm install --frozen-lockfile` + `turbo run build --filter=whale-bi...` 全过 |
+| 镜像内产物 | `/usr/share/nginx/html/bi/{index.html,assets/,whale-bi-sdk.js}`，`index.html` 引 `/bi/assets/index-*.js`（base 正确） |
+| 子应用站点配置 | `location /bi/ { try_files $uri $uri/ /bi/index.html; }`，`location = /bi` 301 到 `/bi/` |
+| 容器 | `bw-fe-bi`，网络别名 `whale-fe-bi`（Nginx 按 `whale-fe-$fe_app` 拼名） |
 
-## 五、教训
+**构建坑（必须记住）**：Git Bash/MSYS 会把 `--build-arg APP_BASE=/bi` 里的 `/bi` 当成路径
+转换成 `D:/WorkBuddy/.../bi`，镜像照样「构建成功」，但产物落到
+`/usr/share/nginx/htmlD:/WorkBuddy/.../bi`，站点 404。首次构建就中招，第二次加 `MSYS_NO_PATHCONV=1` 才正确。
+PowerShell / cmd / CI 不受影响，只有 Git Bash 需要这个前缀。
+
+另：`deploy/frontend/Dockerfile` 原来没有依赖源入口，容器内走 npmjs.org（本机直连超时）。
+已加 `ARG NPM_REGISTRY`（留空沿用 `whale-frontend/.npmrc`，非空则**追加** `registry=` 行，
+不覆盖 `strict-peer-dependencies` 等既有设置）：
+`--build-arg NPM_REGISTRY=https://registry.npmmirror.com`。
+
+### 3.5 §13 场景 2/3 浏览器验收（2026-12-12 20:3x）
+
+数据准备：`scripts/bi-embed-grid-setup.py --links 2` 幂等建出 GRID 大屏 `embed_card_board`
+（12 栅格满宽的「标题 + 图表」两卡）、发布 v6、建匿名分享 `embed_card_share`
+（`domain_whitelist=127.0.0.1,localhost`，24h 过期），并生成两条一次性链接。
+量测：`whale-frontend/e2e/tools/bi-embed-360.mjs`（本机 Edge，`--host-resolver-rules` 把
+`app.localhost`/`evil.localhost` 指到 127.0.0.1，宿主页面由内置 http server 提供）。
+
+| 断言 | 结果 |
+| --- | --- |
+| 嵌入页无横向溢出 | **scrollWidth 360 = clientWidth 360** |
+| body 无横向溢出 | **body 344 ≤ iframe 360** |
+| 最小字号 ≥ 11px | **minFont 12px** |
+| 图表真的画出来 | **canvas 324px 宽**（不是空壳；此前曾因数据源密码解不开显示「组件加载失败」） |
+| 卡片标题可见 | 文本含「今日经营」 |
+| 换宿主 `evil.localhost` 后无图表数据 | **hasCanvas=false** |
+| 换宿主给出可读提示 | 「嵌入来源域名不在白名单内：evil.localhost」 |
+| 嵌入页可被跨域框架读取 | `title=鲸眼 BI` |
+
+接口层另有 `scripts/bi-embed-chain-smoke.py` **16/16**（详见 3.6）。
+
+### 3.6 嵌入链路冒烟（16/16）
+
+| 组 | 用例 | 结果 |
+| --- | --- | --- |
+| 链接 | 生成匿名链接 / 含 ts+nonce+sign / 前缀为 `/bi/embed/` | 3/3（`validSeconds=300`） |
+| 正向 | 白名单宿主 + 合法签名取数 | 200，components=1 |
+| 负向 | 换宿主 43045 / 错签 43061 / 过期 43062 / nonce 重放 43063 / 缺来源 43045 | 5/5 |
+| 票据 | 签发票据 / 票据取数 / 伪造票据 43046 | 3/3 |
+| 网关 | 开放 API 无签名 43052 / 管理端 401 / 嵌入无凭证 43046 / 嵌入页自身来源通过 CORS | 4/4 |
+
+**口径要点**：请求头 `Origin` 是「嵌入页自己」的来源（网关 CORS 按它判），body 里的 `origin`
+是「宿主页面」的来源（BI 域名白名单按它判）。两者混用会把「换域名 403」验成 CORS 拦截，
+得到「看起来通过了但其实没验业务白名单」的假绿。
+
+## 四、本轮新发现并修掉的三处部署缺陷
+
+1. **网关 CORS 默认只放行 `http://`**：`allowed-origins` 原为
+   `http://localhost:*,http://127.0.0.1:*`。浏览器对**同源 POST 也会带 `Origin`**，
+   而 Nginx 前置的本地站点是 **https**（`app.localhost`）→ `CorsWebFilter` 判未命中白名单，
+   直接 403 且**响应体为空**。表现为「嵌入页白屏/取数失败，日志里只有一句 403」。
+   已把 dev 兜底补成 http/https 双协议 + `https://app.localhost`；生产仍由
+   `WHALE_GATEWAY_CORS_ALLOWED_ORIGINS` 覆盖成真实域名。
+2. **`WHALE_BI_SECRET_KEY` 为空导致匿名链接 43006**：`.env` 里只有 compose 的
+   `${WHALE_BI_SECRET_KEY:-}` 占位，从没赋过值 → `生成匿名嵌入链接` 直接报
+   「未配置数据源密码加密密钥」。补了一个 Base64 32 字节密钥。**副作用值得记**：
+   换密钥后旧的数据源密码密文解不开，图表报「数据源密码解密失败」——必须用 API
+   重新保存数据源（脚本化：PUT `/bi/v1/datasource/{id}` 传入明文密码，服务端重新加密）。
+3. **`Referrer-Policy: no-referrer` 与 `frame-ancestors 'self'` 让场景 3 不可能成立**：
+   - 嵌入页靠 `document.referrer` / `ancestorOrigins` 判定宿主来源；`no-referrer` 会掐死
+     非 Chromium 引擎的回退通道 → 合法宿主也被判「不在白名单」；
+   - `frame-ancestors 'self'` 直接禁止外部宿主 iframe。
+   已改为 `strict-origin` + `frame-ancestors *`：**「谁能框」与「谁能取数」拆成两层**，
+   取数层仍由签名 + 域名白名单 + 审计（43045）把关，页面无登录态、无写操作，
+   被框住最多看到一张拿不到数据的错误态。若某部署要求更严，按实际宿主域名改这一行即可。
+
+**容器内数据源的额外坑**：`bi_datasource` 的 host 原为 `127.0.0.1`，在容器里指向它自己，
+必须改成 `host.docker.internal`，并把该主机加进 `WHALE_BI_ALLOWED_HOSTS`（SSRF 白名单）。
+只改 host 不改白名单会被 43108/白名单拒；只改白名单不重存密码会报「解密失败」。
+
+## 五、剩余（都是非阻塞项）
+
+1. **`frame-ancestors` 与分享域名白名单的联动**：现在「允许谁框」是部署侧静态值（`*`），
+   「允许谁取数」是分享级白名单。要做到页面级也按分享白名单收紧，需要 Nginx 模板渲染（envsubst）
+   或由后端下发 HTML（`<meta http-equiv>` 无法设置 `frame-ancestors`，只能靠响应头）。
+2. **`build_nacos_routes.py --check` 只验结构不验漂移**：建议加「兜底 vs 制品 条数与 id 集合一致」的
+   断言，但会让所有未重跑的制品立刻红，需与运维对节奏。
+3. **`qa_admin` 未随种子下发**：本机库里只有 `admin`，`deploy/backend/.env` 的 `QA_ADMIN_*` 指向
+   不存在的账号，所有冒烟脚本登录都 401。本轮按 `cost=12` 重建 BCrypt 写入本地库（id 900000101，
+   复制 admin 的 `super_admin` 角色与租户），仅改本地库、未入库。**建议补一条种子迁移**，
+   否则每个新环境都要手工重做这一步。
+
+## 六、教训
 
 - 「服务自身全绿」不等于「部署侧可用」：M0–M7a 的单测、门禁、真实链路都只覆盖 9013 直连，
   网关路由制品、白名单、镜像清单三处一直是空的，却没有任何门禁会报警。
 - **手工生成的制品必须有漂移检测**：`build_nacos_routes.py --check` 只校验结构合法性，不比对
-  「兜底 vs 制品」是否一致。已建议后续给 `--check` 增加「条数与 id 集合一致」的断言（本轮未做，
-  因为会让所有未重跑的制品立刻红，需与运维同步节奏）。
+  「兜底 vs 制品」是否一致。
 - **`git diff` 路径前缀要在筛选脚本里显式处理**：`under(file, entry.match)` 这种写法在本地手工输入时
   通过、在 CI 里永远 false，属于「只在真实链路暴露」的一类缺陷。
 - **旧镜像会让「配置已改」的结论失真**：`/bi/open/**` 白名单同时依赖「auth 库里的远程条目」与
   「auth 镜像里的迁移」；只 `up -d` 不重建镜像时，Flyway 停在 V59，白名单条目不存在，
   而容器照样 healthy。部署类改动必须 `build-service-images.sh` + `--force-recreate` 才能算验过。
+- **CORS 与业务白名单是两条独立的门**：写成「换域名被拒」的用例如果只过了 CORS 那层，
+  业务白名单可能一次都没被触发。脚本必须显式区分「请求头 Origin（页面自身）」与
+  「body.origin（宿主页面）」，并用另一条一次性链接做负向（nonce 一次性，复用会得到 43063 假红）。
+- **`Referrer-Policy` / `X-Frame-Options` / `frame-ancestors` 三者互相牵制**：嵌入场景里任意一个
+  配错都会让功能「静默不可用」，而且现象是白屏或一句笼统错误。改嵌入策略必须同时核对三行。
+- **MSYS 路径转换会悄悄改坏 `--build-arg`**：`/bi` → `D:/.../bi`，镜像构建成功但站点 404。
+  Git Bash 下凡是以 `/` 开头的构建参数都要 `MSYS_NO_PATHCONV=1`。
