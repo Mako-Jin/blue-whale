@@ -22,21 +22,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class BiScopeRulesTest {
 
     @Test
-    @DisplayName("范围类型留空按 TENANT，支持四种声明")
+    @DisplayName("范围类型留空按 TENANT，支持五种声明")
     void shouldNormalizeScopeType() {
         assertEquals(BiScopeRules.TENANT, BiScopeRules.normalizeScopeType(null));
         assertEquals(BiScopeRules.TENANT, BiScopeRules.normalizeScopeType("  "));
         assertEquals(BiScopeRules.ALL, BiScopeRules.normalizeScopeType("all"));
         assertEquals(BiScopeRules.SELF, BiScopeRules.normalizeScopeType("SELF"));
         assertEquals(BiScopeRules.DEPT, BiScopeRules.normalizeScopeType(" dept "));
+        assertEquals(BiScopeRules.CUSTOM, BiScopeRules.normalizeScopeType("custom"));
     }
 
     @Test
-    @DisplayName("CUSTOM 与未知范围类型按失败关闭拒绝")
+    @DisplayName("未知范围类型按失败关闭拒绝")
     void shouldRejectUnsupportedScopeType() {
-        BizException custom = assertThrows(BizException.class,
-                () -> BiScopeRules.normalizeScopeType("CUSTOM"));
-        assertEquals(BiErrorCode.SCOPE_TYPE_UNSUPPORTED, custom.getCode());
         BizException unknown = assertThrows(BizException.class,
                 () -> BiScopeRules.normalizeScopeType("TEAM"));
         assertEquals(BiErrorCode.SCOPE_TYPE_UNSUPPORTED, unknown.getCode());
@@ -50,11 +48,12 @@ class BiScopeRulesTest {
     }
 
     @Test
-    @DisplayName("SELF/DEPT 必须声明合法且存在于结果列的范围列")
+    @DisplayName("SELF/DEPT/CUSTOM 必须声明合法且存在于结果列的范围列")
     void shouldValidateRowScopeColumn() {
         assertEquals("owner_user_id",
                 BiScopeRules.normalizeScopeColumn("SELF", " OWNER_USER_ID ", fields()));
         assertEquals("dept_id", BiScopeRules.normalizeScopeColumn("DEPT", "dept_id", fields()));
+        assertEquals("customer_id", BiScopeRules.normalizeScopeColumn("CUSTOM", "customer_id", fields()));
 
         BizException missing = assertThrows(BizException.class,
                 () -> BiScopeRules.normalizeScopeColumn("SELF", " ", fields()));
@@ -74,6 +73,7 @@ class BiScopeRulesTest {
     void shouldDetectRowScoped() {
         assertTrue(BiScopeRules.isRowScoped("self"));
         assertTrue(BiScopeRules.isRowScoped("DEPT"));
+        assertTrue(BiScopeRules.isRowScoped("custom"));
         assertFalse(BiScopeRules.isRowScoped("TENANT"));
         assertFalse(BiScopeRules.isRowScoped(null));
     }
@@ -84,7 +84,7 @@ class BiScopeRulesTest {
      * @return 字段列表
      */
     private List<BiDatasetField> fields() {
-        return List.of(field("owner_user_id"), field("dept_id"), field("amount"));
+        return List.of(field("owner_user_id"), field("dept_id"), field("customer_id"), field("amount"));
     }
 
     /**

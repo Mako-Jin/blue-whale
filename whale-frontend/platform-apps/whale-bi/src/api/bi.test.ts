@@ -18,11 +18,13 @@ import {
   createDataset,
   createDatasource,
   createPreAggregate,
+  createScopeMember,
   createSubscription,
   deleteChart,
   deleteDashboard,
   deleteDatasource,
   deletePreAggregate,
+  deleteScopeMember,
   deleteSubscription,
   discoverFields,
   downloadExportFile,
@@ -36,6 +38,7 @@ import {
   listDashboardVersions,
   listExtractChecks,
   listExtractRuns,
+  listScopeMembers,
   pageExportTasks,
   pageExtractTasks,
   pagePreAggregates,
@@ -60,6 +63,7 @@ import {
   updateDashboard,
   updateDatasource,
   updatePreAggregate,
+  updateScopeMember,
   validateDataset,
 } from './bi';
 
@@ -505,5 +509,43 @@ describe('数据导出接口', () => {
     const result = await downloadExportFile('9501');
     expect(downloadMock).toHaveBeenCalledWith('/bi/v1/export/9501/download');
     expect(result.filename).toBe('a.csv');
+  });
+});
+
+describe('CUSTOM 范围映射接口', () => {
+  it('查询按数据集 ID 拼 query', async () => {
+    await listScopeMembers('9002');
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/scope-member?datasetId=9002');
+  });
+
+  it('新增走 POST /bi/v1/scope-member', async () => {
+    await createScopeMember({
+      datasetId: '9002',
+      subjectType: 'DEPT',
+      subjectId: '11',
+      scopeValue: '2001',
+    });
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/scope-member', {
+      method: 'POST',
+      body: { datasetId: '9002', subjectType: 'DEPT', subjectId: '11', scopeValue: '2001' },
+    });
+  });
+
+  it('编辑走 PUT 且不传 datasetId', async () => {
+    await updateScopeMember('9601', {
+      subjectType: 'USER',
+      subjectId: '9001',
+      scopeValue: '2002',
+      remark: '销售一部',
+    });
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/scope-member/9601', {
+      method: 'PUT',
+      body: { subjectType: 'USER', subjectId: '9001', scopeValue: '2002', remark: '销售一部' },
+    });
+  });
+
+  it('删除走 DELETE /bi/v1/scope-member/{id}', async () => {
+    await deleteScopeMember('9601');
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/scope-member/9601', { method: 'DELETE' });
   });
 });

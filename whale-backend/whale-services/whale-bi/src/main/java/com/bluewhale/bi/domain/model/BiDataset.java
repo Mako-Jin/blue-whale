@@ -42,10 +42,10 @@ public class BiDataset {
     /** 租户列（结果列必须包含，默认 tenant_id） */
     private String tenantColumn;
 
-    /** 范围类型：TENANT / ALL */
+    /** 范围类型：TENANT / ALL / SELF / DEPT / CUSTOM */
     private String scopeType;
 
-    /** 范围列（M0 不使用） */
+    /** 范围列（SELF/DEPT/CUSTOM 必填，且必须是结果列） */
     private String scopeColumn;
 
     /** 状态：1 启用 / 0 停用 */

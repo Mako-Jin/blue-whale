@@ -28,13 +28,17 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import {
   createDataset,
+  createScopeMember,
   deleteDataset,
+  deleteScopeMember,
   discoverFields,
+  listScopeMembers,
   pageDatasets,
   pageDatasources,
   pageExtractTasks,
   previewDataset,
   updateDataset,
+  updateScopeMember,
   validateDataset,
   type SourceMode,
   type Dataset,
@@ -43,6 +47,8 @@ import {
   type DatasetPreview,
   type DatasetValidateResult,
   type Datasource,
+  type ScopeMember,
+  type ScopeSubjectType,
   type ScopeType,
 } from '../api/bi';
 import { errorText } from '../api/client';
@@ -61,10 +67,22 @@ const SCOPE_OPTIONS: Array<{ value: ScopeType; label: string }> = [
   { value: 'ALL', label: m.dtScopeAll },
   { value: 'SELF', label: m.dtScopeSelf },
   { value: 'DEPT', label: m.dtScopeDept },
+  { value: 'CUSTOM', label: m.dtScopeCustom },
 ];
 
 /** 需要范围列的行级范围 */
-const ROW_SCOPED: ScopeType[] = ['SELF', 'DEPT'];
+const ROW_SCOPED: ScopeType[] = ['SELF', 'DEPT', 'CUSTOM'];
+
+/** 范围列输入框占位（按范围类型给示例，减少填错列名） */
+function scopeColumnPlaceholder(scopeType?: ScopeType): string {
+  if (scopeType === 'SELF') {
+    return 'owner_user_id';
+  }
+  if (scopeType === 'CUSTOM') {
+    return 'customer_id';
+  }
+  return 'dept_id';
+}
 
 const SOURCE_MODE_OPTIONS: Array<{ value: SourceMode; label: string }> = [
   { value: 'DIRECT', label: m.dtSourceDirect },
@@ -89,6 +107,14 @@ interface FormValues {
   sourceMode: SourceMode;
   watermarkField?: string;
   description?: string;
+}
+
+/** 范围映射表单值 */
+interface ScopeFormValues {
+  subjectType: ScopeSubjectType;
+  subjectId: string;
+  scopeValue: string;
+  remark?: string;
 }
 
 /** 表单值 → 写入体 */
@@ -152,6 +178,14 @@ export default function DatasetPage() {
   const [fieldsLoading, setFieldsLoading] = useState(false);
   const [preview, setPreview] = useState<DatasetPreview | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+
+  const [scopeForm] = Form.useForm<ScopeFormValues>();
+  const [scopeDataset, setScopeDataset] = useState<Dataset | null>(null);
+  const [scopeMembers, setScopeMembers] = useState<ScopeMember[]>([]);
+  const [scopeLoading, setScopeLoading] = useState(false);
+  const [scopeSaving, setScopeSaving] = useState(false);
+  const [scopeError, setScopeError] = useState<string | null>(null);
+  const [scopeEditingId, setScopeEditingId] = useState<string | null>(null);
 
   const load = useCallback(async (page: number, search: string) => {
     setLoading(true);
@@ -301,6 +335,91 @@ export default function DatasetPage() {
     }
   };
 
+  /** 加载数据集的范围映射（仅 CUSTOM 数据集会调用） */
+  const loadScopeMembers = useCallback(async (datasetId: string) => {
+    setScopeLoading(true);
+    try {
+      setScopeMembers(await listScopeMembers(datasetId));
+      setScopeError(null);
+    } catch (err) {
+      setScopeMembers([]);
+      setScopeError(errorText(err));
+    } finally {
+      setScopeLoading(false);
+    }
+  }, []);
+
+  const openScopeMapping = (record: Dataset) => {
+    setScopeDataset(record);
+    setScopeMembers([]);
+    setScopeError(null);
+    setScopeEditingId(null);
+    scopeForm.resetFields();
+    scopeForm.setFieldsValue({ subjectType: 'USER' });
+    if (record.scopeType === 'CUSTOM') {
+      void loadScopeMembers(record.id);
+    }
+  };
+
+  const submitScopeMember = async () => {
+    if (!scopeDataset) {
+      return;
+    }
+    const values = await scopeForm.validateFields().catch(() => null);
+    if (!values) {
+      return;
+    }
+    setScopeSaving(true);
+    try {
+      const payload = {
+        subjectType: values.subjectType,
+        subjectId: values.subjectId.trim(),
+        scopeValue: values.scopeValue.trim(),
+        remark: values.remark?.trim() || undefined,
+      };
+      if (scopeEditingId) {
+        await updateScopeMember(scopeEditingId, payload);
+      } else {
+        await createScopeMember({ ...payload, datasetId: scopeDataset.id });
+      }
+      message.success(m.dtScopeSaved);
+      cancelEditScopeMember();
+      await loadScopeMembers(scopeDataset.id);
+    } catch (err) {
+      message.error(errorText(err));
+    } finally {
+      setScopeSaving(false);
+    }
+  };
+
+  const startEditScopeMember = (member: ScopeMember) => {
+    setScopeEditingId(member.id);
+    scopeForm.setFieldsValue({
+      subjectType: member.subjectType,
+      subjectId: member.subjectId,
+      scopeValue: member.scopeValue,
+      remark: member.remark ?? '',
+    });
+  };
+
+  const cancelEditScopeMember = () => {
+    setScopeEditingId(null);
+    scopeForm.resetFields();
+    scopeForm.setFieldsValue({ subjectType: 'USER' });
+  };
+
+  const removeScopeMember = async (member: ScopeMember) => {
+    try {
+      await deleteScopeMember(member.id);
+      message.success(m.dtScopeDeleted);
+      if (scopeDataset) {
+        await loadScopeMembers(scopeDataset.id);
+      }
+    } catch (err) {
+      message.error(errorText(err));
+    }
+  };
+
   const loadFields = async (id: string) => {
     setFieldsLoading(true);
     try {
@@ -401,11 +520,14 @@ export default function DatasetPage() {
     {
       title: m.commonActions,
       key: 'actions',
-      width: 280,
+      width: 360,
       render: (_, record) => (
         <Space size={4}>
           <Button type="link" size="small" onClick={() => openEdit(record)}>
             {m.commonEdit}
+          </Button>
+          <Button type="link" size="small" onClick={() => openScopeMapping(record)}>
+            {m.dtScopeMapping}
           </Button>
           <Button type="link" size="small" onClick={() => openDetail(record, 'fields')}>
             {m.dtFields}
@@ -456,6 +578,55 @@ export default function DatasetPage() {
     render: (value: PreviewCell) =>
       value === null || value === undefined ? '-' : String(value),
   }));
+
+  const scopeColumns: ColumnsType<ScopeMember> = [
+    {
+      title: m.dtScopeSubjectType,
+      dataIndex: 'subjectType',
+      key: 'subjectType',
+      width: 100,
+      render: (value: ScopeSubjectType) =>
+        value === 'USER' ? m.dtScopeSubjectUser : m.dtScopeSubjectDept,
+    },
+    { title: m.dtScopeSubjectId, dataIndex: 'subjectId', key: 'subjectId', width: 140 },
+    { title: m.dtScopeValue, dataIndex: 'scopeValue', key: 'scopeValue', width: 160 },
+    {
+      title: m.dtScopeRemark,
+      dataIndex: 'remark',
+      key: 'remark',
+      ellipsis: true,
+      render: (value?: string | null) => value ?? '-',
+    },
+    {
+      title: m.commonUpdateTime,
+      dataIndex: 'updateTime',
+      key: 'updateTime',
+      width: 180,
+      render: (value?: string | null) => value ?? '-',
+    },
+    {
+      title: m.commonActions,
+      key: 'actions',
+      width: 140,
+      render: (_, record) => (
+        <Space size={4}>
+          <Button type="link" size="small" onClick={() => startEditScopeMember(record)}>
+            {m.commonEdit}
+          </Button>
+          <Popconfirm
+            title={format.dtScopeDeleteConfirm(record.scopeValue)}
+            okText={m.commonDelete}
+            cancelText={m.commonCancel}
+            onConfirm={() => void removeScopeMember(record)}
+          >
+            <Button type="link" size="small" danger>
+              {m.commonDelete}
+            </Button>
+          </Popconfirm>
+        </Space>
+      ),
+    },
+  ];
 
   const previewRows: PreviewRow[] = (preview?.rows ?? [])
     .slice(0, PREVIEW_ROW_LIMIT)
@@ -625,10 +796,7 @@ export default function DatasetPage() {
               extra={m.dtFormScopeColumnHint}
               rules={[{ required: true, message: format.required(m.dtFormScopeColumn) }]}
             >
-              <Input
-                placeholder={scopeType === 'SELF' ? 'owner_user_id' : 'dept_id'}
-                maxLength={64}
-              />
+              <Input placeholder={scopeColumnPlaceholder(scopeType)} maxLength={64} />
             </Form.Item>
           ) : null}
           <Form.Item name="description" label={m.commonDescription}>
@@ -757,6 +925,109 @@ export default function DatasetPage() {
             ]}
           />
         </Spin>
+      </Modal>
+
+      <Modal
+        open={scopeDataset !== null}
+        title={`${m.dtScopeMappingTitle}：${scopeDataset?.name ?? ''}`}
+        width={900}
+        footer={null}
+        onCancel={() => setScopeDataset(null)}
+      >
+        <Typography.Paragraph type="secondary">{m.dtScopeMappingIntro}</Typography.Paragraph>
+        {scopeDataset && scopeDataset.scopeType !== 'CUSTOM' ? (
+          <Alert type="warning" showIcon message={m.dtScopeMappingNotCustom} />
+        ) : (
+          <Spin spinning={scopeLoading}>
+            {scopeError ? (
+              <Alert
+                type="error"
+                showIcon
+                style={{ marginBottom: 12 }}
+                message={m.dtScopeLoadFailed}
+                description={scopeError}
+                action={
+                  <Button
+                    size="small"
+                    onClick={() => {
+                      if (scopeDataset) {
+                        void loadScopeMembers(scopeDataset.id);
+                      }
+                    }}
+                  >
+                    {m.commonRefresh}
+                  </Button>
+                }
+              />
+            ) : null}
+            <Form
+              form={scopeForm}
+              layout="vertical"
+              preserve={false}
+              onFinish={() => void submitScopeMember()}
+            >
+              <Row gutter={12}>
+                <Col span={5}>
+                  <Form.Item
+                    name="subjectType"
+                    label={m.dtScopeSubjectType}
+                    rules={[{ required: true, message: format.required(m.dtScopeSubjectType) }]}
+                  >
+                    <Select
+                      options={[
+                        { value: 'USER', label: m.dtScopeSubjectUser },
+                        { value: 'DEPT', label: m.dtScopeSubjectDept },
+                      ]}
+                    />
+                  </Form.Item>
+                </Col>
+                <Col span={5}>
+                  <Form.Item
+                    name="subjectId"
+                    label={m.dtScopeSubjectId}
+                    rules={[
+                      { required: true, message: format.required(m.dtScopeSubjectId) },
+                      { pattern: /^\d+$/, message: m.dtScopeSubjectIdPlaceholder },
+                    ]}
+                  >
+                    <Input placeholder={m.dtScopeSubjectIdPlaceholder} maxLength={32} />
+                  </Form.Item>
+                </Col>
+                <Col span={6}>
+                  <Form.Item
+                    name="scopeValue"
+                    label={m.dtScopeValue}
+                    rules={[{ required: true, message: format.required(m.dtScopeValue) }]}
+                  >
+                    <Input placeholder={m.dtScopeValuePlaceholder} maxLength={128} />
+                  </Form.Item>
+                </Col>
+                <Col span={8}>
+                  <Form.Item name="remark" label={m.dtScopeRemark}>
+                    <Input maxLength={255} />
+                  </Form.Item>
+                </Col>
+              </Row>
+              <Space style={{ marginBottom: 12 }}>
+                <Button type="primary" htmlType="submit" loading={scopeSaving}>
+                  {scopeEditingId ? m.dtScopeSaveEdit : m.dtScopeAdd}
+                </Button>
+                {scopeEditingId ? (
+                  <Button onClick={cancelEditScopeMember}>{m.dtScopeCancelEdit}</Button>
+                ) : null}
+              </Space>
+            </Form>
+            <Table<ScopeMember>
+              rowKey="id"
+              size="small"
+              pagination={false}
+              columns={scopeColumns}
+              dataSource={scopeMembers}
+              scroll={{ x: 900 }}
+              locale={{ emptyText: m.dtScopeEmpty }}
+            />
+          </Spin>
+        )}
       </Modal>
     </Card>
   );

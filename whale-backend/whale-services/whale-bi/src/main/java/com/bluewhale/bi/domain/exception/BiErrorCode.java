@@ -344,6 +344,18 @@ public final class BiErrorCode {
     /** 行级范围数据集不支持预聚合 */
     public static final int PRE_AGGREGATE_SCOPE_UNSUPPORTED = 43110;
 
+    /** CUSTOM 范围映射不存在或已删除 */
+    public static final int SCOPE_MEMBER_NOT_FOUND = 43111;
+
+    /** 同一数据集下「主体 + 范围值」映射已存在 */
+    public static final int SCOPE_MEMBER_DUPLICATE = 43112;
+
+    /** 范围映射配置非法（主体类型 / 主体 ID / 范围值） */
+    public static final int SCOPE_MEMBER_INVALID = 43113;
+
+    /** 数据集范围类型不是 CUSTOM，不能维护映射 */
+    public static final int SCOPE_DATASET_NOT_CUSTOM = 43114;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(DATASOURCE_NOT_FOUND, "数据源不存在或已删除"),
@@ -363,7 +375,7 @@ public final class BiErrorCode {
             Map.entry(QUERY_FAILED, "查询执行失败"),
             Map.entry(DATASOURCE_PASSWORD_REQUIRED, "新建数据源必须提供密码"),
             Map.entry(SOURCE_MODE_UNSUPPORTED, "M0 仅支持 DIRECT 直连取数，抽取模式将在后续版本开放"),
-            Map.entry(SCOPE_TYPE_UNSUPPORTED, "数据集数据范围仅支持 TENANT/ALL/SELF/DEPT，CUSTOM 暂未开放"),
+            Map.entry(SCOPE_TYPE_UNSUPPORTED, "数据集数据范围仅支持 TENANT/ALL/SELF/DEPT/CUSTOM"),
             Map.entry(SECRET_ENCRYPT_FAILED, "数据源密码加密失败"),
             Map.entry(CHART_NOT_FOUND, "图表不存在或已删除"),
             Map.entry(CHART_CODE_CONFLICT, "图表编码已存在"),
@@ -450,12 +462,16 @@ public final class BiErrorCode {
             Map.entry(EXPORT_TARGET_INVALID, "导出目标非法，图表与数据集必须二选一且存在"),
             Map.entry(EXPORT_RUN_FAILED, "导出执行失败"),
             Map.entry(EXPORT_FILE_FAILED, "导出文件上传或读取失败"),
-            Map.entry(SCOPE_COLUMN_REQUIRED, "SELF/DEPT 范围必须声明范围列"),
+            Map.entry(SCOPE_COLUMN_REQUIRED, "SELF/DEPT/CUSTOM 范围必须声明范围列"),
             Map.entry(SCOPE_COLUMN_INVALID, "范围列必须是合法标识符"),
             Map.entry(SCOPE_COLUMN_MISSING, "数据集结果列不包含所声明的范围列，请检查 SQL 或重新发现字段"),
             Map.entry(SCOPE_RESOLVE_FAILED, "数据范围解析失败，请稍后重试"),
             Map.entry(SCOPE_IDENTITY_MISSING, "行级范围数据集需要登录用户身份，定时推送/开放接口/匿名嵌入暂不支持"),
-            Map.entry(PRE_AGGREGATE_SCOPE_UNSUPPORTED, "行级范围数据集不能建预聚合，汇总会抹掉范围列"));
+            Map.entry(PRE_AGGREGATE_SCOPE_UNSUPPORTED, "行级范围数据集不能建预聚合，汇总会抹掉范围列"),
+            Map.entry(SCOPE_MEMBER_NOT_FOUND, "范围映射不存在或已删除"),
+            Map.entry(SCOPE_MEMBER_DUPLICATE, "该主体已存在相同的范围值映射"),
+            Map.entry(SCOPE_MEMBER_INVALID, "范围映射配置非法"),
+            Map.entry(SCOPE_DATASET_NOT_CUSTOM, "数据集范围类型不是 CUSTOM，不能维护映射"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。

@@ -23,6 +23,7 @@ import com.bluewhale.bi.domain.repository.BiChartRepository;
 import com.bluewhale.bi.domain.repository.BiDatasetFieldRepository;
 import com.bluewhale.bi.domain.repository.BiDatasetRepository;
 import com.bluewhale.bi.domain.repository.BiDatasourceRepository;
+import com.bluewhale.bi.domain.repository.BiScopeMemberRepository;
 import com.bluewhale.bi.domain.scope.BiScopeFilter;
 import com.bluewhale.bi.domain.scope.BiScopeRules;
 import com.bluewhale.bi.domain.security.BiSecretCipher;
@@ -72,6 +73,8 @@ public class BiDatasetServiceImpl implements BiDatasetService {
     private final BiChartRepository chartRepository;
 
     private final BiDatasourceRepository datasourceRepository;
+
+    private final BiScopeMemberRepository scopeMemberRepository;
 
     private final BiSecretCipher secretCipher;
 
@@ -157,6 +160,7 @@ public class BiDatasetServiceImpl implements BiDatasetService {
         }
         extractService.removeForDataset(id);
         preAggregateService.removeForDataset(id);
+        scopeMemberRepository.deleteByDatasetId(id);
         fieldRepository.replace(id, List.of());
         datasetRepository.deleteById(id);
     }

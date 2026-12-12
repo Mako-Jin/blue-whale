@@ -29,8 +29,8 @@ export interface PageQuery {
 /** 启停状态（后端 M0 返回 1/0，兼容后续字符串枚举） */
 export type BiStatus = number | 'ENABLED' | 'DISABLED';
 
-/** 数据集数据范围：租户内 / 全量 / 仅本人 / 按部门 */
-export type ScopeType = 'TENANT' | 'ALL' | 'SELF' | 'DEPT';
+/** 数据集数据范围：租户内 / 全量 / 仅本人 / 按部门 / 自定义映射 */
+export type ScopeType = 'TENANT' | 'ALL' | 'SELF' | 'DEPT' | 'CUSTOM';
 
 /** 字段角色：维度/度量 */
 export type FieldRole = 'DIMENSION' | 'MEASURE' | string;
@@ -94,7 +94,7 @@ export interface Dataset {
   /** 租户列，默认 tenant_id；查询编译时强制注入条件 */
   tenantColumn: string;
   scopeType: ScopeType;
-  /** 范围列（SELF 为用户列，DEPT 为部门列；TENANT/ALL 为空） */
+  /** 范围列（SELF 为用户列，DEPT 为部门列，CUSTOM 为映射值所在列；TENANT/ALL 为空） */
   scopeColumn?: string | null;
   description?: string | null;
   status: BiStatus | string;
@@ -184,7 +184,7 @@ export interface DatasetPayload {
   sqlText: string;
   tenantColumn: string;
   scopeType: ScopeType;
-  /** 范围列（SELF/DEPT 必填，且必须是结果列） */
+  /** 范围列（SELF/DEPT/CUSTOM 必填，且必须是结果列） */
   scopeColumn?: string;
   /** 取数模式，留空按 DIRECT */
   sourceMode?: SourceMode;
@@ -333,6 +333,57 @@ export function discoverFields(id: string): Promise<DatasetValidateResult> {
 /** 前 N 行预览（后端限 50 行） */
 export function previewDataset(id: string): Promise<DatasetPreview> {
   return request<DatasetPreview>(`/bi/v1/dataset/${id}/preview`, { method: 'POST' });
+}
+
+// ---------------------------------------------------------------------------
+// 数据集 CUSTOM 范围映射（M7a）
+// ---------------------------------------------------------------------------
+
+/** 映射主体类型：用户 / 部门 */
+export type ScopeSubjectType = 'USER' | 'DEPT';
+
+/** CUSTOM 范围映射 */
+export interface ScopeMember {
+  id: string;
+  datasetId: string;
+  subjectType: ScopeSubjectType;
+  /** 用户ID或部门ID */
+  subjectId: string;
+  /** 允许访问的范围列取值 */
+  scopeValue: string;
+  remark?: string | null;
+  updateTime?: string | null;
+}
+
+/** 范围映射写入体（datasetId 仅在新增时必填） */
+export interface ScopeMemberPayload {
+  datasetId?: string;
+  subjectType: ScopeSubjectType;
+  subjectId: string;
+  scopeValue: string;
+  remark?: string;
+}
+
+/** 查询数据集的范围映射 */
+export function listScopeMembers(datasetId: string): Promise<ScopeMember[]> {
+  const search = new URLSearchParams();
+  search.set('datasetId', datasetId);
+  return request<ScopeMember[]>(`/bi/v1/scope-member?${search.toString()}`);
+}
+
+/** 新增范围映射 */
+export function createScopeMember(body: ScopeMemberPayload): Promise<ScopeMember> {
+  return request<ScopeMember>('/bi/v1/scope-member', { method: 'POST', body });
+}
+
+/** 编辑范围映射（datasetId 不参与更新，避免把映射搬到别的数据集） */
+export function updateScopeMember(id: string, body: ScopeMemberPayload): Promise<ScopeMember> {
+  return request<ScopeMember>(`/bi/v1/scope-member/${id}`, { method: 'PUT', body });
+}
+
+/** 删除范围映射 */
+export function deleteScopeMember(id: string): Promise<void> {
+  return request<void>(`/bi/v1/scope-member/${id}`, { method: 'DELETE' });
 }
 
 // ---------------------------------------------------------------------------
