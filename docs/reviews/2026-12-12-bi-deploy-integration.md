@@ -185,12 +185,14 @@ PowerShell / cmd / CI 不受影响，只有 Git Bash 需要这个前缀。
 1. **`frame-ancestors` 与分享域名白名单的联动**：现在「允许谁框」是部署侧静态值（`*`），
    「允许谁取数」是分享级白名单。要做到页面级也按分享白名单收紧，需要 Nginx 模板渲染（envsubst）
    或由后端下发 HTML（`<meta http-equiv>` 无法设置 `frame-ancestors`，只能靠响应头）。
-2. **`build_nacos_routes.py --check` 只验结构不验漂移**：建议加「兜底 vs 制品 条数与 id 集合一致」的
-   断言，但会让所有未重跑的制品立刻红，需与运维对节奏。
-3. **`qa_admin` 未随种子下发**：本机库里只有 `admin`，`deploy/backend/.env` 的 `QA_ADMIN_*` 指向
-   不存在的账号，所有冒烟脚本登录都 401。本轮按 `cost=12` 重建 BCrypt 写入本地库（id 900000101，
-   复制 admin 的 `super_admin` 角色与租户），仅改本地库、未入库。**建议补一条种子迁移**，
-   否则每个新环境都要手工重做这一步。
+2. **`build_nacos_routes.py --check` 只验结构不验漂移**：已于 2026-12-12 收口——
+   `--check` 补了「兜底 vs 制品 id 集合 + uri」断言，并新增 CI 门禁
+   `scripts/check-gateway-route-drift.py`（纯标准库，含零对象守卫）。
+   见 [2026-12-12-qa-account-and-route-drift-gates.md](2026-12-12-qa-account-and-route-drift-gates.md)。
+3. **`qa_admin` 未随种子下发**：已于 2026-12-12 收口——新增幂等供给命令
+   `python scripts/dev/provision-qa-account.py`（口令只从环境读、BCrypt cost=12、经网关登录自检），
+   并把冒烟脚本的 401 提示改为可执行提示（区分「口令错」与「账号不存在」）。
+   见 [2026-12-12-qa-account-and-route-drift-gates.md](2026-12-12-qa-account-and-route-drift-gates.md)。
 
 ## 六、教训
 
