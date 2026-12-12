@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 状态 | **规划已评审修订（2026-12-11）；M0–M4、M5a（抽取与对账）、M5b-1（预聚合与调度）、M5b-2（订阅推送与导出）、M6a（行级范围 SELF/DEPT）、M6b（导出 XLSX 与文件保留期）、M6c（导出卡死任务回收）、M6d（开放应用白名单校验）均已交付** |
+| 状态 | **规划已评审修订（2026-12-11）；M0–M4、M5a（抽取与对账）、M5b-1（预聚合与调度）、M5b-2（订阅推送与导出）、M6a（行级范围 SELF/DEPT）、M6b（导出 XLSX 与文件保留期）、M6c（导出卡死任务回收）、M6d（开放应用白名单校验）、M7a（行级范围 CUSTOM 映射）均已交付**；部署侧接入缺口（Nacos 路由制品、开放 API 白名单、CI 镜像清单）已于 2026-12-12 修复，`compose` 服务段与 Nginx 前端接入待落（[记录](../reviews/2026-12-12-bi-deploy-integration.md)） |
 | 决策来源 | 用户 2026-12-11：**不与业务系统耦合**，独立可配置 BI；数据源配置、大屏拖拽与自定义样式、图表自选；平台内查看 + 通过 API / 嵌入进其他系统与主平台 |
 | 评审结论 | [2026-12-11-bi-platform-plan-review.md](../reviews/2026-12-11-bi-platform-plan-review.md)；本版已吸收 P0/P1 修订 |
 | 取代关系 | 取代 ERP M6「外部 BI 接入」的 D14 悬置。`docs/design/erp-external-bi-contract.md`（V67 数据集注册 + `v_erp_bi_*` 视图 + 收权模板）**原样保留**，作为「外部只读接口」继续有效，不被本方案作废 |
@@ -134,12 +134,12 @@ M0–M4 只做 `DIRECT`；`EXTRACT` 在 **M5a 已落地**：`bi_dataset.source_m
 | 字段 | 必填 | 说明 |
 | --- | --- | --- |
 | `tenant_column` | 是 | 默认 `tenant_id`；保存时校验结果列存在 |
-| `scope_type` | 是 | `TENANT` / `ALL` / `SELF` / `DEPT` / `CUSTOM`；M0 仅 `TENANT`/`ALL` 可用 |
-| `scope_column` | 条件 | `SELF` 需要 `owner_user_id`；`DEPT` 需要 `dept_id`；`CUSTOM` 需要映射表 |
+| `scope_type` | 是 | `TENANT` / `ALL` / `SELF` / `DEPT` / `CUSTOM`；M0 开通 `TENANT`/`ALL`，M6a 开通 `SELF`/`DEPT`，M7a 开通 `CUSTOM` |
+| `scope_column` | 条件 | `SELF` 需要 `owner_user_id`；`DEPT` 需要 `dept_id`；`CUSTOM` 需要 `scope_column` + `bi_scope_member` 映射（按「用户 / 部门 → 范围值」） |
 | `time_column` | 是（抽取） | 增量水位列 |
 | `param_json` | 否 | 命名参数定义；查询时只接受键值对，编译层绑定，不拼字符串 |
 
-> ERP 现有 `v_erp_bi_*` 只暴露 `tenant_id/customer_id/warehouse_id`，没有 `dept_id/owner_user_id`。因此 **M0 只启用租户级隔离**；`SELF/DEPT` 需先补视图范围列（见 §12 M0 前置契约），否则不得开放。
+> ERP 现有 `v_erp_bi_*` 只暴露 `tenant_id/customer_id/warehouse_id`，没有 `dept_id/owner_user_id`。因此 **M0 只启用租户级隔离**；`SELF/DEPT` 需先补视图范围列（见 §12 M0 前置契约）。`CUSTOM` 不依赖视图补列（映射键由数据开发维护），但**映射未命中一律恒假**，不得回落 `TENANT`。
 
 ### 4.5 数据源安全基线
 
@@ -152,7 +152,7 @@ M0–M4 只做 `DIRECT`；`EXTRACT` 在 **M5a 已落地**：`bi_dataset.source_m
 
 ---
 
-## 5. 数据模型（13 张表）
+## 5. 数据模型（16 张表 + 派生汇总表）
 
 > 所有表统一包含：`id BIGINT`（雪花）、`tenant_id BIGINT`、`create_time`、`update_time`、`created_by`、`updated_by`、`deleted TINYINT`、`version BIGINT`。平台级配置用 `tenant_id=0` 并显式注明。业务唯一键一律按 `(tenant_id, code, deleted)` 收敛。
 
@@ -173,6 +173,7 @@ M0–M4 只做 `DIRECT`；`EXTRACT` 在 **M5a 已落地**：`bi_dataset.source_m
 | 13 | `bi_pre_aggregate` | 预聚合定义（M5b） | `dataset_id/agg_code/agg_table/dimension_json/measure_json/refresh_mode/cron/status`；`uk_bi_pre_aggregate(tenant_id, agg_code, deleted)`；汇总表 `bi_agg_<id>_<code>` 属派生数据，随定义重建/删除 |
 | 14 | `bi_subscription` | 订阅推送（M5b-2） | `target_type/chart_id/dashboard_id/cron/channels/recipients_json/last_status/last_error/last_send_at/last_schedule_at`；`uk_bi_subscription(tenant_id, sub_name, deleted)`；接收人按用户ID，邮件/短信由消息服务补齐 |
 | 15 | `bi_export` | 导出任务（M5b-2 / M6b） | `target_type/chart_id/dataset_id/export_format/status/file_id/file_name/row_count/error_message/cost_ms`；CSV / XLSX 本体存 `whale-service-file`，本表只存 `file_id`；完成时间 + `whale.bi.export.retention-days` 决定清理时机 |
+| 16 | `bi_scope_member` | CUSTOM 行级范围映射（M7a） | `dataset_id/subject_type(USER/DEPT)/subject_id/scope_value`；`uk_bi_scope_member(dataset_id, subject_type, subject_id, scope_value)`；**唯一键不含 `deleted`，删除走物理删除**（否则「删掉再加回来」恒撞键）；随数据集删除级联清理 |
 
 ### 5.1 聚合与不变量
 
@@ -183,6 +184,7 @@ M0–M4 只做 `DIRECT`；`EXTRACT` 在 **M5a 已落地**：`bi_dataset.source_m
 - **分享令牌**：绑定 `dashboardId + tenantId + userId + 数据范围快照 + audience`，TTL 300s，过期即废；撤销分享立即失效（不等待票据 TTL，已签发票据最长存活不超过 300s）。
 - **审计不可缺省**：每次渲染取数写 `bi_query_log`（被拦截也要写，`blocked_reason` 非空）；配置变更另挂 `@AuditLog`。
 - **降级不造假**：数据源超时/宕机时组件返回错误态，禁止用 0 或假数据填充。
+- **范围未命中即恒假**：`CUSTOM` 数据集没有任何命中映射时编译为 `1 = 0`；**任何情况下都不允许回落成「不过滤」**。
 
 ---
 
@@ -284,6 +286,7 @@ whale-bi：校验 dashboard 可见性 + 解析 auth data-scope
 | --- | --- | --- |
 | 数据源 | `/bi/v1/datasource/**` | 分页/详情/新建/编辑/删除/**test-connection**/启停；密码只写不读，返回 `hasPassword` |
 | 数据集 | `/bi/v1/dataset/**` | 分页/详情/新建/编辑/删除/**validate**/**fields**/**preview** |
+| 范围映射 | `/bi/v1/scope-member/**` | `CUSTOM` 数据集的「用户 / 部门 → 范围值」映射：分页/新增/编辑/删除（错误码 43111–43114） |
 | 图表 | `/bi/v1/chart/**` | 分页/详情/新建/编辑/删除/**preview-data** |
 | 大屏 | `/bi/v1/dashboard/**` | 分页/详情/新建/编辑/删除/**save-layout**/**publish**/**versions**/**rollback**/**copy** |
 | 渲染 | `POST /bi/v1/render/chart/{id}/data`、`GET /bi/v1/render/dashboard/{code}` | 只读发布快照；带缓存；校验图表/大屏访问权 |
@@ -349,8 +352,9 @@ whale-bi：校验 dashboard 可见性 + 解析 auth data-scope
 | **M5a** 抽取与对账 | `EXTRACT` 数据集 + 自有宽表 + 水位增量（幂等窗口）+ 对账（行数/度量合计）；`FULL`/`INCREMENT` 双模式；运行与对账留痕；图表/大屏/开放 API/预览统一走取数路由 | 抽取后图表读宽表；重跑不重复；对账 0 偏差 | 1 个 wave，**已交付**（[交付记录](../reviews/2026-12-12-bi-m5-delivery.md)） |
 | **M5b** 预聚合与订阅 | 预聚合表与刷新任务；定时调度（`whale-job`）；订阅推送（`whale-message`）与导出（`whale-file`） | 跨域大屏查询 P95 < 800ms；订阅按时送达 | 已拆分交付：**M5b-1 预聚合与调度**、**M5b-2 订阅推送与导出**（[交付记录](../reviews/2026-12-12-bi-m5b-delivery.md)） |
 | **M6** 导出与行级范围 | XLSX 导出、文件保留期与卡死任务回收；开放应用白名单校验；数据集行级范围 `SELF`/`DEPT` 与范围列注入 | 导出可选 CSV / XLSX；到期文件自动清理；卡死任务自动回收；白名单保存期校验；越权行不可见 | 分段交付：**M6a 行级范围**（[交付记录](../reviews/2026-12-12-bi-m6a-row-scope-delivery.md)）、**M6b 导出 XLSX 与保留期**（[交付记录](../reviews/2026-12-12-bi-m6b-export-delivery.md)）、**M6c 卡死任务回收**（[交付记录](../reviews/2026-12-12-bi-m6c-stale-export-recovery.md)）、**M6d 开放应用白名单**（[交付记录](../reviews/2026-12-12-bi-m6d-openapp-whitelist.md)） |
+| **M7a** 自定义行级范围 | 数据集 `scope_type=CUSTOM`：按「用户 / 部门 → 范围列取值」建映射，取数按当前用户与可见部门命中并集过滤；映射缺失、身份缺失、auth 不可用一律失败关闭 | 映射 CRUD 与归一化去重；有映射只看到命中行、无映射 `1 = 0` 恒假；改映射下一条查询即时生效；删数据集级联清映射 | 1 个 wave，**已交付**（[交付记录](../reviews/2026-12-12-bi-m7a-custom-scope-member.md)） |
 
-> 合计约 **9 个 wave**。M0 前置契约：ERP 补 `v_erp_bi_hr_headcount`（人力）、PM 补 `v_pm_bi_project_fact`（项目），并为需要 `SELF/DEPT` 的数据集补 `owner_user_id/dept_id`。
+> 合计约 **10 个 wave**。M0 前置契约：ERP 补 `v_erp_bi_hr_headcount`（人力）、PM 补 `v_pm_bi_project_fact`（项目），并为需要 `SELF/DEPT` 的数据集补 `owner_user_id/dept_id`；`CUSTOM` 不需要补视图列，映射由数据开发在 BI 内维护。
 
 ---
 
@@ -370,7 +374,7 @@ whale-bi：校验 dashboard 可见性 + 解析 auth data-scope
 | 直连打爆业务库 | ERP 主库抖动 | 只读账号 + 超时 10s + 行数上限 + 单源并发 2 + 慢查询告警；优先只读副本；M5 起把重查询转 `EXTRACT` |
 | 跨库直连违反「一服务一库」总则 | 架构一致性被破 | 显式登记例外：**BI 是唯一允许跨库只读消费方**，且只读视图、不写、不 JOIN 基表；写入 `docs/database.md` 例外条款 |
 | 数据集 SQL 成为后门 | 数据泄露 | 只给 `bi_developer`/`bi_admin`；JSqlParser 白名单 + 强制租户注入 + 范围字段校验；数据集变更留审计与版本 |
-| 行级范围无法映射 | 越权或功能缺失 | M0 只开 TENANT/ALL；SELF/DEPT 先补视图范围列；无范围列的数据集不得开放 |
+| 行级范围无法映射 | 越权或功能缺失 | M0 只开 TENANT/ALL；SELF/DEPT 先补视图范围列；CUSTOM 无映射恒假、绝不回落全量；四种范围都纳入数据集保存校验 |
 | 发布快照被后续编辑污染 | 线上口径漂移 | snapshot 内联图表与字段快照；版本 append-only；发布校验引用失效 |
 | 数据源被用于 SSRF | 内网探测/越权 | 平台级权限 + 主机白名单 + URL 服务端拼装 + 危险参数黑名单 + 禁止驱动上传 |
 | 大屏拖拽复杂度被低估 | M2 超期 | 第一期砍掉组合/撤销重做/多选对齐 |
@@ -408,7 +412,7 @@ whale-bi：校验 dashboard 可见性 + 解析 auth data-scope
 | 面 | 要求 |
 | --- | --- |
 | 租户 | 所有 BI 表带 `tenant_id`；查询编译强制 `tenant_id = :ctxTenant`；跨租户仅平台租户显式授权 |
-| 行级范围 | `scope_type` + `scope_column`；M0 仅 TENANT/ALL；SELF/DEPT 需视图范围列 |
+| 行级范围 | `scope_type` + `scope_column`；TENANT/ALL 恒开；SELF/DEPT 需视图范围列；CUSTOM 需映射且未命中恒假（禁止回落 TENANT） |
 | 数据源 | 平台级管理；主机白名单；密码 AES-256-GCM；只写不读；测试连接限流 |
 | SQL | AST 白名单；单语句；函数黑名单；参数绑定；结果列含租户列；禁止顶层 ORDER BY/LIMIT |
 | 嵌入 | ticket 300s + audience + 范围快照；CSP frame-ancestors；Referrer-Policy；匿名默认关闭 |
@@ -429,7 +433,7 @@ whale-bi：校验 dashboard 可见性 + 解析 auth data-scope
 | 数据 | 契约视图字段对账（`tenant_id`/时间列/范围列）；跨租户/跨部门/本人越权矩阵 |
 | 方言 | Kingbase 冒烟；MySQL 8 主路径 |
 | 前端 | lint + tsc + vitest + build；ECharts 首屏体积门禁；`check-frontend-perm-mapping` |
-| 交付 | parent POM 模块、网关路由、免鉴权白名单、Nacos 配置、Compose/K8s、迁移流水线、Grafana 看板 |
+| 交付 | parent POM 模块、网关路由、免鉴权白名单、Nacos 配置、Compose/K8s、迁移流水线、Grafana 看板。**2026-12-12 核账**：路由制品 / 白名单 / CI 镜像清单已补，`compose` 与 Nginx 前端接入仍缺（[记录](../reviews/2026-12-12-bi-deploy-integration.md)） |
 
 ---
 
