@@ -85,7 +85,7 @@
 | 关联需求 | REQ-FUNC-096、REQ-ARCH-028、REQ-SEC-038 |
 | 方案 | [自建 BI 平台](../plans/2026-12-11-self-hosted-bi-platform.md) §10.3（订阅）、§17（导出） |
 | 前序 | 本文件 §一–§五（M5b-1 预聚合与调度） |
-| 验证 | 后端 100 单测 + checkstyle；前端 lint / 66 测试 / build；10 类门禁；真实 MySQL 8.0.45 + Memurai + 本地消息/文件桩 31 项断言 |
+| 验证 | 后端 100 单测 + checkstyle；前端 lint / 66 测试 / build；10 类门禁；真实 MySQL 8.0.45 + Memurai + 本地消息/文件桩 31 项断言；真实 `whale-message` / `whale-service-file` 实例 37 项断言 |
 
 ## 六、需求项
 
@@ -118,9 +118,14 @@
 - `V65__bi_subscription_export_menu_permission.sql`：新增 `sys:bi:subscription:list`（2478）、`sys:bi:subscription:manage`（2479）；导出复用 V58 已登记的 `sys:bi:data:export`（2474，路径 `/bi/v1/export`），不重复建权限点。
 - 授权：订阅两项给 `bi_admin` / `bi_developer` / `bi_designer`，导出另授 `bi_viewer`；下发 `/bi/subscription` 与 `/bi/export` 菜单（平台租户 + 存量业务租户，`/bi/export` 挂导出权限）。
 
-## 八、真实环境联调（MySQL 8.0.45 + Memurai + 本地消息/文件桩）
+## 八、真实环境联调（MySQL 8.0.45 + Memurai + 本地桩 → 真实服务复核）
 
-冒烟脚本 `.toolchains/tmp/bi-m5b2-smoke.ps1` + 桩 `.toolchains/tmp/BiIntegrationStub.java`（模拟 `whale-message` 发送与 `whale-service-file` 上传/读取），31 项断言全部 PASS：
+先用桩把「BI 侧请求 + 状态回写 + 文件回读」拉通，再启动真实 `whale-message`（8094）与
+`whale-service-file`（8085）复核契约，两轮都跑通。
+
+### 8.1 本地桩（`.toolchains/tmp/bi-m5b2-smoke.ps1` + `.toolchains/tmp/BiIntegrationStub.java`）
+
+桩模拟 `whale-message` 发送与 `whale-service-file` 上传/读取，31 项断言全部 PASS：
 
 | 分组 | 验证点 |
 | --- | --- |
@@ -131,6 +136,26 @@
 | CSV 安全 | 下载字节以 `EF BB BF` 开头；`region` 置为敏感后三行该列均为 `***`，源值未泄漏 |
 | 参数校验 | 不存在的图表导出 → 43102；导出分页可见两条记录 |
 | 清理 | 删除订阅返回 code 0；`sensitive_flag` 复位 |
+
+### 8.2 真实服务复核：`whale-message` 8094 + `whale-service-file` 8085
+
+两个服务按仓库现有 `application.yml` 启动（Flyway 自动迁移到 `bluewhale_message` V14、
+`bluewhale_file` V10；Nacos 发现/配置关闭，`whale.file.storage.type=local`），
+BI 的 `WHALE_BI_MESSAGE_BASE_URL` / `WHALE_BI_FILE_BASE_URL` 改指真实端口，三方共用同一个
+`WHALE_INTERNAL_TOKEN`。脚本 `.toolchains/tmp/bi-m5b2-real-smoke.ps1`，37 项断言全部 PASS：
+
+| 分组 | 验证点 |
+| --- | --- |
+| 手动推送 | BI 返回 code 0 并回写 `SUCCESS`；`bluewhale_message.msg_record` 落库恰好 1 条，`tenant_id=1`、`biz_type=BI_SUBSCRIPTION`、`biz_id=订阅ID` |
+| 消息内容 | 标题含订阅名；渠道落库 `INAPP,EMAIL`；`recipients_json` 同时含 `userId 1` 与 `userId 2`；连续两次手动推送各自成条（毫秒幂等键不被误吞） |
+| 调度推送 | `*/5 * * * * ?` 订阅由 `bi.schedule.dispatch` 认领并向真实消息服务落库 1 条 |
+| 真实上传 | 导出 `SUCCESS`、3 行、`fileId` 来自文件服务（雪花ID）；`bluewhale_file.file_info` 落库 `tenant_id=1`、`bucket=bi`、`object_key=tenants/1/2026/12/12/*.csv` |
+| 落盘校验 | `whale.file.storage.root` 下 `bi/<objectKey>` 实际存在，磁盘字节数与元数据 `file_size` 一致 |
+| 回读一致性 | BI 下载的 SHA-256 与文件服务 `/file/v1/internal/{id}/content` 完全一致；CSV 带 BOM、三处敏感值为 `***`、租户 2 的 999 未混入 |
+| 其余 | 图表导出含 `2026-01` 聚合行；导出分页 ≥2 条；未知图表 43102；删除订阅 code 0 |
+
+结论：BI 侧两条出站契约（发送 JSON 字段、multipart `file`+`bucket`、响应 `data.id`）与真实服务一致，
+无需改客户端代码；此前记录的「残余风险」已消除。
 
 ## 九、验证结果
 
@@ -144,7 +169,9 @@
 
 ## 十、已知边界与待做项
 
-1. **消息 / 文件服务真实联调**：本次用本地桩验证「请求契约 + 状态回写 + 文件回读」，未启动 `whale-message` / `whale-service-file` 实例；上线前需在集成环境各跑一次真实发送与真实上传（模板、桶、权限）。
+1. **真实渠道与对象存储未覆盖**：已用真实 `whale-message` / `whale-service-file` 实例复核内网契约
+   （发送落库、multipart 上传、内容回读一致），但外部渠道（SMTP / 短信网关 / IM）仍走 `mock=true`
+   记 `MOCKED/SKIPPED`，文件存储用 `local` 插件；上线前需在集成环境打开真实渠道并把存储切到 MinIO/OSS。
 2. **默认失败关闭**：`whale.bi.integration.message-base-url` / `file-base-url` 默认空，未配置时订阅推送与导出直接报 `INTEGRATION_DISABLED`；部署清单需显式配置。
 3. **接收人只支持用户ID**：邮件 / 短信地址由消息服务按用户档案补齐，BI 不存手机号与邮箱（避免多一处个人信息副本）；需要「外发到非平台用户」时再扩展。
 4. **导出目标与格式**：仅图表与数据集、仅 CSV；数据集导出受 `whale.bi.query.max-rows` 截断，超出部分不导。
