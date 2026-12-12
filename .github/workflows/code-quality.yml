@@ -400,6 +400,22 @@ jobs:
       - name: API Path Drift Scan
         run: python3 scripts/check-api-path-drift.py
 
+  gateway-route-drift:
+    name: Quality · 网关路由漂移
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 网关运行期是「兜底路由与 Nacos 制品按 id 合并」。制品少一条不会报错，
+      # 只在真链路上 404：2026-12-11 加 BI 路由时只改兜底，制品停在 56 条，
+      # `/bi/**` 靠兜底按 id 补齐才没暴露，且当时没有任何门禁盯着这件事。
+      # 本门禁比对两份文件的 id 集合与 uri（纯标准库，按行解析机器生成的文件），
+      # 解析到 0 条一律失败——路径改了/格式变了不能被当成「一致」放过。
+      - name: Gateway Route Drift Scan
+        run: python3 scripts/check-gateway-route-drift.py
+
   long-id-typing:
     name: Full-stack · 雪花 ID 前端类型
     runs-on: ubuntu-latest

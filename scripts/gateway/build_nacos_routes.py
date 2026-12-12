@@ -88,10 +88,39 @@ def build(fallback_path: Path) -> dict:
     return {"whale": {"gateway": {"dynamic-routes": routes}}}
 
 
+def load_artifact_routes(path: Path) -> dict[str, str]:
+    """读取已提交的 Nacos 制品为 {id: uri}；文件不存在返回空字典。"""
+    if not path.exists():
+        return {}
+    with path.open("r", encoding="utf-8") as handle:
+        document = yaml.safe_load(handle) or {}
+    routes = ((document.get("whale") or {}).get("gateway") or {}).get("dynamic-routes") or []
+    return {str(route.get("id")): str(route.get("uri") or "") for route in routes}
+
+
+def diff_artifact(expected: list[dict], artifact: dict[str, str]) -> list[str]:
+    """比对「应由兜底生成的集合」与「已提交制品」，返回漂移描述。"""
+    problems: list[str] = []
+    if not artifact:
+        problems.append(f"制品不存在或解析到 0 条：{OUTPUT.relative_to(REPO_ROOT)}（请重新生成并提交）")
+        return problems
+    expected_map = {str(route.get("id")): str(route.get("uri") or "") for route in expected}
+    only_expected = sorted(set(expected_map) - set(artifact))
+    only_artifact = sorted(set(artifact) - set(expected_map))
+    if only_expected:
+        problems.append("制品缺失（只在兜底里）：" + ", ".join(only_expected))
+    if only_artifact:
+        problems.append("制品残留（只在制品里）：" + ", ".join(only_artifact))
+    for route_id in sorted(set(expected_map) & set(artifact)):
+        if expected_map[route_id] != artifact[route_id]:
+            problems.append(f"{route_id} uri 不一致：兜底={expected_map[route_id]} 制品={artifact[route_id]}")
+    return problems
+
+
 def main() -> int:
     """入口：校验并生成 Nacos 配置制品。"""
     parser = argparse.ArgumentParser(description="生成网关 Nacos 动态路由制品")
-    parser.add_argument("--check", action="store_true", help="只校验兜底路由，不写文件")
+    parser.add_argument("--check", action="store_true", help="只校验兜底路由与制品漂移，不写文件")
     args = parser.parse_args()
 
     try:
@@ -102,7 +131,14 @@ def main() -> int:
 
     routes = config["whale"]["gateway"]["dynamic-routes"]
     if args.check:
-        print(f"[OK] 兜底路由 {len(routes)} 条，结构合法")
+        problems = diff_artifact(routes, load_artifact_routes(OUTPUT))
+        if problems:
+            print(f"[FAIL] 兜底 {len(routes)} 条，制品存在 {len(problems)} 处漂移：", file=sys.stderr)
+            for item in problems:
+                print(f"  - {item}", file=sys.stderr)
+            print("  修复：去掉 --check 重新生成制品，并把 deploy/nacos/ 一并提交", file=sys.stderr)
+            return 1
+        print(f"[OK] 兜底路由 {len(routes)} 条，结构合法且与 Nacos 制品一致")
         return 0
 
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
