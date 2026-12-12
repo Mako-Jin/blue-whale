@@ -27,7 +27,7 @@ import {
   type ThemePayload,
 } from '../api/bi';
 import { errorText } from '../api/client';
-import { format, messages as m } from '../messages';
+import { useI18n } from '../i18n';
 
 /** 主题表单值 */
 interface ThemeFormValues {
@@ -60,6 +60,7 @@ function paletteOf(tokensJson?: string | null): string[] {
 
 /** 主题管理页 */
 export default function ThemePage() {
+  const { t } = useI18n();
   const { message } = AntdApp.useApp();
   const [form] = Form.useForm<ThemeFormValues>();
   const [themes, setThemes] = useState<Theme[]>([]);
@@ -117,12 +118,12 @@ export default function ThemePage() {
     try {
       const parsed = JSON.parse(values.tokensJson || '{}') as unknown;
       if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        message.error(m.thTokensInvalid);
+        message.error(t('theme.tokensInvalid'));
         return;
       }
       tokens = parsed as Record<string, unknown>;
     } catch {
-      message.error(m.thTokensInvalid);
+      message.error(t('theme.tokensInvalid'));
       return;
     }
     const payload: ThemePayload = {
@@ -140,7 +141,7 @@ export default function ThemePage() {
       } else {
         await createTheme(payload);
       }
-      message.success(m.thSaved);
+      message.success(t('theme.saved'));
       setModalOpen(false);
       await load();
     } catch (err) {
@@ -153,7 +154,7 @@ export default function ThemePage() {
   const remove = async (theme: Theme) => {
     try {
       await deleteTheme(theme.id);
-      message.success(m.thDeleted);
+      message.success(t('theme.deleted'));
       await load();
     } catch (err) {
       message.error(errorText(err));
@@ -162,19 +163,19 @@ export default function ThemePage() {
 
   const columns: ColumnsType<Theme> = [
     {
-      title: m.thColumnCode,
+      title: t('theme.columnCode'),
       dataIndex: 'code',
       width: 180,
       render: (value: string, record) => (
         <Space size={6}>
           <Typography.Text strong>{value}</Typography.Text>
-          {record.defaultTheme ? <Tag color="blue">{m.thDefaultTag}</Tag> : null}
+          {record.defaultTheme ? <Tag color="blue">{t('theme.defaultTag')}</Tag> : null}
         </Space>
       ),
     },
-    { title: m.thColumnName, dataIndex: 'name', width: 200 },
+    { title: t('theme.columnName'), dataIndex: 'name', width: 200 },
     {
-      title: '色板',
+      title: t('theme.columnPalette'),
       key: 'palette',
       render: (_value, record) => {
         const colors = paletteOf(record.tokensJson);
@@ -202,32 +203,36 @@ export default function ThemePage() {
       },
     },
     {
-      title: m.thColumnStatus,
+      title: t('theme.columnStatus'),
       dataIndex: 'status',
       width: 90,
       render: (value: number) =>
-        value === 1 ? <Tag color="green">{m.thStatusEnabled}</Tag> : <Tag>{m.thStatusDisabled}</Tag>,
+        value === 1 ? (
+          <Tag color="green">{t('theme.statusEnabled')}</Tag>
+        ) : (
+          <Tag>{t('theme.statusDisabled')}</Tag>
+        ),
     },
     {
-      title: m.thFormDescription,
+      title: t('theme.formDescription'),
       dataIndex: 'description',
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'actions',
       width: 160,
       render: (_value, record) => (
         <Space size={4}>
           <Button type="link" size="small" onClick={() => openEdit(record)}>
-            编辑
+            {t('common.edit')}
           </Button>
           <Popconfirm
-            title={format.thDeleteConfirm(record.name)}
+            title={t('theme.deleteConfirm', { name: record.name })}
             onConfirm={() => void remove(record)}
           >
             <Button type="link" size="small" danger>
-              删除
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         </Space>
@@ -237,13 +242,13 @@ export default function ThemePage() {
 
   return (
     <div className="bi-page">
-      <Typography.Title level={4}>{m.thTitle}</Typography.Title>
-      <Typography.Paragraph type="secondary">{m.thIntro}</Typography.Paragraph>
+      <Typography.Title level={4}>{t('theme.title')}</Typography.Title>
+      <Typography.Paragraph type="secondary">{t('theme.intro')}</Typography.Paragraph>
       {error ? <Alert type="error" showIcon message={error} style={{ marginBottom: 12 }} /> : null}
       <Space style={{ marginBottom: 12 }}>
         <Input.Search
           allowClear
-          placeholder={m.thSearchPlaceholder}
+          placeholder={t('theme.searchPlaceholder')}
           style={{ width: 260 }}
           onSearch={(value) => {
             setPage(1);
@@ -251,7 +256,7 @@ export default function ThemePage() {
           }}
         />
         <Button type="primary" onClick={openCreate}>
-          {m.thCreate}
+          {t('theme.create')}
         </Button>
       </Space>
       <Table<Theme>
@@ -270,7 +275,7 @@ export default function ThemePage() {
       />
       <Modal
         open={modalOpen}
-        title={editing ? m.thEdit : m.thCreate}
+        title={editing ? t('theme.edit') : t('theme.create')}
         confirmLoading={submitting}
         onOk={() => void submit()}
         onCancel={() => setModalOpen(false)}
@@ -280,33 +285,39 @@ export default function ThemePage() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="code"
-            label={m.thFormCode}
+            label={t('theme.formCode')}
             rules={[
-              { required: true, message: format.required(m.thFormCode) },
-              { pattern: /^[a-z][a-z0-9_]{1,63}$/, message: '小写字母开头，长度 2-64' },
+              { required: true, message: t('common.required', { label: t('theme.formCode') }) },
+              { pattern: /^[a-z][a-z0-9_]{1,63}$/, message: t('common.codePattern') },
             ]}
           >
             <Input disabled={Boolean(editing)} placeholder="dark_blue" />
           </Form.Item>
           <Form.Item
             name="name"
-            label={m.thFormName}
-            rules={[{ required: true, message: format.required(m.thFormName) }]}
+            label={t('theme.formName')}
+            rules={[
+              { required: true, message: t('common.required', { label: t('theme.formName') }) },
+            ]}
           >
-            <Input maxLength={128} placeholder="深色蓝" />
+            <Input maxLength={128} placeholder={t('theme.namePlaceholder')} />
           </Form.Item>
-          <Form.Item name="tokensJson" label={m.thFormTokens} extra={m.thFormTokensHint}>
+          <Form.Item
+            name="tokensJson"
+            label={t('theme.formTokens')}
+            extra={t('theme.formTokensHint')}
+          >
             <Input.TextArea rows={8} spellCheck={false} />
           </Form.Item>
           <Space size={32}>
-            <Form.Item name="isDefault" label={m.thFormDefault} valuePropName="checked">
+            <Form.Item name="isDefault" label={t('theme.formDefault')} valuePropName="checked">
               <Switch />
             </Form.Item>
-            <Form.Item name="status" label={m.thFormStatus} valuePropName="checked">
+            <Form.Item name="status" label={t('theme.formStatus')} valuePropName="checked">
               <Switch />
             </Form.Item>
           </Space>
-          <Form.Item name="description" label={m.thFormDescription}>
+          <Form.Item name="description" label={t('theme.formDescription')}>
             <Input maxLength={500} />
           </Form.Item>
         </Form>

@@ -3,14 +3,8 @@
 // 新增图表 = 加一条 CHART_DEFINITIONS 记录 + buildOption 中一个分支，渲染核心不变。
 // 槽位数量上下限与后端 ChartType 保持一致：前端先挡一次，后端仍是最终裁决。
 
-import type {
-  AggregateCode,
-  Chart,
-  ChartMeasure,
-  ChartSlot,
-  ChartStyle,
-} from '../api/bi';
-import { messages as m } from '../messages';
+import type { AggregateCode, Chart, ChartMeasure, ChartSlot, ChartStyle } from '../api/bi';
+import type { MessageKey, Translate } from '../i18n';
 
 /** 渲染方式：ECharts / 表格 / 指标卡 / 进度排行 */
 export type ChartRenderMode = 'echarts' | 'table' | 'metric' | 'progress';
@@ -18,7 +12,7 @@ export type ChartRenderMode = 'echarts' | 'table' | 'metric' | 'progress';
 /** 图表类型定义 */
 export interface ChartDefinition {
   type: string;
-  label: string;
+  labelKey: MessageKey;
   minDimensions: number;
   maxDimensions: number;
   minMeasures: number;
@@ -28,51 +22,190 @@ export interface ChartDefinition {
 
 /** 14 个图表组件（顺序与方案 §7.1 注册表一致） */
 export const CHART_DEFINITIONS: ChartDefinition[] = [
-  { type: 'line', label: m.chTypeLine, minDimensions: 0, maxDimensions: 3, minMeasures: 1, maxMeasures: 5, render: 'echarts' },
-  { type: 'bar', label: m.chTypeBar, minDimensions: 0, maxDimensions: 3, minMeasures: 1, maxMeasures: 5, render: 'echarts' },
-  { type: 'stackedBar', label: m.chTypeStackedBar, minDimensions: 1, maxDimensions: 3, minMeasures: 1, maxMeasures: 5, render: 'echarts' },
-  { type: 'pie', label: m.chTypePie, minDimensions: 1, maxDimensions: 1, minMeasures: 1, maxMeasures: 2, render: 'echarts' },
-  { type: 'donut', label: m.chTypeDonut, minDimensions: 1, maxDimensions: 1, minMeasures: 1, maxMeasures: 2, render: 'echarts' },
-  { type: 'scatter', label: m.chTypeScatter, minDimensions: 0, maxDimensions: 3, minMeasures: 1, maxMeasures: 3, render: 'echarts' },
-  { type: 'radar', label: m.chTypeRadar, minDimensions: 1, maxDimensions: 1, minMeasures: 1, maxMeasures: 6, render: 'echarts' },
-  { type: 'funnel', label: m.chTypeFunnel, minDimensions: 1, maxDimensions: 1, minMeasures: 1, maxMeasures: 2, render: 'echarts' },
-  { type: 'gauge', label: m.chTypeGauge, minDimensions: 0, maxDimensions: 0, minMeasures: 1, maxMeasures: 1, render: 'echarts' },
-  { type: 'heatmap', label: m.chTypeHeatmap, minDimensions: 2, maxDimensions: 2, minMeasures: 1, maxMeasures: 2, render: 'echarts' },
-  { type: 'map', label: m.chTypeMap, minDimensions: 1, maxDimensions: 1, minMeasures: 1, maxMeasures: 2, render: 'echarts' },
-  { type: 'table', label: m.chTypeTable, minDimensions: 0, maxDimensions: 5, minMeasures: 0, maxMeasures: 6, render: 'table' },
-  { type: 'metric', label: m.chTypeMetric, minDimensions: 0, maxDimensions: 0, minMeasures: 1, maxMeasures: 1, render: 'metric' },
-  { type: 'progress', label: m.chTypeProgress, minDimensions: 1, maxDimensions: 1, minMeasures: 1, maxMeasures: 1, render: 'progress' },
+  {
+    type: 'line',
+    labelKey: 'chart.typeLine',
+    minDimensions: 0,
+    maxDimensions: 3,
+    minMeasures: 1,
+    maxMeasures: 5,
+    render: 'echarts',
+  },
+  {
+    type: 'bar',
+    labelKey: 'chart.typeBar',
+    minDimensions: 0,
+    maxDimensions: 3,
+    minMeasures: 1,
+    maxMeasures: 5,
+    render: 'echarts',
+  },
+  {
+    type: 'stackedBar',
+    labelKey: 'chart.typeStackedBar',
+    minDimensions: 1,
+    maxDimensions: 3,
+    minMeasures: 1,
+    maxMeasures: 5,
+    render: 'echarts',
+  },
+  {
+    type: 'pie',
+    labelKey: 'chart.typePie',
+    minDimensions: 1,
+    maxDimensions: 1,
+    minMeasures: 1,
+    maxMeasures: 2,
+    render: 'echarts',
+  },
+  {
+    type: 'donut',
+    labelKey: 'chart.typeDonut',
+    minDimensions: 1,
+    maxDimensions: 1,
+    minMeasures: 1,
+    maxMeasures: 2,
+    render: 'echarts',
+  },
+  {
+    type: 'scatter',
+    labelKey: 'chart.typeScatter',
+    minDimensions: 0,
+    maxDimensions: 3,
+    minMeasures: 1,
+    maxMeasures: 3,
+    render: 'echarts',
+  },
+  {
+    type: 'radar',
+    labelKey: 'chart.typeRadar',
+    minDimensions: 1,
+    maxDimensions: 1,
+    minMeasures: 1,
+    maxMeasures: 6,
+    render: 'echarts',
+  },
+  {
+    type: 'funnel',
+    labelKey: 'chart.typeFunnel',
+    minDimensions: 1,
+    maxDimensions: 1,
+    minMeasures: 1,
+    maxMeasures: 2,
+    render: 'echarts',
+  },
+  {
+    type: 'gauge',
+    labelKey: 'chart.typeGauge',
+    minDimensions: 0,
+    maxDimensions: 0,
+    minMeasures: 1,
+    maxMeasures: 1,
+    render: 'echarts',
+  },
+  {
+    type: 'heatmap',
+    labelKey: 'chart.typeHeatmap',
+    minDimensions: 2,
+    maxDimensions: 2,
+    minMeasures: 1,
+    maxMeasures: 2,
+    render: 'echarts',
+  },
+  {
+    type: 'map',
+    labelKey: 'chart.typeMap',
+    minDimensions: 1,
+    maxDimensions: 1,
+    minMeasures: 1,
+    maxMeasures: 2,
+    render: 'echarts',
+  },
+  {
+    type: 'table',
+    labelKey: 'chart.typeTable',
+    minDimensions: 0,
+    maxDimensions: 5,
+    minMeasures: 0,
+    maxMeasures: 6,
+    render: 'table',
+  },
+  {
+    type: 'metric',
+    labelKey: 'chart.typeMetric',
+    minDimensions: 0,
+    maxDimensions: 0,
+    minMeasures: 1,
+    maxMeasures: 1,
+    render: 'metric',
+  },
+  {
+    type: 'progress',
+    labelKey: 'chart.typeProgress',
+    minDimensions: 1,
+    maxDimensions: 1,
+    minMeasures: 1,
+    maxMeasures: 1,
+    render: 'progress',
+  },
 ];
 
 /** 默认图表类型 */
 export const DEFAULT_CHART_TYPE = 'bar';
 
 /** 聚合白名单 */
-export const AGGREGATES: Array<{ value: AggregateCode; label: string }> = [
-  { value: 'SUM', label: m.chAggSum },
-  { value: 'AVG', label: m.chAggAvg },
-  { value: 'COUNT', label: m.chAggCount },
-  { value: 'COUNT_DISTINCT', label: m.chAggCountDistinct },
-  { value: 'MAX', label: m.chAggMax },
-  { value: 'MIN', label: m.chAggMin },
+export const AGGREGATES: Array<{ value: AggregateCode; labelKey: MessageKey }> = [
+  { value: 'SUM', labelKey: 'chart.aggSum' },
+  { value: 'AVG', labelKey: 'chart.aggAvg' },
+  { value: 'COUNT', labelKey: 'chart.aggCount' },
+  { value: 'COUNT_DISTINCT', labelKey: 'chart.aggCountDistinct' },
+  { value: 'MAX', labelKey: 'chart.aggMax' },
+  { value: 'MIN', labelKey: 'chart.aggMin' },
 ];
 
 /** 色板（与平台 --viz-series-1..8 同源顺序） */
-export const PALETTES: Array<{ value: string; label: string; colors: string[] }> = [
+export const PALETTES: Array<{ value: string; labelKey: MessageKey; colors: string[] }> = [
   {
     value: 'default',
-    label: m.chPaletteDefault,
-    colors: ['#1677ff', '#13c2c2', '#52c41a', '#faad14', '#fa541c', '#722ed1', '#eb2f96', '#2f54eb'],
+    labelKey: 'chart.paletteDefault',
+    colors: [
+      '#1677ff',
+      '#13c2c2',
+      '#52c41a',
+      '#faad14',
+      '#fa541c',
+      '#722ed1',
+      '#eb2f96',
+      '#2f54eb',
+    ],
   },
   {
     value: 'warm',
-    label: m.chPaletteWarm,
-    colors: ['#d4380d', '#fa541c', '#fa8c16', '#faad14', '#fadb14', '#d4b106', '#ad6800', '#874d00'],
+    labelKey: 'chart.paletteWarm',
+    colors: [
+      '#d4380d',
+      '#fa541c',
+      '#fa8c16',
+      '#faad14',
+      '#fadb14',
+      '#d4b106',
+      '#ad6800',
+      '#874d00',
+    ],
   },
   {
     value: 'cool',
-    label: m.chPaletteCool,
-    colors: ['#08979c', '#13c2c2', '#36cfc9', '#5cdbd3', '#69c0ff', '#40a9ff', '#1890ff', '#096dd9'],
+    labelKey: 'chart.paletteCool',
+    colors: [
+      '#08979c',
+      '#13c2c2',
+      '#36cfc9',
+      '#5cdbd3',
+      '#69c0ff',
+      '#40a9ff',
+      '#1890ff',
+      '#096dd9',
+    ],
   },
 ];
 
@@ -114,7 +247,8 @@ export function parseSlot(chart: Pick<Chart, 'slotJson' | 'topN'>): ChartSlot {
         ? parsed.measures.filter((item): item is ChartMeasure => Boolean(item?.field && item?.agg))
         : [],
       sortField: parsed.sortField ?? null,
-      sortOrder: parsed.sortOrder === 'ASC' || parsed.sortOrder === 'DESC' ? parsed.sortOrder : null,
+      sortOrder:
+        parsed.sortOrder === 'ASC' || parsed.sortOrder === 'DESC' ? parsed.sortOrder : null,
       topN: chart.topN ?? parsed.topN ?? null,
     };
   } catch {
@@ -151,8 +285,8 @@ export function parseStyle(chart: Pick<Chart, 'styleJson'>): ChartStyle {
   }
 }
 
-/** 槽位数量提示文案 */
-export function slotHint(definition: ChartDefinition): string {
+/** 槽位数量提示文案（t 由调用方注入：组件传 useI18n，非组件传 tt） */
+export function slotHint(t: Translate, definition: ChartDefinition): string {
   const dimensions =
     definition.minDimensions === definition.maxDimensions
       ? String(definition.minDimensions)
@@ -161,5 +295,5 @@ export function slotHint(definition: ChartDefinition): string {
     definition.minMeasures === definition.maxMeasures
       ? String(definition.minMeasures)
       : `${definition.minMeasures}-${definition.maxMeasures}`;
-  return m.chSlotHint(dimensions, measures);
+  return t('chart.slotHint', { dimensions, measures });
 }

@@ -52,8 +52,8 @@ import {
   type ScopeType,
 } from '../api/bi';
 import { errorText } from '../api/client';
-import { format, messages as m } from '../messages';
 import StatusTag from '../components/StatusTag';
+import { useI18n, type Translate } from '../i18n';
 
 const PAGE_SIZE = 10;
 /** 预览行上限（与后端 M0 一致） */
@@ -62,13 +62,15 @@ const DEFAULT_TENANT_COLUMN = 'tenant_id';
 /** 数据源下拉一次性拉取上限（M0 数据源数量级别很小） */
 const DATASOURCE_OPTION_SIZE = 200;
 
-const SCOPE_OPTIONS: Array<{ value: ScopeType; label: string }> = [
-  { value: 'TENANT', label: m.dtScopeTenant },
-  { value: 'ALL', label: m.dtScopeAll },
-  { value: 'SELF', label: m.dtScopeSelf },
-  { value: 'DEPT', label: m.dtScopeDept },
-  { value: 'CUSTOM', label: m.dtScopeCustom },
-];
+function scopeOptions(t: Translate): Array<{ value: ScopeType; label: string }> {
+  return [
+    { value: 'TENANT', label: t('dataset.scopeTenant') },
+    { value: 'ALL', label: t('dataset.scopeAll') },
+    { value: 'SELF', label: t('dataset.scopeSelf') },
+    { value: 'DEPT', label: t('dataset.scopeDept') },
+    { value: 'CUSTOM', label: t('dataset.scopeCustom') },
+  ];
+}
 
 /** 需要范围列的行级范围 */
 const ROW_SCOPED: ScopeType[] = ['SELF', 'DEPT', 'CUSTOM'];
@@ -84,10 +86,12 @@ function scopeColumnPlaceholder(scopeType?: ScopeType): string {
   return 'dept_id';
 }
 
-const SOURCE_MODE_OPTIONS: Array<{ value: SourceMode; label: string }> = [
-  { value: 'DIRECT', label: m.dtSourceDirect },
-  { value: 'EXTRACT', label: m.dtSourceExtract },
-];
+function sourceModeOptions(t: Translate): Array<{ value: SourceMode; label: string }> {
+  return [
+    { value: 'DIRECT', label: t('dataset.sourceDirect') },
+    { value: 'EXTRACT', label: t('dataset.sourceExtract') },
+  ];
+}
 
 /** 预览单元格 */
 type PreviewCell = string | number | boolean | null;
@@ -137,17 +141,18 @@ function toPayload(values: FormValues): DatasetPayload {
 }
 
 /** 字段角色文案 */
-function roleLabel(role?: string | null): string {
+function roleLabel(t: Translate, role?: string | null): string {
   if (role === 'DIMENSION') {
-    return m.dtRoleDimension;
+    return t('dataset.roleDimension');
   }
   if (role === 'MEASURE') {
-    return m.dtRoleMeasure;
+    return t('dataset.roleMeasure');
   }
   return role ?? '-';
 }
 
 export default function DatasetPage() {
+  const { t } = useI18n();
   const { message } = AntdApp.useApp();
   const [form] = Form.useForm<FormValues>();
   const sourceMode = Form.useWatch('sourceMode', form);
@@ -292,7 +297,7 @@ export default function DatasetPage() {
       } else {
         await createDataset(payload);
       }
-      message.success(m.dtSaved);
+      message.success(t('dataset.saved'));
       setModalOpen(false);
       await load(editing ? current : 1, keyword);
     } catch (err) {
@@ -313,9 +318,9 @@ export default function DatasetPage() {
       const result = await validateDataset(toPayload(values));
       setValidation(result);
       if (result.valid) {
-        message.success(format.dtValidateOk(result.fields.length));
+        message.success(t('dataset.validateOk', { count: result.fields.length }));
       } else {
-        message.error(result.message || m.dtValidateFailed);
+        message.error(result.message || t('dataset.validateFailed'));
       }
     } catch (err) {
       setValidation(null);
@@ -328,7 +333,7 @@ export default function DatasetPage() {
   const remove = async (record: Dataset) => {
     try {
       await deleteDataset(record.id);
-      message.success(m.dtDeleted);
+      message.success(t('dataset.deleted'));
       await load(current, keyword);
     } catch (err) {
       message.error(errorText(err));
@@ -382,7 +387,7 @@ export default function DatasetPage() {
       } else {
         await createScopeMember({ ...payload, datasetId: scopeDataset.id });
       }
-      message.success(m.dtScopeSaved);
+      message.success(t('dataset.scopeSaved'));
       cancelEditScopeMember();
       await loadScopeMembers(scopeDataset.id);
     } catch (err) {
@@ -411,7 +416,7 @@ export default function DatasetPage() {
   const removeScopeMember = async (member: ScopeMember) => {
     try {
       await deleteScopeMember(member.id);
-      message.success(m.dtScopeDeleted);
+      message.success(t('dataset.scopeDeleted'));
       if (scopeDataset) {
         await loadScopeMembers(scopeDataset.id);
       }
@@ -477,72 +482,67 @@ export default function DatasetPage() {
 
   const datasourceOptions = datasources.map((item) => ({
     value: item.id,
-    label: format.dsOption(item.name, item.code),
+    label: t('datasource.option', { name: item.name, code: item.code }),
   }));
 
   const columns: ColumnsType<Dataset> = [
-    { title: m.commonCode, dataIndex: 'code', key: 'code', width: 180 },
-    { title: m.commonName, dataIndex: 'name', key: 'name', width: 200, ellipsis: true },
+    { title: t('common.code'), dataIndex: 'code', key: 'code', width: 180 },
+    { title: t('common.name'), dataIndex: 'name', key: 'name', width: 200, ellipsis: true },
     {
-      title: m.dtColumnSourceMode,
+      title: t('dataset.columnSourceMode'),
       dataIndex: 'sourceMode',
       key: 'sourceMode',
       width: 110,
       render: (value?: SourceMode) =>
-        value === 'EXTRACT' ? (
-          <Tag color="purple">EXTRACT</Tag>
-        ) : (
-          <Tag>DIRECT</Tag>
-        ),
+        value === 'EXTRACT' ? <Tag color="purple">EXTRACT</Tag> : <Tag>DIRECT</Tag>,
     },
     {
-      title: m.dtColumnDatasource,
+      title: t('dataset.columnDatasource'),
       key: 'datasource',
       width: 200,
       ellipsis: true,
-      render: (_, record) =>
-        record.datasourceName ?? record.datasourceCode ?? record.datasourceId,
+      render: (_, record) => record.datasourceName ?? record.datasourceCode ?? record.datasourceId,
     },
     {
-      title: m.commonStatus,
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (status: string) => <StatusTag status={status} />,
     },
     {
-      title: m.commonUpdateTime,
+      title: t('common.updateTime'),
       dataIndex: 'updateTime',
       key: 'updateTime',
       width: 180,
       render: (value?: string | null) => value ?? '-',
     },
     {
-      title: m.commonActions,
+      title: t('common.actions'),
       key: 'actions',
       width: 360,
       render: (_, record) => (
         <Space size={4}>
           <Button type="link" size="small" onClick={() => openEdit(record)}>
-            {m.commonEdit}
+            {t('common.edit')}
           </Button>
           <Button type="link" size="small" onClick={() => openScopeMapping(record)}>
-            {m.dtScopeMapping}
+            {t('dataset.scopeMapping')}
           </Button>
           <Button type="link" size="small" onClick={() => openDetail(record, 'fields')}>
-            {m.dtFields}
+            {t('dataset.fields')}
           </Button>
           <Button type="link" size="small" onClick={() => openDetail(record, 'preview')}>
-            {m.dtPreview}
+            {t('dataset.preview')}
           </Button>
           <Popconfirm
-            title={format.dtDeleteConfirm(record.name)}
-            okText={m.commonDelete}
-            cancelText={m.commonCancel}
+            title={t('dataset.deleteConfirm', { name: record.name })}
+            okText={t('common.delete')}
+            cancelText={t('common.cancel')}
             onConfirm={() => void remove(record)}
           >
             <Button type="link" size="small" danger>
-              {m.commonDelete}
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         </Space>
@@ -551,21 +551,21 @@ export default function DatasetPage() {
   ];
 
   const fieldColumns: ColumnsType<DatasetField> = [
-    { title: m.dtFieldName, dataIndex: 'key', key: 'key', width: 220 },
+    { title: t('dataset.fieldName'), dataIndex: 'key', key: 'key', width: 220 },
     {
-      title: m.dtFieldLabel,
+      title: t('dataset.fieldLabel'),
       dataIndex: 'label',
       key: 'label',
       width: 200,
       render: (label?: string | null) => label ?? '-',
     },
-    { title: m.dtFieldType, dataIndex: 'type', key: 'type', width: 140 },
+    { title: t('dataset.fieldType'), dataIndex: 'type', key: 'type', width: 140 },
     {
-      title: m.dtFieldRole,
+      title: t('dataset.fieldRole'),
       dataIndex: 'role',
       key: 'role',
       width: 120,
-      render: (role?: string | null) => roleLabel(role),
+      render: (role?: string | null) => roleLabel(t, role),
     },
   ];
 
@@ -575,52 +575,51 @@ export default function DatasetPage() {
     key: column.key,
     width: 160,
     ellipsis: true,
-    render: (value: PreviewCell) =>
-      value === null || value === undefined ? '-' : String(value),
+    render: (value: PreviewCell) => (value === null || value === undefined ? '-' : String(value)),
   }));
 
   const scopeColumns: ColumnsType<ScopeMember> = [
     {
-      title: m.dtScopeSubjectType,
+      title: t('dataset.scopeSubjectType'),
       dataIndex: 'subjectType',
       key: 'subjectType',
       width: 100,
       render: (value: ScopeSubjectType) =>
-        value === 'USER' ? m.dtScopeSubjectUser : m.dtScopeSubjectDept,
+        value === 'USER' ? t('dataset.scopeSubjectUser') : t('dataset.scopeSubjectDept'),
     },
-    { title: m.dtScopeSubjectId, dataIndex: 'subjectId', key: 'subjectId', width: 140 },
-    { title: m.dtScopeValue, dataIndex: 'scopeValue', key: 'scopeValue', width: 160 },
+    { title: t('dataset.scopeSubjectId'), dataIndex: 'subjectId', key: 'subjectId', width: 140 },
+    { title: t('dataset.scopeValue'), dataIndex: 'scopeValue', key: 'scopeValue', width: 160 },
     {
-      title: m.dtScopeRemark,
+      title: t('dataset.scopeRemark'),
       dataIndex: 'remark',
       key: 'remark',
       ellipsis: true,
       render: (value?: string | null) => value ?? '-',
     },
     {
-      title: m.commonUpdateTime,
+      title: t('common.updateTime'),
       dataIndex: 'updateTime',
       key: 'updateTime',
       width: 180,
       render: (value?: string | null) => value ?? '-',
     },
     {
-      title: m.commonActions,
+      title: t('common.actions'),
       key: 'actions',
       width: 140,
       render: (_, record) => (
         <Space size={4}>
           <Button type="link" size="small" onClick={() => startEditScopeMember(record)}>
-            {m.commonEdit}
+            {t('common.edit')}
           </Button>
           <Popconfirm
-            title={format.dtScopeDeleteConfirm(record.scopeValue)}
-            okText={m.commonDelete}
-            cancelText={m.commonCancel}
+            title={t('dataset.scopeDeleteConfirm', { value: record.scopeValue })}
+            okText={t('common.delete')}
+            cancelText={t('common.cancel')}
             onConfirm={() => void removeScopeMember(record)}
           >
             <Button type="link" size="small" danger>
-              {m.commonDelete}
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         </Space>
@@ -640,12 +639,12 @@ export default function DatasetPage() {
 
   return (
     <Card
-      title={m.dtTitle}
+      title={t('dataset.title')}
       extra={
         <Space>
           <Input.Search
             allowClear
-            placeholder={m.dtSearchPlaceholder}
+            placeholder={t('dataset.searchPlaceholder')}
             style={{ width: 240 }}
             onSearch={(value) => {
               const next = value.trim();
@@ -654,23 +653,23 @@ export default function DatasetPage() {
             }}
           />
           <Button type="primary" onClick={openCreate}>
-            {m.dtCreate}
+            {t('dataset.create')}
           </Button>
         </Space>
       }
     >
-      <Typography.Paragraph type="secondary">{m.dtIntro}</Typography.Paragraph>
+      <Typography.Paragraph type="secondary">{t('dataset.intro')}</Typography.Paragraph>
 
       {error ? (
         <Alert
           type="error"
           showIcon
           style={{ marginBottom: 12 }}
-          message={m.dtLoadFailed}
+          message={t('dataset.loadFailed')}
           description={error}
           action={
             <Button size="small" onClick={() => void load(current, keyword)}>
-              {m.commonRefresh}
+              {t('common.refresh')}
             </Button>
           }
         />
@@ -682,32 +681,32 @@ export default function DatasetPage() {
         loading={loading}
         columns={columns}
         dataSource={rows}
-        locale={{ emptyText: m.commonEmpty }}
+        locale={{ emptyText: t('common.empty') }}
         scroll={{ x: 1200 }}
         pagination={{
           current,
           pageSize: PAGE_SIZE,
           total,
           showSizeChanger: false,
-          showTotal: (value) => format.totalRecords(value),
+          showTotal: (value) => t('common.totalRecords', { count: value }),
           onChange: (page) => void load(page, keyword),
         }}
       />
 
       <Modal
         open={modalOpen}
-        title={editing ? m.dtEdit : m.dtCreate}
+        title={editing ? t('dataset.edit') : t('dataset.create')}
         width={760}
         maskClosable={false}
         onCancel={() => setModalOpen(false)}
         footer={
           <Space>
             <Button loading={validating} onClick={() => void runValidate()}>
-              {m.dtValidate}
+              {t('dataset.validate')}
             </Button>
-            <Button onClick={() => setModalOpen(false)}>{m.commonCancel}</Button>
+            <Button onClick={() => setModalOpen(false)}>{t('common.cancel')}</Button>
             <Button type="primary" loading={submitting} onClick={() => void submit()}>
-              {m.commonSave}
+              {t('common.save')}
             </Button>
           </Space>
         }
@@ -717,7 +716,7 @@ export default function DatasetPage() {
             type="warning"
             showIcon
             style={{ marginBottom: 12 }}
-            message={m.dtDatasourceLoadFailed}
+            message={t('dataset.datasourceLoadFailed')}
             description={datasourceError}
           />
         ) : null}
@@ -725,51 +724,53 @@ export default function DatasetPage() {
         <Form form={form} layout="vertical" preserve={false}>
           <Form.Item
             name="code"
-            label={m.commonCode}
-            rules={[{ required: true, message: format.required(m.commonCode) }]}
+            label={t('common.code')}
+            rules={[{ required: true, message: t('common.required', { label: t('common.code') }) }]}
           >
             <Input placeholder="erp_sales_monthly" maxLength={64} />
           </Form.Item>
           <Form.Item
             name="name"
-            label={m.commonName}
-            rules={[{ required: true, message: format.required(m.commonName) }]}
+            label={t('common.name')}
+            rules={[{ required: true, message: t('common.required', { label: t('common.name') }) }]}
           >
-            <Input placeholder="月度销售额" maxLength={128} />
+            <Input placeholder={t('dataset.namePlaceholder')} maxLength={128} />
           </Form.Item>
           <Form.Item
             name="datasourceId"
-            label={m.dtFormDatasource}
-            rules={[{ required: true, message: m.dtFormDatasourcePlaceholder }]}
+            label={t('dataset.formDatasource')}
+            rules={[{ required: true, message: t('dataset.formDatasourcePlaceholder') }]}
           >
             <Select
               showSearch
               optionFilterProp="label"
               options={datasourceOptions}
-              placeholder={m.dtFormDatasourcePlaceholder}
+              placeholder={t('dataset.formDatasourcePlaceholder')}
             />
           </Form.Item>
-          <Form.Item name="sourceMode" label={m.dtFormSourceMode}>
-            <Select options={SOURCE_MODE_OPTIONS} />
+          <Form.Item name="sourceMode" label={t('dataset.formSourceMode')}>
+            <Select options={sourceModeOptions(t)} />
           </Form.Item>
           {sourceMode === 'EXTRACT' ? (
             <Form.Item
               name="watermarkField"
-              label={m.dtFormWatermark}
-              extra={`${m.dtWatermarkPlaceholder}；${m.dtExtractHint}`}
+              label={t('dataset.formWatermark')}
+              extra={`${t('dataset.watermarkPlaceholder')}；${t('dataset.extractHint')}`}
             >
               <Input placeholder="updated_at" maxLength={64} />
             </Form.Item>
           ) : null}
           <Form.Item
             name="sqlText"
-            label={m.dtFormSql}
-            rules={[{ required: true, message: format.required(m.dtFormSql) }]}
+            label={t('dataset.formSql')}
+            rules={[
+              { required: true, message: t('common.required', { label: t('dataset.formSql') }) },
+            ]}
           >
             <Input.TextArea
               rows={8}
               spellCheck={false}
-              placeholder={m.dtFormSqlPlaceholder}
+              placeholder={t('dataset.formSqlPlaceholder')}
               style={{ fontFamily: 'Menlo, Consolas, monospace', fontSize: 13 }}
             />
           </Form.Item>
@@ -777,29 +778,39 @@ export default function DatasetPage() {
             <Col span={12}>
               <Form.Item
                 name="tenantColumn"
-                label={m.dtFormTenantColumn}
-                rules={[{ required: true, message: format.required(m.dtFormTenantColumn) }]}
+                label={t('dataset.formTenantColumn')}
+                rules={[
+                  {
+                    required: true,
+                    message: t('common.required', { label: t('dataset.formTenantColumn') }),
+                  },
+                ]}
               >
                 <Input placeholder={DEFAULT_TENANT_COLUMN} maxLength={64} />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="scopeType" label={m.dtFormScope}>
-                <Select options={SCOPE_OPTIONS} />
+              <Form.Item name="scopeType" label={t('dataset.formScope')}>
+                <Select options={scopeOptions(t)} />
               </Form.Item>
             </Col>
           </Row>
           {scopeType && ROW_SCOPED.includes(scopeType) ? (
             <Form.Item
               name="scopeColumn"
-              label={m.dtFormScopeColumn}
-              extra={m.dtFormScopeColumnHint}
-              rules={[{ required: true, message: format.required(m.dtFormScopeColumn) }]}
+              label={t('dataset.formScopeColumn')}
+              extra={t('dataset.formScopeColumnHint')}
+              rules={[
+                {
+                  required: true,
+                  message: t('common.required', { label: t('dataset.formScopeColumn') }),
+                },
+              ]}
             >
               <Input placeholder={scopeColumnPlaceholder(scopeType)} maxLength={64} />
             </Form.Item>
           ) : null}
-          <Form.Item name="description" label={m.commonDescription}>
+          <Form.Item name="description" label={t('common.description')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
@@ -808,7 +819,7 @@ export default function DatasetPage() {
           <Alert
             type="error"
             showIcon
-            message={m.dtValidateFailed}
+            message={t('dataset.validateFailed')}
             description={validationError}
           />
         ) : null}
@@ -819,8 +830,8 @@ export default function DatasetPage() {
               showIcon
               message={
                 validation.valid
-                  ? format.dtValidateOk(validation.fields.length)
-                  : m.dtValidateFailed
+                  ? t('dataset.validateOk', { count: validation.fields.length })
+                  : t('dataset.validateFailed')
               }
               description={validation.message || undefined}
             />
@@ -840,7 +851,7 @@ export default function DatasetPage() {
 
       <Modal
         open={detailOpen}
-        title={`${m.dtDetailTitle}：${detailDataset?.name ?? ''}`}
+        title={`${t('dataset.detailTitle')}：${detailDataset?.name ?? ''}`}
         width={1000}
         footer={null}
         onCancel={() => setDetailOpen(false)}
@@ -851,7 +862,7 @@ export default function DatasetPage() {
               type="error"
               showIcon
               style={{ marginBottom: 12 }}
-              message={m.commonLoadFailed}
+              message={t('common.loadFailed')}
               description={detailError}
             />
           ) : null}
@@ -861,7 +872,7 @@ export default function DatasetPage() {
             items={[
               {
                 key: 'fields',
-                label: m.dtTabFields,
+                label: t('dataset.tabFields'),
                 children:
                   fields.length > 0 ? (
                     <Table<DatasetField>
@@ -872,12 +883,12 @@ export default function DatasetPage() {
                       dataSource={fields}
                     />
                   ) : (
-                    <Empty description={m.dtNoFields} />
+                    <Empty description={t('dataset.noFields')} />
                   ),
               },
               {
                 key: 'preview',
-                label: m.dtTabPreview,
+                label: t('dataset.tabPreview'),
                 children: preview ? (
                   <>
                     <Descriptions
@@ -887,12 +898,12 @@ export default function DatasetPage() {
                       items={[
                         {
                           key: 'total',
-                          label: m.dtPreviewTotal,
+                          label: t('dataset.previewTotal'),
                           children: preview.total ?? '-',
                         },
                         {
                           key: 'cost',
-                          label: m.dtPreviewCost,
+                          label: t('dataset.previewCost'),
                           children:
                             preview.costMs === null || preview.costMs === undefined
                               ? '-'
@@ -900,13 +911,13 @@ export default function DatasetPage() {
                         },
                         {
                           key: 'cached',
-                          label: m.dtPreviewCached,
-                          children: preview.cached ? m.commonYes : m.commonNo,
+                          label: t('dataset.previewCached'),
+                          children: preview.cached ? t('common.yes') : t('common.no'),
                         },
                       ]}
                     />
                     <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
-                      {format.previewLimit(PREVIEW_ROW_LIMIT)}
+                      {t('dataset.previewLimit', { count: PREVIEW_ROW_LIMIT })}
                     </Typography.Paragraph>
                     <Table<PreviewRow>
                       rowKey="rowKey"
@@ -915,11 +926,11 @@ export default function DatasetPage() {
                       columns={previewColumns}
                       dataSource={previewRows}
                       scroll={{ x: 'max-content' }}
-                      locale={{ emptyText: m.dtPreviewEmpty }}
+                      locale={{ emptyText: t('dataset.previewEmpty') }}
                     />
                   </>
                 ) : (
-                  <Empty description={m.dtPreviewEmpty} />
+                  <Empty description={t('dataset.previewEmpty')} />
                 ),
               },
             ]}
@@ -929,14 +940,16 @@ export default function DatasetPage() {
 
       <Modal
         open={scopeDataset !== null}
-        title={`${m.dtScopeMappingTitle}：${scopeDataset?.name ?? ''}`}
+        title={`${t('dataset.scopeMappingTitle')}：${scopeDataset?.name ?? ''}`}
         width={900}
         footer={null}
         onCancel={() => setScopeDataset(null)}
       >
-        <Typography.Paragraph type="secondary">{m.dtScopeMappingIntro}</Typography.Paragraph>
+        <Typography.Paragraph type="secondary">
+          {t('dataset.scopeMappingIntro')}
+        </Typography.Paragraph>
         {scopeDataset && scopeDataset.scopeType !== 'CUSTOM' ? (
-          <Alert type="warning" showIcon message={m.dtScopeMappingNotCustom} />
+          <Alert type="warning" showIcon message={t('dataset.scopeMappingNotCustom')} />
         ) : (
           <Spin spinning={scopeLoading}>
             {scopeError ? (
@@ -944,7 +957,7 @@ export default function DatasetPage() {
                 type="error"
                 showIcon
                 style={{ marginBottom: 12 }}
-                message={m.dtScopeLoadFailed}
+                message={t('dataset.scopeLoadFailed')}
                 description={scopeError}
                 action={
                   <Button
@@ -955,7 +968,7 @@ export default function DatasetPage() {
                       }
                     }}
                   >
-                    {m.commonRefresh}
+                    {t('common.refresh')}
                   </Button>
                 }
               />
@@ -970,13 +983,18 @@ export default function DatasetPage() {
                 <Col span={5}>
                   <Form.Item
                     name="subjectType"
-                    label={m.dtScopeSubjectType}
-                    rules={[{ required: true, message: format.required(m.dtScopeSubjectType) }]}
+                    label={t('dataset.scopeSubjectType')}
+                    rules={[
+                      {
+                        required: true,
+                        message: t('common.required', { label: t('dataset.scopeSubjectType') }),
+                      },
+                    ]}
                   >
                     <Select
                       options={[
-                        { value: 'USER', label: m.dtScopeSubjectUser },
-                        { value: 'DEPT', label: m.dtScopeSubjectDept },
+                        { value: 'USER', label: t('dataset.scopeSubjectUser') },
+                        { value: 'DEPT', label: t('dataset.scopeSubjectDept') },
                       ]}
                     />
                   </Form.Item>
@@ -984,36 +1002,44 @@ export default function DatasetPage() {
                 <Col span={5}>
                   <Form.Item
                     name="subjectId"
-                    label={m.dtScopeSubjectId}
+                    label={t('dataset.scopeSubjectId')}
                     rules={[
-                      { required: true, message: format.required(m.dtScopeSubjectId) },
-                      { pattern: /^\d+$/, message: m.dtScopeSubjectIdPlaceholder },
+                      {
+                        required: true,
+                        message: t('common.required', { label: t('dataset.scopeSubjectId') }),
+                      },
+                      { pattern: /^\d+$/, message: t('dataset.scopeSubjectIdPlaceholder') },
                     ]}
                   >
-                    <Input placeholder={m.dtScopeSubjectIdPlaceholder} maxLength={32} />
+                    <Input placeholder={t('dataset.scopeSubjectIdPlaceholder')} maxLength={32} />
                   </Form.Item>
                 </Col>
                 <Col span={6}>
                   <Form.Item
                     name="scopeValue"
-                    label={m.dtScopeValue}
-                    rules={[{ required: true, message: format.required(m.dtScopeValue) }]}
+                    label={t('dataset.scopeValue')}
+                    rules={[
+                      {
+                        required: true,
+                        message: t('common.required', { label: t('dataset.scopeValue') }),
+                      },
+                    ]}
                   >
-                    <Input placeholder={m.dtScopeValuePlaceholder} maxLength={128} />
+                    <Input placeholder={t('dataset.scopeValuePlaceholder')} maxLength={128} />
                   </Form.Item>
                 </Col>
                 <Col span={8}>
-                  <Form.Item name="remark" label={m.dtScopeRemark}>
+                  <Form.Item name="remark" label={t('dataset.scopeRemark')}>
                     <Input maxLength={255} />
                   </Form.Item>
                 </Col>
               </Row>
               <Space style={{ marginBottom: 12 }}>
                 <Button type="primary" htmlType="submit" loading={scopeSaving}>
-                  {scopeEditingId ? m.dtScopeSaveEdit : m.dtScopeAdd}
+                  {scopeEditingId ? t('dataset.scopeSaveEdit') : t('dataset.scopeAdd')}
                 </Button>
                 {scopeEditingId ? (
-                  <Button onClick={cancelEditScopeMember}>{m.dtScopeCancelEdit}</Button>
+                  <Button onClick={cancelEditScopeMember}>{t('dataset.scopeCancelEdit')}</Button>
                 ) : null}
               </Space>
             </Form>
@@ -1024,7 +1050,7 @@ export default function DatasetPage() {
               columns={scopeColumns}
               dataSource={scopeMembers}
               scroll={{ x: 900 }}
-              locale={{ emptyText: m.dtScopeEmpty }}
+              locale={{ emptyText: t('dataset.scopeEmpty') }}
             />
           </Spin>
         )}

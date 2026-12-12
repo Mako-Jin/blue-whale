@@ -28,13 +28,13 @@ import {
   type QueryLogSummary,
 } from '../api/bi';
 import { errorText } from '../api/client';
-import { format, messages as m } from '../messages';
+import { useI18n, type MessageKey, type Translate } from '../i18n';
 
-/** 渠道文案映射 */
-const CHANNEL_LABELS: Record<string, string> = {
-  ADMIN: m.qlChannelAdmin,
-  EMBED: m.qlChannelEmbed,
-  OPENAPI: m.qlChannelOpenApi,
+/** 渠道 → 词条键（模块级只存键，渲染期现翻，避免冻在首屏语言） */
+const CHANNEL_KEYS: Record<string, MessageKey> = {
+  ADMIN: 'querylog.channelAdmin',
+  EMBED: 'querylog.channelEmbed',
+  OPENAPI: 'querylog.channelOpenApi',
 };
 
 /** 摘要截断展示 */
@@ -42,14 +42,21 @@ function shortDigest(value?: string | null): string {
   return value ? `${value.slice(0, 12)}…` : '-';
 }
 
+/** 渠道编码转文案：未登记的渠道原样回显 */
+function channelLabel(t: Translate, channel: string): string {
+  const key = CHANNEL_KEYS[channel];
+  return key ? t(key) : channel;
+}
+
 /** 渠道标签 */
-function channelTag(channel: string) {
+function channelTag(t: Translate, channel: string) {
   const color = channel === 'EMBED' ? 'purple' : channel === 'OPENAPI' ? 'geekblue' : 'default';
-  return <Tag color={color}>{CHANNEL_LABELS[channel] ?? channel}</Tag>;
+  return <Tag color={color}>{channelLabel(t, channel)}</Tag>;
 }
 
 /** 查询审计页 */
 export default function QueryLogPage() {
+  const { t } = useI18n();
   const { message } = AntdApp.useApp();
   const [summary, setSummary] = useState<QueryLogSummary | null>(null);
   const [logs, setLogs] = useState<QueryLog[]>([]);
@@ -116,51 +123,53 @@ export default function QueryLogPage() {
 
   const columns: ColumnsType<QueryLog> = [
     {
-      title: m.qlColumnTime,
+      title: t('querylog.columnTime'),
       dataIndex: 'createTime',
       width: 170,
       render: (value?: string | null) => (value ? value.replace('T', ' ').slice(0, 19) : '-'),
     },
     {
-      title: m.qlColumnChannel,
+      title: t('querylog.columnChannel'),
       dataIndex: 'channel',
       width: 110,
-      render: (value: string) => channelTag(value),
+      render: (value: string) => channelTag(t, value),
     },
     {
-      title: m.qlColumnDataset,
+      title: t('querylog.columnDataset'),
       dataIndex: 'datasetId',
       width: 180,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: m.qlColumnCost,
+      title: t('querylog.columnCost'),
       dataIndex: 'costMs',
       width: 110,
       sorter: (a, b) => Number(a.costMs ?? 0) - Number(b.costMs ?? 0),
-      render: (value?: number | null) => (value === null || value === undefined ? '-' : format.qlCostMs(value)),
+      render: (value?: number | null) =>
+        value === null || value === undefined ? '-' : t('querylog.costMs', { cost: value }),
     },
     {
-      title: m.qlColumnRows,
+      title: t('querylog.columnRows'),
       dataIndex: 'rowCount',
       width: 100,
-      render: (value?: number | null) => (value === null || value === undefined ? '-' : format.qlRows(value)),
+      render: (value?: number | null) =>
+        value === null || value === undefined ? '-' : t('querylog.rows', { rows: value }),
     },
     {
-      title: m.qlColumnUser,
+      title: t('querylog.columnUser'),
       dataIndex: 'userId',
       width: 140,
       render: (value?: string | null, record?: QueryLog) =>
-        record?.anonymous ? <Tag>{m.qlColumnAnonymous}</Tag> : value || '-',
+        record?.anonymous ? <Tag>{t('querylog.columnAnonymous')}</Tag> : value || '-',
     },
     {
-      title: m.qlColumnIp,
+      title: t('querylog.columnIp'),
       dataIndex: 'clientIp',
       width: 140,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: 'SQL 摘要',
+      title: t('querylog.columnDigest'),
       dataIndex: 'sqlDigest',
       width: 140,
       render: (value?: string | null) => (
@@ -168,20 +177,20 @@ export default function QueryLogPage() {
       ),
     },
     {
-      title: m.qlColumnResult,
+      title: t('querylog.columnResult'),
       key: 'result',
       width: 200,
       render: (_value, record) =>
         record.blockedReason ? (
           <Tag color="red" title={record.blockedReason}>
-            {m.qlBlockedTag}
+            {t('querylog.blockedTag')}
           </Tag>
         ) : (
-          <Tag color="green">{m.qlAllowed}</Tag>
+          <Tag color="green">{t('querylog.allowed')}</Tag>
         ),
     },
     {
-      title: '拦截原因',
+      title: t('querylog.columnBlockedReason'),
       dataIndex: 'blockedReason',
       render: (value?: string | null) => value || '-',
     },
@@ -194,7 +203,7 @@ export default function QueryLogPage() {
     columns[3],
     columns[4],
     {
-      title: 'SQL 摘要',
+      title: t('querylog.columnDigest'),
       dataIndex: 'sqlDigest',
       render: (value?: string | null) => (
         <Typography.Text code>{shortDigest(value)}</Typography.Text>
@@ -204,24 +213,24 @@ export default function QueryLogPage() {
 
   return (
     <div className="bi-page">
-      <Typography.Title level={4}>{m.qlTitle}</Typography.Title>
-      <Typography.Paragraph type="secondary">{m.qlIntro}</Typography.Paragraph>
+      <Typography.Title level={4}>{t('querylog.title')}</Typography.Title>
+      <Typography.Paragraph type="secondary">{t('querylog.intro')}</Typography.Paragraph>
       {error ? <Alert type="error" showIcon message={error} style={{ marginBottom: 12 }} /> : null}
       <Row gutter={16} style={{ marginBottom: 16 }}>
         <Col span={6}>
           <Card>
-            <Statistic title={m.qlSummaryTotal} value={Number(summary?.total ?? 0)} />
+            <Statistic title={t('querylog.summaryTotal')} value={Number(summary?.total ?? 0)} />
           </Card>
         </Col>
         <Col span={6}>
           <Card>
-            <Statistic title={m.qlSummaryBlocked} value={Number(summary?.blocked ?? 0)} />
+            <Statistic title={t('querylog.summaryBlocked')} value={Number(summary?.blocked ?? 0)} />
           </Card>
         </Col>
         <Col span={6}>
           <Card>
             <Statistic
-              title={m.qlSummaryAvgCost}
+              title={t('querylog.summaryAvgCost')}
               value={Number(summary?.avgCostMs ?? 0)}
               suffix="ms"
             />
@@ -232,8 +241,13 @@ export default function QueryLogPage() {
             <Space direction="vertical" size={2}>
               {(summary?.channels ?? []).map((item) => (
                 <Typography.Text key={item.channel}>
-                  {CHANNEL_LABELS[item.channel] ?? item.channel}：{Number(item.total)} 次
-                  {Number(item.blocked) > 0 ? `（拦截 ${Number(item.blocked)}）` : ''}
+                  {t('querylog.channelTotal', {
+                    channel: channelLabel(t, item.channel),
+                    count: Number(item.total),
+                  })}
+                  {Number(item.blocked) > 0
+                    ? t('querylog.blockedSuffix', { count: Number(item.blocked) })
+                    : ''}
                 </Typography.Text>
               ))}
             </Space>
@@ -244,23 +258,23 @@ export default function QueryLogPage() {
         items={[
           {
             key: 'list',
-            label: m.qlTabList,
+            label: t('querylog.tabList'),
             children: (
               <>
                 <Space style={{ marginBottom: 12 }} wrap>
                   <Select
                     allowClear
                     value={channel}
-                    placeholder={m.qlAllChannel}
+                    placeholder={t('querylog.allChannel')}
                     style={{ width: 160 }}
                     onChange={(value) => {
                       setPage(1);
                       setChannel(value);
                     }}
                     options={[
-                      { value: 'ADMIN', label: m.qlChannelAdmin },
-                      { value: 'EMBED', label: m.qlChannelEmbed },
-                      { value: 'OPENAPI', label: m.qlChannelOpenApi },
+                      { value: 'ADMIN', label: t('querylog.channelAdmin') },
+                      { value: 'EMBED', label: t('querylog.channelEmbed') },
+                      { value: 'OPENAPI', label: t('querylog.channelOpenApi') },
                     ]}
                   />
                   <Space size={6}>
@@ -271,11 +285,11 @@ export default function QueryLogPage() {
                         setBlockedOnly(checked);
                       }}
                     />
-                    <Typography.Text>{m.qlOnlyBlocked}</Typography.Text>
+                    <Typography.Text>{t('querylog.onlyBlocked')}</Typography.Text>
                   </Space>
                   <Input.Search
                     allowClear
-                    placeholder={m.qlSearchPlaceholder}
+                    placeholder={t('querylog.searchPlaceholder')}
                     style={{ width: 240 }}
                     onSearch={(value) => {
                       setPage(1);
@@ -303,7 +317,7 @@ export default function QueryLogPage() {
           },
           {
             key: 'slow',
-            label: m.qlTabSlow,
+            label: t('querylog.tabSlow'),
             children: (
               <Table<QueryLog>
                 rowKey="id"

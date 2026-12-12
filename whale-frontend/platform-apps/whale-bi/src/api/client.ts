@@ -6,7 +6,8 @@
 // 路径写错不会编译报错，只在点开页面时 404 —— 前后端路径必须逐字对齐。
 
 import { createHttpClient, type HttpOptions } from '@bluewhale/http';
-import { messages } from '../messages';
+import { detectLanguage } from '@bluewhale/whale-common-i18n';
+import { tt } from '../i18n/t';
 
 /** 基座注入的登录态读取器（qiankun props；独立运行时为 null） */
 let hostGetToken: (() => string | null) | null = null;
@@ -21,7 +22,11 @@ export function getToken(): string | null {
   return hostGetToken?.() ?? null;
 }
 
-const client = createHttpClient({ getToken });
+const client = createHttpClient({
+  getToken,
+  // 界面语言随请求带给后端：否则界面是英文、后端异常仍是中文
+  getLocale: detectLanguage,
+});
 
 /** 本子应用请求参数：body 允许直接传对象（共享客户端统一 JSON 序列化并补 Content-Type） */
 export interface BiRequestInit {
@@ -47,7 +52,7 @@ export function errorText(err: unknown): string {
   if (err instanceof Error && err.message) {
     return err.message;
   }
-  return messages.unknownError;
+  return tt('shell.unknownError');
 }
 
 /**

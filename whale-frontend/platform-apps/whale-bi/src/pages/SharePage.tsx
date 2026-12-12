@@ -48,7 +48,7 @@ import {
   type ShareTicket,
 } from '../api/bi';
 import { errorText } from '../api/client';
-import { format, messages as m } from '../messages';
+import { useI18n } from '../i18n';
 
 /** 每次加载的大屏选项数量 */
 const DASHBOARD_OPTIONS = 200;
@@ -90,6 +90,7 @@ function toExpireInput(value?: string | null): string | undefined {
 
 /** 分享与开放页 */
 export default function SharePage() {
+  const { t } = useI18n();
   const { message } = AntdApp.useApp();
   const [shareForm] = Form.useForm<ShareFormValues>();
   const [openAppForm] = Form.useForm<OpenAppFormValues>();
@@ -206,7 +207,7 @@ export default function SharePage() {
           description: values.description,
           version: editingShare.version,
         });
-        message.success(m.shSaved);
+        message.success(t('share.saved'));
       } else {
         const payload: SharePayload = {
           dashboardId: values.dashboardId,
@@ -217,7 +218,7 @@ export default function SharePage() {
           description: values.description,
         };
         await createShare(payload);
-        message.success(m.shSaved);
+        message.success(t('share.saved'));
       }
       setShareModalOpen(false);
       await loadShares();
@@ -232,9 +233,9 @@ export default function SharePage() {
     try {
       const result: ShareTicket = await issueShareTicket(row.shareCode);
       setLink({
-        title: m.shTicketTitle,
+        title: t('share.ticketTitle'),
         url: result.embedUrl,
-        hint: format.shTicketHint(result.expiresIn),
+        hint: t('share.ticketHint', { seconds: result.expiresIn }),
       });
     } catch (err) {
       message.error(errorText(err));
@@ -245,9 +246,9 @@ export default function SharePage() {
     try {
       const result: ShareLink = await createShareAnonymousLink(row.shareCode);
       setLink({
-        title: m.shLinkTitle,
+        title: t('share.linkTitle'),
         url: result.embedUrl,
-        hint: format.shLinkHint(result.validSeconds),
+        hint: t('share.linkHint', { seconds: result.validSeconds }),
       });
     } catch (err) {
       message.error(errorText(err));
@@ -257,7 +258,7 @@ export default function SharePage() {
   const revoke = async (row: Share) => {
     try {
       await revokeShare(row.id);
-      message.success(m.shRevoked);
+      message.success(t('share.revoked'));
       await loadShares();
     } catch (err) {
       message.error(errorText(err));
@@ -277,7 +278,10 @@ export default function SharePage() {
       appName: row.appName,
       maxScope: row.maxScope === 'ALL' ? 'ALL' : 'TENANT',
       datasetIds: row.datasetWhitelist
-        ? row.datasetWhitelist.split(',').map((item) => item.trim()).filter(Boolean)
+        ? row.datasetWhitelist
+            .split(',')
+            .map((item) => item.trim())
+            .filter(Boolean)
         : [],
       rateLimit: row.rateLimit,
       description: row.description ?? undefined,
@@ -300,7 +304,7 @@ export default function SharePage() {
           status: editingApp.status,
           version: editingApp.version,
         });
-        message.success(m.oaSaved);
+        message.success(t('openapp.saved'));
       } else {
         const payload: OpenAppPayload = {
           appName: values.appName,
@@ -312,7 +316,7 @@ export default function SharePage() {
         const created = await createOpenApp(payload);
         setSecret(created);
         setSecretVisible(true);
-        message.success(m.oaSaved);
+        message.success(t('openapp.saved'));
       }
       setAppModalOpen(false);
       await loadApps();
@@ -328,7 +332,7 @@ export default function SharePage() {
       const rotated = await rotateOpenAppSecret(row.id);
       setSecret(rotated);
       setSecretVisible(true);
-      message.success(m.oaRotated);
+      message.success(t('openapp.rotated'));
       await loadApps();
     } catch (err) {
       message.error(errorText(err));
@@ -338,7 +342,7 @@ export default function SharePage() {
   const removeApp = async (row: OpenApp) => {
     try {
       await deleteOpenApp(row.id);
-      message.success(m.oaDeleted);
+      message.success(t('openapp.deleted'));
       await loadApps();
     } catch (err) {
       message.error(errorText(err));
@@ -347,62 +351,70 @@ export default function SharePage() {
 
   const shareColumns: ColumnsType<Share> = [
     {
-      title: m.shColumnDashboard,
+      title: t('share.columnDashboard'),
       key: 'dashboard',
       render: (_, row) => `${row.dashboardName ?? '-'}（${row.dashboardCode ?? '-'}）`,
     },
-    { title: m.shColumnCode, dataIndex: 'shareCode', width: 240 },
+    { title: t('share.columnCode'), dataIndex: 'shareCode', width: 240 },
     {
-      title: m.shColumnAnonymous,
+      title: t('share.columnAnonymous'),
       dataIndex: 'anonymous',
       width: 110,
       render: (value: boolean, row) =>
-        value ? <Tag color={row.anonymousReady ? 'green' : 'orange'}>{m.commonYes}</Tag> : <Tag>{m.commonNo}</Tag>,
+        value ? (
+          <Tag color={row.anonymousReady ? 'green' : 'orange'}>{t('common.yes')}</Tag>
+        ) : (
+          <Tag>{t('common.no')}</Tag>
+        ),
     },
     {
-      title: m.shColumnDomain,
+      title: t('share.columnDomain'),
       dataIndex: 'domainWhitelist',
       width: 220,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: m.shColumnExpire,
+      title: t('share.columnExpire'),
       dataIndex: 'expireAt',
       width: 180,
       render: (value?: string | null) => (value ? value.replace('T', ' ') : '-'),
     },
     {
-      title: m.shColumnStatus,
+      title: t('share.columnStatus'),
       dataIndex: 'status',
       width: 100,
       render: (value: number) =>
-        value === 1 ? <Tag color="green">{m.shStatusEnabled}</Tag> : <Tag>{m.shStatusRevoked}</Tag>,
+        value === 1 ? (
+          <Tag color="green">{t('share.statusEnabled')}</Tag>
+        ) : (
+          <Tag>{t('share.statusRevoked')}</Tag>
+        ),
     },
     {
-      title: m.commonActions,
+      title: t('common.actions'),
       key: 'actions',
       width: 320,
       render: (_, row) => (
         <Space size={4} wrap>
           <Button size="small" onClick={() => void showTicket(row)}>
-            {m.shTicket}
+            {t('share.ticket')}
           </Button>
           <Button
             size="small"
             disabled={row.status !== 1 || !row.anonymousReady}
             onClick={() => void showAnonymousLink(row)}
           >
-            {m.shAnonymousLink}
+            {t('share.anonymousLink')}
           </Button>
           <Button size="small" onClick={() => openShareEdit(row)}>
-            {m.commonEdit}
+            {t('common.edit')}
           </Button>
           <Popconfirm
-            title={format.shRevokeConfirm(row.dashboardName ?? row.shareCode)}
+            title={t('share.revokeConfirm', { name: row.dashboardName ?? row.shareCode })}
             onConfirm={() => void revoke(row)}
           >
             <Button size="small" danger disabled={row.status !== 1}>
-              {m.shRevoke}
+              {t('share.revoke')}
             </Button>
           </Popconfirm>
         </Space>
@@ -411,46 +423,53 @@ export default function SharePage() {
   ];
 
   const appColumns: ColumnsType<OpenApp> = [
-    { title: m.oaColumnAppKey, dataIndex: 'appKey', width: 260 },
-    { title: m.commonName, dataIndex: 'appName', width: 160 },
-    { title: m.oaColumnScope, dataIndex: 'maxScope', width: 110 },
+    { title: t('openapp.columnAppKey'), dataIndex: 'appKey', width: 260 },
+    { title: t('common.name'), dataIndex: 'appName', width: 160 },
+    { title: t('openapp.columnScope'), dataIndex: 'maxScope', width: 110 },
     {
-      title: m.oaColumnDatasets,
+      title: t('openapp.columnDatasets'),
       dataIndex: 'datasetWhitelist',
       render: (value?: string | null) =>
         value
-          ? value.split(',').map((id) => datasetLabel(id.trim())).join('、')
-          : '不限',
+          ? value
+              .split(',')
+              .map((id) => datasetLabel(id.trim()))
+              .join('、')
+          : t('share.unlimited'),
     },
-    { title: m.oaColumnRate, dataIndex: 'rateLimit', width: 120 },
+    { title: t('openapp.columnRate'), dataIndex: 'rateLimit', width: 120 },
     {
-      title: m.oaColumnStatus,
+      title: t('openapp.columnStatus'),
       dataIndex: 'status',
       width: 100,
       render: (value: number) =>
-        value === 1 ? <Tag color="green">{m.statusEnabled}</Tag> : <Tag>{m.statusDisabled}</Tag>,
+        value === 1 ? (
+          <Tag color="green">{t('common.statusEnabled')}</Tag>
+        ) : (
+          <Tag>{t('common.statusDisabled')}</Tag>
+        ),
     },
     {
-      title: m.commonActions,
+      title: t('common.actions'),
       key: 'actions',
       width: 300,
       render: (_, row) => (
         <Space size={4} wrap>
           <Button size="small" onClick={() => openAppEdit(row)}>
-            {m.commonEdit}
+            {t('common.edit')}
           </Button>
           <Popconfirm
-            title={format.oaRotateConfirm(row.appName)}
+            title={t('openapp.rotateConfirm', { name: row.appName })}
             onConfirm={() => void rotate(row)}
           >
-            <Button size="small">{m.oaRotate}</Button>
+            <Button size="small">{t('openapp.rotate')}</Button>
           </Popconfirm>
           <Popconfirm
-            title={format.oaDeleteConfirm(row.appName)}
+            title={t('openapp.deleteConfirm', { name: row.appName })}
             onConfirm={() => void removeApp(row)}
           >
             <Button size="small" danger>
-              {m.commonDelete}
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         </Space>
@@ -468,20 +487,20 @@ export default function SharePage() {
 
   return (
     <Card
-      title={m.shTitle}
-      extra={<Typography.Text type="secondary">{m.shIntro}</Typography.Text>}
+      title={t('share.title')}
+      extra={<Typography.Text type="secondary">{t('share.intro')}</Typography.Text>}
     >
       <Tabs
         items={[
           {
             key: 'share',
-            label: m.shTabShare,
+            label: t('share.tabShare'),
             children: (
               <Space direction="vertical" size={12} style={{ width: '100%' }}>
                 <Space>
                   <Input.Search
                     allowClear
-                    placeholder={m.shSearchPlaceholder}
+                    placeholder={t('share.searchPlaceholder')}
                     style={{ width: 280 }}
                     onSearch={(value) => {
                       setSharePage(1);
@@ -489,7 +508,7 @@ export default function SharePage() {
                     }}
                   />
                   <Button type="primary" onClick={openShareCreate}>
-                    {m.shCreate}
+                    {t('share.create')}
                   </Button>
                 </Space>
                 {shareError ? <Alert type="error" showIcon message={shareError} /> : null}
@@ -513,13 +532,13 @@ export default function SharePage() {
           },
           {
             key: 'open-app',
-            label: m.shTabOpenApp,
+            label: t('share.tabOpenApp'),
             children: (
               <Space direction="vertical" size={12} style={{ width: '100%' }}>
                 <Space>
                   <Input.Search
                     allowClear
-                    placeholder={m.oaSearchPlaceholder}
+                    placeholder={t('openapp.searchPlaceholder')}
                     style={{ width: 280 }}
                     onSearch={(value) => {
                       setAppPage(1);
@@ -527,10 +546,10 @@ export default function SharePage() {
                     }}
                   />
                   <Button type="primary" onClick={openAppCreate}>
-                    {m.oaCreate}
+                    {t('openapp.create')}
                   </Button>
                 </Space>
-                <Alert type="info" showIcon message={m.oaIntro} />
+                <Alert type="info" showIcon message={t('openapp.intro')} />
                 {appError ? <Alert type="error" showIcon message={appError} /> : null}
                 <Table<OpenApp>
                   rowKey="id"
@@ -555,7 +574,7 @@ export default function SharePage() {
 
       <Modal
         open={shareModalOpen}
-        title={editingShare ? m.shEdit : m.shCreate}
+        title={editingShare ? t('share.edit') : t('share.create')}
         confirmLoading={submitting}
         onOk={() => void submitShare()}
         onCancel={() => setShareModalOpen(false)}
@@ -564,55 +583,73 @@ export default function SharePage() {
         <Form form={shareForm} layout="vertical" preserve={false}>
           <Form.Item
             name="dashboardId"
-            label={m.shFormDashboard}
-            rules={[{ required: true, message: format.required(m.shFormDashboard) }]}
+            label={t('share.formDashboard')}
+            rules={[
+              {
+                required: true,
+                message: t('common.required', { label: t('share.formDashboard') }),
+              },
+            ]}
           >
             <Select
               showSearch
               optionFilterProp="label"
-              placeholder={m.shFormDashboardPlaceholder}
+              placeholder={t('share.formDashboardPlaceholder')}
               disabled={Boolean(editingShare)}
               options={dashboards.map((item) => ({
                 value: item.id,
-                label: format.chOption(item.name, item.code),
+                label: t('chart.option', { name: item.name, code: item.code }),
               }))}
             />
           </Form.Item>
-          <Form.Item name="shareCode" label={m.shFormCode}>
-            <Input placeholder={m.shFormCodePlaceholder} disabled={Boolean(editingShare)} />
+          <Form.Item name="shareCode" label={t('share.formCode')}>
+            <Input placeholder={t('share.formCodePlaceholder')} disabled={Boolean(editingShare)} />
           </Form.Item>
-          <Form.Item name="anonymous" label={m.shFormAnonymous} valuePropName="checked">
+          <Form.Item name="anonymous" label={t('share.formAnonymous')} valuePropName="checked">
             <Switch />
           </Form.Item>
           <Typography.Paragraph type="secondary" style={{ marginTop: -8 }}>
-            {m.shAnonymousHint}
+            {t('share.anonymousHint')}
           </Typography.Paragraph>
           <Form.Item
             name="domainWhitelist"
-            label={m.shFormDomain}
-            rules={anonymous ? [{ required: true, message: format.required(m.shFormDomain) }] : []}
+            label={t('share.formDomain')}
+            rules={
+              anonymous
+                ? [
+                    {
+                      required: true,
+                      message: t('common.required', { label: t('share.formDomain') }),
+                    },
+                  ]
+                : []
+            }
           >
-            <Input placeholder={m.shFormDomainPlaceholder} />
+            <Input placeholder={t('share.formDomainPlaceholder')} />
           </Form.Item>
           <Form.Item
             name="expireAt"
-            label={m.shFormExpire}
-            rules={anonymous ? [{ required: true, message: format.required(m.shFormExpire) }] : []}
+            label={t('share.formExpire')}
+            rules={
+              anonymous
+                ? [
+                    {
+                      required: true,
+                      message: t('common.required', { label: t('share.formExpire') }),
+                    },
+                  ]
+                : []
+            }
           >
             <Input type="datetime-local" />
           </Form.Item>
-          <Form.Item name="description" label={m.shFormDescription}>
+          <Form.Item name="description" label={t('share.formDescription')}>
             <Input.TextArea rows={2} maxLength={500} />
           </Form.Item>
         </Form>
       </Modal>
 
-      <Modal
-        open={Boolean(link)}
-        title={link?.title}
-        footer={null}
-        onCancel={() => setLink(null)}
-      >
+      <Modal open={Boolean(link)} title={link?.title} footer={null} onCancel={() => setLink(null)}>
         <Alert type="info" showIcon message={link?.hint} style={{ marginBottom: 12 }} />
         {link ? (
           <Typography.Paragraph copyable={{ text: link.url }} style={{ wordBreak: 'break-all' }}>
@@ -623,7 +660,7 @@ export default function SharePage() {
 
       <Modal
         open={appModalOpen}
-        title={editingApp ? m.oaEdit : m.oaCreate}
+        title={editingApp ? t('openapp.edit') : t('openapp.create')}
         confirmLoading={submitting}
         onOk={() => void submitOpenApp()}
         onCancel={() => setAppModalOpen(false)}
@@ -632,40 +669,42 @@ export default function SharePage() {
         <Form form={openAppForm} layout="vertical" preserve={false}>
           <Form.Item
             name="appName"
-            label={m.oaFormName}
-            rules={[{ required: true, message: format.required(m.oaFormName) }]}
+            label={t('openapp.formName')}
+            rules={[
+              { required: true, message: t('common.required', { label: t('openapp.formName') }) },
+            ]}
           >
             <Input maxLength={128} />
           </Form.Item>
-          <Form.Item name="maxScope" label={m.oaFormScope}>
+          <Form.Item name="maxScope" label={t('openapp.formScope')}>
             <Select
               options={[
-                { value: 'TENANT', label: 'TENANT（仅本租户）' },
-                { value: 'ALL', label: 'ALL（含跨租户数据集）' },
+                { value: 'TENANT', label: t('share.scopeTenant') },
+                { value: 'ALL', label: t('share.scopeAll') },
               ]}
             />
           </Form.Item>
           <Form.Item
             name="datasetIds"
-            label={m.oaFormDatasets}
-            extra={m.oaFormDatasetsHint}
+            label={t('openapp.formDatasets')}
+            extra={t('openapp.formDatasetsHint')}
           >
             <Select
               mode="multiple"
               allowClear
               showSearch
               optionFilterProp="label"
-              placeholder={m.oaFormDatasetsPlaceholder}
+              placeholder={t('openapp.formDatasetsPlaceholder')}
               options={datasets.map((dataset) => ({
                 value: dataset.id,
                 label: `${dataset.name}（${dataset.code}）`,
               }))}
             />
           </Form.Item>
-          <Form.Item name="rateLimit" label={m.oaFormRate}>
+          <Form.Item name="rateLimit" label={t('openapp.formRate')}>
             <InputNumber min={1} max={6000} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="description" label={m.oaFormDescription}>
+          <Form.Item name="description" label={t('openapp.formDescription')}>
             <Input.TextArea rows={2} maxLength={500} />
           </Form.Item>
         </Form>
@@ -673,18 +712,25 @@ export default function SharePage() {
 
       <Modal
         open={secretVisible}
-        title={m.oaSecretTitle}
+        title={t('openapp.secretTitle')}
         footer={null}
         onCancel={() => setSecretVisible(false)}
       >
-        <Alert type="warning" showIcon message={m.oaSecretHint} style={{ marginBottom: 12 }} />
+        <Alert
+          type="warning"
+          showIcon
+          message={t('openapp.secretHint')}
+          style={{ marginBottom: 12 }}
+        />
         {secret ? (
           <>
             <Typography.Paragraph>
-              {m.oaSecretAppKey}：<Typography.Text copyable>{secret.appKey}</Typography.Text>
+              {t('openapp.secretAppKey')}：
+              <Typography.Text copyable>{secret.appKey}</Typography.Text>
             </Typography.Paragraph>
             <Typography.Paragraph>
-              {m.oaSecretSecret}：<Typography.Text copyable>{secret.appSecret}</Typography.Text>
+              {t('openapp.secretSecret')}：
+              <Typography.Text copyable>{secret.appSecret}</Typography.Text>
             </Typography.Paragraph>
           </>
         ) : null}

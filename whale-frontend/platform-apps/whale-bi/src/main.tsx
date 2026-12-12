@@ -2,16 +2,23 @@
 //
 // 生命周期必须经 renderWithQiankun 注册进插件桥接表（window.moudleQiankunAppLifeCycles），
 // 否则基座 mount 的 Promise 永不 resolve —— 表现为白屏且无报错。
-// M0 不接 i18n/主题：基座已提供 antd ConfigProvider 主题，子应用只保证独立运行时能跑。
+// 语言机制（Provider / 语言偏好 / 广播）与标签标题全部来自共享包；antd 主题仍由基座
+// ConfigProvider 提供，子应用只保证独立运行时能跑。
 
 import React from 'react';
 import { ErrorBoundary } from '@bluewhale/whale-ui';
 import ReactDOM from 'react-dom/client';
+import { bindDocumentTitle } from '@bluewhale/whale-common-i18n';
 import { App as AntdApp } from 'antd';
 import { renderWithQiankun } from 'vite-plugin-qiankun/dist/helper';
 import App from './App';
 import { setPlatformHostProps } from './api/client';
+import { tt } from './i18n/t';
 import './index.css';
+import { I18nProvider, AntdLocaleProvider } from './i18n';
+
+// 浏览器标签页标题随界面语言切换（qiankun 基座内由基座持有标题，这里是空操作）
+bindDocumentTitle(() => tt('shell.appTitle'));
 
 let root: ReactDOM.Root | null = null;
 
@@ -22,11 +29,15 @@ function render(props?: { container?: HTMLElement }) {
   root = ReactDOM.createRoot(mountNode);
   root.render(
     <React.StrictMode>
-      <AntdApp>
-        <ErrorBoundary>
-          <App />
-        </ErrorBoundary>
-      </AntdApp>
+      <I18nProvider>
+        <AntdLocaleProvider>
+          <AntdApp>
+            <ErrorBoundary>
+              <App />
+            </ErrorBoundary>
+          </AntdApp>
+        </AntdLocaleProvider>
+      </I18nProvider>
     </React.StrictMode>,
   );
 }

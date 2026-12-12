@@ -3,6 +3,8 @@
 // 后端是布局的最终裁决（白名单/坐标范围），这里只做前端编辑期的默认值、主题三级回退
 // （组件样式 > 主题 token > 系统默认）与容错解析，避免脏 JSON 让编辑器白屏。
 
+import { tt } from '../i18n/t';
+import type { MessageKey } from '../i18n';
 import type {
   Chart,
   DashboardComponent,
@@ -30,7 +32,7 @@ export const CANVAS_MIN_SIZE = 40;
 /** 主题 token（三级覆盖的最底层） */
 export interface DashboardTheme {
   code: string;
-  label: string;
+  labelKey: MessageKey;
   background: string;
   panel: string;
   panelBorder: string;
@@ -43,43 +45,79 @@ export interface DashboardTheme {
 export const DASHBOARD_THEMES: DashboardTheme[] = [
   {
     code: 'default',
-    label: '浅色',
+    labelKey: 'editor.themeLight',
     background: '#f5f6f8',
     panel: '#ffffff',
     panelBorder: '#e6eef8',
     title: '#1f2937',
     text: '#4b5563',
-    palette: ['#1677ff', '#13c2c2', '#52c41a', '#faad14', '#fa541c', '#722ed1', '#eb2f96', '#2f54eb'],
+    palette: [
+      '#1677ff',
+      '#13c2c2',
+      '#52c41a',
+      '#faad14',
+      '#fa541c',
+      '#722ed1',
+      '#eb2f96',
+      '#2f54eb',
+    ],
   },
   {
     code: 'dark',
-    label: '深色',
+    labelKey: 'editor.themeDark',
     background: '#0b1a33',
     panel: '#102542',
     panelBorder: '#1f4a7a',
     title: '#e6f0ff',
     text: '#a8c4e6',
-    palette: ['#5b8ff9', '#61ddaa', '#f6bd16', '#ff9845', '#ff6b81', '#9270ca', '#36cbcb', '#4ecb73'],
+    palette: [
+      '#5b8ff9',
+      '#61ddaa',
+      '#f6bd16',
+      '#ff9845',
+      '#ff6b81',
+      '#9270ca',
+      '#36cbcb',
+      '#4ecb73',
+    ],
   },
   {
     code: 'tech',
-    label: '科技蓝',
+    labelKey: 'editor.themeTechBlue',
     background: '#04162e',
     panel: 'rgba(10, 40, 80, 0.86)',
     panelBorder: '#1a5f9e',
     title: '#7fd4ff',
     text: '#bfe4ff',
-    palette: ['#00e5ff', '#36cfc9', '#5b8ff9', '#9254de', '#ffc53d', '#ff7a45', '#73d13d', '#4096ff'],
+    palette: [
+      '#00e5ff',
+      '#36cfc9',
+      '#5b8ff9',
+      '#9254de',
+      '#ffc53d',
+      '#ff7a45',
+      '#73d13d',
+      '#4096ff',
+    ],
   },
   {
     code: 'light',
-    label: '明亮',
+    labelKey: 'editor.themeBright',
     background: '#ffffff',
     panel: '#f8fafc',
     panelBorder: '#e2e8f0',
     title: '#0f172a',
     text: '#475569',
-    palette: ['#2563eb', '#0d9488', '#16a34a', '#d97706', '#dc2626', '#7c3aed', '#db2777', '#0284c7'],
+    palette: [
+      '#2563eb',
+      '#0d9488',
+      '#16a34a',
+      '#d97706',
+      '#dc2626',
+      '#7c3aed',
+      '#db2777',
+      '#0284c7',
+    ],
   },
 ];
 
@@ -101,7 +139,9 @@ export function parseDashboardLayout(json?: string | null): DashboardLayout {
   try {
     const parsed = JSON.parse(json) as Partial<DashboardLayout>;
     const components = Array.isArray(parsed.components)
-      ? parsed.components.map(normalizeComponent).filter((item): item is DashboardComponent => !!item)
+      ? parsed.components
+          .map(normalizeComponent)
+          .filter((item): item is DashboardComponent => !!item)
       : [];
     return {
       themeCode: themeOf(parsed.themeCode).code,
@@ -121,7 +161,7 @@ export function layoutToJson(layout: DashboardLayout): string {
     components: layout.components.map((component) => ({
       id: component.id,
       type: component.type,
-      chartId: component.type === 'chart' ? component.chartId ?? null : null,
+      chartId: component.type === 'chart' ? (component.chartId ?? null) : null,
       x: component.x,
       y: component.y,
       w: component.w,
@@ -220,14 +260,15 @@ export function createTextComponent(
   designHeight: number,
 ): DashboardComponent {
   const order = layout.components.length;
-  const frame = mode === 'GRID'
-    ? { x: 0, y: order * 2, w: 12, h: 2 }
-    : {
-      x: 40,
-      y: Math.min(40 + order * 80, Math.max(40, designHeight - 100)),
-      w: Math.min(600, Math.max(200, designWidth - 80)),
-      h: 64,
-    };
+  const frame =
+    mode === 'GRID'
+      ? { x: 0, y: order * 2, w: 12, h: 2 }
+      : {
+          x: 40,
+          y: Math.min(40 + order * 80, Math.max(40, designHeight - 100)),
+          w: Math.min(600, Math.max(200, designWidth - 80)),
+          h: 64,
+        };
   return {
     id: newComponentId(),
     type: 'text',
@@ -237,7 +278,8 @@ export function createTextComponent(
     locked: false,
     title: null,
     style: {},
-    props: { text: '双击右侧面板编辑文本', align: 'left', fontSize: 16 },
+    // 默认文本按「创建时界面语言」落库，之后就是用户内容，不再跟随语言
+    props: { text: tt('editor.textDefault'), align: 'left', fontSize: 16 },
   };
 }
 
@@ -296,7 +338,10 @@ export function componentTitleColor(component: DashboardComponent, theme: Dashbo
 }
 
 /** 文本组件样式 */
-export function textStyle(component: DashboardComponent, theme: DashboardTheme): Record<string, string | number> {
+export function textStyle(
+  component: DashboardComponent,
+  theme: DashboardTheme,
+): Record<string, string | number> {
   const props: DashboardTextProps = component.props ?? {};
   return {
     color: props.color ?? theme.title,
@@ -361,7 +406,8 @@ function normalizeComponent(input: DashboardComponent): DashboardComponent | nul
   if (input.props && typeof input.props === 'object') {
     const source = input.props as Record<string, unknown>;
     if (typeof source.text === 'string') props.text = source.text;
-    if (source.align === 'left' || source.align === 'center' || source.align === 'right') props.align = source.align;
+    if (source.align === 'left' || source.align === 'center' || source.align === 'right')
+      props.align = source.align;
     if (typeof source.fontSize === 'number') props.fontSize = source.fontSize;
     if (typeof source.color === 'string') props.color = source.color;
   }

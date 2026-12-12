@@ -10,7 +10,7 @@ import type { EChartsCoreOption } from 'echarts/core';
 import type { ChartData, ChartStyle } from '../api/bi';
 import { buildChartOption } from '../charts/buildOption';
 import type { ChartDefinition } from '../charts/registry';
-import { messages as m } from '../messages';
+import { useI18n } from '../i18n';
 
 type Cell = string | number | boolean | null;
 type CellRow = Record<string, Cell>;
@@ -32,12 +32,13 @@ interface EChartsInstance {
 
 /** 按图表定义渲染数据 */
 export default function ChartCanvas({ data, definition, style, height = 360 }: ChartCanvasProps) {
+  const { t } = useI18n();
   const option = useMemo(
     () => buildChartOption(definition, data, style),
     [definition, data, style],
   );
   if (!data || data.columns.length === 0 || data.rows.length === 0) {
-    return <Empty description={m.chPreviewEmpty} />;
+    return <Empty description={t('chart.previewEmpty')} />;
   }
   if (definition.render === 'table') {
     return <DataTable data={data} height={height} />;
@@ -49,17 +50,12 @@ export default function ChartCanvas({ data, definition, style, height = 360 }: C
     return <ProgressPanel data={data} />;
   }
   if (!option) {
-    return <Empty description={m.chPreviewEmpty} />;
+    return <Empty description={t('chart.previewEmpty')} />;
   }
   return (
     <>
       {definition.type === 'map' ? (
-        <Alert
-          type="info"
-          showIcon
-          style={{ marginBottom: 8 }}
-          message={m.chMapFallback}
-        />
+        <Alert type="info" showIcon style={{ marginBottom: 8 }} message={t('chart.mapFallback')} />
       ) : null}
       <EChart option={option} height={height} />
     </>
@@ -145,10 +141,11 @@ function MetricPanel({ data }: { data: ChartData }) {
 
 /** 进度排行：维度 + 度量，按最大值折算百分比 */
 function ProgressPanel({ data }: { data: ChartData }) {
+  const { t } = useI18n();
   const dimension = data.columns.find((column) => !column.agg);
   const measure = data.columns.find((column) => column.agg);
   if (!dimension || !measure) {
-    return <Empty description={m.chPreviewEmpty} />;
+    return <Empty description={t('chart.previewEmpty')} />;
   }
   const dimensionIndex = data.columns.indexOf(dimension);
   const measureIndex = data.columns.indexOf(measure);

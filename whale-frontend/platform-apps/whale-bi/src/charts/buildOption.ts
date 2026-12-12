@@ -82,7 +82,7 @@ function frameOf(data: ChartData | null): Frame | null {
  */
 function cellOf(row: Row, column: ChartColumn, index: Map<string, number>): Cell {
   const position = index.get(column.key);
-  return position === undefined ? null : row[position] ?? null;
+  return position === undefined ? null : (row[position] ?? null);
 }
 
 /**

@@ -813,9 +813,7 @@ export interface PublishedDashboardData {
 }
 
 /** 大屏分页 */
-export function pageDashboards(
-  query: PageQuery = {},
-): Promise<PageResult<Dashboard>> {
+export function pageDashboards(query: PageQuery = {}): Promise<PageResult<Dashboard>> {
   return request<PageResult<Dashboard>>(`/bi/v1/dashboard/page?${pageQuery(query)}`);
 }
 
@@ -835,10 +833,7 @@ export function updateDashboard(id: string, body: DashboardMetaPayload): Promise
 }
 
 /** 保存布局（乐观锁） */
-export function saveDashboardLayout(
-  id: string,
-  body: DashboardLayoutPayload,
-): Promise<Dashboard> {
+export function saveDashboardLayout(id: string, body: DashboardLayoutPayload): Promise<Dashboard> {
   return request<Dashboard>(`/bi/v1/dashboard/${id}/save-layout`, { method: 'PUT', body });
 }
 
@@ -1283,9 +1278,7 @@ export interface SubscriptionPayload {
 }
 
 /** 订阅分页 */
-export function pageSubscriptions(
-  query: PageQuery = {},
-): Promise<PageResult<Subscription>> {
+export function pageSubscriptions(query: PageQuery = {}): Promise<PageResult<Subscription>> {
   const search = new URLSearchParams();
   search.set('current', String(query.current ?? 1));
   search.set('size', String(query.size ?? 10));

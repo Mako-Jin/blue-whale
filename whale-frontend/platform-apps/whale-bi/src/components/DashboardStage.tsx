@@ -3,11 +3,7 @@
 // 发布快照与编辑器预览共用同一套组件内容渲染；画布本身只做坐标换算与主题背景。
 
 import { useEffect, useRef, useState } from 'react';
-import type {
-  DashboardComponentData,
-  DashboardLayout,
-  DashboardLayoutMode,
-} from '../api/bi';
+import type { DashboardComponentData, DashboardLayout, DashboardLayoutMode } from '../api/bi';
 import {
   GRID_COLUMNS,
   GRID_GAP,
@@ -64,9 +60,10 @@ export default function DashboardStage({
       className="bi-db-stage"
       style={{
         background: layout.background ?? theme.background,
-        height: mode === 'CANVAS'
-          ? Math.max(240, designHeight * scale)
-          : Math.max(320, gridCanvasHeight(layout)),
+        height:
+          mode === 'CANVAS'
+            ? Math.max(240, designHeight * scale)
+            : Math.max(320, gridCanvasHeight(layout)),
       }}
     >
       {mode === 'CANVAS' ? (

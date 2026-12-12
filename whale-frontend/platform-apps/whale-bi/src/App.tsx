@@ -19,7 +19,7 @@ import ExtractPage from './pages/ExtractPage';
 import PreAggregatePage from './pages/PreAggregatePage';
 import SubscriptionPage from './pages/SubscriptionPage';
 import ExportPage from './pages/ExportPage';
-import { messages as m } from './messages';
+import { useI18n, type MessageKey } from './i18n';
 
 const { Header, Sider, Content } = Layout;
 
@@ -44,18 +44,19 @@ type Route =
   | { view: 'embed'; code: string };
 
 /** 侧边菜单（M2 增加大屏看板，M3 增加分享与开放，M4 增加主题与查询审计，M5b 增加订阅与导出） */
-const NAV_ITEMS = [
-  { key: 'datasource', label: m.navDatasource },
-  { key: 'dataset', label: m.navDataset },
-  { key: 'chart', label: m.navChart },
-  { key: 'dashboard', label: m.navDashboard },
-  { key: 'share', label: m.navShare },
-  { key: 'theme', label: m.thTitle },
-  { key: 'querylog', label: m.qlTitle },
-  { key: 'extract', label: m.navExtract },
-  { key: 'preagg', label: m.paTitle },
-  { key: 'subscription', label: m.navSubscription },
-  { key: 'export', label: m.navExport },
+// 常量只存词条键：模块级拿不到 hook，存译文会把菜单冻在首屏语言上
+const NAV_ITEMS: Array<{ key: NavKey; labelKey: MessageKey }> = [
+  { key: 'datasource', labelKey: 'shell.navDatasource' },
+  { key: 'dataset', labelKey: 'shell.navDataset' },
+  { key: 'chart', labelKey: 'shell.navChart' },
+  { key: 'dashboard', labelKey: 'shell.navDashboard' },
+  { key: 'share', labelKey: 'shell.navShare' },
+  { key: 'theme', labelKey: 'theme.title' },
+  { key: 'querylog', labelKey: 'querylog.title' },
+  { key: 'extract', labelKey: 'shell.navExtract' },
+  { key: 'preagg', labelKey: 'preagg.title' },
+  { key: 'subscription', labelKey: 'shell.navSubscription' },
+  { key: 'export', labelKey: 'shell.navExport' },
 ];
 
 /** 菜单 path 由 auth 种子下发，子应用需按 URL 还原当前页（如 /bi/chart）。 */
@@ -123,6 +124,7 @@ const NAV_PATHS: Record<NavKey, string> = {
 };
 
 export default function App() {
+  const { t } = useI18n();
   const [route, setRoute] = useState<Route>(() => routeFromPath(window.location.pathname));
 
   useEffect(() => {
@@ -170,14 +172,14 @@ export default function App() {
   return (
     <Layout className="bi-layout">
       <Header className="bi-header">
-        <Typography.Text className="bi-brand">{m.appTitle}</Typography.Text>
+        <Typography.Text className="bi-brand">{t('shell.appTitle')}</Typography.Text>
       </Header>
       <Layout>
         <Sider className="bi-sider" width={200} theme="light">
           <Menu
             mode="inline"
             selectedKeys={[route.nav]}
-            items={NAV_ITEMS}
+            items={NAV_ITEMS.map((item) => ({ key: item.key, label: t(item.labelKey) }))}
             onClick={({ key }) => changeNav(key as NavKey)}
             style={{ borderInlineEnd: 'none' }}
           />

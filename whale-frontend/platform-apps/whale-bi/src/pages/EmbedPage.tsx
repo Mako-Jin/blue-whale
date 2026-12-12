@@ -16,7 +16,7 @@ import {
 import { errorText } from '../api/client';
 import DashboardStage from '../components/DashboardStage';
 import { parseDashboardLayout, themeOf } from '../dashboard/layout';
-import { format, messages as m } from '../messages';
+import { useI18n } from '../i18n';
 
 /** 票据通道自动刷新间隔（毫秒） */
 const REFRESH_INTERVAL = 60_000;
@@ -86,6 +86,7 @@ function hostVarsOf(tokens?: Record<string, unknown> | null): Record<string, str
 
 /** 嵌入页 */
 export default function EmbedPage({ code }: EmbedPageProps) {
+  const { t } = useI18n();
   const [data, setData] = useState<PublishedDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -102,35 +103,40 @@ export default function EmbedPage({ code }: EmbedPageProps) {
     };
   }, []);
 
-  const hasCredential = Boolean(credential.ticket || (credential.ts && credential.nonce && credential.sign));
+  const hasCredential = Boolean(
+    credential.ticket || (credential.ts && credential.nonce && credential.sign),
+  );
 
-  const load = useCallback(async (silent: boolean) => {
-    if (!hasCredential) {
-      setLoading(false);
-      return;
-    }
-    if (silent) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
-    try {
-      const result = await fetchEmbedData(code, {
-        ...credential,
-        origin: parentOrigin(),
-      });
-      setData(result);
-      setError(null);
-    } catch (err) {
-      if (!silent) {
-        setData(null);
+  const load = useCallback(
+    async (silent: boolean) => {
+      if (!hasCredential) {
+        setLoading(false);
+        return;
       }
-      setError(errorText(err));
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [code, credential, hasCredential]);
+      if (silent) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+      try {
+        const result = await fetchEmbedData(code, {
+          ...credential,
+          origin: parentOrigin(),
+        });
+        setData(result);
+        setError(null);
+      } catch (err) {
+        if (!silent) {
+          setData(null);
+        }
+        setError(errorText(err));
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [code, credential, hasCredential],
+  );
 
   useEffect(() => {
     void load(false);
@@ -149,11 +155,12 @@ export default function EmbedPage({ code }: EmbedPageProps) {
         window.parent.postMessage(payload, '*');
       }
     };
-    const sendHeight = () => post({
-      type: MSG_HEIGHT,
-      code,
-      height: document.documentElement.scrollHeight,
-    });
+    const sendHeight = () =>
+      post({
+        type: MSG_HEIGHT,
+        code,
+        height: document.documentElement.scrollHeight,
+      });
     post({ type: MSG_READY, code });
     sendHeight();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(sendHeight);
@@ -172,8 +179,12 @@ export default function EmbedPage({ code }: EmbedPageProps) {
       if (!payload || typeof payload !== 'object') {
         return;
       }
-      if (payload.type === MSG_THEME && payload.tokens && typeof payload.tokens === 'object'
-          && !Array.isArray(payload.tokens)) {
+      if (
+        payload.type === MSG_THEME &&
+        payload.tokens &&
+        typeof payload.tokens === 'object' &&
+        !Array.isArray(payload.tokens)
+      ) {
         setHostTokens(payload.tokens as Record<string, unknown>);
       }
       if (payload.type === MSG_REFRESH) {
@@ -202,7 +213,7 @@ export default function EmbedPage({ code }: EmbedPageProps) {
   if (!hasCredential) {
     return (
       <div className="bi-viewer bi-viewer-center">
-        <Alert type="warning" showIcon message={m.emMissingCredential} />
+        <Alert type="warning" showIcon message={t('embed.missingCredential')} />
       </div>
     );
   }
@@ -222,14 +233,16 @@ export default function EmbedPage({ code }: EmbedPageProps) {
           <Typography.Text strong style={{ color: '#e6f0ff' }}>
             {data?.name ?? code}
           </Typography.Text>
-          {data?.versionNo ? <Tag color="blue">{format.vwVersion(data.versionNo)}</Tag> : null}
+          {data?.versionNo ? (
+            <Tag color="blue">{t('viewer.version', { version: data.versionNo })}</Tag>
+          ) : null}
           <Tag color={credential.ticket ? 'geekblue' : 'orange'}>
             {credential.ticket ? 'TICKET' : 'ANONYMOUS'}
           </Tag>
         </Space>
         {credential.ticket ? (
           <Button loading={refreshing} onClick={() => void load(true)}>
-            {m.vwRefresh}
+            {t('viewer.refresh')}
           </Button>
         ) : null}
       </div>
@@ -239,11 +252,11 @@ export default function EmbedPage({ code }: EmbedPageProps) {
           <Alert
             type="error"
             showIcon
-            message={m.emLoadFailed}
+            message={t('embed.loadFailed')}
             description={error}
             action={
               <Button size="small" onClick={() => void load(false)}>
-                {m.commonRefresh}
+                {t('common.refresh')}
               </Button>
             }
           />

@@ -47,7 +47,6 @@ import {
 import { errorText } from '../api/client';
 import ChartCanvas from '../components/ChartCanvas';
 import StatusTag from '../components/StatusTag';
-import { format, messages as m } from '../messages';
 import {
   AGGREGATES,
   CHART_DEFINITIONS,
@@ -61,6 +60,8 @@ import {
   parseStyle,
   slotHint,
 } from '../charts/registry';
+import { previewMetaLabel } from '../i18n/format';
+import { useI18n } from '../i18n';
 
 const PAGE_SIZE = 10;
 /** 数据集下拉一次性拉取上限（M1 数据集数量级别很小） */
@@ -121,6 +122,7 @@ function toPayload(values: FormValues, slot: ChartSlot, style: StyleState): Char
 
 /** 图表库页面 */
 export default function ChartPage() {
+  const { t } = useI18n();
   const { message } = AntdApp.useApp();
   const [form] = Form.useForm<FormValues>();
 
@@ -154,7 +156,11 @@ export default function ChartPage() {
   const load = useCallback(async (page: number, search: string) => {
     setLoading(true);
     try {
-      const data = await pageCharts({ current: page, size: PAGE_SIZE, keyword: search || undefined });
+      const data = await pageCharts({
+        current: page,
+        size: PAGE_SIZE,
+        keyword: search || undefined,
+      });
       setRows(data.records ?? []);
       setTotal(Number(data.total ?? 0));
       setCurrent(Number(data.current ?? page));
@@ -287,11 +293,11 @@ export default function ChartPage() {
       slot.measures.length < definition.minMeasures ||
       slot.measures.length > definition.maxMeasures
     ) {
-      message.error(slotHint(definition));
+      message.error(slotHint(t, definition));
       return;
     }
     if (slot.measures.some((item) => !item.field || !item.agg)) {
-      message.error(m.chFormMeasureField);
+      message.error(t('chart.formMeasureField'));
       return;
     }
     setSubmitting(true);
@@ -302,7 +308,7 @@ export default function ChartPage() {
       } else {
         await createChart(payload);
       }
-      message.success(m.chSaved);
+      message.success(t('chart.saved'));
       setModalOpen(false);
       await load(editing ? current : 1, keyword);
     } catch (err) {
@@ -315,7 +321,7 @@ export default function ChartPage() {
   const remove = async (record: Chart) => {
     try {
       await deleteChart(record.id);
-      message.success(m.chDeleted);
+      message.success(t('chart.deleted'));
       await load(current, keyword);
     } catch (err) {
       message.error(errorText(err));
@@ -354,63 +360,63 @@ export default function ChartPage() {
   const definition = definitionOf(chartType);
 
   const columns: ColumnsType<Chart> = [
-    { title: m.commonCode, dataIndex: 'code', key: 'code', width: 170 },
-    { title: m.commonName, dataIndex: 'name', key: 'name', width: 180, ellipsis: true },
+    { title: t('common.code'), dataIndex: 'code', key: 'code', width: 170 },
+    { title: t('common.name'), dataIndex: 'name', key: 'name', width: 180, ellipsis: true },
     {
-      title: m.chColumnDataset,
+      title: t('chart.columnDataset'),
       key: 'dataset',
       width: 180,
       ellipsis: true,
       render: (_, record) => record.datasetName ?? record.datasetCode ?? record.datasetId,
     },
     {
-      title: m.chColumnType,
+      title: t('chart.columnType'),
       dataIndex: 'chartType',
       key: 'chartType',
       width: 120,
-      render: (type: string) => definitionOf(type).label,
+      render: (type: string) => t(definitionOf(type).labelKey),
     },
     {
-      title: m.chColumnTopN,
+      title: t('chart.columnTopN'),
       dataIndex: 'topN',
       key: 'topN',
       width: 90,
       render: (value?: number | null) => value ?? '-',
     },
     {
-      title: m.commonStatus,
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (status: string) => <StatusTag status={status} />,
     },
     {
-      title: m.commonUpdateTime,
+      title: t('common.updateTime'),
       dataIndex: 'updateTime',
       key: 'updateTime',
       width: 180,
       render: (value?: string | null) => value ?? '-',
     },
     {
-      title: m.commonActions,
+      title: t('common.actions'),
       key: 'actions',
       width: 200,
       render: (_, record) => (
         <Space size={4}>
           <Button type="link" size="small" onClick={() => void openPreview(record)}>
-            {m.chPreview}
+            {t('chart.preview')}
           </Button>
           <Button type="link" size="small" onClick={() => openEdit(record)}>
-            {m.commonEdit}
+            {t('common.edit')}
           </Button>
           <Popconfirm
-            title={format.chDeleteConfirm(record.name)}
-            okText={m.commonDelete}
-            cancelText={m.commonCancel}
+            title={t('chart.deleteConfirm', { name: record.name })}
+            okText={t('common.delete')}
+            cancelText={t('common.cancel')}
             onConfirm={() => void remove(record)}
           >
             <Button type="link" size="small" danger>
-              {m.commonDelete}
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         </Space>
@@ -423,12 +429,12 @@ export default function ChartPage() {
 
   return (
     <Card
-      title={m.chTitle}
+      title={t('chart.title')}
       extra={
         <Space>
           <Input.Search
             allowClear
-            placeholder={m.chSearchPlaceholder}
+            placeholder={t('chart.searchPlaceholder')}
             style={{ width: 240 }}
             onSearch={(value) => {
               const next = value.trim();
@@ -437,23 +443,23 @@ export default function ChartPage() {
             }}
           />
           <Button type="primary" onClick={openCreate}>
-            {m.chCreate}
+            {t('chart.create')}
           </Button>
         </Space>
       }
     >
-      <Typography.Paragraph type="secondary">{m.chIntro}</Typography.Paragraph>
+      <Typography.Paragraph type="secondary">{t('chart.intro')}</Typography.Paragraph>
 
       {error ? (
         <Alert
           type="error"
           showIcon
           style={{ marginBottom: 12 }}
-          message={m.chLoadFailed}
+          message={t('chart.loadFailed')}
           description={error}
           action={
             <Button size="small" onClick={() => void load(current, keyword)}>
-              {m.commonRefresh}
+              {t('common.refresh')}
             </Button>
           }
         />
@@ -465,30 +471,30 @@ export default function ChartPage() {
         loading={loading}
         columns={columns}
         dataSource={rows}
-        locale={{ emptyText: m.commonEmpty }}
+        locale={{ emptyText: t('common.empty') }}
         scroll={{ x: 1180 }}
         pagination={{
           current,
           pageSize: PAGE_SIZE,
           total,
           showSizeChanger: false,
-          showTotal: (value) => format.totalRecords(value),
+          showTotal: (value) => t('common.totalRecords', { count: value }),
           onChange: (page) => void load(page, keyword),
         }}
       />
 
       <Modal
         open={modalOpen}
-        title={editing ? m.chEdit : m.chCreate}
+        title={editing ? t('chart.edit') : t('chart.create')}
         width={900}
         maskClosable={false}
         onCancel={() => setModalOpen(false)}
         footer={
           <Space>
-            <Typography.Text type="secondary">{m.chPreviewHint}</Typography.Text>
-            <Button onClick={() => setModalOpen(false)}>{m.commonCancel}</Button>
+            <Typography.Text type="secondary">{t('chart.previewHint')}</Typography.Text>
+            <Button onClick={() => setModalOpen(false)}>{t('common.cancel')}</Button>
             <Button type="primary" loading={submitting} onClick={() => void submit()}>
-              {m.commonSave}
+              {t('common.save')}
             </Button>
           </Space>
         }
@@ -498,7 +504,7 @@ export default function ChartPage() {
             type="warning"
             showIcon
             style={{ marginBottom: 12 }}
-            message={m.chDatasetLoadFailed}
+            message={t('chart.datasetLoadFailed')}
             description={datasetError}
           />
         ) : null}
@@ -508,8 +514,10 @@ export default function ChartPage() {
             <Col span={8}>
               <Form.Item
                 name="code"
-                label={m.commonCode}
-                rules={[{ required: true, message: format.required(m.commonCode) }]}
+                label={t('common.code')}
+                rules={[
+                  { required: true, message: t('common.required', { label: t('common.code') }) },
+                ]}
               >
                 <Input placeholder="sales_monthly_trend" maxLength={64} />
               </Form.Item>
@@ -517,22 +525,26 @@ export default function ChartPage() {
             <Col span={8}>
               <Form.Item
                 name="name"
-                label={m.commonName}
-                rules={[{ required: true, message: format.required(m.commonName) }]}
+                label={t('common.name')}
+                rules={[
+                  { required: true, message: t('common.required', { label: t('common.name') }) },
+                ]}
               >
-                <Input placeholder="月度销售趋势" maxLength={128} />
+                <Input placeholder={t('chart.formTitlePlaceholder')} maxLength={128} />
               </Form.Item>
             </Col>
             <Col span={8}>
               <Form.Item
                 name="chartType"
-                label={m.chFormType}
-                rules={[{ required: true, message: format.required(m.chFormType) }]}
+                label={t('chart.formType')}
+                rules={[
+                  { required: true, message: t('common.required', { label: t('chart.formType') }) },
+                ]}
               >
                 <Select
                   options={CHART_DEFINITIONS.map((item) => ({
                     value: item.type,
-                    label: item.label,
+                    label: t(item.labelKey),
                   }))}
                   onChange={onTypeChange}
                 />
@@ -541,36 +553,42 @@ export default function ChartPage() {
           </Row>
           <Form.Item
             name="datasetId"
-            label={m.chFormDataset}
-            rules={[{ required: true, message: m.chFormDatasetPlaceholder }]}
+            label={t('chart.formDataset')}
+            rules={[{ required: true, message: t('chart.formDatasetPlaceholder') }]}
           >
             <Select
               showSearch
               optionFilterProp="label"
               options={datasets.map((dataset) => ({
                 value: dataset.id,
-                label: format.dsOption(dataset.name, dataset.code),
+                label: t('datasource.option', { name: dataset.name, code: dataset.code }),
               }))}
-              placeholder={m.chFormDatasetPlaceholder}
+              placeholder={t('chart.formDatasetPlaceholder')}
               onChange={onDatasetChange}
             />
           </Form.Item>
         </Form>
 
         {fieldsError ? (
-          <Alert type="error" showIcon style={{ marginBottom: 12 }} message={m.chFieldsEmpty} description={fieldsError} />
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginBottom: 12 }}
+            message={t('chart.fieldsEmpty')}
+            description={fieldsError}
+          />
         ) : null}
 
         <Spin spinning={fieldsLoading}>
-          <Typography.Text type="secondary">{slotHint(definition)}</Typography.Text>
+          <Typography.Text type="secondary">{slotHint(t, definition)}</Typography.Text>
           <Divider orientation="left" plain>
-            {m.chFormDimensions}
+            {t('chart.formDimensions')}
           </Divider>
           <Select
             mode="multiple"
             allowClear
             style={{ width: '100%' }}
-            placeholder={m.chFormDimensionsPlaceholder}
+            placeholder={t('chart.formDimensionsPlaceholder')}
             options={fieldOptions}
             value={slot.dimensions}
             onChange={(values: string[]) =>
@@ -582,7 +600,7 @@ export default function ChartPage() {
           />
 
           <Divider orientation="left" plain>
-            {m.chFormMeasures}
+            {t('chart.formMeasures')}
           </Divider>
           <Space direction="vertical" style={{ width: '100%' }} size={8}>
             {slot.measures.map((measure, index) => (
@@ -592,7 +610,7 @@ export default function ChartPage() {
                     showSearch
                     optionFilterProp="label"
                     style={{ width: '100%' }}
-                    placeholder={m.chFormMeasureField}
+                    placeholder={t('chart.formMeasureField')}
                     options={fieldOptions}
                     value={measure.field || undefined}
                     onChange={(field: string) => updateMeasure(index, { field })}
@@ -617,7 +635,7 @@ export default function ChartPage() {
                       }))
                     }
                   >
-                    {m.commonDelete}
+                    {t('common.delete')}
                   </Button>
                 </Col>
               </Row>
@@ -628,19 +646,19 @@ export default function ChartPage() {
               disabled={slot.measures.length >= definition.maxMeasures}
               onClick={addMeasure}
             >
-              {m.chFormAddMeasure}
+              {t('chart.formAddMeasure')}
             </Button>
           </Space>
 
           <Divider orientation="left" plain>
-            {m.chFormSort}
+            {t('chart.formSort')}
           </Divider>
           <Row gutter={12}>
             <Col span={10}>
               <Select
                 allowClear
                 style={{ width: '100%' }}
-                placeholder={m.chFormSortNone}
+                placeholder={t('chart.formSortNone')}
                 options={sortOptions}
                 value={slot.sortField || undefined}
                 onChange={(value?: string) =>
@@ -652,7 +670,7 @@ export default function ChartPage() {
               <Select
                 allowClear
                 style={{ width: '100%' }}
-                placeholder={m.chFormSortOrder}
+                placeholder={t('chart.formSortOrder')}
                 options={[
                   { value: 'ASC', label: 'ASC' },
                   { value: 'DESC', label: 'DESC' },
@@ -668,7 +686,7 @@ export default function ChartPage() {
                 style={{ width: '100%' }}
                 min={1}
                 max={1000}
-                placeholder={m.chFormTopNPlaceholder}
+                placeholder={t('chart.formTopNPlaceholder')}
                 value={slot.topN ?? undefined}
                 onChange={(value) =>
                   setSlot((prev) => ({ ...prev, topN: value === null ? null : Number(value) }))
@@ -678,20 +696,20 @@ export default function ChartPage() {
           </Row>
 
           <Divider orientation="left" plain>
-            {m.chFormStyle}
+            {t('chart.formStyle')}
           </Divider>
           <Row gutter={12}>
             <Col span={8}>
               <Select
                 style={{ width: '100%' }}
-                options={PALETTES.map((item) => ({ value: item.value, label: item.label }))}
+                options={PALETTES.map((item) => ({ value: item.value, label: t(item.labelKey) }))}
                 value={style.palette}
                 onChange={(palette: string) => setStyle((prev) => ({ ...prev, palette }))}
               />
             </Col>
             <Col span={8}>
               <Input
-                placeholder={m.chFormChartTitle}
+                placeholder={t('chart.formChartTitle')}
                 maxLength={64}
                 value={style.title}
                 onChange={(event) => setStyle((prev) => ({ ...prev, title: event.target.value }))}
@@ -703,7 +721,7 @@ export default function ChartPage() {
                   checked={style.showLegend}
                   onChange={(showLegend) => setStyle((prev) => ({ ...prev, showLegend }))}
                 />
-                <Typography.Text>{m.chFormLegend}</Typography.Text>
+                <Typography.Text>{t('chart.formLegend')}</Typography.Text>
               </Space>
             </Col>
             <Col span={4}>
@@ -712,7 +730,7 @@ export default function ChartPage() {
                   checked={style.smooth}
                   onChange={(smooth) => setStyle((prev) => ({ ...prev, smooth }))}
                 />
-                <Typography.Text>{m.chFormSmooth}</Typography.Text>
+                <Typography.Text>{t('chart.formSmooth')}</Typography.Text>
               </Space>
             </Col>
           </Row>
@@ -721,20 +739,25 @@ export default function ChartPage() {
 
       <Modal
         open={previewOpen}
-        title={`${m.chPreviewTitle}：${previewChart?.name ?? ''}`}
+        title={`${t('chart.previewTitle')}：${previewChart?.name ?? ''}`}
         width={1000}
         footer={null}
         onCancel={() => setPreviewOpen(false)}
       >
         <Spin spinning={previewLoading}>
           {previewError ? (
-            <Alert type="error" showIcon message={m.commonLoadFailed} description={previewError} />
+            <Alert
+              type="error"
+              showIcon
+              message={t('common.loadFailed')}
+              description={previewError}
+            />
           ) : null}
           {previewData ? (
             <>
               <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
-                {format.chPreviewMeta(previewData.costMs)}
-                {previewData.truncated ? ` · ${m.chPreviewTruncated}` : ''}
+                {previewMetaLabel(t, previewData.costMs)}
+                {previewData.truncated ? ` · ${t('chart.previewTruncated')}` : ''}
               </Typography.Paragraph>
               <ChartCanvas
                 data={previewData}
@@ -749,7 +772,7 @@ export default function ChartPage() {
               />
             </>
           ) : previewLoading || previewError ? null : (
-            <Empty description={m.chPreviewEmpty} />
+            <Empty description={t('chart.previewEmpty')} />
           )}
         </Spin>
       </Modal>

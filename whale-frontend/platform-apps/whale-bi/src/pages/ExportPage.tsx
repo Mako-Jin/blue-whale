@@ -32,7 +32,7 @@ import {
   type ExportTask,
 } from '../api/bi';
 import { errorText } from '../api/client';
-import { format, messages as m } from '../messages';
+import { useI18n, type Translate } from '../i18n';
 
 /** 导出表单值 */
 interface ExportFormValues {
@@ -43,17 +43,17 @@ interface ExportFormValues {
 }
 
 /** 状态标签 */
-function statusTag(status: ExportStatus) {
+function statusTag(t: Translate, status: ExportStatus) {
   if (status === 'SUCCESS') {
-    return <Tag color="green">{m.xpStatusSuccess}</Tag>;
+    return <Tag color="green">{t('export.statusSuccess')}</Tag>;
   }
   if (status === 'FAILED') {
-    return <Tag color="red">{m.xpStatusFailed}</Tag>;
+    return <Tag color="red">{t('export.statusFailed')}</Tag>;
   }
   if (status === 'RUNNING') {
-    return <Tag color="blue">{m.xpStatusRunning}</Tag>;
+    return <Tag color="blue">{t('export.statusRunning')}</Tag>;
   }
-  return <Tag>{m.xpStatusPending}</Tag>;
+  return <Tag>{t('export.statusPending')}</Tag>;
 }
 
 /** 触发浏览器下载 */
@@ -70,6 +70,7 @@ function saveBlob(blob: Blob, filename: string): void {
 
 /** 数据导出页 */
 export default function ExportPage() {
+  const { t } = useI18n();
   const { message } = AntdApp.useApp();
   const [form] = Form.useForm<ExportFormValues>();
   const [items, setItems] = useState<ExportTask[]>([]);
@@ -141,7 +142,7 @@ export default function ExportPage() {
     setSubmitting(true);
     try {
       await submitExport(payload);
-      message.success(m.xpSubmitted);
+      message.success(t('export.submitted'));
       setModalOpen(false);
       await load();
     } catch (exception) {
@@ -158,7 +159,7 @@ export default function ExportPage() {
       const fallback = `bi-export-${item.id}.${item.format === 'XLSX' ? 'xlsx' : 'csv'}`;
       saveBlob(result.blob, result.filename ?? item.fileName ?? fallback);
     } catch (exception) {
-      message.error(`${m.xpDownloadFailed}：${errorText(exception)}`);
+      message.error(`${t('export.downloadFailed')}：${errorText(exception)}`);
     } finally {
       setBusyId(null);
     }
@@ -166,14 +167,14 @@ export default function ExportPage() {
 
   const targetLabel = (item: ExportTask): string => {
     if (item.targetType === 'DATASET') {
-      return `${m.xpTargetDataset}：${item.datasetId ?? '-'}`;
+      return `${t('export.targetDataset')}：${item.datasetId ?? '-'}`;
     }
-    return `${m.xpTargetChart}：${item.chartId ?? '-'}`;
+    return `${t('export.targetChart')}：${item.chartId ?? '-'}`;
   };
 
   const columns: ColumnsType<ExportTask> = [
     {
-      title: m.xpColumnTarget,
+      title: t('export.columnTarget'),
       dataIndex: 'targetType',
       render: (_, item) => (
         <Space direction="vertical" size={0}>
@@ -183,45 +184,45 @@ export default function ExportPage() {
       ),
     },
     {
-      title: m.xpColumnFormat,
+      title: t('export.columnFormat'),
       dataIndex: 'format',
       width: 90,
     },
     {
-      title: m.xpColumnRows,
+      title: t('export.columnRows'),
       dataIndex: 'rowCount',
       width: 100,
-      render: (value: number) => format.xpRows(Number(value)),
+      render: (value: number) => t('export.rows', { rows: Number(value) }),
     },
     {
-      title: m.xpColumnStatus,
+      title: t('export.columnStatus'),
       dataIndex: 'status',
       width: 200,
       render: (_, item) => (
         <Space direction="vertical" size={0}>
-          {statusTag(item.status)}
+          {statusTag(t, item.status)}
           {item.status === 'FAILED' && item.errorMessage && (
             <Typography.Text type="danger" ellipsis={{ tooltip: item.errorMessage }}>
-              {m.xpError}：{item.errorMessage}
+              {t('export.error')}：{item.errorMessage}
             </Typography.Text>
           )}
         </Space>
       ),
     },
     {
-      title: m.xpColumnCost,
+      title: t('export.columnCost'),
       dataIndex: 'costMs',
       width: 100,
-      render: (value: number) => format.qlCostMs(Number(value)),
+      render: (value: number) => t('querylog.costMs', { cost: Number(value) }),
     },
     {
-      title: m.xpColumnCreatedAt,
+      title: t('export.columnCreatedAt'),
       dataIndex: 'createTime',
       width: 180,
       render: (value: string | null) => value ?? '—',
     },
     {
-      title: m.commonActions,
+      title: t('common.actions'),
       key: 'actions',
       width: 120,
       render: (_, item) => (
@@ -232,7 +233,7 @@ export default function ExportPage() {
           loading={busyId === item.id}
           onClick={() => void doDownload(item)}
         >
-          {m.xpDownload}
+          {t('export.download')}
         </Button>
       ),
     },
@@ -243,22 +244,24 @@ export default function ExportPage() {
       <Space style={{ width: '100%', justifyContent: 'space-between' }}>
         <Space direction="vertical" size={0}>
           <Typography.Title level={4} style={{ margin: 0 }}>
-            {m.xpTitle}
+            {t('export.title')}
           </Typography.Title>
-          <Typography.Text type="secondary">{m.xpIntro}</Typography.Text>
+          <Typography.Text type="secondary">{t('export.intro')}</Typography.Text>
         </Space>
         <Space>
-          <Button onClick={() => void load()}>{m.commonRefresh}</Button>
+          <Button onClick={() => void load()}>{t('common.refresh')}</Button>
           <Button type="primary" onClick={openCreate}>
-            {m.xpCreate}
+            {t('export.create')}
           </Button>
         </Space>
       </Space>
 
-      <Alert type="info" showIcon message={m.xpTruncatedHint} />
-      <Alert type="warning" showIcon message={m.xpRetentionHint} />
+      <Alert type="info" showIcon message={t('export.truncatedHint')} />
+      <Alert type="warning" showIcon message={t('export.retentionHint')} />
 
-      {error && <Alert type="error" showIcon message={m.xpLoadFailed} description={error} />}
+      {error && (
+        <Alert type="error" showIcon message={t('export.loadFailed')} description={error} />
+      )}
 
       <Table
         rowKey="id"
@@ -266,19 +269,19 @@ export default function ExportPage() {
         loading={loading}
         columns={columns}
         dataSource={items}
-        locale={{ emptyText: m.xpEmpty }}
+        locale={{ emptyText: t('export.empty') }}
         pagination={{
           current: page,
           pageSize: 10,
           total,
           onChange: setPage,
-          showTotal: (value) => format.totalRecords(value),
+          showTotal: (value) => t('common.totalRecords', { count: value }),
         }}
       />
 
       <Modal
         open={modalOpen}
-        title={m.xpCreate}
+        title={t('export.create')}
         confirmLoading={submitting}
         onCancel={() => setModalOpen(false)}
         onOk={() => void submit()}
@@ -288,26 +291,26 @@ export default function ExportPage() {
         <Form form={form} layout="vertical" preserve={false}>
           <Form.Item
             name="targetType"
-            label={m.xpFormTargetType}
-            rules={[{ required: true, message: m.xpFormTargetType }]}
+            label={t('export.formTargetType')}
+            rules={[{ required: true, message: t('export.formTargetType') }]}
           >
             <Select
               options={[
-                { value: 'CHART', label: m.xpFormChart },
-                { value: 'DATASET', label: m.xpFormDataset },
+                { value: 'CHART', label: t('export.formChart') },
+                { value: 'DATASET', label: t('export.formDataset') },
               ]}
               onChange={() => form.setFieldsValue({ chartId: undefined, datasetId: undefined })}
             />
           </Form.Item>
           <Form.Item
             name="format"
-            label={m.xpFormFormat}
-            rules={[{ required: true, message: m.xpFormFormat }]}
+            label={t('export.formFormat')}
+            rules={[{ required: true, message: t('export.formFormat') }]}
           >
             <Select
               options={[
-                { value: 'CSV', label: m.xpFormatCsv },
-                { value: 'XLSX', label: m.xpFormatXlsx },
+                { value: 'CSV', label: t('export.formatCsv') },
+                { value: 'XLSX', label: t('export.formatXlsx') },
               ]}
             />
           </Form.Item>
@@ -316,13 +319,13 @@ export default function ExportPage() {
               getFieldValue('targetType') === 'DATASET' ? (
                 <Form.Item
                   name="datasetId"
-                  label={m.xpFormDataset}
-                  rules={[{ required: true, message: m.xpFormDatasetPlaceholder }]}
+                  label={t('export.formDataset')}
+                  rules={[{ required: true, message: t('export.formDatasetPlaceholder') }]}
                 >
                   <Select
                     showSearch
                     optionFilterProp="label"
-                    placeholder={m.xpFormDatasetPlaceholder}
+                    placeholder={t('export.formDatasetPlaceholder')}
                     options={datasets.map((dataset) => ({
                       value: dataset.id,
                       label: `${dataset.name}（${dataset.code}）`,
@@ -332,13 +335,13 @@ export default function ExportPage() {
               ) : (
                 <Form.Item
                   name="chartId"
-                  label={m.xpFormChart}
-                  rules={[{ required: true, message: m.xpFormChartPlaceholder }]}
+                  label={t('export.formChart')}
+                  rules={[{ required: true, message: t('export.formChartPlaceholder') }]}
                 >
                   <Select
                     showSearch
                     optionFilterProp="label"
-                    placeholder={m.xpFormChartPlaceholder}
+                    placeholder={t('export.formChartPlaceholder')}
                     options={charts.map((chart) => ({
                       value: chart.id,
                       label: `${chart.name}（${chart.code}）`,

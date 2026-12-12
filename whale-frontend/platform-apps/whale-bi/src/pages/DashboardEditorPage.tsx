@@ -4,7 +4,14 @@
 // 拖拽/缩放只改本地状态，点击「保存布局」才提交；服务端用行版本号做乐观锁，
 // 两个设计者同时保存时后写失败并提示刷新。
 
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import {
   Alert,
   App as AntdApp,
@@ -54,7 +61,7 @@ import {
   themeOf,
   type DashboardTheme,
 } from '../dashboard/layout';
-import { format, messages as m } from '../messages';
+import { useI18n } from '../i18n';
 
 /** 编辑器属性 */
 interface DashboardEditorPageProps {
@@ -83,6 +90,7 @@ function useStageWidth() {
 
 /** 大屏编辑器 */
 export default function DashboardEditorPage({ id, onBack }: DashboardEditorPageProps) {
+  const { t } = useI18n();
   const { message } = AntdApp.useApp();
   const stage = useStageWidth();
 
@@ -256,7 +264,7 @@ export default function DashboardEditorPage({ id, onBack }: DashboardEditorPageP
       setVersion(saved.version);
       setDirty(false);
       setError(null);
-      message.success(m.edSaved);
+      message.success(t('editor.saved'));
       return true;
     } catch (err) {
       message.error(errorText(err));
@@ -271,9 +279,13 @@ export default function DashboardEditorPage({ id, onBack }: DashboardEditorPageP
       return;
     }
     try {
-      const result = await publishDashboard(id, '编辑器发布');
-      message.success(`${m.dbPublished} ${format.dbVersionLabel(result.versionNo)}`);
-      setDashboard((prev) => (prev ? { ...prev, status: 1, publishedVersionNo: result.versionNo } : prev));
+      const result = await publishDashboard(id, t('editor.publishRemarkDefault'));
+      message.success(
+        `${t('dashboard.published')} ${t('dashboard.versionLabel', { version: result.versionNo })}`,
+      );
+      setDashboard((prev) =>
+        prev ? { ...prev, status: 1, publishedVersionNo: result.versionNo } : prev,
+      );
     } catch (err) {
       message.error(errorText(err));
     }
@@ -300,9 +312,10 @@ export default function DashboardEditorPage({ id, onBack }: DashboardEditorPageP
     const onMove = (moveEvent: PointerEvent) => {
       const dx = toUnitX(moveEvent.clientX - startX);
       const dy = toUnitY(moveEvent.clientY - startY);
-      const next = kind === 'move'
-        ? { ...component, x: origin.x + dx, y: origin.y + dy }
-        : { ...component, w: origin.w + dx, h: origin.h + dy };
+      const next =
+        kind === 'move'
+          ? { ...component, x: origin.x + dx, y: origin.y + dy }
+          : { ...component, w: origin.w + dx, h: origin.h + dy };
       if (mode === 'CANVAS' && kind === 'move') {
         next.x = Math.round(next.x / CANVAS_SNAP) * CANVAS_SNAP;
         next.y = Math.round(next.y / CANVAS_SNAP) * CANVAS_SNAP;
@@ -326,54 +339,58 @@ export default function DashboardEditorPage({ id, onBack }: DashboardEditorPageP
       <Alert
         type="error"
         showIcon
-        message={m.edLoadFailed}
+        message={t('editor.loadFailed')}
         description={error}
-        action={<Button onClick={onBack}>{m.edBack}</Button>}
+        action={<Button onClick={onBack}>{t('editor.back')}</Button>}
       />
     );
   }
 
   const scale = mode === 'CANVAS' ? (stage.width || designWidth) / Math.max(1, designWidth) : 1;
-  const canvasHeight = mode === 'CANVAS'
-    ? Math.max(240, designHeight * scale)
-    : Math.max(320, gridCanvasHeight(layout));
+  const canvasHeight =
+    mode === 'CANVAS'
+      ? Math.max(240, designHeight * scale)
+      : Math.max(320, gridCanvasHeight(layout));
 
   return (
     <div className="bi-editor">
       <div className="bi-editor-toolbar">
         <Space size={12} wrap>
-          <Button onClick={onBack}>{m.edBack}</Button>
+          <Button onClick={onBack}>{t('editor.back')}</Button>
           <Typography.Text strong>{dashboard?.name ?? ''}</Typography.Text>
           <Tag color={mode === 'CANVAS' ? 'blue' : 'purple'}>
-            {mode === 'CANVAS' ? m.dbLayoutCanvas : m.dbLayoutGrid}
+            {mode === 'CANVAS' ? t('dashboard.layoutCanvas') : t('dashboard.layoutGrid')}
           </Tag>
           <Typography.Text type="secondary">
-            {format.edCanvasSize(designWidth, designHeight)}
+            {t('editor.canvasSize', { width: designWidth, height: designHeight })}
           </Typography.Text>
-          {dirty ? <Tag color="orange">{m.dbStatusDraft}</Tag> : null}
+          {dirty ? <Tag color="orange">{t('dashboard.statusDraft')}</Tag> : null}
         </Space>
         <Space>
           <Button loading={dataLoading} onClick={() => void refreshData(layout)}>
-            {m.edRefreshData}
+            {t('editor.refreshData')}
           </Button>
           <Button loading={saving} onClick={() => void save()}>
-            {m.edSave}
+            {t('editor.save')}
           </Button>
           <Button type="primary" onClick={() => void publish()}>
-            {m.dbPublish}
+            {t('dashboard.publish')}
           </Button>
         </Space>
       </div>
 
       <div className="bi-editor-body">
         <aside className="bi-editor-left">
-          <Typography.Text strong>{m.edComponents}</Typography.Text>
+          <Typography.Text strong>{t('editor.components')}</Typography.Text>
           <Divider style={{ margin: '8px 0' }} />
-          <Typography.Text type="secondary">{m.edTheme}</Typography.Text>
+          <Typography.Text type="secondary">{t('editor.theme')}</Typography.Text>
           <Select
             style={{ width: '100%', marginTop: 4 }}
             value={theme.code}
-            options={DASHBOARD_THEMES.map((item) => ({ value: item.code, label: item.label }))}
+            options={DASHBOARD_THEMES.map((item) => ({
+              value: item.code,
+              label: t(item.labelKey),
+            }))}
             onChange={(code: string) => {
               setLayout((prev) => ({ ...prev, themeCode: code }));
               setDirty(true);
@@ -384,21 +401,21 @@ export default function DashboardEditorPage({ id, onBack }: DashboardEditorPageP
             showSearch
             optionFilterProp="label"
             style={{ width: '100%' }}
-            placeholder={m.edAddChart}
+            placeholder={t('editor.addChart')}
             value={undefined}
             options={charts.map((chart) => ({
               value: chart.id,
-              label: format.chOption(chart.name, chart.code),
+              label: t('chart.option', { name: chart.name, code: chart.code }),
             }))}
             onChange={(chartId: string) => addChart(chartId)}
           />
           {charts.length === 0 ? (
             <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
-              {m.edEmptyCharts}
+              {t('editor.emptyCharts')}
             </Typography.Paragraph>
           ) : null}
           <Button block style={{ marginTop: 8 }} onClick={addText}>
-            {m.edAddText}
+            {t('editor.addText')}
           </Button>
           <Divider style={{ margin: '12px 0' }} />
           <div className="bi-editor-component-list">
@@ -408,13 +425,16 @@ export default function DashboardEditorPage({ id, onBack }: DashboardEditorPageP
                 className={`bi-editor-component-item ${component.id === selectedId ? 'selected' : ''}`}
                 onClick={() => setSelectedId(component.id)}
               >
-                <span>{component.title || (component.type === 'text' ? m.edAddText : component.chartId)}</span>
-                {component.locked ? <Tag>{m.edLocked}</Tag> : null}
+                <span>
+                  {component.title ||
+                    (component.type === 'text' ? t('editor.addText') : component.chartId)}
+                </span>
+                {component.locked ? <Tag>{t('editor.locked')}</Tag> : null}
               </div>
             ))}
           </div>
           <Typography.Paragraph type="secondary" style={{ marginTop: 8, fontSize: 12 }}>
-            {mode === 'GRID' ? m.edGridHint : ''}
+            {mode === 'GRID' ? t('editor.gridHint') : ''}
           </Typography.Paragraph>
         </aside>
 
@@ -473,7 +493,7 @@ export default function DashboardEditorPage({ id, onBack }: DashboardEditorPageP
             )}
             {layout.components.length === 0 ? (
               <div className="bi-editor-empty">
-                <Empty description={m.edEmpty} />
+                <Empty description={t('editor.empty')} />
               </div>
             ) : null}
           </div>
@@ -482,22 +502,22 @@ export default function DashboardEditorPage({ id, onBack }: DashboardEditorPageP
         <aside className="bi-editor-right">
           {selected ? (
             <Space direction="vertical" size={10} style={{ width: '100%' }}>
-              <Typography.Text strong>{m.edStyle}</Typography.Text>
+              <Typography.Text strong>{t('editor.style')}</Typography.Text>
               <Input
-                addonBefore={m.edTitle}
+                addonBefore={t('editor.title')}
                 value={selected.title ?? ''}
                 maxLength={128}
                 onChange={(event) => patchComponent(selected, { title: event.target.value })}
               />
               <Space style={{ width: '100%', justifyContent: 'space-between' }}>
-                <span>{m.edLocked}</span>
+                <span>{t('editor.locked')}</span>
                 <Switch
                   checked={selected.locked}
                   onChange={(locked) => patchComponent(selected, { locked })}
                 />
               </Space>
               <Space style={{ width: '100%', justifyContent: 'space-between' }}>
-                <span>{m.edLayer}</span>
+                <span>{t('editor.layer')}</span>
                 <InputNumber
                   min={0}
                   max={9999}
@@ -508,7 +528,7 @@ export default function DashboardEditorPage({ id, onBack }: DashboardEditorPageP
                 />
               </Space>
               <Divider style={{ margin: '4px 0' }} />
-              <Typography.Text type="secondary">{m.edInteraction}</Typography.Text>
+              <Typography.Text type="secondary">{t('editor.interaction')}</Typography.Text>
               <Space wrap>
                 <InputNumber
                   addonBefore="X"
@@ -547,7 +567,7 @@ export default function DashboardEditorPage({ id, onBack }: DashboardEditorPageP
               </Space>
               <Divider style={{ margin: '4px 0' }} />
               <Input
-                addonBefore={m.edBackground}
+                addonBefore={t('editor.background')}
                 placeholder="#102542"
                 value={selected.style?.background ?? ''}
                 onChange={(event) =>
@@ -557,7 +577,7 @@ export default function DashboardEditorPage({ id, onBack }: DashboardEditorPageP
                 }
               />
               <Input
-                addonBefore={m.edBorderColor}
+                addonBefore={t('editor.borderColor')}
                 placeholder="#1f4a7a"
                 value={selected.style?.borderColor ?? ''}
                 onChange={(event) =>
@@ -567,7 +587,7 @@ export default function DashboardEditorPage({ id, onBack }: DashboardEditorPageP
                 }
               />
               <Input
-                addonBefore={m.edTitleColor}
+                addonBefore={t('editor.titleColor')}
                 placeholder="#7fd4ff"
                 value={selected.style?.titleColor ?? ''}
                 onChange={(event) =>
@@ -578,18 +598,21 @@ export default function DashboardEditorPage({ id, onBack }: DashboardEditorPageP
               />
               <Space wrap>
                 <InputNumber
-                  addonBefore={m.edBorderRadius}
+                  addonBefore={t('editor.borderRadius')}
                   min={0}
                   max={64}
                   value={selected.style?.borderRadius ?? 8}
                   onChange={(value) =>
                     patchComponent(selected, {
-                      style: { ...selected.style, borderRadius: value === null ? 0 : Number(value) },
+                      style: {
+                        ...selected.style,
+                        borderRadius: value === null ? 0 : Number(value),
+                      },
                     })
                   }
                 />
                 <InputNumber
-                  addonBefore={m.edPadding}
+                  addonBefore={t('editor.padding')}
                   min={0}
                   max={64}
                   value={selected.style?.padding ?? 12}
@@ -601,7 +624,7 @@ export default function DashboardEditorPage({ id, onBack }: DashboardEditorPageP
                 />
               </Space>
               <Space style={{ width: '100%', justifyContent: 'space-between' }}>
-                <span>{m.edShowTitle}</span>
+                <span>{t('editor.showTitle')}</span>
                 <Switch
                   checked={selected.style?.showTitle !== false}
                   onChange={(showTitle) =>
@@ -618,7 +641,7 @@ export default function DashboardEditorPage({ id, onBack }: DashboardEditorPageP
                   <Input.TextArea
                     rows={4}
                     maxLength={2000}
-                    placeholder={m.edTextContent}
+                    placeholder={t('editor.textContent')}
                     value={selected.props?.text ?? ''}
                     onChange={(event) =>
                       patchComponent(selected, {
@@ -642,19 +665,22 @@ export default function DashboardEditorPage({ id, onBack }: DashboardEditorPageP
                       }
                     />
                     <InputNumber
-                      addonBefore={m.edFontSize}
+                      addonBefore={t('editor.fontSize')}
                       min={8}
                       max={72}
                       value={selected.props?.fontSize ?? 16}
                       onChange={(value) =>
                         patchComponent(selected, {
-                          props: { ...selected.props, fontSize: value === null ? 16 : Number(value) },
+                          props: {
+                            ...selected.props,
+                            fontSize: value === null ? 16 : Number(value),
+                          },
                         })
                       }
                     />
                   </Space>
                   <Input
-                    addonBefore={m.edTextColor}
+                    addonBefore={t('editor.textColor')}
                     placeholder="#e6f0ff"
                     value={selected.props?.color ?? ''}
                     onChange={(event) =>
@@ -667,7 +693,7 @@ export default function DashboardEditorPage({ id, onBack }: DashboardEditorPageP
               ) : (
                 <>
                   <Divider style={{ margin: '4px 0' }} />
-                  <Typography.Text type="secondary">{m.edChartData}</Typography.Text>
+                  <Typography.Text type="secondary">{t('editor.chartData')}</Typography.Text>
                   <Typography.Paragraph style={{ marginBottom: 0 }}>
                     {chartOf(selected.chartId)?.name ?? selected.chartId}
                   </Typography.Paragraph>
@@ -675,11 +701,13 @@ export default function DashboardEditorPage({ id, onBack }: DashboardEditorPageP
               )}
 
               <Button danger block onClick={() => removeComponent(selected)}>
-                {m.edDeleteComponent}
+                {t('editor.deleteComponent')}
               </Button>
             </Space>
           ) : (
-            <Typography.Paragraph type="secondary">{m.edSelectComponent}</Typography.Paragraph>
+            <Typography.Paragraph type="secondary">
+              {t('editor.selectComponent')}
+            </Typography.Paragraph>
           )}
         </aside>
       </div>

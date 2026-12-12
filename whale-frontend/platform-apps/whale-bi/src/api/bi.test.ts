@@ -192,7 +192,9 @@ describe('数据集接口', () => {
 describe('抽取任务接口', () => {
   it('分页透传数据集与状态过滤', async () => {
     await pageExtractTasks({ current: 2, size: 10, datasetId: '9002', status: 1 });
-    expect(requestMock).toHaveBeenCalledWith('/bi/v1/extract?current=2&size=10&datasetId=9002&status=1');
+    expect(requestMock).toHaveBeenCalledWith(
+      '/bi/v1/extract?current=2&size=10&datasetId=9002&status=1',
+    );
   });
 
   it('详情走 GET /bi/v1/extract/{id}', async () => {
@@ -341,17 +343,14 @@ describe('大屏接口', () => {
 
   it('查看已发布快照支持指定版本', async () => {
     await getPublishedDashboard('ops_overview', 3);
-    expect(requestMock).toHaveBeenCalledWith(
-      '/bi/v1/dashboard/published/ops_overview?versionNo=3',
-    );
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/dashboard/published/ops_overview?versionNo=3');
   });
 
   it('渲染数据走 POST /bi/v1/dashboard/published/{code}/data', async () => {
     await fetchPublishedDashboardData('ops_overview');
-    expect(requestMock).toHaveBeenCalledWith(
-      '/bi/v1/dashboard/published/ops_overview/data',
-      { method: 'POST' },
-    );
+    expect(requestMock).toHaveBeenCalledWith('/bi/v1/dashboard/published/ops_overview/data', {
+      method: 'POST',
+    });
   });
 
   it('编辑元信息走 PUT /bi/v1/dashboard/{id}', async () => {

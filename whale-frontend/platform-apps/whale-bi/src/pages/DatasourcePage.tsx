@@ -32,8 +32,9 @@ import {
   type DatasourcePayload,
 } from '../api/bi';
 import { errorText } from '../api/client';
-import { format, messages as m } from '../messages';
 import StatusTag from '../components/StatusTag';
+import { testOkLabel } from '../i18n/format';
+import { useI18n } from '../i18n';
 
 const PAGE_SIZE = 10;
 const DEFAULT_PORT = 3306;
@@ -94,6 +95,7 @@ function toPayload(values: FormValues): DatasourcePayload {
 }
 
 export default function DatasourcePage() {
+  const { t } = useI18n();
   const { message } = AntdApp.useApp();
   const [form] = Form.useForm<FormValues>();
   const [rows, setRows] = useState<Datasource[]>([]);
@@ -174,7 +176,7 @@ export default function DatasourcePage() {
       } else {
         await createDatasource(payload);
       }
-      message.success(m.dsSaved);
+      message.success(t('datasource.saved'));
       setModalOpen(false);
       await load(editing ? current : 1, keyword);
     } catch (err) {
@@ -187,7 +189,7 @@ export default function DatasourcePage() {
   const remove = async (record: Datasource) => {
     try {
       await deleteDatasource(record.id);
-      message.success(m.dsDeleted);
+      message.success(t('datasource.deleted'));
       await load(current, keyword);
     } catch (err) {
       message.error(errorText(err));
@@ -199,10 +201,12 @@ export default function DatasourcePage() {
     try {
       const result = await testDatasource(record.id);
       if (result.success) {
-        message.success(format.dsTestOk(result.costMs));
+        message.success(testOkLabel(t, result.costMs));
       } else {
         message.error(
-          result.message ? format.dsTestFailed(result.message) : m.dsTestFailedGeneric,
+          result.message
+            ? t('datasource.testFailed', { reason: result.message })
+            : t('datasource.testFailedGeneric'),
         );
       }
     } catch (err) {
@@ -213,40 +217,45 @@ export default function DatasourcePage() {
   };
 
   const columns: ColumnsType<Datasource> = [
-    { title: m.commonCode, dataIndex: 'code', key: 'code', width: 160 },
-    { title: m.commonName, dataIndex: 'name', key: 'name', width: 180, ellipsis: true },
-    { title: m.dsColumnDialect, dataIndex: 'dialect', key: 'dialect', width: 100 },
+    { title: t('common.code'), dataIndex: 'code', key: 'code', width: 160 },
+    { title: t('common.name'), dataIndex: 'name', key: 'name', width: 180, ellipsis: true },
+    { title: t('datasource.columnDialect'), dataIndex: 'dialect', key: 'dialect', width: 100 },
     {
-      title: m.dsColumnHost,
+      title: t('datasource.columnHost'),
       dataIndex: 'host',
       key: 'host',
       width: 200,
       ellipsis: true,
       render: (host: string, record) => `${host}:${record.port}`,
     },
-    { title: m.dsColumnDatabase, dataIndex: 'databaseName', key: 'databaseName', width: 150 },
     {
-      title: m.commonStatus,
+      title: t('datasource.columnDatabase'),
+      dataIndex: 'databaseName',
+      key: 'databaseName',
+      width: 150,
+    },
+    {
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (status: string) => <StatusTag status={status} />,
     },
     {
-      title: m.commonUpdateTime,
+      title: t('common.updateTime'),
       dataIndex: 'updateTime',
       key: 'updateTime',
       width: 180,
       render: (value?: string | null) => value ?? '-',
     },
     {
-      title: m.commonActions,
+      title: t('common.actions'),
       key: 'actions',
       width: 220,
       render: (_, record) => (
         <Space size={4}>
           <Button type="link" size="small" onClick={() => void openEdit(record)}>
-            {m.commonEdit}
+            {t('common.edit')}
           </Button>
           <Button
             type="link"
@@ -254,16 +263,16 @@ export default function DatasourcePage() {
             loading={testingId === record.id}
             onClick={() => void runTest(record)}
           >
-            {m.dsTest}
+            {t('datasource.test')}
           </Button>
           <Popconfirm
-            title={format.dsDeleteConfirm(record.name)}
-            okText={m.commonDelete}
-            cancelText={m.commonCancel}
+            title={t('datasource.deleteConfirm', { name: record.name })}
+            okText={t('common.delete')}
+            cancelText={t('common.cancel')}
             onConfirm={() => void remove(record)}
           >
             <Button type="link" size="small" danger>
-              {m.commonDelete}
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         </Space>
@@ -273,12 +282,12 @@ export default function DatasourcePage() {
 
   return (
     <Card
-      title={m.dsTitle}
+      title={t('datasource.title')}
       extra={
         <Space>
           <Input.Search
             allowClear
-            placeholder={m.dsSearchPlaceholder}
+            placeholder={t('datasource.searchPlaceholder')}
             style={{ width: 240 }}
             onSearch={(value) => {
               const next = value.trim();
@@ -287,23 +296,23 @@ export default function DatasourcePage() {
             }}
           />
           <Button type="primary" onClick={openCreate}>
-            {m.dsCreate}
+            {t('datasource.create')}
           </Button>
         </Space>
       }
     >
-      <Typography.Paragraph type="secondary">{m.dsIntro}</Typography.Paragraph>
+      <Typography.Paragraph type="secondary">{t('datasource.intro')}</Typography.Paragraph>
 
       {error ? (
         <Alert
           type="error"
           showIcon
           style={{ marginBottom: 12 }}
-          message={m.dsLoadFailed}
+          message={t('datasource.loadFailed')}
           description={error}
           action={
             <Button size="small" onClick={() => void load(current, keyword)}>
-              {m.commonRefresh}
+              {t('common.refresh')}
             </Button>
           }
         />
@@ -315,23 +324,23 @@ export default function DatasourcePage() {
         loading={loading}
         columns={columns}
         dataSource={rows}
-        locale={{ emptyText: m.commonEmpty }}
+        locale={{ emptyText: t('common.empty') }}
         scroll={{ x: 1200 }}
         pagination={{
           current,
           pageSize: PAGE_SIZE,
           total,
           showSizeChanger: false,
-          showTotal: (value) => format.totalRecords(value),
+          showTotal: (value) => t('common.totalRecords', { count: value }),
           onChange: (page) => void load(page, keyword),
         }}
       />
 
       <Modal
         open={modalOpen}
-        title={editing ? m.dsEdit : m.dsCreate}
-        okText={m.commonSave}
-        cancelText={m.commonCancel}
+        title={editing ? t('datasource.edit') : t('datasource.create')}
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
         confirmLoading={submitting}
         maskClosable={false}
         width={640}
@@ -341,24 +350,29 @@ export default function DatasourcePage() {
         <Form form={form} layout="vertical" preserve={false}>
           <Form.Item
             name="code"
-            label={m.commonCode}
-            rules={[{ required: true, message: format.required(m.commonCode) }]}
+            label={t('common.code')}
+            rules={[{ required: true, message: t('common.required', { label: t('common.code') }) }]}
           >
             <Input placeholder="erp_readonly" maxLength={64} />
           </Form.Item>
           <Form.Item
             name="name"
-            label={m.commonName}
-            rules={[{ required: true, message: format.required(m.commonName) }]}
+            label={t('common.name')}
+            rules={[{ required: true, message: t('common.required', { label: t('common.name') }) }]}
           >
-            <Input placeholder="ERP 只读库" maxLength={128} />
+            <Input placeholder={t('datasource.namePlaceholder')} maxLength={128} />
           </Form.Item>
           <Row gutter={12}>
             <Col span={12}>
               <Form.Item
                 name="type"
-                label={m.dsFormType}
-                rules={[{ required: true, message: format.required(m.dsFormType) }]}
+                label={t('datasource.formType')}
+                rules={[
+                  {
+                    required: true,
+                    message: t('common.required', { label: t('datasource.formType') }),
+                  },
+                ]}
               >
                 <Select options={TYPE_OPTIONS} />
               </Form.Item>
@@ -366,8 +380,13 @@ export default function DatasourcePage() {
             <Col span={12}>
               <Form.Item
                 name="dialect"
-                label={m.dsFormDialect}
-                rules={[{ required: true, message: format.required(m.dsFormDialect) }]}
+                label={t('datasource.formDialect')}
+                rules={[
+                  {
+                    required: true,
+                    message: t('common.required', { label: t('datasource.formDialect') }),
+                  },
+                ]}
               >
                 <Select options={DIALECT_OPTIONS} />
               </Form.Item>
@@ -377,8 +396,13 @@ export default function DatasourcePage() {
             <Col span={16}>
               <Form.Item
                 name="host"
-                label={m.dsFormHost}
-                rules={[{ required: true, message: format.required(m.dsFormHost) }]}
+                label={t('datasource.formHost')}
+                rules={[
+                  {
+                    required: true,
+                    message: t('common.required', { label: t('datasource.formHost') }),
+                  },
+                ]}
               >
                 <Input placeholder="127.0.0.1" maxLength={255} />
               </Form.Item>
@@ -386,8 +410,13 @@ export default function DatasourcePage() {
             <Col span={8}>
               <Form.Item
                 name="port"
-                label={m.dsFormPort}
-                rules={[{ required: true, message: format.required(m.dsFormPort) }]}
+                label={t('datasource.formPort')}
+                rules={[
+                  {
+                    required: true,
+                    message: t('common.required', { label: t('datasource.formPort') }),
+                  },
+                ]}
               >
                 <InputNumber min={1} max={65535} precision={0} style={{ width: '100%' }} />
               </Form.Item>
@@ -395,8 +424,13 @@ export default function DatasourcePage() {
           </Row>
           <Form.Item
             name="databaseName"
-            label={m.dsFormDatabase}
-            rules={[{ required: true, message: format.required(m.dsFormDatabase) }]}
+            label={t('datasource.formDatabase')}
+            rules={[
+              {
+                required: true,
+                message: t('common.required', { label: t('datasource.formDatabase') }),
+              },
+            ]}
           >
             <Input placeholder="bluewhale_erp" maxLength={128} />
           </Form.Item>
@@ -404,8 +438,13 @@ export default function DatasourcePage() {
             <Col span={12}>
               <Form.Item
                 name="username"
-                label={m.dsFormUsername}
-                rules={[{ required: true, message: format.required(m.dsFormUsername) }]}
+                label={t('datasource.formUsername')}
+                rules={[
+                  {
+                    required: true,
+                    message: t('common.required', { label: t('datasource.formUsername') }),
+                  },
+                ]}
               >
                 <Input placeholder="bi_readonly" maxLength={128} autoComplete="off" />
               </Form.Item>
@@ -413,17 +452,24 @@ export default function DatasourcePage() {
             <Col span={12}>
               <Form.Item
                 name="password"
-                label={m.dsFormPassword}
+                label={t('datasource.formPassword')}
                 rules={
-                  editing ? [] : [{ required: true, message: format.required(m.dsFormPassword) }]
+                  editing
+                    ? []
+                    : [
+                        {
+                          required: true,
+                          message: t('common.required', { label: t('datasource.formPassword') }),
+                        },
+                      ]
                 }
-                extra={editing ? m.dsFormPasswordKeep : undefined}
+                extra={editing ? t('datasource.formPasswordKeep') : undefined}
               >
                 <Input.Password autoComplete="new-password" />
               </Form.Item>
             </Col>
           </Row>
-          <Form.Item name="description" label={m.commonDescription}>
+          <Form.Item name="description" label={t('common.description')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>

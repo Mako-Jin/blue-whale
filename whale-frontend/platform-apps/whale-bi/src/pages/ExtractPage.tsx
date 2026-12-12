@@ -41,7 +41,8 @@ import {
   type ExtractTaskPayload,
 } from '../api/bi';
 import { errorText } from '../api/client';
-import { format, messages as m } from '../messages';
+import { checkResultLabel } from '../i18n/format';
+import { useI18n, type Translate } from '../i18n';
 
 /** 抽取任务表单值 */
 interface ExtractFormValues {
@@ -63,22 +64,23 @@ interface RecordsState {
 }
 
 /** 最近结果标签 */
-function statusTag(task: ExtractTask) {
+function statusTag(t: Translate, task: ExtractTask) {
   if (task.lastStatus === 'SUCCESS') {
-    return <Tag color="green">{m.exStatusSuccess}</Tag>;
+    return <Tag color="green">{t('extract.statusSuccess')}</Tag>;
   }
   if (task.lastStatus === 'FAILED') {
     return (
       <Tag color="red" title={task.lastError ?? undefined}>
-        {m.exStatusFailed}
+        {t('extract.statusFailed')}
       </Tag>
     );
   }
-  return <Tag>{m.exStatusNever}</Tag>;
+  return <Tag>{t('extract.statusNever')}</Tag>;
 }
 
 /** 抽取任务页 */
 export default function ExtractPage() {
+  const { t } = useI18n();
   const { message } = AntdApp.useApp();
   const [form] = Form.useForm<ExtractFormValues>();
   const [tasks, setTasks] = useState<ExtractTask[]>([]);
@@ -154,7 +156,7 @@ export default function ExtractPage() {
   const submit = async () => {
     const values = await form.validateFields();
     if (values.extractMode === 'INCREMENT' && !values.watermarkField?.trim()) {
-      message.error(m.exFormWatermarkHint);
+      message.error(t('extract.formWatermarkHint'));
       return;
     }
     const payload: ExtractTaskPayload = {
@@ -174,7 +176,7 @@ export default function ExtractPage() {
       } else {
         await createExtractTask(payload);
       }
-      message.success(m.exSaved);
+      message.success(t('extract.saved'));
       setModalOpen(false);
       await load();
     } catch (err) {
@@ -187,7 +189,7 @@ export default function ExtractPage() {
   const remove = async (task: ExtractTask) => {
     try {
       await deleteExtractTask(task.id);
-      message.success(m.exDeleted);
+      message.success(t('extract.deleted'));
       await load();
     } catch (err) {
       message.error(errorText(err));
@@ -198,10 +200,10 @@ export default function ExtractPage() {
     setRunningId(task.id);
     try {
       const result = await runExtractTask(task.id);
-      message.success(format.exRan(Number(result.writtenRows ?? 0)));
+      message.success(t('extract.ran', { rows: Number(result.writtenRows ?? 0) }));
       await load();
     } catch (err) {
-      message.error(`${m.exRunFailed}：${errorText(err)}`);
+      message.error(`${t('extract.runFailed')}：${errorText(err)}`);
     } finally {
       setRunningId(null);
     }
@@ -211,9 +213,9 @@ export default function ExtractPage() {
     try {
       const result = await checkExtractTask(task.id);
       if (result.matched) {
-        message.success(format.exChecked(true, result.message ?? ''));
+        message.success(checkResultLabel(t, true, result.message ?? ''));
       } else {
-        message.warning(format.exChecked(false, result.message ?? ''));
+        message.warning(checkResultLabel(t, false, result.message ?? ''));
       }
       await load();
     } catch (err) {
@@ -237,7 +239,7 @@ export default function ExtractPage() {
 
   const columns: ColumnsType<ExtractTask> = [
     {
-      title: m.exColumnDataset,
+      title: t('extract.columnDataset'),
       key: 'dataset',
       width: 220,
       render: (_value, record) => (
@@ -248,75 +250,80 @@ export default function ExtractPage() {
       ),
     },
     {
-      title: m.exColumnMode,
+      title: t('extract.columnMode'),
       dataIndex: 'extractMode',
       width: 150,
       render: (value: ExtractMode) =>
-        value === 'FULL' ? m.exModeFull : m.exModeIncrement,
+        value === 'FULL' ? t('extract.modeFull') : t('extract.modeIncrement'),
     },
     {
-      title: m.exColumnWatermark,
+      title: t('extract.columnWatermark'),
       dataIndex: 'watermarkField',
       width: 130,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: m.exColumnLastWatermark,
+      title: t('extract.columnLastWatermark'),
       dataIndex: 'lastWatermark',
       width: 180,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: m.exColumnTable,
+      title: t('extract.columnTable'),
       dataIndex: 'extractTable',
       width: 240,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: m.exColumnLastStatus,
+      title: t('extract.columnLastStatus'),
       key: 'lastStatus',
       width: 150,
       render: (_value, record) => (
         <Space direction="vertical" size={0}>
-          {statusTag(record)}
+          {statusTag(t, record)}
           <Typography.Text type="secondary">
-            {Number(record.lastRows ?? 0)} 行 / {Number(record.lastCostMs ?? 0)} ms
+            {t('extract.rowsCost', {
+              rows: Number(record.lastRows ?? 0),
+              cost: Number(record.lastCostMs ?? 0),
+            })}
           </Typography.Text>
         </Space>
       ),
     },
     {
-      title: m.exColumnLastRunAt,
+      title: t('extract.columnLastRunAt'),
       dataIndex: 'lastRunAt',
       width: 170,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'actions',
       width: 320,
       render: (_value, record) => (
         <Space size={4} wrap>
-          <Popconfirm title={m.exRunConfirm} onConfirm={() => void run(record)}>
+          <Popconfirm title={t('extract.runConfirm')} onConfirm={() => void run(record)}>
             <Button type="link" size="small" loading={runningId === record.id}>
-              {m.exRun}
+              {t('extract.run')}
             </Button>
           </Popconfirm>
           <Button type="link" size="small" onClick={() => void check(record)}>
-            {m.exCheck}
+            {t('extract.check')}
           </Button>
           <Button type="link" size="small" onClick={() => void openRecords(record)}>
-            {m.exHistory}
+            {t('extract.history')}
           </Button>
           <Button type="link" size="small" onClick={() => openEdit(record)}>
-            {m.commonEdit}
+            {t('common.edit')}
           </Button>
           <Popconfirm
-            title={format.exDeleteConfirm(record.datasetName || record.datasetCode || '')}
+            title={t('extract.deleteConfirm', {
+              name: record.datasetName || record.datasetCode || '',
+            })}
             onConfirm={() => void remove(record)}
           >
             <Button type="link" size="small" danger>
-              {m.commonDelete}
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         </Space>
@@ -325,52 +332,86 @@ export default function ExtractPage() {
   ];
 
   const runColumns: ColumnsType<ExtractRun> = [
-    { title: '开始时间', dataIndex: 'startedAt', width: 170, render: (v?: string) => v || '-' },
     {
-      title: '结果',
+      title: t('extract.columnStartedAt'),
+      dataIndex: 'startedAt',
+      width: 170,
+      render: (v?: string) => v || '-',
+    },
+    {
+      title: t('common.result'),
       dataIndex: 'status',
       width: 90,
       render: (value: string) =>
         value === 'SUCCESS' ? (
-          <Tag color="green">{m.exStatusSuccess}</Tag>
+          <Tag color="green">{t('extract.statusSuccess')}</Tag>
         ) : (
-          <Tag color="red">{m.exStatusFailed}</Tag>
+          <Tag color="red">{t('extract.statusFailed')}</Tag>
         ),
     },
-    { title: m.exColumnMode, dataIndex: 'extractMode', width: 110 },
-    { title: m.exRows, dataIndex: 'writtenRows', width: 90 },
-    { title: m.exWatermarkBefore, dataIndex: 'watermarkBefore', width: 170, render: (v?: string) => v || '-' },
-    { title: m.exWatermarkAfter, dataIndex: 'watermarkAfter', width: 170, render: (v?: string) => v || '-' },
-    { title: m.exCost, dataIndex: 'costMs', width: 90, render: (v: number) => `${v} ms` },
-    { title: m.exLastError, dataIndex: 'errorMessage', render: (v?: string) => v || '-' },
+    { title: t('extract.columnMode'), dataIndex: 'extractMode', width: 110 },
+    { title: t('extract.rows'), dataIndex: 'writtenRows', width: 90 },
+    {
+      title: t('extract.watermarkBefore'),
+      dataIndex: 'watermarkBefore',
+      width: 170,
+      render: (v?: string) => v || '-',
+    },
+    {
+      title: t('extract.watermarkAfter'),
+      dataIndex: 'watermarkAfter',
+      width: 170,
+      render: (v?: string) => v || '-',
+    },
+    { title: t('extract.cost'), dataIndex: 'costMs', width: 90, render: (v: number) => `${v} ms` },
+    { title: t('extract.lastError'), dataIndex: 'errorMessage', render: (v?: string) => v || '-' },
   ];
 
   const checkColumns: ColumnsType<ExtractCheck> = [
-    { title: '时间', dataIndex: 'checkedAt', width: 170, render: (v?: string) => v || '-' },
     {
-      title: '结果',
+      title: t('common.time'),
+      dataIndex: 'checkedAt',
+      width: 170,
+      render: (v?: string) => v || '-',
+    },
+    {
+      title: t('common.result'),
       dataIndex: 'matched',
       width: 90,
       render: (value: boolean) =>
-        value ? <Tag color="green">{m.exMatched}</Tag> : <Tag color="orange">{m.exMismatch}</Tag>,
+        value ? (
+          <Tag color="green">{t('extract.matched')}</Tag>
+        ) : (
+          <Tag color="orange">{t('extract.mismatch')}</Tag>
+        ),
     },
-    { title: m.exSourceRows, dataIndex: 'sourceRows', width: 110 },
-    { title: m.exTargetRows, dataIndex: 'targetRows', width: 110 },
-    { title: m.exSourceSum, dataIndex: 'sourceSum', width: 110, render: (v?: string) => v ?? '-' },
-    { title: m.exTargetSum, dataIndex: 'targetSum', width: 110, render: (v?: string) => v ?? '-' },
-    { title: '说明', dataIndex: 'message', render: (v?: string) => v || '-' },
+    { title: t('extract.sourceRows'), dataIndex: 'sourceRows', width: 110 },
+    { title: t('extract.targetRows'), dataIndex: 'targetRows', width: 110 },
+    {
+      title: t('extract.sourceSum'),
+      dataIndex: 'sourceSum',
+      width: 110,
+      render: (v?: string) => v ?? '-',
+    },
+    {
+      title: t('extract.targetSum'),
+      dataIndex: 'targetSum',
+      width: 110,
+      render: (v?: string) => v ?? '-',
+    },
+    { title: t('common.remark'), dataIndex: 'message', render: (v?: string) => v || '-' },
   ];
 
   return (
     <div className="bi-page">
-      <Typography.Title level={4}>{m.exTitle}</Typography.Title>
-      <Typography.Paragraph type="secondary">{m.exIntro}</Typography.Paragraph>
+      <Typography.Title level={4}>{t('extract.title')}</Typography.Title>
+      <Typography.Paragraph type="secondary">{t('extract.intro')}</Typography.Paragraph>
       {error ? <Alert type="error" showIcon message={error} style={{ marginBottom: 12 }} /> : null}
       <Space style={{ marginBottom: 12 }}>
         <Button type="primary" onClick={openCreate}>
-          {m.exCreate}
+          {t('extract.create')}
         </Button>
-        <Typography.Text type="secondary">{m.exNoDataset}</Typography.Text>
+        <Typography.Text type="secondary">{t('extract.noDataset')}</Typography.Text>
       </Space>
       <Table<ExtractTask>
         rowKey="id"
@@ -389,7 +430,7 @@ export default function ExtractPage() {
       />
       <Modal
         open={modalOpen}
-        title={editing ? m.exEdit : m.exCreate}
+        title={editing ? t('extract.edit') : t('extract.create')}
         confirmLoading={submitting}
         onOk={() => void submit()}
         onCancel={() => setModalOpen(false)}
@@ -399,46 +440,55 @@ export default function ExtractPage() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="datasetId"
-            label={m.exFormDataset}
-            rules={[{ required: true, message: format.required(m.exFormDataset) }]}
+            label={t('extract.formDataset')}
+            rules={[
+              {
+                required: true,
+                message: t('common.required', { label: t('extract.formDataset') }),
+              },
+            ]}
           >
             <Select
               showSearch
               disabled={Boolean(editing)}
-              placeholder={m.exFormDatasetPlaceholder}
+              placeholder={t('extract.formDatasetPlaceholder')}
               optionFilterProp="label"
               options={datasets.map((item) => ({
                 value: item.id,
-                label: format.dsOption(item.name, item.code),
+                label: t('datasource.option', { name: item.name, code: item.code }),
               }))}
             />
           </Form.Item>
-          <Form.Item name="extractMode" label={m.exFormMode} rules={[{ required: true }]}>
+          <Form.Item name="extractMode" label={t('extract.formMode')} rules={[{ required: true }]}>
             <Radio.Group>
-              <Radio value="INCREMENT">{m.exModeIncrement}</Radio>
-              <Radio value="FULL">{m.exModeFull}</Radio>
+              <Radio value="INCREMENT">{t('extract.modeIncrement')}</Radio>
+              <Radio value="FULL">{t('extract.modeFull')}</Radio>
             </Radio.Group>
           </Form.Item>
-          <Form.Item name="watermarkField" label={m.exFormWatermark} extra={m.exFormWatermarkHint}>
+          <Form.Item
+            name="watermarkField"
+            label={t('extract.formWatermark')}
+            extra={t('extract.formWatermarkHint')}
+          >
             <Input placeholder="updated_at" maxLength={64} />
           </Form.Item>
-          <Form.Item name="batchSize" label={m.exFormBatch}>
+          <Form.Item name="batchSize" label={t('extract.formBatch')}>
             <InputNumber min={100} max={20000} step={100} style={{ width: 200 }} />
           </Form.Item>
-          <Form.Item name="cron" label={m.exFormCron} extra={m.exFormCronHint}>
+          <Form.Item name="cron" label={t('extract.formCron')} extra={t('extract.formCronHint')}>
             <Input placeholder="0 0/30 * * * ?" maxLength={64} />
           </Form.Item>
-          <Form.Item name="status" label={m.exFormStatus} valuePropName="checked">
+          <Form.Item name="status" label={t('extract.formStatus')} valuePropName="checked">
             <Switch />
           </Form.Item>
-          <Form.Item name="description" label={m.exFormDescription}>
+          <Form.Item name="description" label={t('extract.formDescription')}>
             <Input maxLength={500} />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={records.task !== null}
-        title={`${m.exHistory} · ${records.task?.datasetName ?? ''}`}
+        title={`${t('extract.history')} · ${records.task?.datasetName ?? ''}`}
         footer={null}
         width={1000}
         onCancel={() => setRecords({ task: null, runs: [], checks: [], loading: false })}
@@ -447,7 +497,7 @@ export default function ExtractPage() {
           items={[
             {
               key: 'runs',
-              label: m.exHistory,
+              label: t('extract.history'),
               children: (
                 <Table<ExtractRun>
                   rowKey="id"
@@ -455,7 +505,7 @@ export default function ExtractPage() {
                   loading={records.loading}
                   columns={runColumns}
                   dataSource={records.runs}
-                  locale={{ emptyText: m.exEmptyRuns }}
+                  locale={{ emptyText: t('extract.emptyRuns') }}
                   pagination={false}
                   scroll={{ x: 1000 }}
                 />
@@ -463,7 +513,7 @@ export default function ExtractPage() {
             },
             {
               key: 'checks',
-              label: m.exCheckHistory,
+              label: t('extract.checkHistory'),
               children: (
                 <Table<ExtractCheck>
                   rowKey="id"
@@ -471,7 +521,7 @@ export default function ExtractPage() {
                   loading={records.loading}
                   columns={checkColumns}
                   dataSource={records.checks}
-                  locale={{ emptyText: m.exEmptyChecks }}
+                  locale={{ emptyText: t('extract.emptyChecks') }}
                   pagination={false}
                   scroll={{ x: 800 }}
                 />

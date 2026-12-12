@@ -49,7 +49,7 @@ import {
   type Theme,
 } from '../api/bi';
 import { errorText } from '../api/client';
-import { format, messages as m } from '../messages';
+import { useI18n } from '../i18n';
 
 const PAGE_SIZE = 10;
 
@@ -123,6 +123,7 @@ function buildFolderTree(folders: Folder[]): DataNode[] {
 
 /** 大屏列表页 */
 export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
+  const { t } = useI18n();
   const { message } = AntdApp.useApp();
   const [createForm] = Form.useForm<CreateValues>();
   const [copyForm] = Form.useForm<CopyValues>();
@@ -161,27 +162,30 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
   const [organizeTarget, setOrganizeTarget] = useState<Dashboard | null>(null);
   const [organizing, setOrganizing] = useState(false);
 
-  const load = useCallback(async (page: number, search: string) => {
-    setLoading(true);
-    try {
-      const data = await pageDashboards({
-        current: page,
-        size: PAGE_SIZE,
-        keyword: search || undefined,
-        folderId: selectedFolder ?? undefined,
-      });
-      setRows(data.records ?? []);
-      setTotal(Number(data.total ?? 0));
-      setCurrent(Number(data.current ?? page));
-      setError(null);
-    } catch (err) {
-      setRows([]);
-      setTotal(0);
-      setError(errorText(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedFolder]);
+  const load = useCallback(
+    async (page: number, search: string) => {
+      setLoading(true);
+      try {
+        const data = await pageDashboards({
+          current: page,
+          size: PAGE_SIZE,
+          keyword: search || undefined,
+          folderId: selectedFolder ?? undefined,
+        });
+        setRows(data.records ?? []);
+        setTotal(Number(data.total ?? 0));
+        setCurrent(Number(data.current ?? page));
+        setError(null);
+      } catch (err) {
+        setRows([]);
+        setTotal(0);
+        setError(errorText(err));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [selectedFolder],
+  );
 
   const loadFolders = useCallback(async () => {
     try {
@@ -230,7 +234,7 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
         designHeight: values.designHeight,
         description: values.description?.trim() || undefined,
       });
-      message.success(m.dbSaved);
+      message.success(t('dashboard.saved'));
       setCreateOpen(false);
       onEdit(created.id);
     } catch (err) {
@@ -247,7 +251,7 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
     setPublishing(true);
     try {
       await publishDashboard(publishTarget.id, publishRemark.trim() || undefined);
-      message.success(m.dbPublished);
+      message.success(t('dashboard.published'));
       setPublishTarget(null);
       setPublishRemark('');
       await load(current, keyword);
@@ -275,7 +279,7 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
   const rollback = async (record: Dashboard, versionNo: number) => {
     try {
       await rollbackDashboard(record.id, versionNo);
-      message.success(m.dbRolledBack);
+      message.success(t('dashboard.rolledBack'));
       await openVersions(record);
       await load(current, keyword);
     } catch (err) {
@@ -287,7 +291,7 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
     setCopyTarget(record);
     copyForm.setFieldsValue({
       code: `${record.code}_copy`,
-      name: `${record.name}（副本）`,
+      name: t('dashboard.copyName', { name: record.name }),
     });
   };
 
@@ -305,7 +309,7 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
         code: values.code.trim(),
         name: values.name.trim(),
       });
-      message.success(m.dbCopied);
+      message.success(t('dashboard.copied'));
       setCopyTarget(null);
       await load(1, keyword);
     } catch (err) {
@@ -318,7 +322,7 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
   const remove = async (record: Dashboard) => {
     try {
       await deleteDashboard(record.id);
-      message.success(m.dbDeleted);
+      message.success(t('dashboard.deleted'));
       await load(current, keyword);
     } catch (err) {
       message.error(errorText(err));
@@ -364,7 +368,7 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
       } else {
         await createFolder(payload);
       }
-      message.success(m.fdSaved);
+      message.success(t('folder.saved'));
       setFolderOpen(false);
       await loadFolders();
       await load(current, keyword);
@@ -378,7 +382,7 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
   const removeFolder = async (folder: Folder) => {
     try {
       await deleteFolder(folder.id);
-      message.success(m.fdDeleted);
+      message.success(t('folder.deleted'));
       if (selectedFolder === folder.id) {
         setSelectedFolder(null);
       }
@@ -418,7 +422,7 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
         folderId: values.folderId ?? null,
         version: organizeTarget.version,
       });
-      message.success(m.dbSaved);
+      message.success(t('dashboard.saved'));
       setOrganizeTarget(null);
       await load(current, keyword);
     } catch (err) {
@@ -431,52 +435,58 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
   const isPublished = (record: Dashboard): boolean => Number(record.status) === 1;
 
   const columns: ColumnsType<Dashboard> = [
-    { title: m.commonCode, dataIndex: 'code', key: 'code', width: 170 },
-    { title: m.commonName, dataIndex: 'name', key: 'name', width: 180, ellipsis: true },
+    { title: t('common.code'), dataIndex: 'code', key: 'code', width: 170 },
+    { title: t('common.name'), dataIndex: 'name', key: 'name', width: 180, ellipsis: true },
     {
-      title: m.dbColumnLayout,
+      title: t('dashboard.columnLayout'),
       dataIndex: 'layoutMode',
       key: 'layoutMode',
       width: 110,
-      render: (mode: DashboardLayoutMode) => (mode === 'GRID' ? m.dbLayoutGrid : m.dbLayoutCanvas),
+      render: (mode: DashboardLayoutMode) =>
+        mode === 'GRID' ? t('dashboard.layoutGrid') : t('dashboard.layoutCanvas'),
     },
     {
-      title: m.dbColumnSize,
+      title: t('dashboard.columnSize'),
       key: 'size',
       width: 140,
-      render: (_, record) => format.edCanvasSize(record.designWidth, record.designHeight),
+      render: (_, record) =>
+        t('editor.canvasSize', { width: record.designWidth, height: record.designHeight }),
     },
     {
-      title: m.dbColumnVersion,
+      title: t('dashboard.columnVersion'),
       key: 'version',
       width: 100,
       render: (_, record) =>
-        record.publishedVersionNo ? format.dbVersionLabel(Number(record.publishedVersionNo)) : '-',
+        record.publishedVersionNo
+          ? t('dashboard.versionLabel', { version: Number(record.publishedVersionNo) })
+          : '-',
     },
     {
-      title: m.commonStatus,
+      title: t('common.status'),
       key: 'status',
       width: 100,
       render: (_, record) =>
-        isPublished(record)
-          ? <Tag color="green">{m.dbStatusPublished}</Tag>
-          : <Tag>{m.dbStatusDraft}</Tag>,
+        isPublished(record) ? (
+          <Tag color="green">{t('dashboard.statusPublished')}</Tag>
+        ) : (
+          <Tag>{t('dashboard.statusDraft')}</Tag>
+        ),
     },
     {
-      title: m.commonUpdateTime,
+      title: t('common.updateTime'),
       dataIndex: 'updateTime',
       key: 'updateTime',
       width: 180,
       render: (value?: string | null) => value ?? '-',
     },
     {
-      title: m.commonActions,
+      title: t('common.actions'),
       key: 'actions',
       width: 330,
       render: (_, record) => (
         <Space size={4} wrap>
           <Button type="link" size="small" onClick={() => onEdit(record.id)}>
-            {m.dbDesign}
+            {t('dashboard.design')}
           </Button>
           <Button
             type="link"
@@ -484,7 +494,7 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
             disabled={!isPublished(record)}
             onClick={() => onView(record.code)}
           >
-            {m.dbView}
+            {t('dashboard.view')}
           </Button>
           <Button
             type="link"
@@ -495,25 +505,25 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
               setPublishRemark('');
             }}
           >
-            {m.dbPublish}
+            {t('dashboard.publish')}
           </Button>
           <Button type="link" size="small" onClick={() => void openVersions(record)}>
-            {m.dbVersions}
+            {t('dashboard.versions')}
           </Button>
           <Button type="link" size="small" onClick={() => openCopy(record)}>
-            {m.dbCopy}
+            {t('dashboard.copy')}
           </Button>
           <Button type="link" size="small" onClick={() => openOrganize(record)}>
-            {m.dbOrganize}
+            {t('dashboard.organize')}
           </Button>
           <Popconfirm
-            title={format.dbDeleteConfirm(record.name)}
-            okText={m.commonDelete}
-            cancelText={m.commonCancel}
+            title={t('dashboard.deleteConfirm', { name: record.name })}
+            okText={t('common.delete')}
+            cancelText={t('common.cancel')}
             onConfirm={() => void remove(record)}
           >
             <Button type="link" size="small" danger>
-              {m.commonDelete}
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         </Space>
@@ -523,12 +533,12 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
 
   return (
     <Card
-      title={m.dbTitle}
+      title={t('dashboard.title')}
       extra={
         <Space>
           <Input.Search
             allowClear
-            placeholder={m.dbSearchPlaceholder}
+            placeholder={t('dashboard.searchPlaceholder')}
             style={{ width: 240 }}
             onSearch={(value) => {
               const next = value.trim();
@@ -537,36 +547,40 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
             }}
           />
           <Button type="primary" onClick={openCreate}>
-            {m.dbCreate}
+            {t('dashboard.create')}
           </Button>
         </Space>
       }
     >
-      <Typography.Paragraph type="secondary">{m.dbIntro}</Typography.Paragraph>
+      <Typography.Paragraph type="secondary">{t('dashboard.intro')}</Typography.Paragraph>
 
       <Card
         size="small"
-        title={m.fdTitle}
+        title={t('folder.title')}
         style={{ marginBottom: 12 }}
         extra={
           <Space>
             {selectedFolderNode ? (
               <>
                 <Button size="small" onClick={() => openFolderEdit(selectedFolderNode)}>
-                  编辑
+                  {t('common.edit')}
                 </Button>
                 <Popconfirm
-                  title={format.fdDeleteConfirm(selectedFolderNode.name)}
+                  title={t('folder.deleteConfirm', { name: selectedFolderNode.name })}
                   onConfirm={() => void removeFolder(selectedFolderNode)}
                 >
                   <Button size="small" danger>
-                    删除
+                    {t('common.delete')}
                   </Button>
                 </Popconfirm>
               </>
             ) : null}
-            <Button size="small" type="primary" onClick={() => openFolderCreate(selectedFolderNode)}>
-              {m.fdCreate}
+            <Button
+              size="small"
+              type="primary"
+              onClick={() => openFolderCreate(selectedFolderNode)}
+            >
+              {t('folder.create')}
             </Button>
           </Space>
         }
@@ -577,7 +591,7 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
             type={selectedFolder ? 'default' : 'primary'}
             onClick={() => setSelectedFolder(null)}
           >
-            全部大屏
+            {t('dashboard.all')}
           </Button>
           <Tree
             blockNode
@@ -596,11 +610,11 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
           type="error"
           showIcon
           style={{ marginBottom: 12 }}
-          message={m.dbLoadFailed}
+          message={t('dashboard.loadFailed')}
           description={error}
           action={
             <Button size="small" onClick={() => void load(current, keyword)}>
-              {m.commonRefresh}
+              {t('common.refresh')}
             </Button>
           }
         />
@@ -612,28 +626,28 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
         loading={loading}
         columns={columns}
         dataSource={rows}
-        locale={{ emptyText: m.commonEmpty }}
+        locale={{ emptyText: t('common.empty') }}
         scroll={{ x: 1400 }}
         pagination={{
           current,
           pageSize: PAGE_SIZE,
           total,
           showSizeChanger: false,
-          showTotal: (value) => format.totalRecords(value),
+          showTotal: (value) => t('common.totalRecords', { count: value }),
           onChange: (page) => void load(page, keyword),
         }}
       />
 
       <Modal
         open={createOpen}
-        title={m.dbCreate}
+        title={t('dashboard.create')}
         maskClosable={false}
         onCancel={() => setCreateOpen(false)}
         footer={
           <Space>
-            <Button onClick={() => setCreateOpen(false)}>{m.commonCancel}</Button>
+            <Button onClick={() => setCreateOpen(false)}>{t('common.cancel')}</Button>
             <Button type="primary" loading={creating} onClick={() => void submitCreate()}>
-              {m.commonSave}
+              {t('common.save')}
             </Button>
           </Space>
         }
@@ -643,8 +657,10 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
             <Col span={12}>
               <Form.Item
                 name="code"
-                label={m.commonCode}
-                rules={[{ required: true, message: format.required(m.commonCode) }]}
+                label={t('common.code')}
+                rules={[
+                  { required: true, message: t('common.required', { label: t('common.code') }) },
+                ]}
               >
                 <Input placeholder="ops_overview" maxLength={64} />
               </Form.Item>
@@ -652,36 +668,38 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
             <Col span={12}>
               <Form.Item
                 name="name"
-                label={m.commonName}
-                rules={[{ required: true, message: format.required(m.commonName) }]}
+                label={t('common.name')}
+                rules={[
+                  { required: true, message: t('common.required', { label: t('common.name') }) },
+                ]}
               >
-                <Input placeholder="经营大屏" maxLength={128} />
+                <Input placeholder={t('dashboard.namePlaceholder')} maxLength={128} />
               </Form.Item>
             </Col>
           </Row>
           <Row gutter={12}>
             <Col span={8}>
-              <Form.Item name="layoutMode" label={m.dbFormLayout}>
+              <Form.Item name="layoutMode" label={t('dashboard.formLayout')}>
                 <Select
                   options={[
-                    { value: 'CANVAS', label: m.dbLayoutCanvas },
-                    { value: 'GRID', label: m.dbLayoutGrid },
+                    { value: 'CANVAS', label: t('dashboard.layoutCanvas') },
+                    { value: 'GRID', label: t('dashboard.layoutGrid') },
                   ]}
                 />
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="designWidth" label={m.dbFormWidth}>
+              <Form.Item name="designWidth" label={t('dashboard.formWidth')}>
                 <InputNumber min={320} max={5120} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="designHeight" label={m.dbFormHeight}>
+              <Form.Item name="designHeight" label={t('dashboard.formHeight')}>
                 <InputNumber min={200} max={2880} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
           </Row>
-          <Form.Item name="description" label={m.dbFormDescription}>
+          <Form.Item name="description" label={t('dashboard.formDescription')}>
             <Input.TextArea rows={2} maxLength={500} />
           </Form.Item>
         </Form>
@@ -689,23 +707,21 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
 
       <Modal
         open={!!publishTarget}
-        title={m.dbPublishTitle}
+        title={t('dashboard.publishTitle')}
         maskClosable={false}
         onCancel={() => setPublishTarget(null)}
         footer={
           <Space>
-            <Button onClick={() => setPublishTarget(null)}>{m.commonCancel}</Button>
+            <Button onClick={() => setPublishTarget(null)}>{t('common.cancel')}</Button>
             <Button type="primary" loading={publishing} onClick={() => void submitPublish()}>
-              {m.dbPublishOk}
+              {t('dashboard.publishOk')}
             </Button>
           </Space>
         }
       >
-        <Typography.Paragraph type="secondary">
-          {publishTarget?.name}
-        </Typography.Paragraph>
+        <Typography.Paragraph type="secondary">{publishTarget?.name}</Typography.Paragraph>
         <Input
-          placeholder={m.dbPublishRemark}
+          placeholder={t('dashboard.publishRemark')}
           maxLength={255}
           value={publishRemark}
           onChange={(event) => setPublishRemark(event.target.value)}
@@ -714,15 +730,20 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
 
       <Drawer
         open={!!versionTarget}
-        title={`${m.dbVersionsTitle}：${versionTarget?.name ?? ''}`}
+        title={`${t('dashboard.versionsTitle')}：${versionTarget?.name ?? ''}`}
         width={620}
         onClose={() => setVersionTarget(null)}
       >
         {versionsError ? (
-          <Alert type="error" showIcon message={m.dbLoadFailed} description={versionsError} />
+          <Alert
+            type="error"
+            showIcon
+            message={t('dashboard.loadFailed')}
+            description={versionsError}
+          />
         ) : null}
         {versions.length === 0 && !versionsLoading && !versionsError ? (
-          <Empty description={m.dbEmptyVersions} />
+          <Empty description={t('dashboard.emptyVersions')} />
         ) : (
           <Table<DashboardVersion>
             rowKey="versionNo"
@@ -732,40 +753,40 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
             dataSource={versions}
             columns={[
               {
-                title: m.dbVersionNo,
+                title: t('dashboard.versionNo'),
                 dataIndex: 'versionNo',
                 key: 'versionNo',
                 width: 80,
-                render: (value: number) => format.dbVersionLabel(value),
+                render: (value: number) => t('dashboard.versionLabel', { version: value }),
               },
               {
-                title: m.dbVersionPublishedAt,
+                title: t('dashboard.versionPublishedAt'),
                 dataIndex: 'publishedAt',
                 key: 'publishedAt',
                 render: (value?: string | null) => value ?? '-',
               },
               {
-                title: m.dbVersionRemark,
+                title: t('dashboard.versionRemark'),
                 dataIndex: 'remark',
                 key: 'remark',
                 ellipsis: true,
                 render: (value?: string | null) => value ?? '-',
               },
               {
-                title: m.commonActions,
+                title: t('common.actions'),
                 key: 'actions',
                 width: 120,
                 render: (_, record) => (
                   <Popconfirm
-                    title={format.dbRollbackConfirm(record.versionNo)}
-                    okText={m.dbRollback}
-                    cancelText={m.commonCancel}
+                    title={t('dashboard.rollbackConfirm', { version: record.versionNo })}
+                    okText={t('dashboard.rollback')}
+                    cancelText={t('common.cancel')}
                     onConfirm={() =>
                       versionTarget ? void rollback(versionTarget, record.versionNo) : undefined
                     }
                   >
                     <Button type="link" size="small">
-                      {m.dbRollback}
+                      {t('dashboard.rollback')}
                     </Button>
                   </Popconfirm>
                 ),
@@ -777,14 +798,14 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
 
       <Modal
         open={!!copyTarget}
-        title={m.dbCopyTitle}
+        title={t('dashboard.copyTitle')}
         maskClosable={false}
         onCancel={() => setCopyTarget(null)}
         footer={
           <Space>
-            <Button onClick={() => setCopyTarget(null)}>{m.commonCancel}</Button>
+            <Button onClick={() => setCopyTarget(null)}>{t('common.cancel')}</Button>
             <Button type="primary" loading={copying} onClick={() => void submitCopy()}>
-              {m.commonSave}
+              {t('common.save')}
             </Button>
           </Space>
         }
@@ -792,15 +813,15 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
         <Form form={copyForm} layout="vertical" preserve={false}>
           <Form.Item
             name="code"
-            label={m.commonCode}
-            rules={[{ required: true, message: format.required(m.commonCode) }]}
+            label={t('common.code')}
+            rules={[{ required: true, message: t('common.required', { label: t('common.code') }) }]}
           >
-            <Input placeholder={m.dbCopyCodePlaceholder} maxLength={64} />
+            <Input placeholder={t('dashboard.copyCodePlaceholder')} maxLength={64} />
           </Form.Item>
           <Form.Item
             name="name"
-            label={m.commonName}
-            rules={[{ required: true, message: format.required(m.commonName) }]}
+            label={t('common.name')}
+            rules={[{ required: true, message: t('common.required', { label: t('common.name') }) }]}
           >
             <Input maxLength={128} />
           </Form.Item>
@@ -809,30 +830,37 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
 
       <Modal
         open={folderOpen}
-        title={folderTarget ? m.fdEdit : m.fdCreate}
+        title={folderTarget ? t('folder.edit') : t('folder.create')}
         maskClosable={false}
         onCancel={() => setFolderOpen(false)}
         footer={
           <Space>
-            <Button onClick={() => setFolderOpen(false)}>{m.commonCancel}</Button>
+            <Button onClick={() => setFolderOpen(false)}>{t('common.cancel')}</Button>
             <Button type="primary" loading={folderSaving} onClick={() => void submitFolder()}>
-              {m.commonSave}
+              {t('common.save')}
             </Button>
           </Space>
         }
       >
         <Form form={folderForm} layout="vertical" preserve={false}>
-          <Form.Item name="parentId" label={m.fdParent}>
-            <TreeSelect allowClear placeholder={m.fdRoot} treeData={buildFolderTree(folders)} />
+          <Form.Item name="parentId" label={t('folder.parent')}>
+            <TreeSelect
+              allowClear
+              placeholder={t('folder.root')}
+              treeData={buildFolderTree(folders)}
+            />
           </Form.Item>
           <Row gutter={12}>
             <Col span={12}>
               <Form.Item
                 name="code"
-                label={m.fdFormCode}
+                label={t('folder.formCode')}
                 rules={[
-                  { required: true, message: format.required(m.fdFormCode) },
-                  { pattern: /^[a-z][a-z0-9_]{1,63}$/, message: '小写字母开头，长度 2-64' },
+                  {
+                    required: true,
+                    message: t('common.required', { label: t('folder.formCode') }),
+                  },
+                  { pattern: /^[a-z][a-z0-9_]{1,63}$/, message: t('common.codePattern') },
                 ]}
               >
                 <Input disabled={Boolean(folderTarget)} maxLength={64} placeholder="ops" />
@@ -841,14 +869,19 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
             <Col span={12}>
               <Form.Item
                 name="name"
-                label={m.fdFormName}
-                rules={[{ required: true, message: format.required(m.fdFormName) }]}
+                label={t('folder.formName')}
+                rules={[
+                  {
+                    required: true,
+                    message: t('common.required', { label: t('folder.formName') }),
+                  },
+                ]}
               >
-                <Input maxLength={128} placeholder="运维看板" />
+                <Input maxLength={128} placeholder={t('dashboard.namePlaceholder')} />
               </Form.Item>
             </Col>
           </Row>
-          <Form.Item name="sortNo" label={m.fdSort}>
+          <Form.Item name="sortNo" label={t('folder.sort')}>
             <InputNumber min={0} max={9999} style={{ width: '100%' }} />
           </Form.Item>
         </Form>
@@ -856,28 +889,32 @@ export default function DashboardPage({ onEdit, onView }: DashboardPageProps) {
 
       <Modal
         open={!!organizeTarget}
-        title={m.dbOrganizeTitle}
+        title={t('dashboard.organizeTitle')}
         maskClosable={false}
         onCancel={() => setOrganizeTarget(null)}
         footer={
           <Space>
-            <Button onClick={() => setOrganizeTarget(null)}>{m.commonCancel}</Button>
+            <Button onClick={() => setOrganizeTarget(null)}>{t('common.cancel')}</Button>
             <Button type="primary" loading={organizing} onClick={() => void submitOrganize()}>
-              {m.commonSave}
+              {t('common.save')}
             </Button>
           </Space>
         }
       >
         <Form form={organizeForm} layout="vertical" preserve={false}>
-          <Form.Item name="themeId" label={m.dbOrganizeTheme}>
+          <Form.Item name="themeId" label={t('dashboard.organizeTheme')}>
             <Select
               allowClear
-              placeholder="不绑定主题"
+              placeholder={t('dashboard.noTheme')}
               options={themes.map((theme) => ({ value: theme.id, label: theme.name }))}
             />
           </Form.Item>
-          <Form.Item name="folderId" label={m.dbOrganizeFolder}>
-            <TreeSelect allowClear placeholder={m.fdRoot} treeData={buildFolderTree(folders)} />
+          <Form.Item name="folderId" label={t('dashboard.organizeFolder')}>
+            <TreeSelect
+              allowClear
+              placeholder={t('folder.root')}
+              treeData={buildFolderTree(folders)}
+            />
           </Form.Item>
         </Form>
       </Modal>

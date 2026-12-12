@@ -69,6 +69,7 @@ MIGRATED = (
     "whale-oa",
     "whale-erp",
     "whale-showcase",
+    "whale-bi",
 )
 
 # 无后端应用：纯前端展示场景，不连后端、不接鉴权，没有 src/api/client.ts。

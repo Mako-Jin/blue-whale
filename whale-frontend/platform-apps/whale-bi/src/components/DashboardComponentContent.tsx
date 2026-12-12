@@ -7,9 +7,9 @@ import { Alert, Empty } from 'antd';
 import type { DashboardComponent, DashboardComponentData } from '../api/bi';
 import ChartCanvas from './ChartCanvas';
 import { definitionOf, parseStyle } from '../charts/registry';
-import { messages as m } from '../messages';
 import type { DashboardTheme } from '../dashboard/layout';
 import { componentTitleColor, textStyle } from '../dashboard/layout';
+import { useI18n } from '../i18n';
 
 /** 组件内容属性 */
 interface DashboardComponentContentProps {
@@ -28,6 +28,7 @@ export default function DashboardComponentContent({
   data,
   contentHeight,
 }: DashboardComponentContentProps) {
+  const { t } = useI18n();
   const showTitle = component.style?.showTitle !== false;
   const title = component.title || data?.chartName || '';
   const bodyHeight = Math.max(80, contentHeight - (showTitle && title ? 28 : 0));
@@ -47,12 +48,20 @@ export default function DashboardComponentContent({
   return (
     <div className="bi-db-component">
       {showTitle && title ? (
-        <div className="bi-db-component-title" style={{ color: componentTitleColor(component, theme) }}>
+        <div
+          className="bi-db-component-title"
+          style={{ color: componentTitleColor(component, theme) }}
+        >
           {title}
         </div>
       ) : null}
       {data?.error ? (
-        <Alert type="error" showIcon message={m.vwComponentFailed} description={data.error} />
+        <Alert
+          type="error"
+          showIcon
+          message={t('viewer.componentFailed')}
+          description={data.error}
+        />
       ) : null}
       {!data?.error && data?.data ? (
         <ChartCanvas
@@ -63,7 +72,7 @@ export default function DashboardComponentContent({
         />
       ) : null}
       {!data?.error && !data?.data ? (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={m.vwNoData} />
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('viewer.noData')} />
       ) : null}
     </div>
   );

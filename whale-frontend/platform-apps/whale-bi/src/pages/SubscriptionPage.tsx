@@ -36,7 +36,7 @@ import {
   type SubscriptionTargetType,
 } from '../api/bi';
 import { errorText } from '../api/client';
-import { format, messages as m } from '../messages';
+import { useI18n, type Translate } from '../i18n';
 
 /** 订阅表单值 */
 interface SubscriptionFormValues {
@@ -52,31 +52,33 @@ interface SubscriptionFormValues {
 }
 
 /** 渠道选项 */
-const CHANNEL_OPTIONS: Array<{ value: SubscriptionChannel; label: string }> = [
-  { value: 'INAPP', label: m.suChannelInapp },
-  { value: 'EMAIL', label: m.suChannelEmail },
-  { value: 'SMS', label: m.suChannelSms },
-  { value: 'IM', label: m.suChannelIm },
-];
+function channelOptions(t: Translate): Array<{ value: SubscriptionChannel; label: string }> {
+  return [
+    { value: 'INAPP', label: t('subscription.channelInapp') },
+    { value: 'EMAIL', label: t('subscription.channelEmail') },
+    { value: 'SMS', label: t('subscription.channelSms') },
+    { value: 'IM', label: t('subscription.channelIm') },
+  ];
+}
 
 /** 渠道编码转文案 */
-function channelLabel(channel: string): string {
-  return CHANNEL_OPTIONS.find((item) => item.value === channel)?.label ?? channel;
+function channelLabel(t: Translate, channel: string): string {
+  return channelOptions(t).find((item) => item.value === channel)?.label ?? channel;
 }
 
 /** 最近推送结果标签 */
-function lastStatusTag(item: Subscription) {
+function lastStatusTag(t: Translate, item: Subscription) {
   if (item.lastStatus === 'SUCCESS') {
-    return <Tag color="green">{m.suStatusSuccess}</Tag>;
+    return <Tag color="green">{t('subscription.statusSuccess')}</Tag>;
   }
   if (item.lastStatus === 'FAILED') {
     return (
       <Tag color="red" title={item.lastError ?? undefined}>
-        {m.suStatusFailed}
+        {t('subscription.statusFailed')}
       </Tag>
     );
   }
-  return <Tag>{m.suStatusNever}</Tag>;
+  return <Tag>{t('subscription.statusNever')}</Tag>;
 }
 
 /** 接收人输入串转用户ID列表 */
@@ -89,6 +91,7 @@ function parseUserIds(text: string): string[] {
 
 /** 订阅推送页 */
 export default function SubscriptionPage() {
+  const { t } = useI18n();
   const { message } = AntdApp.useApp();
   const [form] = Form.useForm<SubscriptionFormValues>();
   const [items, setItems] = useState<Subscription[]>([]);
@@ -178,7 +181,7 @@ export default function SubscriptionPage() {
       } else {
         await createSubscription(payload);
       }
-      message.success(m.suSaved);
+      message.success(t('subscription.saved'));
       setModalOpen(false);
       await load();
     } catch (exception) {
@@ -193,13 +196,15 @@ export default function SubscriptionPage() {
     try {
       const updated = await sendSubscription(item.id);
       if (updated.lastStatus === 'FAILED') {
-        message.error(`${m.suSendFailed}：${updated.lastError ?? m.unknownError}`);
+        message.error(
+          `${t('subscription.sendFailed')}：${updated.lastError ?? t('shell.unknownError')}`,
+        );
       } else {
-        message.success(format.suSent(m.suStatusSuccess));
+        message.success(t('subscription.sent', { status: t('subscription.statusSuccess') }));
       }
       await load();
     } catch (exception) {
-      message.error(`${m.suSendFailed}：${errorText(exception)}`);
+      message.error(`${t('subscription.sendFailed')}：${errorText(exception)}`);
       await load();
     } finally {
       setBusyId(null);
@@ -210,7 +215,7 @@ export default function SubscriptionPage() {
     setBusyId(item.id);
     try {
       await deleteSubscription(item.id);
-      message.success(m.suDeleted);
+      message.success(t('subscription.deleted'));
       await load();
     } catch (exception) {
       message.error(errorText(exception));
@@ -221,87 +226,88 @@ export default function SubscriptionPage() {
 
   const columns: ColumnsType<Subscription> = [
     {
-      title: m.suColumnTarget,
+      title: t('subscription.columnTarget'),
       dataIndex: 'name',
       render: (_, item) => (
         <Space direction="vertical" size={0}>
           <span>{item.name}</span>
           <Typography.Text type="secondary">
-            {item.targetType === 'DASHBOARD' ? m.suTargetDashboard : m.suTargetChart}：
             {item.targetType === 'DASHBOARD'
-              ? item.dashboardName ?? m.suTargetDeleted
-              : item.chartName ?? m.suTargetDeleted}
+              ? t('subscription.targetDashboard')
+              : t('subscription.targetChart')}
+            ：
+            {item.targetType === 'DASHBOARD'
+              ? (item.dashboardName ?? t('subscription.targetDeleted'))
+              : (item.chartName ?? t('subscription.targetDeleted'))}
           </Typography.Text>
         </Space>
       ),
     },
     {
-      title: m.suColumnSchedule,
+      title: t('subscription.columnSchedule'),
       dataIndex: 'cron',
       width: 150,
       render: (value: string) => <Typography.Text code>{value}</Typography.Text>,
     },
     {
-      title: m.suColumnChannels,
+      title: t('subscription.columnChannels'),
       dataIndex: 'channels',
       width: 200,
       render: (channels: SubscriptionChannel[]) => (
         <Space size={[4, 4]} wrap>
           {channels.map((channel) => (
-            <Tag key={channel}>{channelLabel(channel)}</Tag>
+            <Tag key={channel}>{channelLabel(t, channel)}</Tag>
           ))}
         </Space>
       ),
     },
     {
-      title: m.suColumnRecipients,
+      title: t('subscription.columnRecipients'),
       dataIndex: 'userIds',
       width: 160,
-      render: (userIds: string[]) => format.suRecipientCount(userIds.length),
+      render: (userIds: string[]) => t('subscription.recipientCount', { count: userIds.length }),
     },
     {
-      title: m.suColumnLastResult,
+      title: t('subscription.columnLastResult'),
       dataIndex: 'lastStatus',
       width: 180,
       render: (_, item) => (
         <Space direction="vertical" size={0}>
-          {lastStatusTag(item)}
-          <Typography.Text type="secondary">
-            {item.lastSendAt ?? m.commonEmpty}
-          </Typography.Text>
+          {lastStatusTag(t, item)}
+          <Typography.Text type="secondary">{item.lastSendAt ?? t('common.empty')}</Typography.Text>
         </Space>
       ),
     },
     {
-      title: m.commonStatus,
+      title: t('common.status'),
       dataIndex: 'status',
       width: 90,
       render: (status: number) => (
         <Tag color={status === 1 ? 'green' : 'default'}>
-          {status === 1 ? m.statusEnabled : m.statusDisabled}
+          {status === 1 ? t('common.statusEnabled') : t('common.statusDisabled')}
         </Tag>
       ),
     },
     {
-      title: m.commonActions,
+      title: t('common.actions'),
       key: 'actions',
       width: 240,
       render: (_, item) => (
         <Space>
-          <Popconfirm title={m.suSendConfirm} onConfirm={() => void doSend(item)}>
+          <Popconfirm title={t('subscription.sendConfirm')} onConfirm={() => void doSend(item)}>
             <Button size="small" loading={busyId === item.id}>
-              {m.suSend}
+              {t('subscription.send')}
             </Button>
           </Popconfirm>
           <Button size="small" onClick={() => openEdit(item)}>
-            {m.commonEdit}
+            {t('common.edit')}
           </Button>
           <Popconfirm
-            title={format.suDeleteConfirm(item.name)}
+            title={t('subscription.deleteConfirm', { name: item.name })}
             onConfirm={() => void doDelete(item)}
           >
             <Button size="small" danger>
-              {m.commonDelete}
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         </Space>
@@ -314,16 +320,18 @@ export default function SubscriptionPage() {
       <Space style={{ width: '100%', justifyContent: 'space-between' }}>
         <Space direction="vertical" size={0}>
           <Typography.Title level={4} style={{ margin: 0 }}>
-            {m.suTitle}
+            {t('subscription.title')}
           </Typography.Title>
-          <Typography.Text type="secondary">{m.suIntro}</Typography.Text>
+          <Typography.Text type="secondary">{t('subscription.intro')}</Typography.Text>
         </Space>
         <Button type="primary" onClick={openCreate}>
-          {m.suCreate}
+          {t('subscription.create')}
         </Button>
       </Space>
 
-      {error && <Alert type="error" showIcon message={m.suLoadFailed} description={error} />}
+      {error && (
+        <Alert type="error" showIcon message={t('subscription.loadFailed')} description={error} />
+      )}
 
       <Table
         rowKey="id"
@@ -331,19 +339,19 @@ export default function SubscriptionPage() {
         loading={loading}
         columns={columns}
         dataSource={items}
-        locale={{ emptyText: m.suEmpty }}
+        locale={{ emptyText: t('subscription.empty') }}
         pagination={{
           current: page,
           pageSize: 10,
           total,
           onChange: setPage,
-          showTotal: (value) => format.totalRecords(value),
+          showTotal: (value) => t('common.totalRecords', { count: value }),
         }}
       />
 
       <Modal
         open={modalOpen}
-        title={editing ? m.suEdit : m.suCreate}
+        title={editing ? t('subscription.edit') : t('subscription.create')}
         confirmLoading={submitting}
         onCancel={() => setModalOpen(false)}
         onOk={() => void submit()}
@@ -354,22 +362,27 @@ export default function SubscriptionPage() {
           <Space size="large" style={{ display: 'flex' }}>
             <Form.Item
               name="name"
-              label={m.suFormName}
-              rules={[{ required: true, message: format.required(m.suFormName) }]}
+              label={t('subscription.formName')}
+              rules={[
+                {
+                  required: true,
+                  message: t('common.required', { label: t('subscription.formName') }),
+                },
+              ]}
               style={{ flex: 1 }}
             >
               <Input maxLength={128} />
             </Form.Item>
             <Form.Item
               name="targetType"
-              label={m.suFormTargetType}
-              rules={[{ required: true, message: m.suFormTargetType }]}
+              label={t('subscription.formTargetType')}
+              rules={[{ required: true, message: t('subscription.formTargetType') }]}
               style={{ flex: 1 }}
             >
               <Select
                 options={[
-                  { value: 'CHART', label: m.suFormChart },
-                  { value: 'DASHBOARD', label: m.suFormDashboard },
+                  { value: 'CHART', label: t('subscription.formChart') },
+                  { value: 'DASHBOARD', label: t('subscription.formDashboard') },
                 ]}
                 onChange={() => form.setFieldsValue({ chartId: undefined, dashboardId: undefined })}
               />
@@ -380,13 +393,13 @@ export default function SubscriptionPage() {
               getFieldValue('targetType') === 'DASHBOARD' ? (
                 <Form.Item
                   name="dashboardId"
-                  label={m.suFormDashboard}
-                  rules={[{ required: true, message: m.suFormDashboardPlaceholder }]}
+                  label={t('subscription.formDashboard')}
+                  rules={[{ required: true, message: t('subscription.formDashboardPlaceholder') }]}
                 >
                   <Select
                     showSearch
                     optionFilterProp="label"
-                    placeholder={m.suFormDashboardPlaceholder}
+                    placeholder={t('subscription.formDashboardPlaceholder')}
                     options={dashboards.map((dashboard) => ({
                       value: dashboard.id,
                       label: `${dashboard.name}（${dashboard.code}）`,
@@ -396,13 +409,13 @@ export default function SubscriptionPage() {
               ) : (
                 <Form.Item
                   name="chartId"
-                  label={m.suFormChart}
-                  rules={[{ required: true, message: m.suFormChartPlaceholder }]}
+                  label={t('subscription.formChart')}
+                  rules={[{ required: true, message: t('subscription.formChartPlaceholder') }]}
                 >
                   <Select
                     showSearch
                     optionFilterProp="label"
-                    placeholder={m.suFormChartPlaceholder}
+                    placeholder={t('subscription.formChartPlaceholder')}
                     options={charts.map((chart) => ({
                       value: chart.id,
                       label: `${chart.name}（${chart.code}）`,
@@ -415,35 +428,39 @@ export default function SubscriptionPage() {
           <Space size="large" style={{ display: 'flex' }}>
             <Form.Item
               name="cron"
-              label={m.suFormCron}
-              rules={[{ required: true, message: m.suFormCronHint }]}
+              label={t('subscription.formCron')}
+              rules={[{ required: true, message: t('subscription.formCronHint') }]}
               style={{ flex: 1 }}
             >
               <Input placeholder="0 0 9 * * ?" />
             </Form.Item>
             <Form.Item
               name="channels"
-              label={m.suFormChannels}
-              rules={[{ required: true, message: m.suFormChannelsPlaceholder }]}
+              label={t('subscription.formChannels')}
+              rules={[{ required: true, message: t('subscription.formChannelsPlaceholder') }]}
               style={{ flex: 1 }}
             >
-              <Select mode="multiple" placeholder={m.suFormChannelsPlaceholder} options={CHANNEL_OPTIONS} />
+              <Select
+                mode="multiple"
+                placeholder={t('subscription.formChannelsPlaceholder')}
+                options={channelOptions(t)}
+              />
             </Form.Item>
           </Space>
           <Form.Item
             name="userIds"
-            label={m.suFormUserIds}
-            extra={m.suFormUserIdsHint}
-            rules={[{ required: true, message: m.suFormUserIdsPlaceholder }]}
+            label={t('subscription.formUserIds')}
+            extra={t('subscription.formUserIdsHint')}
+            rules={[{ required: true, message: t('subscription.formUserIdsPlaceholder') }]}
           >
-            <Input placeholder={m.suFormUserIdsPlaceholder} />
+            <Input placeholder={t('subscription.formUserIdsPlaceholder')} />
           </Form.Item>
           <Space size="large" style={{ display: 'flex' }}>
-            <Form.Item name="status" label={m.suFormStatus} valuePropName="checked">
+            <Form.Item name="status" label={t('subscription.formStatus')} valuePropName="checked">
               <Switch />
             </Form.Item>
           </Space>
-          <Form.Item name="description" label={m.suFormDescription}>
+          <Form.Item name="description" label={t('subscription.formDescription')}>
             <Input.TextArea rows={2} maxLength={500} showCount />
           </Form.Item>
         </Form>

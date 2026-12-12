@@ -36,7 +36,7 @@ import {
   type RefreshMode,
 } from '../api/bi';
 import { errorText } from '../api/client';
-import { format, messages as m } from '../messages';
+import { useI18n, type Translate } from '../i18n';
 
 /** 预聚合表单值 */
 interface PreAggregateFormValues {
@@ -52,38 +52,42 @@ interface PreAggregateFormValues {
 }
 
 /** 可二次汇总的聚合选项 */
-const AGG_OPTIONS: Array<{ value: PreAggregateAgg; label: string }> = [
-  { value: 'SUM', label: 'SUM（求和）' },
-  { value: 'COUNT', label: 'COUNT（计数）' },
-  { value: 'MAX', label: 'MAX（最大）' },
-  { value: 'MIN', label: 'MIN（最小）' },
-];
+function aggOptions(t: Translate): Array<{ value: PreAggregateAgg; label: string }> {
+  return [
+    { value: 'SUM', label: t('preagg.aggSum') },
+    { value: 'COUNT', label: t('preagg.aggCount') },
+    { value: 'MAX', label: t('preagg.aggMax') },
+    { value: 'MIN', label: t('preagg.aggMin') },
+  ];
+}
 
 /** 最近刷新结果标签 */
-function lastStatusTag(item: PreAggregate) {
+function lastStatusTag(t: Translate, item: PreAggregate) {
   if (item.lastStatus === 'SUCCESS') {
-    return <Tag color="green">{m.paStatusSuccess}</Tag>;
+    return <Tag color="green">{t('preagg.statusSuccess')}</Tag>;
   }
   if (item.lastStatus === 'FAILED') {
     return (
       <Tag color="red" title={item.lastError ?? undefined}>
-        {m.paStatusFailed}
+        {t('preagg.statusFailed')}
       </Tag>
     );
   }
-  return <Tag>{m.paStatusNever}</Tag>;
+  return <Tag>{t('preagg.statusNever')}</Tag>;
 }
 
 /** 字段下拉选项文本 */
-function fieldOption(field: DatasetField): { value: string; label: string } {
-  const label = field.label && field.label !== field.key
-    ? `${field.key}（${field.label}）`
-    : field.key;
+function fieldOption(t: Translate, field: DatasetField): { value: string; label: string } {
+  const label =
+    field.label && field.label !== field.key
+      ? t('preagg.fieldLabel', { key: field.key, label: field.label })
+      : field.key;
   return { value: field.key, label };
 }
 
 /** 预聚合页 */
 export default function PreAggregatePage() {
+  const { t } = useI18n();
   const { message } = AntdApp.useApp();
   const [form] = Form.useForm<PreAggregateFormValues>();
   const [items, setItems] = useState<PreAggregate[]>([]);
@@ -177,7 +181,7 @@ export default function PreAggregatePage() {
       } else {
         await createPreAggregate(payload);
       }
-      message.success(m.paSaved);
+      message.success(t('preagg.saved'));
       setModalOpen(false);
       await load();
     } catch (exception) {
@@ -191,10 +195,10 @@ export default function PreAggregatePage() {
     setBusyId(item.id);
     try {
       const updated = await refreshPreAggregate(item.id);
-      message.success(format.paRefreshed(Number(updated.lastRows)));
+      message.success(t('preagg.refreshed', { rows: Number(updated.lastRows) }));
       await load();
     } catch (exception) {
-      message.error(`${m.paRefreshFailed}：${errorText(exception)}`);
+      message.error(`${t('preagg.refreshFailed')}：${errorText(exception)}`);
     } finally {
       setBusyId(null);
     }
@@ -204,7 +208,7 @@ export default function PreAggregatePage() {
     setBusyId(item.id);
     try {
       await deletePreAggregate(item.id);
-      message.success(m.paDeleted);
+      message.success(t('preagg.deleted'));
       await load();
     } catch (exception) {
       message.error(errorText(exception));
@@ -215,12 +219,12 @@ export default function PreAggregatePage() {
 
   const columns: ColumnsType<PreAggregate> = [
     {
-      title: m.paColumnDataset,
+      title: t('preagg.columnDataset'),
       dataIndex: 'datasetName',
       render: (_, item) => item.datasetName ?? item.datasetCode ?? item.datasetId,
     },
     {
-      title: m.paColumnName,
+      title: t('preagg.columnName'),
       dataIndex: 'name',
       render: (_, item) => (
         <Space direction="vertical" size={0}>
@@ -230,7 +234,7 @@ export default function PreAggregatePage() {
       ),
     },
     {
-      title: m.paColumnDimensions,
+      title: t('preagg.columnDimensions'),
       dataIndex: 'dimensions',
       render: (dimensions: string[]) => (
         <Space size={[4, 4]} wrap>
@@ -241,25 +245,25 @@ export default function PreAggregatePage() {
       ),
     },
     {
-      title: m.paColumnMeasures,
+      title: t('preagg.columnMeasures'),
       dataIndex: 'measures',
       render: (_, item) => (
         <Space size={[4, 4]} wrap>
           {item.measures.map((measure) => (
             <Tag key={`${measure.field}-${measure.agg}`} color="blue">
-              {format.paMeasureLabel(measure.field, measure.agg)}
+              {t('preagg.measureLabel', { field: measure.field, agg: measure.agg })}
             </Tag>
           ))}
         </Space>
       ),
     },
     {
-      title: m.paColumnMode,
+      title: t('preagg.columnMode'),
       dataIndex: 'refreshMode',
       width: 150,
       render: (_, item) => (
         <Space direction="vertical" size={0}>
-          <span>{item.refreshMode === 'CRON' ? m.paModeCron : m.paModeManual}</span>
+          <span>{item.refreshMode === 'CRON' ? t('preagg.modeCron') : t('preagg.modeManual')}</span>
           {item.refreshMode === 'CRON' && (
             <Typography.Text type="secondary">{item.cron}</Typography.Text>
           )}
@@ -267,44 +271,44 @@ export default function PreAggregatePage() {
       ),
     },
     {
-      title: m.paColumnLastStatus,
+      title: t('preagg.columnLastStatus'),
       dataIndex: 'lastStatus',
       width: 160,
       render: (_, item) => (
         <Space direction="vertical" size={0}>
-          {lastStatusTag(item)}
+          {lastStatusTag(t, item)}
           <Typography.Text type="secondary">
-            {m.paColumnLastRows}：{item.lastRows}
+            {t('preagg.columnLastRows')}：{item.lastRows}
           </Typography.Text>
         </Space>
       ),
     },
     {
-      title: m.paColumnLastRefresh,
+      title: t('preagg.columnLastRefresh'),
       dataIndex: 'lastRefreshAt',
       width: 180,
       render: (value: string | null) => value ?? '—',
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'actions',
       width: 200,
       render: (_, item) => (
         <Space>
-          <Popconfirm title={m.paRefreshConfirm} onConfirm={() => void doRefresh(item)}>
+          <Popconfirm title={t('preagg.refreshConfirm')} onConfirm={() => void doRefresh(item)}>
             <Button size="small" loading={busyId === item.id}>
-              {m.paRefresh}
+              {t('preagg.refresh')}
             </Button>
           </Popconfirm>
           <Button size="small" onClick={() => openEdit(item)}>
-            编辑
+            {t('common.edit')}
           </Button>
           <Popconfirm
-            title={format.paDeleteConfirm(item.name)}
+            title={t('preagg.deleteConfirm', { name: item.name })}
             onConfirm={() => void doDelete(item)}
           >
             <Button size="small" danger>
-              删除
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         </Space>
@@ -317,14 +321,14 @@ export default function PreAggregatePage() {
       <Space style={{ width: '100%', justifyContent: 'space-between' }}>
         <Space direction="vertical" size={0}>
           <Typography.Title level={4} style={{ margin: 0 }}>
-            {m.paTitle}
+            {t('preagg.title')}
           </Typography.Title>
-          <Typography.Text type="secondary">{m.paIntro}</Typography.Text>
+          <Typography.Text type="secondary">{t('preagg.intro')}</Typography.Text>
         </Space>
         <Space>
           <Select
             allowClear
-            placeholder="按数据集筛选"
+            placeholder={t('preagg.filterByDataset')}
             style={{ width: 220 }}
             value={datasetFilter}
             onChange={(value) => {
@@ -337,14 +341,16 @@ export default function PreAggregatePage() {
             }))}
           />
           <Button type="primary" onClick={openCreate}>
-            {m.paCreate}
+            {t('preagg.create')}
           </Button>
         </Space>
       </Space>
 
-      <Alert type="info" showIcon message={m.paHint} />
+      <Alert type="info" showIcon message={t('preagg.hint')} />
 
-      {error && <Alert type="error" showIcon message={m.paLoadFailed} description={error} />}
+      {error && (
+        <Alert type="error" showIcon message={t('preagg.loadFailed')} description={error} />
+      )}
 
       <Table
         rowKey="id"
@@ -352,19 +358,19 @@ export default function PreAggregatePage() {
         loading={loading}
         columns={columns}
         dataSource={items}
-        locale={{ emptyText: datasets.length === 0 ? m.paNoDataset : m.paEmpty }}
+        locale={{ emptyText: datasets.length === 0 ? t('preagg.noDataset') : t('preagg.empty') }}
         pagination={{
           current: page,
           pageSize: 10,
           total,
           onChange: setPage,
-          showTotal: (value) => `共 ${value} 条`,
+          showTotal: (value) => t('common.totalRecords', { count: value }),
         }}
       />
 
       <Modal
         open={modalOpen}
-        title={editing ? m.paEdit : m.paCreate}
+        title={editing ? t('preagg.edit') : t('preagg.create')}
         confirmLoading={submitting}
         onCancel={() => setModalOpen(false)}
         onOk={() => void submit()}
@@ -374,11 +380,11 @@ export default function PreAggregatePage() {
         <Form form={form} layout="vertical" preserve={false}>
           <Form.Item
             name="datasetId"
-            label={m.paFormDataset}
-            rules={[{ required: true, message: m.paFormDatasetPlaceholder }]}
+            label={t('preagg.formDataset')}
+            rules={[{ required: true, message: t('preagg.formDatasetPlaceholder') }]}
           >
             <Select
-              placeholder={m.paFormDatasetPlaceholder}
+              placeholder={t('preagg.formDatasetPlaceholder')}
               options={datasets.map((dataset) => ({
                 value: dataset.id,
                 label: `${dataset.name}（${dataset.code}）`,
@@ -392,72 +398,75 @@ export default function PreAggregatePage() {
           <Space size="large" style={{ display: 'flex' }}>
             <Form.Item
               name="code"
-              label={m.paFormCode}
+              label={t('preagg.formCode')}
               rules={[
-                { required: true, message: m.paFormCodePlaceholder },
-                { pattern: /^[A-Za-z][A-Za-z0-9_]{1,63}$/, message: m.paFormCodePlaceholder },
+                { required: true, message: t('preagg.formCodePlaceholder') },
+                {
+                  pattern: /^[A-Za-z][A-Za-z0-9_]{1,63}$/,
+                  message: t('preagg.formCodePlaceholder'),
+                },
               ]}
               style={{ flex: 1 }}
             >
-              <Input placeholder={m.paFormCodePlaceholder} />
+              <Input placeholder={t('preagg.formCodePlaceholder')} />
             </Form.Item>
             <Form.Item
               name="name"
-              label={m.paFormName}
-              rules={[{ required: true, message: m.paFormName }]}
+              label={t('preagg.formName')}
+              rules={[{ required: true, message: t('preagg.formName') }]}
               style={{ flex: 1 }}
             >
               <Input />
             </Form.Item>
           </Space>
-          <Form.Item name="dimensions" label={m.paFormDimensions}>
+          <Form.Item name="dimensions" label={t('preagg.formDimensions')}>
             <Select
               mode="multiple"
               allowClear
-              placeholder={m.paFormDimensionsPlaceholder}
+              placeholder={t('preagg.formDimensionsPlaceholder')}
               options={fields
                 .filter((field) => field.role !== 'MEASURE')
-                .map(fieldOption)}
+                .map((field) => fieldOption(t, field))}
             />
           </Form.Item>
           <Form.List name="measures">
             {(rows, { add, remove }) => (
-              <Form.Item label={m.paFormMeasures} required>
+              <Form.Item label={t('preagg.formMeasures')} required>
                 <Space direction="vertical" style={{ width: '100%' }}>
                   {rows.map((row) => (
                     <Space key={row.key} align="baseline">
                       <Form.Item
                         name={[row.name, 'field']}
-                        rules={[{ required: true, message: m.paFormMeasureField }]}
+                        rules={[{ required: true, message: t('preagg.formMeasureField') }]}
                         style={{ marginBottom: 8 }}
                       >
                         <Select
                           showSearch
-                          placeholder={m.paFormMeasureField}
+                          placeholder={t('preagg.formMeasureField')}
                           style={{ width: 260 }}
                           options={fields
                             .filter((field) => field.role === 'MEASURE')
-                            .map(fieldOption)}
+                            .map((field) => fieldOption(t, field))}
                         />
                       </Form.Item>
                       <Form.Item
                         name={[row.name, 'agg']}
-                        rules={[{ required: true, message: m.paFormMeasureAgg }]}
+                        rules={[{ required: true, message: t('preagg.formMeasureAgg') }]}
                         style={{ marginBottom: 8 }}
                       >
                         <Select
-                          placeholder={m.paFormMeasureAgg}
+                          placeholder={t('preagg.formMeasureAgg')}
                           style={{ width: 180 }}
-                          options={AGG_OPTIONS}
+                          options={aggOptions(t)}
                         />
                       </Form.Item>
                       <Button size="small" danger onClick={() => remove(row.name)}>
-                        删除
+                        {t('common.delete')}
                       </Button>
                     </Space>
                   ))}
                   <Button type="dashed" onClick={() => add({ agg: 'SUM' })}>
-                    {m.paFormAddMeasure}
+                    {t('preagg.formAddMeasure')}
                   </Button>
                 </Space>
               </Form.Item>
@@ -466,27 +475,24 @@ export default function PreAggregatePage() {
           <Space size="large" style={{ display: 'flex' }}>
             <Form.Item
               name="refreshMode"
-              label={m.paFormMode}
-              rules={[{ required: true, message: m.paFormMode }]}
+              label={t('preagg.formMode')}
+              rules={[{ required: true, message: t('preagg.formMode') }]}
               style={{ flex: 1 }}
             >
               <Select
                 options={[
-                  { value: 'MANUAL', label: m.paModeManual },
-                  { value: 'CRON', label: m.paModeCron },
+                  { value: 'MANUAL', label: t('preagg.modeManual') },
+                  { value: 'CRON', label: t('preagg.modeCron') },
                 ]}
               />
             </Form.Item>
-            <Form.Item
-              noStyle
-              shouldUpdate={(prev, next) => prev.refreshMode !== next.refreshMode}
-            >
+            <Form.Item noStyle shouldUpdate={(prev, next) => prev.refreshMode !== next.refreshMode}>
               {({ getFieldValue }) =>
                 getFieldValue('refreshMode') === 'CRON' ? (
                   <Form.Item
                     name="cron"
-                    label={m.paFormCron}
-                    rules={[{ required: true, message: m.paFormCronHint }]}
+                    label={t('preagg.formCron')}
+                    rules={[{ required: true, message: t('preagg.formCronHint') }]}
                     style={{ flex: 1 }}
                   >
                     <Input placeholder="0 0 3 * * ?" />
@@ -494,11 +500,11 @@ export default function PreAggregatePage() {
                 ) : null
               }
             </Form.Item>
-            <Form.Item name="status" label={m.paFormStatus} valuePropName="checked">
+            <Form.Item name="status" label={t('preagg.formStatus')} valuePropName="checked">
               <Switch />
             </Form.Item>
           </Space>
-          <Form.Item name="description" label={m.paFormDescription}>
+          <Form.Item name="description" label={t('preagg.formDescription')}>
             <Input.TextArea rows={2} maxLength={500} showCount />
           </Form.Item>
         </Form>

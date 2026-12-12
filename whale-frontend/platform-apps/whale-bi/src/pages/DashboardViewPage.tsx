@@ -13,7 +13,7 @@ import {
 import { errorText } from '../api/client';
 import DashboardStage from '../components/DashboardStage';
 import { parseDashboardLayout, themeOf } from '../dashboard/layout';
-import { format, messages as m } from '../messages';
+import { useI18n } from '../i18n';
 
 /** 自动刷新间隔（毫秒） */
 const REFRESH_INTERVAL = 60_000;
@@ -26,35 +26,39 @@ interface DashboardViewPageProps {
 
 /** 已发布大屏查看页 */
 export default function DashboardViewPage({ code, onBack }: DashboardViewPageProps) {
+  const { t } = useI18n();
   const { message } = AntdApp.useApp();
   const [data, setData] = useState<PublishedDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (silent: boolean) => {
-    if (silent) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
-    try {
-      const result = await fetchPublishedDashboardData(code);
-      setData(result);
-      setError(null);
-    } catch (err) {
-      if (!silent) {
-        setData(null);
-      }
-      setError(errorText(err));
+  const load = useCallback(
+    async (silent: boolean) => {
       if (silent) {
-        message.error(errorText(err));
+        setRefreshing(true);
+      } else {
+        setLoading(true);
       }
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [code, message]);
+      try {
+        const result = await fetchPublishedDashboardData(code);
+        setData(result);
+        setError(null);
+      } catch (err) {
+        if (!silent) {
+          setData(null);
+        }
+        setError(errorText(err));
+        if (silent) {
+          message.error(errorText(err));
+        }
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [code, message],
+  );
 
   useEffect(() => {
     void load(false);
@@ -84,16 +88,16 @@ export default function DashboardViewPage({ code, onBack }: DashboardViewPagePro
     <div className="bi-viewer">
       <div className="bi-viewer-toolbar">
         <Space size={12}>
-          <Button onClick={onBack}>{m.vwBack}</Button>
+          <Button onClick={onBack}>{t('viewer.back')}</Button>
           <Typography.Text strong style={{ color: '#e6f0ff' }}>
             {data?.name ?? code}
           </Typography.Text>
           {data?.versionNo ? (
-            <Tag color="blue">{format.vwVersion(data.versionNo)}</Tag>
+            <Tag color="blue">{t('viewer.version', { version: data.versionNo })}</Tag>
           ) : null}
         </Space>
         <Button loading={refreshing} onClick={() => void load(true)}>
-          {m.vwRefresh}
+          {t('viewer.refresh')}
         </Button>
       </div>
 
@@ -102,11 +106,11 @@ export default function DashboardViewPage({ code, onBack }: DashboardViewPagePro
           <Alert
             type="error"
             showIcon
-            message={m.vwLoadFailed}
+            message={t('viewer.loadFailed')}
             description={error}
             action={
               <Button size="small" onClick={() => void load(false)}>
-                {m.commonRefresh}
+                {t('common.refresh')}
               </Button>
             }
           />
@@ -116,7 +120,7 @@ export default function DashboardViewPage({ code, onBack }: DashboardViewPagePro
       {!error && data ? (
         layout.components.length === 0 ? (
           <div className="bi-viewer-body">
-            <Alert type="info" showIcon message={m.dbEmptyVersions} />
+            <Alert type="info" showIcon message={t('dashboard.emptyVersions')} />
           </div>
         ) : (
           <div className="bi-viewer-body">
