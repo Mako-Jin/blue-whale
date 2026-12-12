@@ -30,6 +30,9 @@ import uuid
 BASE = "http://127.0.0.1:8080"
 ENV_FILE = os.path.join("deploy", "backend", ".env")
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+import qa_credentials  # noqa: E402
+
 # 嵌入页自身来源（网关 CORS 白名单内）与宿主页面来源（分享的 domain_whitelist 内）
 EMBED_ORIGIN = "https://app.localhost"
 HOST_ORIGIN_OK = "http://127.0.0.1:8099"
@@ -61,10 +64,8 @@ def load_env() -> dict[str, str]:
 
 
 def credentials() -> tuple[str, str]:
-    env = load_env()
-    user = os.environ.get("QA_USERNAME") or env.get("QA_ADMIN_USER", "")
-    password = os.environ.get("QA_PASSWORD") or env.get("QA_ADMIN_PASSWORD", "")
-    return user, password
+    """凭据解析统一走 scripts/lib（401 时有可执行提示，不再误判为「口令错」）。"""
+    return qa_credentials.credentials()
 
 
 def call(method: str, path: str, token: str | None = None, body=None,
@@ -113,13 +114,13 @@ def check(name: str, ok: bool, detail: str = "") -> bool:
 def login() -> str:
     user, password = credentials()
     if not password:
-        print("[SKIP] 缺少凭据：QA_USERNAME/QA_PASSWORD 或 deploy/backend/.env 的 QA_ADMIN_*")
+        print(qa_credentials.missing_credential_hint())
         sys.exit(2)
     status, payload = call("POST", "/auth/v1/login", body={"username": user, "password": password})
     data = payload.get("data") or {}
     token = data.get("accessToken") or data.get("token") or ""
     if status != 200 or not token:
-        print(f"[FAIL] 登录失败：HTTP {status} {payload.get('message')}")
+        print(qa_credentials.login_failure_hint(status, payload, user), file=sys.stderr)
         sys.exit(1)
     print(f"  登录成功：{user}")
     return token

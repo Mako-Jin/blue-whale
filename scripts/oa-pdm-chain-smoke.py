@@ -39,6 +39,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 import smoke_internal_token as internal_token  # noqa: E402
+import qa_credentials  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENV_FILE = os.environ.get("QA_ENV_FILE", os.path.join(ROOT, "deploy", "backend", ".env"))
@@ -116,14 +117,14 @@ def login() -> tuple[str, str, int]:
     """登录并返回 (accessToken, username, tenantId)。"""
     user, password = credentials()
     if not password:
-        print("[SKIP] 缺少凭据：QA_USERNAME/QA_PASSWORD 或 deploy/backend/.env 的 QA_ADMIN_*")
+        print(qa_credentials.missing_credential_hint())
         sys.exit(2)
     status, payload = call("POST", "/auth/v1/login", body={"username": user, "password": password})
     data = payload.get("data") or {}
     token = data.get("accessToken") or data.get("token") or ""
     tenant = int(data.get("tenantId") or 0)
     if status != 200 or not token:
-        print(f"[FAIL] 登录失败：HTTP {status} {payload.get('message')}")
+        print(qa_credentials.login_failure_hint(status, payload, user), file=sys.stderr)
         sys.exit(1)
     return token, user, tenant
 

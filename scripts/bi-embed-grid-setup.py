@@ -24,6 +24,9 @@ from datetime import datetime, timedelta
 
 BASE = "http://127.0.0.1:8080"
 ENV_FILE = os.path.join("deploy", "backend", ".env")
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+import qa_credentials  # noqa: E402
 BOARD_CODE = "embed_card_board"
 BOARD_NAME = "今日经营（嵌入卡片）"
 SHARE_CODE = "embed_card_share"
@@ -90,16 +93,14 @@ def fail(message: str) -> int:
 
 
 def login() -> str:
-    env = load_env()
-    user = os.environ.get("QA_USERNAME") or env.get("QA_ADMIN_USER", "")
-    password = os.environ.get("QA_PASSWORD") or env.get("QA_ADMIN_PASSWORD", "")
+    user, password = qa_credentials.credentials()
     if not password:
-        print("[SKIP] 缺少凭据：QA_USERNAME/QA_PASSWORD 或 deploy/backend/.env 的 QA_ADMIN_*")
+        print(qa_credentials.missing_credential_hint())
         sys.exit(2)
     status, payload = call("POST", "/auth/v1/login", body={"username": user, "password": password})
     token = (payload.get("data") or {}).get("accessToken") or ""
     if status != 200 or not token:
-        print(f"[FAIL] 登录失败：HTTP {status} {payload.get('message')}")
+        print(qa_credentials.login_failure_hint(status, payload, user), file=sys.stderr)
         sys.exit(1)
     return token
 
