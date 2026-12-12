@@ -63,8 +63,13 @@ jobs:
 
       # 单元测试（P0-3 修复）：vitest 用例进 CI 门禁；
       # e2e（Playwright）依赖后端就绪，暂维持本地 `pnpm e2e` 手动触发
+      #
+      # --concurrency=1：runner 只有 2 核，turbo 默认按核数并行。页面级 jsdom 用例
+      # （antd 全量渲染）在争抢下会从本机 18s 膨胀到 >90s，且失败点在漂移
+      # （一轮 forum、下一轮 admin 两个页面）：这是资源竞争的指纹。包串行后单包
+      # 拿到整机，总时长上升、结论稳定；真出错会立即断言失败，不会被这行掩盖。
       - name: pnpm Test (turbo)
-        run: pnpm turbo run test
+        run: pnpm turbo run test --concurrency=1
 
       - name: Upload Build Artifacts
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
