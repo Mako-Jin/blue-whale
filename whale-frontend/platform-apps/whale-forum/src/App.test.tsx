@@ -239,8 +239,10 @@ describe('whale-forum 语言回归', () => {
     expect((await screen.findAllByText('General')).length).toBeGreaterThan(0);
     expectNoChinese();
 
-    // 列表 → 详情 → 返回
-    fireEvent.click(screen.getAllByText('Hello thread')[0]);
+    // 列表 → 详情 → 返回。
+    // 用 findAllByText 等帖子列表落地：版块渲染完 ≠ 帖子也回来了（两次取数是分开的），
+    // 同步 getAllByText 在慢机器上会撞空列表——CI 上就是这么红的。
+    fireEvent.click((await screen.findAllByText('Hello thread'))[0]);
     expect(await screen.findByText('All replies (1)')).toBeTruthy();
     expectNoChinese();
     fireEvent.click(screen.getByRole('button', { name: '← Back to list' }));
