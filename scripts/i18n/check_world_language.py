@@ -58,6 +58,11 @@ CITY = SRC / "city.ts"
 # 屏风接线（31 块屏风的题头、正文、就地重绘入口）已抽到 city-screens.ts：
 # 门禁必须跟着真源走，只扫 city.ts 会「扫不到屏风题头」而失效。
 CITY_SCREENS = SRC / "city-screens.ts"
+# 联机路人与城民名牌/台词已抽到 city-actors.ts（peer.name / item.peer.name /
+# 台词过 ct(line) 都在这里），语言切换按钮在 city-topbar.ts（setUiLanguage 的
+# 唯一调用点）。这两个文件也是切换链路的一部分，漏扫就是「扫不到接线」的假红。
+CITY_ACTORS = SRC / "city-actors.ts"
+CITY_TOP_BAR = SRC / "city-topbar.ts"
 # 委托卡与追踪行已抽到 quest-view.ts：文案换语言后的就地重绘入口与
 # 「动作标识不能用显示文案」这两条口径的真源在那里，门禁跟着真源走。
 QUEST_VIEW = SRC / "quest-view.ts"
@@ -207,6 +212,26 @@ def data_literals() -> list:
     return sorted({v for v in values if CJK.search(v)})
 
 
+def parse_str_entries(body: str) -> dict:
+    """解析 `KEY: '值'` / `KEY: "值"` 形式的字符串词表。
+
+    <p>三种写法都必须认，否则「词条明明在、门禁说没有」：
+    - 单引号值（手写常态）；
+    - 双引号值——prettier 遇到撇号（`hall's`）会把整个串改成双引号；
+    - 折行值——长译文被 prettier 折到下一行，按行锚定 `$` 会整条漏读。
+    键同样两种：`'带点·或标点'` 与裸标识符（含中文）。</p>
+    """
+    pattern = re.compile(
+        r"(?:'([^'\n]+)'|([A-Za-z_\u4e00-\u9fff][\w\u4e00-\u9fff]*))"
+        r"\s*:\s*(?:'((?:[^'\\]|\\.)*)'|\"((?:[^\"\\]|\\.)*)\")\s*,?"
+    )
+    entries = {}
+    for match in pattern.finditer(body):
+        key = match.group(1) or match.group(2)
+        entries[key] = match.group(3) if match.group(3) is not None else match.group(4)
+    return entries
+
+
 def term_entries() -> dict:
     """解析 screen-terms.ts 的 SCREEN_TERMS 键值对。"""
     src = read(SCREEN_TERMS)
@@ -214,17 +239,7 @@ def term_entries() -> dict:
     end = src.find("};", start)
     if start < 0 or end < 0:
         return {}
-    body = src[start:end]
-    entries = {}
-    # Prettier 会把不需要引号的中文键改成裸键（'上传': → 上传:），两种写法都要认，
-    # 否则「数据里有中文、词条表里也有」却判成缺词条——门禁自己成了假红。
-    for match in re.finditer(
-        r"^\s*(?:'([^']+)'|([\w\u4e00-\u9fff]+)):\s*'((?:[^'\\]|\\.)*)',?\s*$",
-        body,
-        flags=re.M,
-    ):
-        entries[match.group(1) or match.group(2)] = match.group(3)
-    return entries
+    return parse_str_entries(src[start:end])
 
 
 def layout_data() -> dict:
@@ -283,14 +298,7 @@ def city_terms() -> tuple:
             return {}
         block_end = src.find("};", block_start)
         body = src[block_start:block_end if block_end > 0 else len(src)]
-        found = {}
-        for match in re.finditer(
-            r"^\s*(?:'([^']+)'|([\w\u4e00-\u9fff]+)):\s*'((?:[^'\\]|\\.)*)',?\s*$",
-            body,
-            flags=re.M,
-        ):
-            found[match.group(1) or match.group(2)] = match.group(3)
-        return found
+        return parse_str_entries(body)
 
     terms = entries_of("CITY_TERMS")
     templates = entries_of("CITY_TEMPLATES")
@@ -307,14 +315,7 @@ def const_entries(path: Path, const_name: str) -> dict:
         return {}
     end = src.find("\n};", start)
     body = src[start:end if end > 0 else len(src)]
-    entries = {}
-    for match in re.finditer(
-        r"^\s*(?:'([^']+)'|([\w\u4e00-\u9fff]+)):\s*'((?:[^'\\]|\\.)*)',?\s*$",
-        body,
-        flags=re.M,
-    ):
-        entries[match.group(1) or match.group(2)] = match.group(3)
-    return entries
+    return parse_str_entries(body)
 
 
 def quest_entries() -> tuple:
@@ -358,17 +359,23 @@ def npc_display_texts() -> set:
     """
     src = strip_comments(read(NPC_FILE))
     texts = set(re.findall(r"\b(?:name|role|place|greeting):\s*'((?:[^'\\]|\\.)*)'", src))
-    for match in re.finditer(r"\blines://s*//[(.*?)//]", src, flags=re.S):
+    # lines 池：`lines: [...]` 里每句都是走近时的嘟囔，必须逐句有英文。
+    # 早先这里写成 `lines://s*//[...]`（转义丢了反斜杠），条件永远不成立：
+    # 门禁只查了姓名/身份/驻地，57 条台词在英文界面一直是中文。
+    for match in re.finditer(r"\blines:\s*\[(.*?)\]", src, flags=re.S):
         texts.update(re.findall(r"'((?:[^'\\]|\\.)*)'", match.group(1)))
     return {text for text in texts if CJK.search(text)}
 
 
 def city_source() -> str:
-    """城市源码真源：city.ts + 抽出的 city-screens.ts / quest-ui.ts（文案在后者）。"""
+    """城市源码真源：city.ts + 抽出的 city-screens.ts / quest-ui.ts / city-actors.ts /
+    city-topbar.ts（联机名牌、切换按钮都在后两者）。"""
     return (
         strip_comments(read(CITY))
         + "\n" + strip_comments(read(CITY_SCREENS))
         + "\n" + strip_comments(read(QUEST_UI))
+        + "\n" + strip_comments(read(CITY_ACTORS))
+        + "\n" + strip_comments(read(CITY_TOP_BAR))
     )
 
 
@@ -790,7 +797,7 @@ def main() -> int:
 
     scanned += 1
     for token in ("ct(peer.name)", "ct(item.peer.name)", "yutuGround?.relabel()",
-                  "ct(n.def.lines[", "ct(npc.def.name)"):
+                  "ct(line)", "ct(n.def.name)"):
         if token not in city:
             errors.append(f"[city] 名牌/台词/舆图未接词表或重绘: {token}")
 
@@ -805,9 +812,9 @@ def main() -> int:
 
     # 切换链路：题头 / 城名 / 导览 / 工具栏 / 城图必须就地重绘，且不重建场景
     scanned += 1
-    for token in ("relabelTitles(ct)", "portalLabels.forEach", "relabelGuideStops()",
-                  "refreshToolbarLabels()", "minimap?.redraw()",
-                  "relabelBody: renderNoticeBody", "paintNpcLabels()", "paintPeerLabels()",
+    for token in ("relabelTitles(ct)", "portalLabels.relabel(", "relabelGuideStops()",
+                  "refreshToolbarLabels()", "minimap.redraw()",
+                  "relabelBody: renderNoticeBody", "paintNpcLabels()", "peerActors.paint()",
                   "questUi.renderHud()", "yutuGround?.relabel()"):
         if token not in city:
             errors.append(f"[city] 语言切换缺少就地重绘: {token}")
