@@ -1324,6 +1324,51 @@ services:
       retries: 12
       start_period: 90s
 
+  # ---------------- 自建 BI（REQ-FUNC-096，biz 组） ----------------
+  # 端口 9013（见 docs/service-catalog.md §七）；网关 `/bi/**` → 本服务，
+  # 前端管理端 `/bi/**` 由前端容器 whale-fe-bi（镜像 bluewhale/whale-web，APP_BASE=/bi）承接。
+  # 依赖：auth（行级范围解析）、whale-message（订阅推送）、whale-file（导出文件）按容器名直连。
+  # 安全默认值：WHALE_BI_SECRET_KEY 为空时禁止保存/解密数据源密码（fail-closed）；
+  #   WHALE_BI_ALLOWED_HOSTS 必须显式配置业务库网段，默认仅 127.0.0.1 供本机联调。
+  bi:
+    <<: *common
+    image: bluewhale/whale-bi:dev
+    container_name: bw-bi
+    profiles: ["biz", "ext"]
+    mem_limit: 700m
+    environment:
+      WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
+      JAVA_OPTS: "-Xms128m -Xmx448m -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError"
+      SERVER_PORT: "9013"
+      NACOS_SERVER: ${NACOS_SERVER}
+      MYSQL_HOST: ${MYSQL_HOST}
+      MYSQL_PORT: ${MYSQL_PORT}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
+      # 库由 01-init-databases.sql 建成但首启无 flyway 历史，需 baseline（有历史后是空操作）
+      WHALE_FLYWAY_BASELINE_ON_MIGRATE: "true"
+      # 数据源密码 AES-256-GCM 主密钥（Base64 的 32 字节）；留空则数据源密码不可用
+      WHALE_BI_SECRET_KEY: "${WHALE_BI_SECRET_KEY:-}"
+      # 数据源目标主机白名单（逗号分隔）；留默认仅允许 127.0.0.1
+      WHALE_BI_ALLOWED_HOSTS: "${WHALE_BI_ALLOWED_HOSTS:-127.0.0.1}"
+      # 行级范围解析走 auth 内网接口（容器名直连，避免服务发现抖动时退化成 43108）
+      WHALE_BI_SCOPE_AUTH_BASE_URL: "http://bw-auth:8081"
+      # 订阅推送与导出：为空时失败关闭（报「集成未配置」而不是静默成功）
+      WHALE_BI_MESSAGE_BASE_URL: "http://bw-message:8094"
+      WHALE_BI_FILE_BASE_URL: "http://bw-file:8085"
+      # 嵌入页由前端容器承接：票据与匿名链接按此前缀拼装，须与前端 base 一致
+      WHALE_BI_EMBED_BASE_URL: "${WHALE_BI_EMBED_BASE_URL:-http://app.localhost/bi/embed}"
+    ports:
+      - "127.0.0.1:9013:9013"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9013/actuator/health || exit 1"]
+      interval: 20s
+      timeout: 8s
+      retries: 12
+      start_period: 90s
+
 volumes:
   auth-joblogs:
     name: bw-auth-joblogs

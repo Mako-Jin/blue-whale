@@ -86,8 +86,8 @@ foreach ($entry in $manifest.backend) {
     Assert-Contract "后端模块路径存在 $($entry.service)" (Test-Path -LiteralPath $pom) "path=$($entry.module)"
 }
 
-Assert-Contract '后端镜像 29 项' ($backendServices.Count -eq 29) "count=$($backendServices.Count)"
-Assert-Contract '前端镜像 20 项' ($frontendImages.Count -eq 20) "count=$($frontendImages.Count)"
+Assert-Contract '后端镜像 30 项' ($backendServices.Count -eq 30) "count=$($backendServices.Count)"
+Assert-Contract '前端镜像 21 项' ($frontendImages.Count -eq 21) "count=$($frontendImages.Count)"
 Assert-Contract '前端按冲突项使用 whale-frontend/ 命名空间' `
     ($workflow.Contains("matrix.namespace == 'frontend'") -and $workflow.Contains("'whale-frontend/'"))
 Assert-Contract '后端 cache scope 使用 be- 前缀' `
@@ -99,6 +99,7 @@ Assert-Contract '旧前端 cache scope 已移除' `
 
 $expectedCollisions = @(
     'whale-agent'
+    'whale-bi'
     'whale-contract'
     'whale-doc'
     'whale-erp'
@@ -114,8 +115,8 @@ $expectedCollisions = @(
 ) | Sort-Object
 $actualCollisions = @($frontendImages | Where-Object { $backendServices -contains $_ } | Sort-Object)
 $collisionDiff = @(Compare-Object -ReferenceObject $actualCollisions -DifferenceObject $expectedCollisions)
-Assert-Contract '前端/后端同名项为预期 13 项' `
-    ($actualCollisions.Count -eq 13 -and $collisionDiff.Count -eq 0) `
+Assert-Contract "前端/后端同名项为预期 $($expectedCollisions.Count) 项" `
+    ($actualCollisions.Count -eq $expectedCollisions.Count -and $collisionDiff.Count -eq 0) `
     "actual=$($actualCollisions -join ',')"
 foreach ($image in $frontendImages) {
     $namespace = if ($frontendNamespaces.ContainsKey($image)) { $frontendNamespaces[$image] } else { '<missing>' }
@@ -126,6 +127,7 @@ foreach ($image in $frontendImages) {
 
 $expectedBases = @{
     'whale-portal'   = '/portal'
+    'whale-bi'       = '/bi'
     'whale-contract' = '/contract'
     'whale-erp'      = '/erp'
     'whale-oa'       = '/oa'
@@ -152,8 +154,8 @@ if ($feAppMatch.Success) {
 }
 $expectedNginxApps = @($expectedBases.Values | ForEach-Object { $_.TrimStart('/') } | Sort-Object)
 $nginxDiff = @(Compare-Object -ReferenceObject $nginxApps -DifferenceObject $expectedNginxApps)
-Assert-Contract 'Nginx 覆盖 13 个前端子路径' `
-    ($nginxApps.Count -eq 13 -and $nginxDiff.Count -eq 0) `
+Assert-Contract "Nginx 覆盖 $($expectedNginxApps.Count) 个前端子路径" `
+    ($nginxApps.Count -eq $expectedNginxApps.Count -and $nginxDiff.Count -eq 0) `
     "actual=$($nginxApps -join ',')"
 Assert-Contract 'Nginx 使用变量延迟解析前端上游' `
     ($nginx.Contains('proxy_pass $fe_upstream;') -and $nginx.Contains('whale-fe-$fe_app:80'))
