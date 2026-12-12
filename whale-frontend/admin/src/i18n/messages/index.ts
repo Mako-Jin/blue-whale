@@ -7,6 +7,7 @@ import { configGatewayMessages } from './configGateway';
 import { coreMessages } from './core';
 import { demoMessages } from './demo';
 import { deptMessages } from './dept';
+import { farmMessages } from './farm';
 import { fileMessages } from './file';
 import { jobMessages } from './job';
 import { mapMessages } from './map';
@@ -44,6 +45,7 @@ const zhCN = {
   ...demoMessages.zh,
   ...userMessages.zh,
   ...roleMessages.zh,
+  ...farmMessages.zh,
 };
 
 /** 文案键 */
@@ -71,6 +73,7 @@ const enUS: Record<MessageKey, string> = {
   ...demoMessages.en,
   ...userMessages.en,
   ...roleMessages.en,
+  ...farmMessages.en,
 };
 
 /** 全部语言字典 */

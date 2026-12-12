@@ -20,6 +20,7 @@ import {
 } from 'antd';
 import { useEffect, useState } from 'react';
 import { FormModal, usePermission } from '@bluewhale/whale-ui';
+import { useI18n } from '../../i18n';
 import { uploadFile } from '../../api/file';
 import { getToken } from '../../api/token';
 import {
@@ -32,12 +33,15 @@ import {
   type FarmCropVO,
 } from '../../api/farm';
 
-const SEASON_OPTIONS = [
-  { value: 0, label: '春' },
-  { value: 1, label: '夏' },
-  { value: 2, label: '秋' },
-  { value: 3, label: '冬' },
-];
+/** 季节枚举值（文案在组件内按当前语言取，避免模块级写死中文） */
+const SEASON_VALUES = [0, 1, 2, 3] as const;
+
+const SEASON_KEYS = {
+  0: 'farm.crop.season.spring',
+  1: 'farm.crop.season.summer',
+  2: 'farm.crop.season.autumn',
+  3: 'farm.crop.season.winter',
+} as const;
 
 const SEASON_COLORS: Record<number, string> = {
   0: 'green',
@@ -46,10 +50,6 @@ const SEASON_COLORS: Record<number, string> = {
   3: 'blue',
 };
 
-function seasonLabel(season: number): string {
-  return SEASON_OPTIONS.find((item) => item.value === season)?.label ?? '-';
-}
-
 /**
  * 作物图标预览。
  *
@@ -57,6 +57,7 @@ function seasonLabel(season: number): string {
  * `/file/v1/...` 地址先带 token 取 blob 再渲染；外部 http 地址直接显示。</p>
  */
 function CropIcon({ url, size = 36 }: { url?: string | null; size?: number }) {
+  const { t } = useI18n();
   const [src, setSrc] = useState<string>();
 
   useEffect(() => {
@@ -99,13 +100,19 @@ function CropIcon({ url, size = 36 }: { url?: string | null; size?: number }) {
   }, [url]);
 
   if (!src) {
-    return <span style={{ color: '#bbb', fontSize: 12 }}>无</span>;
+    return <span style={{ color: '#bbb', fontSize: 12 }}>{t('farm.crop.empty')}</span>;
   }
   return (
     <img
       src={src}
-      alt="作物图标"
-      style={{ width: size, height: size, objectFit: 'contain', borderRadius: 4, background: '#fafafa' }}
+      alt={t('farm.crop.iconAlt')}
+      style={{
+        width: size,
+        height: size,
+        objectFit: 'contain',
+        borderRadius: 4,
+        background: '#fafafa',
+      }}
     />
   );
 }
@@ -113,7 +120,17 @@ function CropIcon({ url, size = 36 }: { url?: string | null; size?: number }) {
 export default function CropList() {
   const { message } = App.useApp();
   const { has } = usePermission();
+  const { t } = useI18n();
   const canManage = has('sys:farm:crop:manage');
+
+  const seasonLabel = (season: number): string => {
+    const key = SEASON_KEYS[season as keyof typeof SEASON_KEYS];
+    return key ? t(key) : '-';
+  };
+  const seasonOptions = SEASON_VALUES.map((value) => ({
+    value,
+    label: t(SEASON_KEYS[value]),
+  }));
 
   const [rows, setRows] = useState<FarmCropVO[]>([]);
   const [loading, setLoading] = useState(false);
@@ -131,19 +148,19 @@ export default function CropList() {
    */
   const uploadIcon = async (file: File) => {
     if (!file.type.startsWith('image/')) {
-      message.error('请上传图片文件');
+      message.error(t('farm.crop.msg.uploadImageOnly'));
       return;
     }
     if (file.size > 512 * 1024) {
-      message.error('图标不能超过 512KB');
+      message.error(t('farm.crop.msg.iconTooLarge'));
       return;
     }
     try {
       const uploaded = await uploadFile(file);
       form.setFieldValue('iconUrl', `/file/v1/${uploaded.id}/preview`);
-      message.success('图标已上传');
+      message.success(t('farm.crop.msg.iconUploaded'));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '图标上传失败');
+      message.error(error instanceof Error ? error.message : t('farm.crop.msg.iconUploadFailed'));
     }
   };
 
@@ -155,7 +172,7 @@ export default function CropList() {
     setLoading(true);
     listFarmCrops()
       .then((list) => setRows(list ?? []))
-      .catch((error: unknown) => showError(error, '作物目录加载失败'))
+      .catch((error: unknown) => showError(error, t('farm.crop.msg.loadFailed')))
       .finally(() => setLoading(false));
   };
 
@@ -220,15 +237,15 @@ export default function CropList() {
     try {
       if (editing) {
         await updateFarmCrop(editing.id, payload);
-        message.success('作物已更新');
+        message.success(t('farm.crop.msg.updated'));
       } else {
         await createFarmCrop(payload);
-        message.success('作物已新增');
+        message.success(t('farm.crop.msg.created'));
       }
       setFormOpen(false);
       load();
     } catch (error) {
-      showError(error, '保存失败');
+      showError(error, t('farm.crop.msg.saveFailed'));
       throw error;
     }
   };
@@ -236,38 +253,38 @@ export default function CropList() {
   const toggleEnabled = async (record: FarmCropVO, enabled: boolean) => {
     try {
       await changeFarmCropEnabled(record.id, enabled);
-      message.success(enabled ? '作物已上架' : '作物已下架');
+      message.success(t(enabled ? 'farm.crop.msg.enabled' : 'farm.crop.msg.disabled'));
       load();
     } catch (error) {
-      showError(error, '上下架失败');
+      showError(error, t('farm.crop.msg.toggleFailed'));
     }
   };
 
   const remove = async (record: FarmCropVO) => {
     try {
       await deleteFarmCrop(record.id);
-      message.success('作物已删除');
+      message.success(t('farm.crop.msg.deleted'));
       load();
     } catch (error) {
-      showError(error, '删除失败');
+      showError(error, t('farm.crop.msg.deleteFailed'));
     }
   };
 
   const columns: TableProps<FarmCropVO>['columns'] = [
     {
-      title: '图标',
+      title: t('farm.crop.col.icon'),
       key: 'icon',
       width: 64,
       render: (_, row) => <CropIcon url={row.iconUrl} />,
     },
     {
-      title: '作物编码',
+      title: t('farm.crop.col.code'),
       dataIndex: 'cropCode',
       width: 140,
       render: (value: string) => <Tag>{value}</Tag>,
     },
     {
-      title: '名称',
+      title: t('farm.crop.col.name'),
       key: 'name',
       width: 180,
       render: (_, row) => (
@@ -278,7 +295,7 @@ export default function CropList() {
       ),
     },
     {
-      title: '季',
+      title: t('farm.crop.col.season'),
       dataIndex: 'season',
       width: 70,
       render: (value: number) => (
@@ -286,51 +303,61 @@ export default function CropList() {
       ),
     },
     {
-      title: '生长',
+      title: t('farm.crop.col.grow'),
       dataIndex: 'growSeconds',
       width: 95,
-      render: (value: number) => `${value} 秒`,
+      render: (value: number) => t('farm.crop.seconds', { value }),
     },
     {
-      title: '浇水',
+      title: t('farm.crop.col.water'),
       dataIndex: 'waterBoost',
       width: 80,
       render: (value: number) => `${Math.round(value * 100)}%`,
     },
     {
-      title: '产量',
+      title: t('farm.crop.col.yield'),
       dataIndex: 'yieldAmount',
       width: 70,
     },
     {
-      title: '配色',
+      title: t('farm.crop.col.colors'),
       key: 'colors',
       width: 120,
       render: (_, row) => (
         <Space size={4}>
-          <span title="苗期" style={{ width: 14, height: 14, background: row.leafColor, display: 'inline-block' }} />
-          <span title="成熟" style={{ width: 14, height: 14, background: row.ripeColor, display: 'inline-block' }} />
+          <span
+            title={t('farm.crop.title.seedling')}
+            style={{ width: 14, height: 14, background: row.leafColor, display: 'inline-block' }}
+          />
+          <span
+            title={t('farm.crop.title.ripe')}
+            style={{ width: 14, height: 14, background: row.ripeColor, display: 'inline-block' }}
+          />
         </Space>
       ),
     },
     {
-      title: '植株形态',
+      title: t('farm.crop.col.form'),
       key: 'form',
       width: 150,
       render: (_, row) => (
         <span style={{ color: '#666' }}>
-          {row.plantHeight}m · {row.leafCount}叶
-          {row.fruitSize > 0 ? ` · 果${row.fruitSize}m` : ''}
+          {t('farm.crop.formSummary', {
+            height: row.plantHeight,
+            leaves:
+              t('farm.crop.unit.leaf', { value: row.leafCount }) +
+              (row.fruitSize > 0 ? t('farm.crop.unit.fruit', { value: row.fruitSize }) : ''),
+          })}
         </span>
       ),
     },
     {
-      title: '排序',
+      title: t('farm.crop.col.sort'),
       dataIndex: 'sortNo',
       width: 70,
     },
     {
-      title: '状态',
+      title: t('farm.crop.col.status'),
       dataIndex: 'enabled',
       width: 100,
       render: (value: boolean, row) => (
@@ -343,24 +370,27 @@ export default function CropList() {
       ),
     },
     {
-      title: '更新时间',
+      title: t('farm.crop.col.updateTime'),
       dataIndex: 'updateTime',
       width: 170,
       render: (value?: string) => value ?? '-',
     },
     {
-      title: '操作',
+      title: t('farm.crop.col.action'),
       key: 'action',
       width: 130,
       render: (_, row) =>
         canManage ? (
           <Space size={4}>
             <Button type="link" size="small" onClick={() => openEdit(row)}>
-              编辑
+              {t('farm.crop.action.edit')}
             </Button>
-            <Popconfirm title={`删除作物 ${row.nameZh}？`} onConfirm={() => void remove(row)}>
+            <Popconfirm
+              title={t('farm.crop.action.deleteConfirm', { name: row.nameZh })}
+              onConfirm={() => void remove(row)}
+            >
               <Button type="link" size="small" danger>
-                删除
+                {t('farm.crop.action.delete')}
               </Button>
             </Popconfirm>
           </Space>
@@ -374,13 +404,13 @@ export default function CropList() {
     <>
       <Card
         size="small"
-        title="农庄作物目录"
+        title={t('farm.crop.page.title')}
         extra={
           <Space>
-            <span style={{ color: '#999' }}>新增后玩家端自动生效</span>
+            <span style={{ color: '#999' }}>{t('farm.crop.page.hint')}</span>
             {canManage && (
               <Button type="primary" onClick={openCreate}>
-                新增作物
+                {t('farm.crop.page.create')}
               </Button>
             )}
           </Space>
@@ -399,7 +429,11 @@ export default function CropList() {
 
       <FormModal<FarmCropInput>
         open={formOpen}
-        title={editing ? `编辑作物 · ${editing.nameZh}` : '新增作物'}
+        title={
+          editing
+            ? t('farm.crop.form.titleEdit', { name: editing.nameZh })
+            : t('farm.crop.form.titleCreate')
+        }
         form={form}
         initialValues={initial}
         onOk={handleSubmit}
@@ -408,46 +442,79 @@ export default function CropList() {
       >
         <Form.Item
           name="cropCode"
-          label="作物编码"
+          label={t('farm.crop.form.code')}
           rules={[
-            { required: true, message: '请输入作物编码' },
-            { pattern: /^[a-z][a-z0-9_]{1,31}$/, message: '小写字母开头，可含数字与下划线，长度 2-32' },
+            { required: true, message: t('farm.crop.form.codeRequired') },
+            {
+              pattern: /^[a-z][a-z0-9_]{1,31}$/,
+              message: t('farm.crop.form.codePattern'),
+            },
           ]}
-          extra="平台内唯一；创建后玩家存档按此编码识别，建议不要随意修改"
+          extra={t('farm.crop.form.codeExtra')}
         >
           <Input placeholder="qingcai" maxLength={32} disabled={Boolean(editing)} />
         </Form.Item>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="nameZh" label="中文名" rules={[{ required: true, message: '请输入中文名' }]} style={{ flex: 1 }}>
+          <Form.Item
+            name="nameZh"
+            label={t('farm.crop.form.nameZh')}
+            rules={[{ required: true, message: t('farm.crop.form.nameZhRequired') }]}
+            style={{ flex: 1 }}
+          >
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="nameEn" label="英文名" rules={[{ required: true, message: '请输入英文名' }]} style={{ flex: 1 }}>
+          <Form.Item
+            name="nameEn"
+            label={t('farm.crop.form.nameEn')}
+            rules={[{ required: true, message: t('farm.crop.form.nameEnRequired') }]}
+            style={{ flex: 1 }}
+          >
             <Input maxLength={64} />
           </Form.Item>
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="season" label="适种季" rules={[{ required: true }]} style={{ flex: 1 }}>
-            <Select options={SEASON_OPTIONS} />
+          <Form.Item
+            name="season"
+            label={t('farm.crop.form.season')}
+            rules={[{ required: true }]}
+            style={{ flex: 1 }}
+          >
+            <Select options={seasonOptions} />
           </Form.Item>
-          <Form.Item name="sortNo" label="排序" style={{ flex: 1 }}>
+          <Form.Item name="sortNo" label={t('farm.crop.form.sort')} style={{ flex: 1 }}>
             <InputNumber min={0} style={{ width: '100%' }} />
           </Form.Item>
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="growSeconds" label="全熟秒数" rules={[{ required: true, message: '请输入秒数' }]} style={{ flex: 1 }}>
+          <Form.Item
+            name="growSeconds"
+            label={t('farm.crop.form.growSeconds')}
+            rules={[{ required: true, message: t('farm.crop.form.growSecondsRequired') }]}
+            style={{ flex: 1 }}
+          >
             <InputNumber min={1} max={86400} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="waterBoost" label="浇水缩短" rules={[{ required: true, message: '请输入比例' }]} style={{ flex: 1 }}>
+          <Form.Item
+            name="waterBoost"
+            label={t('farm.crop.form.waterBoost')}
+            rules={[{ required: true, message: t('farm.crop.form.waterBoostRequired') }]}
+            style={{ flex: 1 }}
+          >
             <InputNumber min={0} max={0.9} step={0.05} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="yieldAmount" label="收获数量" rules={[{ required: true, message: '请输入数量' }]} style={{ flex: 1 }}>
+          <Form.Item
+            name="yieldAmount"
+            label={t('farm.crop.form.yield')}
+            rules={[{ required: true, message: t('farm.crop.form.yieldRequired') }]}
+            style={{ flex: 1 }}
+          >
             <InputNumber min={1} max={999} style={{ width: '100%' }} />
           </Form.Item>
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
           <Form.Item
             name="leafColor"
-            label="苗期颜色"
+            label={t('farm.crop.form.leafColor')}
             rules={[{ required: true }, { pattern: /^#[0-9a-fA-F]{6}$/, message: '#RRGGBB' }]}
             style={{ flex: 1 }}
           >
@@ -455,7 +522,7 @@ export default function CropList() {
           </Form.Item>
           <Form.Item
             name="ripeColor"
-            label="成熟颜色"
+            label={t('farm.crop.form.ripeColor')}
             rules={[{ required: true }, { pattern: /^#[0-9a-fA-F]{6}$/, message: '#RRGGBB' }]}
             style={{ flex: 1 }}
           >
@@ -463,34 +530,59 @@ export default function CropList() {
           </Form.Item>
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="plantHeight" label="株高（米）" rules={[{ required: true }]} style={{ flex: 1 }}>
+          <Form.Item
+            name="plantHeight"
+            label={t('farm.crop.form.plantHeight')}
+            rules={[{ required: true }]}
+            style={{ flex: 1 }}
+          >
             <InputNumber min={0.2} max={2} step={0.05} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="stemWidth" label="茎粗（米）" rules={[{ required: true }]} style={{ flex: 1 }}>
+          <Form.Item
+            name="stemWidth"
+            label={t('farm.crop.form.stemWidth')}
+            rules={[{ required: true }]}
+            style={{ flex: 1 }}
+          >
             <InputNumber min={0.02} max={0.2} step={0.01} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="leafCount" label="叶片数" rules={[{ required: true }]} style={{ flex: 1 }}>
+          <Form.Item
+            name="leafCount"
+            label={t('farm.crop.form.leafCount')}
+            rules={[{ required: true }]}
+            style={{ flex: 1 }}
+          >
             <InputNumber min={1} max={8} style={{ width: '100%' }} />
           </Form.Item>
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="leafWidth" label="叶宽（米）" rules={[{ required: true }]} style={{ flex: 1 }}>
+          <Form.Item
+            name="leafWidth"
+            label={t('farm.crop.form.leafWidth')}
+            rules={[{ required: true }]}
+            style={{ flex: 1 }}
+          >
             <InputNumber min={0.05} max={0.6} step={0.01} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="leafLength" label="叶长（米）" rules={[{ required: true }]} style={{ flex: 1 }}>
+          <Form.Item
+            name="leafLength"
+            label={t('farm.crop.form.leafLength')}
+            rules={[{ required: true }]}
+            style={{ flex: 1 }}
+          >
             <InputNumber min={0.1} max={1} step={0.05} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             name="fruitSize"
-            label="果实直径（米）"
+            label={t('farm.crop.form.fruitSize')}
             rules={[{ required: true }]}
-            extra="0 表示不结果"
+            extra={t('farm.crop.form.fruitSizeExtra')}
             style={{ flex: 1 }}
           >
             <InputNumber min={0} max={1} step={0.05} style={{ width: '100%' }} />
           </Form.Item>
         </Space>
-        <Form.Item label="图标地址" extra="可空；站内文件地址需登录态预览，玩家端 3D 仍按形态参数渲染">
+        <Form.Item label={t('farm.crop.form.icon')} extra={t('farm.crop.form.iconExtra')}>
           <Space.Compact style={{ width: '100%' }}>
             <Form.Item name="iconUrl" noStyle>
               <Input maxLength={512} placeholder="/file/v1/{id}/preview" />
@@ -504,7 +596,7 @@ export default function CropList() {
                   return false;
                 }}
               >
-                <Button>上传图片</Button>
+                <Button>{t('farm.crop.form.upload')}</Button>
               </Upload>
             )}
           </Space.Compact>
@@ -512,10 +604,10 @@ export default function CropList() {
             <CropIcon url={iconUrl} size={48} />
           </div>
         </Form.Item>
-        <Form.Item name="description" label="说明">
+        <Form.Item name="description" label={t('farm.crop.form.description')}>
           <Input.TextArea rows={2} maxLength={500} showCount />
         </Form.Item>
-        <Form.Item name="enabled" label="立即上架" valuePropName="checked">
+        <Form.Item name="enabled" label={t('farm.crop.form.enabled')} valuePropName="checked">
           <Switch />
         </Form.Item>
       </FormModal>

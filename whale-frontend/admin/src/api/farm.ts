@@ -88,10 +88,7 @@ export function updateFarmCrop(id: string | number, input: FarmCropInput): Promi
   return put<FarmCropVO>(`/farm/v1/admin/crops/${id}`, input);
 }
 
-export function changeFarmCropEnabled(
-  id: string | number,
-  enabled: boolean,
-): Promise<FarmCropVO> {
+export function changeFarmCropEnabled(id: string | number, enabled: boolean): Promise<FarmCropVO> {
   return post<FarmCropVO>(`/farm/v1/admin/crops/${id}/enabled`, { enabled });
 }
 
