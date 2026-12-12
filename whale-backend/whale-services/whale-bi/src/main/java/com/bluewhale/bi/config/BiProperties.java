@@ -190,6 +190,15 @@ public class BiProperties {
 
         /** 单轮清理最多处理的任务数（避免一次调度把线程池占满） */
         private int purgeBatchSize = 200;
+
+        /**
+         * 卡死判定阈值（分钟）：超过该时长仍停在 PENDING/RUNNING 的任务按中断回收，0 表示不回收。
+         *
+         * <p>进程重启或线程被 kill 时 {@code run()} 的 finally 不会执行，任务会永久停在
+         * RUNNING；前端只能看到一个永远「生成中」的任务。阈值要比最长导出耗时明显大，
+         * 默认 30 分钟。</p>
+         */
+        private int staleMinutes = 30;
     }
 
     /**

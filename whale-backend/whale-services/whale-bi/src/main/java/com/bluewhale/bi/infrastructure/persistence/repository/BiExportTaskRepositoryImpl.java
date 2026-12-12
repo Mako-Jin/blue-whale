@@ -71,6 +71,16 @@ public class BiExportTaskRepositoryImpl implements BiExportTaskRepository {
     }
 
     @Override
+    public List<BiExportTask> listStale(LocalDateTime before, int limit) {
+        LambdaQueryWrapper<BiExportTaskPo> wrapper = new LambdaQueryWrapper<BiExportTaskPo>()
+                .apply("((status = 'PENDING' AND create_time < {0})"
+                        + " OR (status = 'RUNNING' AND started_at < {0}))", before)
+                .orderByAsc(BiExportTaskPo::getId);
+        Page<BiExportTaskPo> page = mapper.selectPage(new Page<>(1, Math.max(limit, 1), false), wrapper);
+        return page.getRecords().stream().map(this::toDomain).toList();
+    }
+
+    @Override
     public void deleteById(Long id) {
         mapper.deleteById(id);
     }

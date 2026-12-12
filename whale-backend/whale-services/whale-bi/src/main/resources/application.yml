@@ -106,6 +106,8 @@ whale:
       retention-days: ${WHALE_BI_EXPORT_RETENTION_DAYS:30}
       # 单轮清理最多处理的任务数，避免一次调度把线程池占满
       purge-batch-size: ${WHALE_BI_EXPORT_PURGE_BATCH:200}
+      # 卡死判定（分钟）：超过该时长仍停在 PENDING/RUNNING 的任务按中断回收，0 表示不回收
+      stale-minutes: ${WHALE_BI_EXPORT_STALE_MINUTES:30}
     integration:
       # whale-message 基址；为空时订阅推送失败关闭（报「集成未配置」而不是静默成功）
       message-base-url: ${WHALE_BI_MESSAGE_BASE_URL:}

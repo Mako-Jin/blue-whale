@@ -37,6 +37,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -221,6 +222,49 @@ public class BiExportServiceImpl implements BiExportService {
             log.info("BI 导出保留期清理完成: cutoff={}, purged={}", cutoff, purged);
         }
         return purged;
+    }
+
+    /**
+     * 卡死任务回收原因（写入 {@code error_message}，前端直接可见）。
+     */
+    private static final String STALE_ERROR = "任务长时间未结束，已按执行线程中断回收，请重新发起导出";
+
+    @Override
+    public int recoverStale() {
+        int staleMinutes = properties.getExport().getStaleMinutes();
+        if (staleMinutes <= 0) {
+            return 0;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime cutoff = now.minusMinutes(staleMinutes);
+        int limit = Math.max(properties.getExport().getPurgeBatchSize(), 1);
+        List<BiExportTask> stale = repository.listStale(cutoff, limit);
+        int recovered = 0;
+        for (BiExportTask task : stale) {
+            try {
+                if (task.getTenantId() != null) {
+                    TenantContext.set(task.getTenantId());
+                }
+                LocalDateTime start = task.getStartedAt() != null ? task.getStartedAt() : task.getCreateTime();
+                task.setStatus(BiExportTask.STATUS_FAILED);
+                task.setErrorMessage(STALE_ERROR);
+                task.setFinishedAt(now);
+                if (start != null) {
+                    task.setCostMs(Duration.between(start, now).toMillis());
+                }
+                repository.update(task);
+                recovered++;
+            } catch (RuntimeException exception) {
+                log.warn("BI 导出卡死任务回收失败: taskId={}, tenantId={}, reason={}",
+                        task.getId(), task.getTenantId(), messageOf(exception));
+            } finally {
+                TenantContext.clear();
+            }
+        }
+        if (recovered > 0) {
+            log.info("BI 导出卡死任务回收完成: cutoff={}, recovered={}", cutoff, recovered);
+        }
+        return recovered;
     }
 
     /**

@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 状态 | **规划已评审修订（2026-12-11）；M0–M4、M5a（抽取与对账）、M5b-1（预聚合与调度）、M5b-2（订阅推送与导出）、M6a（行级范围 SELF/DEPT）、M6b（导出 XLSX 与文件保留期）均已交付** |
+| 状态 | **规划已评审修订（2026-12-11）；M0–M4、M5a（抽取与对账）、M5b-1（预聚合与调度）、M5b-2（订阅推送与导出）、M6a（行级范围 SELF/DEPT）、M6b（导出 XLSX 与文件保留期）、M6c（导出卡死任务回收）均已交付** |
 | 决策来源 | 用户 2026-12-11：**不与业务系统耦合**，独立可配置 BI；数据源配置、大屏拖拽与自定义样式、图表自选；平台内查看 + 通过 API / 嵌入进其他系统与主平台 |
 | 评审结论 | [2026-12-11-bi-platform-plan-review.md](../reviews/2026-12-11-bi-platform-plan-review.md)；本版已吸收 P0/P1 修订 |
 | 取代关系 | 取代 ERP M6「外部 BI 接入」的 D14 悬置。`docs/design/erp-external-bi-contract.md`（V67 数据集注册 + `v_erp_bi_*` 视图 + 收权模板）**原样保留**，作为「外部只读接口」继续有效，不被本方案作废 |
@@ -348,7 +348,7 @@ whale-bi：校验 dashboard 可见性 + 解析 auth data-scope
 | **M4** 权限与治理 | 行级范围（SELF/DEPT，需视图范围列）、查询审计与慢查询榜、配额与队列、越权矩阵 | 跨租户/越权矩阵全绿；审计可回溯到行 | 1 个 wave，**已交付**（[交付记录](../reviews/2026-12-11-bi-m4-delivery.md)）：查询审计、主题、目录树、渲染缓存、滑动窗口限流、JS SDK；行级 SELF/DEPT 于 M6a 补齐（[交付记录](../reviews/2026-12-12-bi-m6a-row-scope-delivery.md)） |
 | **M5a** 抽取与对账 | `EXTRACT` 数据集 + 自有宽表 + 水位增量（幂等窗口）+ 对账（行数/度量合计）；`FULL`/`INCREMENT` 双模式；运行与对账留痕；图表/大屏/开放 API/预览统一走取数路由 | 抽取后图表读宽表；重跑不重复；对账 0 偏差 | 1 个 wave，**已交付**（[交付记录](../reviews/2026-12-12-bi-m5-delivery.md)） |
 | **M5b** 预聚合与订阅 | 预聚合表与刷新任务；定时调度（`whale-job`）；订阅推送（`whale-message`）与导出（`whale-file`） | 跨域大屏查询 P95 < 800ms；订阅按时送达 | 已拆分交付：**M5b-1 预聚合与调度**、**M5b-2 订阅推送与导出**（[交付记录](../reviews/2026-12-12-bi-m5b-delivery.md)） |
-| **M6** 导出与行级范围 | XLSX 导出与文件保留期；数据集行级范围 `SELF`/`DEPT` 与范围列注入 | 导出可选 CSV / XLSX；到期文件自动清理；越权行不可见 | 分段交付：**M6a 行级范围**（[交付记录](../reviews/2026-12-12-bi-m6a-row-scope-delivery.md)）、**M6b 导出 XLSX 与保留期**（[交付记录](../reviews/2026-12-12-bi-m6b-export-delivery.md)） |
+| **M6** 导出与行级范围 | XLSX 导出、文件保留期与卡死任务回收；数据集行级范围 `SELF`/`DEPT` 与范围列注入 | 导出可选 CSV / XLSX；到期文件自动清理；卡死任务自动回收；越权行不可见 | 分段交付：**M6a 行级范围**（[交付记录](../reviews/2026-12-12-bi-m6a-row-scope-delivery.md)）、**M6b 导出 XLSX 与保留期**（[交付记录](../reviews/2026-12-12-bi-m6b-export-delivery.md)）、**M6c 卡死任务回收**（[交付记录](../reviews/2026-12-12-bi-m6c-stale-export-recovery.md)） |
 
 > 合计约 **9 个 wave**。M0 前置契约：ERP 补 `v_erp_bi_hr_headcount`（人力）、PM 补 `v_pm_bi_project_fact`（项目），并为需要 `SELF/DEPT` 的数据集补 `owner_user_id/dept_id`。
 

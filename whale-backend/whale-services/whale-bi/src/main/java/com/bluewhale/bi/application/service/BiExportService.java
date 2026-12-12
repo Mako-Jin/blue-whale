@@ -59,4 +59,15 @@ public interface BiExportService {
      * @return 本轮清理的任务条数
      */
     int purgeExpired();
+
+    /**
+     * 回收卡死的导出任务（调度任务调用）。
+     *
+     * <p>进程重启或执行线程被 kill 时 {@code run()} 的 finally 不会执行，任务会永久停在
+     * PENDING/RUNNING；这里按阈值统一置为 FAILED 并写明原因，避免前端永远转圈、
+     * 也避免这些记录永远进不了保留期清理。</p>
+     *
+     * @return 本轮回收的任务条数
+     */
+    int recoverStale();
 }

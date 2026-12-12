@@ -60,7 +60,7 @@ public class BiScheduleJob {
     private final BiExportService exportService;
 
     /**
-     * 分发一次：执行所有到期的抽取、预聚合刷新与订阅推送，并清理到期导出文件。
+     * 分发一次：执行所有到期的抽取、预聚合刷新与订阅推送，清理到期导出文件并回收卡死导出任务。
      *
      * @return 执行摘要（成功/失败计数）
      */
@@ -72,12 +72,31 @@ public class BiScheduleJob {
         int[] aggregate = dispatchAggregate(now);
         int[] subscription = dispatchSubscription(now);
         int purged = purgeExport(now);
+        int stale = recoverExportStale(now);
         String summary = "extract=" + extract[0] + "/failed=" + extract[1]
                 + ", aggregate=" + aggregate[0] + "/failed=" + aggregate[1]
                 + ", subscription=" + subscription[0] + "/failed=" + subscription[1]
-                + ", export-purged=" + purged;
+                + ", export-purged=" + purged + ", export-stale=" + stale;
         log.info("BI 调度分发完成: {}", summary);
         return summary;
+    }
+
+    /**
+     * 回收卡在 PENDING/RUNNING 的导出任务。
+     *
+     * <p>与保留期清理同源：进程重启后任务不会再有人推进，阈值到期统一置为 FAILED，
+     * 前端能看到失败原因而不是一直转圈。失败不抛出，避免影响其它分发环节。</p>
+     *
+     * @param now 当前时刻
+     * @return 本轮回收条数
+     */
+    private int recoverExportStale(LocalDateTime now) {
+        try {
+            return exportService.recoverStale();
+        } catch (RuntimeException exception) {
+            log.warn("BI 导出卡死任务回收失败: now={}, reason={}", now, messageOf(exception));
+            return 0;
+        }
     }
 
     /**

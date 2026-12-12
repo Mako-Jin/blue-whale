@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
@@ -25,6 +26,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -76,6 +79,7 @@ class BiExportServiceImplTest {
     void setUp() {
         properties.getExport().setRetentionDays(30);
         properties.getExport().setPurgeBatchSize(200);
+        properties.getExport().setStaleMinutes(30);
         exportService = new BiExportServiceImpl(repository, chartService, datasetRepository,
                 fieldRepository, datasourceRepository, queryRouter, scopeSupport, filePort,
                 properties, executor);
@@ -124,6 +128,58 @@ class BiExportServiceImplTest {
         verify(filePort).delete(22L);
     }
 
+    @Test
+    @DisplayName("卡死阈值为 0 时不做回收（本地联调关闭）")
+    void shouldSkipStaleWhenDisabled() {
+        properties.getExport().setStaleMinutes(0);
+        assertEquals(0, exportService.recoverStale());
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    @DisplayName("RUNNING 超时任务置为 FAILED，写入原因、结束时间与耗时")
+    void shouldRecoverStaleRunningTask() {
+        BiExportTask running = new BiExportTask();
+        running.setId(3001L);
+        running.setTenantId(1L);
+        running.setStatus(BiExportTask.STATUS_RUNNING);
+        running.setStartedAt(LocalDateTime.now().minusMinutes(45));
+        when(repository.listStale(any(LocalDateTime.class), eq(200))).thenReturn(List.of(running));
+
+        assertEquals(1, exportService.recoverStale());
+        ArgumentCaptor<BiExportTask> captor = ArgumentCaptor.forClass(BiExportTask.class);
+        verify(repository).update(captor.capture());
+        BiExportTask saved = captor.getValue();
+        assertEquals(BiExportTask.STATUS_FAILED, saved.getStatus());
+        assertNotNull(saved.getErrorMessage());
+        assertTrue(saved.getErrorMessage().contains("回收"));
+        assertNotNull(saved.getFinishedAt());
+        assertTrue(saved.getCostMs() >= 45L * 60L * 1000L);
+    }
+
+    @Test
+    @DisplayName("PENDING 超时按创建时间判定，且单条更新失败不影响后续任务")
+    void shouldRecoverPendingAndContinueOnFailure() {
+        BiExportTask broken = new BiExportTask();
+        broken.setId(4001L);
+        broken.setTenantId(1L);
+        broken.setStatus(BiExportTask.STATUS_PENDING);
+        broken.setCreateTime(LocalDateTime.now().minusMinutes(90));
+        BiExportTask healthy = new BiExportTask();
+        healthy.setId(4002L);
+        healthy.setTenantId(1L);
+        healthy.setStatus(BiExportTask.STATUS_RUNNING);
+        healthy.setStartedAt(LocalDateTime.now().minusMinutes(60));
+        when(repository.listStale(any(LocalDateTime.class), eq(200)))
+                .thenReturn(List.of(broken, healthy));
+        doThrow(new BizException(500, "update failed")).when(repository).update(broken);
+
+        assertEquals(1, exportService.recoverStale());
+        verify(repository).update(healthy);
+        assertEquals(BiExportTask.STATUS_FAILED, healthy.getStatus());
+        assertTrue(healthy.getCostMs() >= 60L * 60L * 1000L);
+    }
+
     /**
      * 构造到期任务。
      *
@@ -131,8 +187,7 @@ class BiExportServiceImplTest {
      * @param fileId 文件ID（可空）
      * @return 导出任务
      */
-    private BiExportTask task(Long id, Long fileId) {
-        BiExportTask task = new BiExportTask();
+    private BiExportTask task(Long id, Long fileId) {        BiExportTask task = new BiExportTask();
         task.setId(id);
         task.setTenantId(1L);
         task.setStatus(BiExportTask.STATUS_SUCCESS);

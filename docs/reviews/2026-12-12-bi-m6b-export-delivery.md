@@ -77,4 +77,5 @@
 1. XLSX 与 CSV 都受 `whale.bi.query.max-rows` 截断，不提供「全量导出」开关；
 2. 导出仍以「可核对」为主：不做多 sheet、不做图片/图表嵌入；
 3. 保留期清理为逻辑删除 + 文件服务逻辑删除，磁盘对象由文件服务自身的回收策略回收；
-4. 清理只覆盖 `SUCCESS`/`FAILED`；长时间停在 `PENDING`/`RUNNING` 的异常任务不在本轮范围（后续可加超时回收）。
+4. 清理只覆盖 `SUCCESS`/`FAILED`；长期停在 `PENDING`/`RUNNING` 的异常任务由 M6c 的卡死回收置为 `FAILED` 后再进入清理
+   （[M6c 交付记录](2026-12-12-bi-m6c-stale-export-recovery.md)）。

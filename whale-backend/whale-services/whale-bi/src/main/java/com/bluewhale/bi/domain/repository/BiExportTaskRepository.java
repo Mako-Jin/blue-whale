@@ -66,6 +66,18 @@ public interface BiExportTaskRepository {
     List<BiExportTask> listExpired(LocalDateTime before, int limit);
 
     /**
+     * 查询卡在 PENDING/RUNNING 且超过阈值仍未结束的任务。
+     *
+     * <p>PENDING 以创建时间为判定基准、RUNNING 以开始时间为判定基准：前者说明任务
+     * 一直没被线程池捡起，后者说明执行线程已消失（进程重启 / 线程被 kill）。</p>
+     *
+     * @param before 判定基准上限
+     * @param limit 单次最多返回条数
+     * @return 卡死任务（按主键升序）
+     */
+    List<BiExportTask> listStale(LocalDateTime before, int limit);
+
+    /**
      * 逻辑删除任务记录。
      *
      * @param id 主键
