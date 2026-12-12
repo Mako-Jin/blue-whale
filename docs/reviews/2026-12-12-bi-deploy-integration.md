@@ -1,12 +1,11 @@
 # BI 部署接入缺口修复（路由制品 / 开放 API 白名单 / 镜像清单）
 
 > 日期：2026-12-12
-> 范围：`whale-bi` 在「部署侧」的接入缺口——网关路由 Nacos 制品漂移、开放 API 白名单缺失、
-> CI 镜像清单缺 BI、按改动筛选镜像的后端口径失效、网关单测长期红灯。
-> 结论：路由制品 / 白名单 / 镜像清单 / 筛选口径 / 单测五处**已修复并验证**；
-> **`docker-compose.services.yml` 的 `bi` 服务段与 Nginx 前端接入（含 `/bi/embed` 的 CSP）
-> 未落盘**——改动触发环境审批超时，且本机 Docker 未运行无法 `nginx -t` / `compose config` 验证，
-> 留作下一轮（方案见 §五）。
+> 范围：`whale-bi` 在「部署侧」的接入——网关路由 Nacos 制品漂移、开放 API 白名单缺失、
+> CI 镜像清单缺 BI、按改动筛选镜像的后端口径失效、网关单测长期红灯；
+> 以及 `docker-compose.services.yml` 的 `bi` 服务段与 Nginx 前端三路分流（含 `/bi/embed` 的 CSP）。
+> 结论：七处**全部落盘并在真实环境验证**——BI 容器按 compose 起服 healthy，Flyway 真跑通 V60–V66，
+> 网关放行矩阵与 Nginx 三路分流均为预期结果。
 
 ## 一、问题
 
@@ -36,6 +35,8 @@ BI 的 M0–M7a 十一个里程碑都在「服务自身」范围内完成，`doc
 | `scripts/dev/build-service-images.sh` | `SERVICE_JAR_DIRS` 加 `bi:whale-backend/whale-services/whale-bi` |
 | `scripts/ci/changed-images.mjs` | 后端匹配同时接受 `whale-backend/${entry.match}` 与裸模块路径 |
 | `NacosRouteDefinitionRepositoryTest` | 断言 57 条 + 新增「必须含 `whale-bi`」语义断言 |
+| `deploy/backend/docker-compose.services.yml` | 新增 `bi` 服务段（`bw-bi`、9013、`profiles ["biz","ext"]`、700m、容器名直连 auth/message/file、健康检查） |
+| `infrastructure/docker/nginx/conf.d/micro-frontend.conf` | 新增 `whale_gateway_mf` upstream；`/bi/(v1|open)(/|$)` → 网关；`/bi/embed(/|$)` → `whale-fe-bi` 并单独下发 CSP；`fe_app` 正则加 `bi` |
 
 设计取舍：
 
@@ -46,6 +47,14 @@ BI 的 M0–M7a 十一个里程碑都在「服务自身」范围内完成，`doc
 - **迁移用 `MAX(id)+1` 而非写死 id**：后续白名单迁移不会撞主键（V34 曾写死 16–24，V55 起改动态）。
 - **断言「含 whale-bi」而不只是条数**：条数断言只能发现「数目变了」，发现不了「换了一条」；
   而 BI 路由缺失恰好不会改变条数以外的信息。
+- **Nginx 分流靠 location 顺序而非路径改写**：正则 location 先匹配先赢，`/bi/(v1|open)` 必须排在
+  `fe_app` 前缀规则**之前**；接口和页面同域（前端 `createHttpClient` 的 baseUrl 为空），
+  只有按前缀拆 location 才能既让页面进容器、又让接口进网关。
+- **`/bi/embed` 要显式重写全部安全头**：nginx 的 `add_header` 不继承——子 location 一旦声明
+  就丢掉 server 级的头，因此这里把 HSTS / nosniff / Referrer-Policy / CSP 逐条重写，
+  并**故意不下发 `X-Frame-Options`**（它与 `frame-ancestors` 冲突，且浏览器对它的支持面更宽，
+  留着会把外部宿主嵌入直接挡死）。默认 `frame-ancestors 'self'` 是 fail-closed 基线，
+  允许外部宿主时按分享的域名白名单在部署侧改写本行。
 
 ## 三、验证
 
@@ -59,23 +68,46 @@ BI 的 M0–M7a 十一个里程碑都在「服务自身」范围内完成，`doc
 | `check-api-path-drift.py` | PASS（2490 端点 / 1788 处调用） |
 | `changed-images.mjs` 四组输入 | `bi` 源文件 → backend `[whale-bi]`；`erp` 源文件 → `[whale-erp]`；`docs/*` → 空；裸模块路径 → `[whale-bi]` |
 
-未验证：`V66` 在真实 MySQL 上执行（本机 `deploy/backend/.env` 读取被环境审批拦截，且无 mysql 客户端）；
-仅做了 Flyway 守卫静态校验。发布前需在迁移环境跑一次并回读 `sys_gateway_whitelist`。
+### 3.1 部署形态（真实 Docker，2026-12-12 19:4x）
 
-## 四、遗留（需环境/审批）
+| 项 | 结果 |
+| --- | --- |
+| `docker compose config` | PASS（`--profile biz` 下解析出 `container_name: bw-bi` 与 `SERVER_PORT: 9013`） |
+| `build-service-images.sh bi` | 成功（`bluewhale/whale-bi:dev` 109M）；脚本改动前 `bi` 会被判「未知服务」 |
+| `build-service-images.sh gateway auth` | 成功（86M / 134M，迁移预检「66 个文件，无同版本冲突」） |
+| `up -d --profile biz bi` | 容器 `bw-bi` **healthy**，`http://127.0.0.1:9013/actuator/health` → 200 |
+| auth 起服跑 Flyway | 库内从 V59 直接补齐 **V60–V66 全部 success**（此前本地库落后 7 个迁移） |
+| `V66` 幂等 | 手动执行两次 + Flyway 执行一次，`/bi/open/**` 始终 1 行（`id 5802`，`MAX(id)+1` 未撞主键） |
 
-1. **`docker-compose.services.yml` 增 `bi` 服务段**：`image bluewhale/whale-bi:dev`、`container_name bw-bi`、
-   `profiles ["biz","ext"]`、`SERVER_PORT 9013`、`mem_limit 700m`、容器名直连
-   `WHALE_BI_SCOPE_AUTH_BASE_URL=http://bw-auth:8081`、`WHALE_BI_MESSAGE_BASE_URL=http://bw-message:8094`、
-   `WHALE_BI_FILE_BASE_URL=http://bw-file:8085`、`WHALE_BI_SECRET_KEY`/`WHALE_BI_ALLOWED_HOSTS` 走 env 注入，
-   健康检查 `/actuator/health`。**改 compose 后必须 `--force-recreate`**（镜像标签与模块名不同名，`up -d` 检测不到）。
-2. **Nginx `micro-frontend.conf`**：
-   - 在 `~ ^/(?<fe_app>...)` 之前插 `location ~ ^/bi/(v1|open)(/|$)` → `http://whale_gateway`（接口走网关）；
-   - `fe_app` 正则加 `bi`（页面与静态资源走 `whale-fe-bi:80`）；
-   - `/bi/embed/` 单列 location：`Referrer-Policy: no-referrer` + `Content-Security-Policy: frame-ancestors <分享域名白名单>`，
-     且**不要**下发 `X-Frame-Options`（`add_header` 不继承，子 location 必须把要保留的头全部重写）。
-3. **前端镜像构建**：`docker build -f deploy/frontend/Dockerfile --build-arg APP_NAME=whale-bi --build-arg APP_DIR=platform-apps/whale-bi --build-arg APP_BASE=/bi -t bluewhale/whale-fe-bi .`。
-4. **验收**：§13 场景 2/3（嵌入基座 360px 不溢出、外部系统匿名嵌入 + 换域名 403）需要在真实 Nginx + 前端容器下跑。
+### 3.2 网关放行矩阵（真实网关 8080）
+
+| 用例 | 结果 |
+| --- | --- |
+| `POST /bi/open/v1/query` 无任何签名头 | **200** + `{"code":43052,"message":"缺少开放 API 签名头"}` —— 穿过 JWT 层抵达 BI 签名闸门 |
+| `GET /bi/v1/dataset/page` 无 token | **401** + `{"code":401,"message":"未认证"}` —— 管理端未因白名单被放开 |
+
+### 3.3 Nginx 三路分流（真实 Nginx + 真实网关）
+
+| 用例 | 结果 |
+| --- | --- |
+| `https://app.localhost/bi/v1/dataset/page` | **401 未认证**（Nginx → 网关 → BI，证明接口段走网关而非前端容器） |
+| `https://app.localhost/bi/open/v1/query` | **200 + 43052**（开放段放行） |
+| `https://app.localhost/bi/dataset` | **502**（走前端容器分支，`whale-fe-bi` 尚未部署） |
+| `https://app.localhost/bi/embed/abc` | **502 + `Referrer-Policy: no-referrer` + `Content-Security-Policy: frame-ancestors 'self'`**，且**无 `X-Frame-Options`** |
+
+对照：`/bi/dataset`（server 级头）仍为 `X-Frame-Options: SAMEORIGIN` + `Referrer-Policy: strict-origin-when-cross-origin`，
+说明嵌入页的例外没有扩散到其他页面。
+
+## 四、剩余（本轮未做）
+
+1. **前端镜像 `bluewhale/whale-fe-bi`**：
+   `docker build -f deploy/frontend/Dockerfile --build-arg APP_NAME=whale-bi --build-arg APP_DIR=platform-apps/whale-bi --build-arg APP_BASE=/bi -t bluewhale/whale-fe-bi .`。
+   该模板已被其余 20 个前端应用使用，未单独重建（全 workspace `pnpm install` 成本高、需外网）。
+   构建前把容器别名定为 `whale-fe-bi`（Nginx 按 `whale-fe-$fe_app` 拼）。
+2. **§13 验收场景 2/3**：嵌入基座 360px 不溢出、外部系统匿名嵌入 + 换域名 403，需要前端容器就位后跑。
+3. **`frame-ancestors` 与分享域名白名单的联动**：目前是部署侧静态值（默认 `'self'`）。
+   若要做到「每个分享配置各自的域名白名单」，需要 Nginx 侧改成模板渲染（envsubst）或把页面级
+   CSP 交给前端（`<meta http-equiv>` 不能下发 `frame-ancestors`，只能靠响应头），属于下一轮设计题。
 
 ## 五、教训
 
@@ -86,3 +118,6 @@ BI 的 M0–M7a 十一个里程碑都在「服务自身」范围内完成，`doc
   因为会让所有未重跑的制品立刻红，需与运维同步节奏）。
 - **`git diff` 路径前缀要在筛选脚本里显式处理**：`under(file, entry.match)` 这种写法在本地手工输入时
   通过、在 CI 里永远 false，属于「只在真实链路暴露」的一类缺陷。
+- **旧镜像会让「配置已改」的结论失真**：`/bi/open/**` 白名单同时依赖「auth 库里的远程条目」与
+  「auth 镜像里的迁移」；只 `up -d` 不重建镜像时，Flyway 停在 V59，白名单条目不存在，
+  而容器照样 healthy。部署类改动必须 `build-service-images.sh` + `--force-recreate` 才能算验过。

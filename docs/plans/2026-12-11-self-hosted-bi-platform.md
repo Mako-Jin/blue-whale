@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 状态 | **规划已评审修订（2026-12-11）；M0–M4、M5a（抽取与对账）、M5b-1（预聚合与调度）、M5b-2（订阅推送与导出）、M6a（行级范围 SELF/DEPT）、M6b（导出 XLSX 与文件保留期）、M6c（导出卡死任务回收）、M6d（开放应用白名单校验）、M7a（行级范围 CUSTOM 映射）均已交付**；部署侧接入缺口（Nacos 路由制品、开放 API 白名单、CI 镜像清单）已于 2026-12-12 修复，`compose` 服务段与 Nginx 前端接入待落（[记录](../reviews/2026-12-12-bi-deploy-integration.md)） |
+| 状态 | **规划已评审修订（2026-12-11）；M0–M4、M5a（抽取与对账）、M5b-1（预聚合与调度）、M5b-2（订阅推送与导出）、M6a（行级范围 SELF/DEPT）、M6b（导出 XLSX 与文件保留期）、M6c（导出卡死任务回收）、M6d（开放应用白名单校验）、M7a（行级范围 CUSTOM 映射）均已交付**；部署侧接入（Nacos 路由制品、开放 API 白名单、CI 镜像清单、compose 服务段、Nginx 三路分流）已于 2026-12-12 落盘并在真实 Docker + 网关 + Nginx 下验证，剩余前端镜像构建与 §13 验收场景 2/3（[记录](../reviews/2026-12-12-bi-deploy-integration.md)） |
 | 决策来源 | 用户 2026-12-11：**不与业务系统耦合**，独立可配置 BI；数据源配置、大屏拖拽与自定义样式、图表自选；平台内查看 + 通过 API / 嵌入进其他系统与主平台 |
 | 评审结论 | [2026-12-11-bi-platform-plan-review.md](../reviews/2026-12-11-bi-platform-plan-review.md)；本版已吸收 P0/P1 修订 |
 | 取代关系 | 取代 ERP M6「外部 BI 接入」的 D14 悬置。`docs/design/erp-external-bi-contract.md`（V67 数据集注册 + `v_erp_bi_*` 视图 + 收权模板）**原样保留**，作为「外部只读接口」继续有效，不被本方案作废 |
@@ -433,7 +433,7 @@ whale-bi：校验 dashboard 可见性 + 解析 auth data-scope
 | 数据 | 契约视图字段对账（`tenant_id`/时间列/范围列）；跨租户/跨部门/本人越权矩阵 |
 | 方言 | Kingbase 冒烟；MySQL 8 主路径 |
 | 前端 | lint + tsc + vitest + build；ECharts 首屏体积门禁；`check-frontend-perm-mapping` |
-| 交付 | parent POM 模块、网关路由、免鉴权白名单、Nacos 配置、Compose/K8s、迁移流水线、Grafana 看板。**2026-12-12 核账**：路由制品 / 白名单 / CI 镜像清单已补，`compose` 与 Nginx 前端接入仍缺（[记录](../reviews/2026-12-12-bi-deploy-integration.md)） |
+| 交付 | parent POM 模块、网关路由、免鉴权白名单、Nacos 配置、Compose/K8s、迁移流水线、Grafana 看板。**2026-12-12 已补齐**：路由制品 / 白名单 / CI 镜像清单 / compose `bi` 段 / Nginx 三路分流均落盘并真机验证；剩前端镜像 `whale-fe-bi` 与 §13 验收 2/3（[记录](../reviews/2026-12-12-bi-deploy-integration.md)） |
 
 ---
 
