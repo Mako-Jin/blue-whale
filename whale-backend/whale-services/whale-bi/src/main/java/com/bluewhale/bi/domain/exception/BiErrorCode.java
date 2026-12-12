@@ -446,7 +446,7 @@ public final class BiErrorCode {
             Map.entry(SUBSCRIPTION_SEND_FAILED, "订阅推送失败"),
             Map.entry(INTEGRATION_DISABLED, "集成未配置，请先设置消息/文件服务地址"),
             Map.entry(EXPORT_TASK_NOT_FOUND, "导出任务不存在或已删除"),
-            Map.entry(EXPORT_FORMAT_UNSUPPORTED, "导出格式不支持，当前仅支持 CSV"),
+            Map.entry(EXPORT_FORMAT_UNSUPPORTED, "导出格式不支持，当前仅支持 CSV / XLSX"),
             Map.entry(EXPORT_TARGET_INVALID, "导出目标非法，图表与数据集必须二选一且存在"),
             Map.entry(EXPORT_RUN_FAILED, "导出执行失败"),
             Map.entry(EXPORT_FILE_FAILED, "导出文件上传或读取失败"),

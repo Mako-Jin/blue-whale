@@ -11,6 +11,7 @@ import com.bluewhale.bi.application.view.ExportTaskView;
 import com.bluewhale.bi.config.BiProperties;
 import com.bluewhale.bi.domain.exception.BiErrorCode;
 import com.bluewhale.bi.domain.export.BiCsvBuilder;
+import com.bluewhale.bi.domain.export.BiXlsxBuilder;
 import com.bluewhale.bi.domain.integration.BiFilePort;
 import com.bluewhale.bi.domain.model.BiDataset;
 import com.bluewhale.bi.domain.model.BiDatasetField;
@@ -63,8 +64,11 @@ public class BiExportServiceImpl implements BiExportService {
     /** 单页最多返回条数 */
     private static final int MAX_PAGE_SIZE = 100;
 
-    /** 支持格式 */
+    /** 支持格式：CSV */
     private static final String FORMAT_CSV = "CSV";
+
+    /** 支持格式：XLSX */
+    private static final String FORMAT_XLSX = "XLSX";
 
     /** 文件名时间戳 */
     private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
@@ -182,12 +186,45 @@ public class BiExportServiceImpl implements BiExportService {
         }
         byte[] content = filePort.download(task.getFileId());
         String fileName = StringUtils.hasText(task.getFileName()) ? task.getFileName()
-                : "bi-export-" + task.getId() + ".csv";
+                : "bi-export-" + task.getId() + "." + extension(task.getFormat());
         return new ExportFileView(fileName, content);
     }
 
+    @Override
+    public int purgeExpired() {
+        int retentionDays = properties.getExport().getRetentionDays();
+        if (retentionDays <= 0) {
+            return 0;
+        }
+        LocalDateTime cutoff = LocalDateTime.now().minusDays(retentionDays);
+        int limit = Math.max(properties.getExport().getPurgeBatchSize(), 1);
+        List<BiExportTask> expired = repository.listExpired(cutoff, limit);
+        int purged = 0;
+        for (BiExportTask task : expired) {
+            try {
+                if (task.getTenantId() != null) {
+                    TenantContext.set(task.getTenantId());
+                }
+                if (task.getFileId() != null) {
+                    filePort.delete(task.getFileId());
+                }
+                repository.deleteById(task.getId());
+                purged++;
+            } catch (RuntimeException exception) {
+                log.warn("BI 导出保留期清理失败: taskId={}, tenantId={}, reason={}",
+                        task.getId(), task.getTenantId(), messageOf(exception));
+            } finally {
+                TenantContext.clear();
+            }
+        }
+        if (purged > 0) {
+            log.info("BI 导出保留期清理完成: cutoff={}, purged={}", cutoff, purged);
+        }
+        return purged;
+    }
+
     /**
-     * 后台执行导出：取数 → 生成 CSV → 上传文件 → 回写状态。
+     * 后台执行导出：取数 → 生成 CSV / XLSX → 上传文件 → 回写状态。
      *
      * @param taskId 任务主键
      * @param userId 发起人
@@ -205,9 +242,11 @@ public class BiExportServiceImpl implements BiExportService {
         try {
             ExportData data = BiExportTask.TARGET_DATASET.equals(task.getTargetType())
                     ? datasetData(task.getDatasetId(), userId) : chartData(task.getChartId(), userId);
-            byte[] csv = BiCsvBuilder.build(data.headers(), data.rows(), data.maskedColumns());
+            byte[] content = FORMAT_XLSX.equals(task.getFormat())
+                    ? BiXlsxBuilder.build(data.headers(), data.rows(), data.maskedColumns())
+                    : BiCsvBuilder.build(data.headers(), data.rows(), data.maskedColumns());
             String fileName = fileName(task, data);
-            long fileId = filePort.upload(csv, fileName, userId);
+            long fileId = filePort.upload(content, fileName, userId);
             task.setFileId(fileId);
             task.setFileName(fileName);
             task.setRowCount(data.rows().size());
@@ -335,7 +374,17 @@ public class BiExportServiceImpl implements BiExportService {
     private String fileName(BiExportTask task, ExportData data) {
         String code = StringUtils.hasText(data.code()) ? data.code().replaceAll(ILLEGAL_FILE_CHARS, "_") : "data";
         return "bi-" + task.getTargetType().toLowerCase(Locale.ROOT) + "-" + code + "-"
-                + LocalDateTime.now().format(TIMESTAMP) + ".csv";
+                + LocalDateTime.now().format(TIMESTAMP) + "." + extension(task.getFormat());
+    }
+
+    /**
+     * 格式对应文件后缀。
+     *
+     * @param format 导出格式
+     * @return 文件后缀（不含点）
+     */
+    private String extension(String format) {
+        return FORMAT_XLSX.equalsIgnoreCase(format) ? "xlsx" : "csv";
     }
 
     /**
@@ -378,7 +427,7 @@ public class BiExportServiceImpl implements BiExportService {
      */
     private String normalizeFormat(String format) {
         String normalized = StringUtils.hasText(format) ? format.trim().toUpperCase(Locale.ROOT) : FORMAT_CSV;
-        if (!FORMAT_CSV.equals(normalized)) {
+        if (!FORMAT_CSV.equals(normalized) && !FORMAT_XLSX.equals(normalized)) {
             throw BiErrorCode.exception(BiErrorCode.EXPORT_FORMAT_UNSUPPORTED, normalized);
         }
         return normalized;

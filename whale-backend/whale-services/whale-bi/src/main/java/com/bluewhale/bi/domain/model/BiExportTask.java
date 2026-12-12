@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 /**
  * BI 导出任务。
  *
- * <p>导出的 CSV 本体存 whale-file，本对象只留 {@code fileId} 与运行留痕；
+ * <p>导出的 CSV / XLSX 本体存 whale-file，本对象只留 {@code fileId} 与运行留痕；
  * 状态迁移固定为 {@code PENDING → RUNNING → SUCCESS/FAILED}，失败必须写原因，
  * 避免前端只看到「失败」而无从定位。</p>
  *

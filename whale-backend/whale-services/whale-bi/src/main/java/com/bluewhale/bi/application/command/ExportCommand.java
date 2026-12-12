@@ -8,7 +8,8 @@ import lombok.Data;
  * 导出提交命令。
  *
  * <p>{@code targetType=CHART} 时只填 {@code chartId}，{@code =DATASET} 时只填
- * {@code datasetId}；当前只支持 CSV（Excel 需额外依赖，且导出内容以「可核对」为主）。</p>
+ * {@code datasetId}；格式支持 CSV 与 XLSX（缺省 CSV），其它格式在用例层按
+ * 「格式不支持」失败关闭。</p>
  *
  * @author BlueWhale
  */
@@ -26,7 +27,7 @@ public class ExportCommand {
     /** 数据集ID（targetType=DATASET 必填） */
     private Long datasetId;
 
-    /** 导出格式，缺省 CSV */
-    @Pattern(regexp = "^(?i)(CSV)?$", message = "当前仅支持 CSV 导出")
+    /** 导出格式：CSV / XLSX，缺省 CSV */
+    @Pattern(regexp = "^(?i)(CSV|XLSX)?$", message = "当前仅支持 CSV / XLSX 导出")
     private String format;
 }

@@ -73,6 +73,11 @@
             <artifactId>jsqlparser</artifactId>
             <version>5.2</version>
         </dependency>
+        <!-- M6b 导出 XLSX：版本由父 POM 统一管理（auth 导入导出、erp 报表同款） -->
+        <dependency>
+            <groupId>com.alibaba</groupId>
+            <artifactId>easyexcel</artifactId>
+        </dependency>
         <!-- Result / BizException / 租户插件 / 权限码头拦截：经本 starter 传递引入 -->
         <dependency>
             <groupId>com.bluewhale</groupId>

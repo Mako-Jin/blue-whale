@@ -9,6 +9,8 @@ import com.bluewhale.common.web.WebHeaders;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -37,6 +39,9 @@ public class BiFileClient implements BiFilePort {
 
     /** 内网内容路径 */
     private static final String CONTENT_PATH = "/file/v1/internal/{id}/content";
+
+    /** 内网删除路径 */
+    private static final String DELETE_PATH = "/file/v1/internal/{id}";
 
     /** 成功业务码 */
     private static final int CODE_SUCCESS = 0;
@@ -69,12 +74,15 @@ public class BiFileClient implements BiFilePort {
             throw BiErrorCode.exception(BiErrorCode.INTEGRATION_DISABLED, "whale-service-file 地址未配置");
         }
         MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
-        body.add("file", new ByteArrayResource(content) {
+        ByteArrayResource resource = new ByteArrayResource(content) {
             @Override
             public String getFilename() {
                 return fileName;
             }
-        });
+        };
+        HttpHeaders partHeaders = new HttpHeaders();
+        partHeaders.setContentType(MediaType.parseMediaType(contentType(fileName)));
+        body.add("file", new HttpEntity<>(resource, partHeaders));
         body.add("bucket", properties.getIntegration().getFileBucket());
         Map<String, Object> response;
         try {
@@ -109,6 +117,45 @@ public class BiFileClient implements BiFilePort {
             throw new BizException(BiErrorCode.EXPORT_FILE_FAILED,
                     "导出文件读取失败：" + exception.getMessage());
         }
+    }
+
+    /**
+     * 删除文件：走文件服务内网 {@code DELETE /file/v1/internal/{id}}（管理视角逻辑删除）。
+     *
+     * <p>文件已被人工删除时返回业务失败，这里只记日志不抛：保留期清理的目的是清垃圾，
+     * 文件不存在即已达目的，不该让整批清理失败。</p>
+     *
+     * @param fileId 文件ID
+     */
+    @Override
+    public void delete(Long fileId) {
+        if (!enabled() || fileId == null) {
+            return;
+        }
+        try {
+            restClient.delete()
+                    .uri(properties.getIntegration().getFileBaseUrl() + DELETE_PATH, fileId)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (Exception exception) {
+            log.warn("BI 导出文件删除失败: fileId={}, reason={}", fileId, exception.getMessage());
+        }
+    }
+
+    /**
+     * 按文件名后缀判定上传类型（文件服务保存 multipart part 的 Content-Type）。
+     *
+     * @param fileName 文件名
+     * @return 内容类型
+     */
+    private String contentType(String fileName) {
+        if (fileName != null && fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".xlsx")) {
+            return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        }
+        if (fileName != null && fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".csv")) {
+            return "text/csv;charset=UTF-8";
+        }
+        return MediaType.APPLICATION_OCTET_STREAM_VALUE;
     }
 
     /**

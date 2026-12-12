@@ -49,4 +49,14 @@ public interface BiExportService {
      * @return 文件内容与文件名
      */
     ExportFileView download(Long id);
+
+    /**
+     * 清理超过保留期的导出任务与文件（调度任务调用）。
+     *
+     * <p>先删文件再删记录：反过来的话文件ID只存在于即将消失的记录里，文件会变成孤儿。
+     * 单条失败只记日志继续下一条，不让一条坏数据卡住整批清理。</p>
+     *
+     * @return 本轮清理的任务条数
+     */
+    int purgeExpired();
 }

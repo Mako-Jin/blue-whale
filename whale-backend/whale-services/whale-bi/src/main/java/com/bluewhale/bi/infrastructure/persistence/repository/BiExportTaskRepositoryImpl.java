@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -57,6 +58,21 @@ public class BiExportTaskRepositoryImpl implements BiExportTaskRepository {
         po.setId(task.getId());
         fill(po, task);
         mapper.updateById(po);
+    }
+
+    @Override
+    public List<BiExportTask> listExpired(LocalDateTime before, int limit) {
+        LambdaQueryWrapper<BiExportTaskPo> wrapper = new LambdaQueryWrapper<BiExportTaskPo>()
+                .in(BiExportTaskPo::getStatus, BiExportTask.STATUS_SUCCESS, BiExportTask.STATUS_FAILED)
+                .lt(BiExportTaskPo::getFinishedAt, before)
+                .orderByAsc(BiExportTaskPo::getId);
+        Page<BiExportTaskPo> page = mapper.selectPage(new Page<>(1, Math.max(limit, 1), false), wrapper);
+        return page.getRecords().stream().map(this::toDomain).toList();
+    }
+
+    @Override
+    public void deleteById(Long id) {
+        mapper.deleteById(id);
     }
 
     /**

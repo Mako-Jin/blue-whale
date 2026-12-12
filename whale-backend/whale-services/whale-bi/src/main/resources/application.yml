@@ -101,6 +101,11 @@ whale:
     schedule:
       # 调度分发表达式：默认每分钟扫描一次到期的抽取任务与预聚合刷新
       dispatch-cron: ${WHALE_BI_SCHEDULE_DISPATCH_CRON:0 * * * * ?}
+    export:
+      # 导出文件保留天数：到期后由分发任务删除文件与任务记录，0 表示不清理
+      retention-days: ${WHALE_BI_EXPORT_RETENTION_DAYS:30}
+      # 单轮清理最多处理的任务数，避免一次调度把线程池占满
+      purge-batch-size: ${WHALE_BI_EXPORT_PURGE_BATCH:200}
     integration:
       # whale-message 基址；为空时订阅推送失败关闭（报「集成未配置」而不是静默成功）
       message-base-url: ${WHALE_BI_MESSAGE_BASE_URL:}

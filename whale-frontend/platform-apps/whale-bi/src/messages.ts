@@ -553,10 +553,10 @@ export const messages = {
   suChannelIm: 'IM',
   suTargetDeleted: '目标已删除',
 
-  // 数据导出（M5b-2）
+  // 数据导出（M5b-2 / M6b）
   xpTitle: '数据导出',
   xpIntro:
-    '导出按图表或数据集生成 CSV（公式注入防护、敏感字段整列掩码），文件存文件服务；生成在后台执行，成功后点“下载”取回。',
+    '导出按图表或数据集生成 CSV 或 XLSX（公式注入防护、敏感字段整列掩码），文件存文件服务；生成在后台执行，成功后点“下载”取回。',
   xpCreate: '新建导出',
   xpDownload: '下载',
   xpColumnTarget: '导出目标',
@@ -572,6 +572,9 @@ export const messages = {
   xpFormTargetType: '导出类型',
   xpFormChart: '图表',
   xpFormDataset: '数据集',
+  xpFormFormat: '导出格式',
+  xpFormatCsv: 'CSV（通用表格）',
+  xpFormatXlsx: 'XLSX（Excel 工作簿）',
   xpFormChartPlaceholder: '请选择图表',
   xpFormDatasetPlaceholder: '请选择数据集',
   xpSubmitted: '导出任务已提交，生成完成后可下载',
@@ -580,6 +583,7 @@ export const messages = {
   xpError: '失败原因',
   xpEmpty: '还没有导出记录，选择图表或数据集提交一次导出。',
   xpTruncatedHint: '导出受单次行数上限约束，超出部分会被截断。',
+  xpRetentionHint: '导出文件默认保留 30 天，到期后自动清理记录与文件，请及时下载。',
   xpTargetChart: '图表',
   xpTargetDataset: '数据集',
 

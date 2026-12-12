@@ -1,7 +1,7 @@
-// 数据导出（M5b-2）：按图表或数据集生成 CSV，后台执行 + 轮询状态 + 下载。
+// 数据导出（M5b-2 / M6b）：按图表或数据集生成 CSV 或 XLSX，后台执行 + 轮询状态 + 下载。
 //
 // 导出不是同步接口：提交后返回 PENDING，页面在有进行中任务时自动轮询；
-// CSV 生成、公式注入防护与敏感字段掩码都在后端完成，前端只负责提交与下载。
+// 文件生成、公式注入防护与敏感字段掩码都在后端完成，前端只负责提交与下载。
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -25,6 +25,7 @@ import {
   submitExport,
   type Chart,
   type Dataset,
+  type ExportFormat,
   type ExportPayload,
   type ExportStatus,
   type ExportTargetType,
@@ -36,6 +37,7 @@ import { format, messages as m } from '../messages';
 /** 导出表单值 */
 interface ExportFormValues {
   targetType: ExportTargetType;
+  format: ExportFormat;
   chartId?: string;
   datasetId?: string;
 }
@@ -124,7 +126,7 @@ export default function ExportPage() {
 
   const openCreate = () => {
     form.resetFields();
-    form.setFieldsValue({ targetType: 'CHART' });
+    form.setFieldsValue({ targetType: 'CHART', format: 'CSV' });
     setModalOpen(true);
   };
 
@@ -134,7 +136,7 @@ export default function ExportPage() {
       targetType: values.targetType,
       chartId: values.targetType === 'CHART' ? values.chartId : undefined,
       datasetId: values.targetType === 'DATASET' ? values.datasetId : undefined,
-      format: 'CSV',
+      format: values.format ?? 'CSV',
     };
     setSubmitting(true);
     try {
@@ -153,7 +155,8 @@ export default function ExportPage() {
     setBusyId(item.id);
     try {
       const result = await downloadExportFile(item.id);
-      saveBlob(result.blob, result.filename ?? item.fileName ?? `bi-export-${item.id}.csv`);
+      const fallback = `bi-export-${item.id}.${item.format === 'XLSX' ? 'xlsx' : 'csv'}`;
+      saveBlob(result.blob, result.filename ?? item.fileName ?? fallback);
     } catch (exception) {
       message.error(`${m.xpDownloadFailed}：${errorText(exception)}`);
     } finally {
@@ -253,6 +256,7 @@ export default function ExportPage() {
       </Space>
 
       <Alert type="info" showIcon message={m.xpTruncatedHint} />
+      <Alert type="warning" showIcon message={m.xpRetentionHint} />
 
       {error && <Alert type="error" showIcon message={m.xpLoadFailed} description={error} />}
 
@@ -293,6 +297,18 @@ export default function ExportPage() {
                 { value: 'DATASET', label: m.xpFormDataset },
               ]}
               onChange={() => form.setFieldsValue({ chartId: undefined, datasetId: undefined })}
+            />
+          </Form.Item>
+          <Form.Item
+            name="format"
+            label={m.xpFormFormat}
+            rules={[{ required: true, message: m.xpFormFormat }]}
+          >
+            <Select
+              options={[
+                { value: 'CSV', label: m.xpFormatCsv },
+                { value: 'XLSX', label: m.xpFormatXlsx },
+              ]}
             />
           </Form.Item>
           <Form.Item noStyle shouldUpdate={(prev, next) => prev.targetType !== next.targetType}>

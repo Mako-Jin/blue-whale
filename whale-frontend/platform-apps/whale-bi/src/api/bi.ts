@@ -1276,6 +1276,9 @@ export function sendSubscription(id: string): Promise<Subscription> {
 /** 导出目标类型 */
 export type ExportTargetType = 'CHART' | 'DATASET';
 
+/** 导出格式 */
+export type ExportFormat = 'CSV' | 'XLSX';
+
 /** 导出任务状态 */
 export type ExportStatus = 'PENDING' | 'RUNNING' | 'SUCCESS' | 'FAILED';
 
@@ -1302,7 +1305,7 @@ export interface ExportPayload {
   targetType: ExportTargetType;
   chartId?: string;
   datasetId?: string;
-  format?: 'CSV';
+  format?: ExportFormat;
 }
 
 /** 导出任务分页 */

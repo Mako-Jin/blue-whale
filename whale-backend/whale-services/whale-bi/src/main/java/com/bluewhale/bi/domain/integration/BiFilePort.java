@@ -3,8 +3,8 @@ package com.bluewhale.bi.domain.integration;
 /**
  * whale-file 内网文件端口。
  *
- * <p>导出只做「上传 CSV」与「按文件ID取回字节」两件事：文件生命周期（回收站、保留期）
- * 由文件服务负责，BI 不重复实现。</p>
+ * <p>导出只做「上传、按文件ID取回字节、到期删除」三件事：文件生命周期（回收站、保留期）
+ * 主体由文件服务负责，BI 只在导出任务到期时主动删一次，避免任务记录与文件两头都留垃圾。</p>
  *
  * @author BlueWhale
  */
@@ -34,4 +34,11 @@ public interface BiFilePort {
      * @return 文件字节
      */
     byte[] download(Long fileId);
+
+    /**
+     * 删除文件（保留期到期清理用）。
+     *
+     * @param fileId 文件ID
+     */
+    void delete(Long fileId);
 }

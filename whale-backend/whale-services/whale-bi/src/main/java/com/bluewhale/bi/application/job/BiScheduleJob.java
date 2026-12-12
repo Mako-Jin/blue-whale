@@ -1,5 +1,6 @@
 package com.bluewhale.bi.application.job;
 
+import com.bluewhale.bi.application.service.BiExportService;
 import com.bluewhale.bi.application.service.BiExtractService;
 import com.bluewhale.bi.application.service.BiPreAggregateService;
 import com.bluewhale.bi.application.service.BiSubscriptionService;
@@ -56,8 +57,10 @@ public class BiScheduleJob {
 
     private final BiSubscriptionService subscriptionService;
 
+    private final BiExportService exportService;
+
     /**
-     * 分发一次：执行所有到期的抽取、预聚合刷新与订阅推送。
+     * 分发一次：执行所有到期的抽取、预聚合刷新与订阅推送，并清理到期导出文件。
      *
      * @return 执行摘要（成功/失败计数）
      */
@@ -68,11 +71,32 @@ public class BiScheduleJob {
         int[] extract = dispatchExtract(now);
         int[] aggregate = dispatchAggregate(now);
         int[] subscription = dispatchSubscription(now);
+        int purged = purgeExport(now);
         String summary = "extract=" + extract[0] + "/failed=" + extract[1]
                 + ", aggregate=" + aggregate[0] + "/failed=" + aggregate[1]
-                + ", subscription=" + subscription[0] + "/failed=" + subscription[1];
+                + ", subscription=" + subscription[0] + "/failed=" + subscription[1]
+                + ", export-purged=" + purged;
         log.info("BI 调度分发完成: {}", summary);
         return summary;
+    }
+
+    /**
+     * 清理超过保留期的导出任务与文件。
+     *
+     * <p>跟着每分钟的分发跑而不是单独登记一个日任务：清理本身只查一批到期记录，
+     * 成本可忽略；保留期靠配置 {@code whale.bi.export.retention-days} 控制，
+     * 不需要在调度中心多维护一条任务。失败不抛出，避免影响其它分发环节。</p>
+     *
+     * @param now 当前时刻
+     * @return 本轮清理条数
+     */
+    private int purgeExport(LocalDateTime now) {
+        try {
+            return exportService.purgeExpired();
+        } catch (RuntimeException exception) {
+            log.warn("BI 导出保留期清理失败: now={}, reason={}", now, messageOf(exception));
+            return 0;
+        }
     }
 
     /**

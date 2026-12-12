@@ -2,6 +2,7 @@ package com.bluewhale.bi.domain.repository;
 
 import com.bluewhale.bi.domain.model.BiExportTask;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -51,4 +52,23 @@ public interface BiExportTaskRepository {
      * @param task 导出任务
      */
     void update(BiExportTask task);
+
+    /**
+     * 查询已完成且完成时间早于截止时刻的任务（保留期清理用）。
+     *
+     * <p>不带租户条件：调度线程没有租户上下文，清理要跨租户扫描，调用方逐条绑定租户
+     * 后再删文件与记录。</p>
+     *
+     * @param before 完成时间上限
+     * @param limit 单次最多返回条数
+     * @return 到期任务（按主键升序）
+     */
+    List<BiExportTask> listExpired(LocalDateTime before, int limit);
+
+    /**
+     * 逻辑删除任务记录。
+     *
+     * @param id 主键
+     */
+    void deleteById(Long id);
 }

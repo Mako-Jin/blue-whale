@@ -45,6 +45,9 @@ public class BiProperties {
     /** 行级数据范围解析配置 */
     private Scope scope = new Scope();
 
+    /** 导出文件保留期配置 */
+    private Export export = new Export();
+
     /**
      * 查询资源闸门：超时与行数上限共同兜住业务库压力。
      */
@@ -171,6 +174,22 @@ public class BiProperties {
 
         /** 缓存条目上限 */
         private int cacheMaxEntries = 1_000;
+    }
+
+    /**
+     * 导出文件保留期：到期任务连同 whale-file 里的文件一起清掉。
+     *
+     * <p>{@code retentionDays=0} 表示不清理（本地联调常关），负数按 0 处理——
+     * 保留期配置写错时宁可留数据，也不能把刚导出的文件删了。</p>
+     */
+    @Data
+    public static class Export {
+
+        /** 保留天数（从完成时间起算），0 表示不清理 */
+        private int retentionDays = 30;
+
+        /** 单轮清理最多处理的任务数（避免一次调度把线程池占满） */
+        private int purgeBatchSize = 200;
     }
 
     /**
