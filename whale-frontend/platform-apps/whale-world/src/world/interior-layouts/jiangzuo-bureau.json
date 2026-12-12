@@ -72,9 +72,5 @@
     "roomId": "office",
     "screenId": "jiangzuo"
   },
-  "memoryPoints": [
-    "工具架",
-    "墨斗与角尺",
-    "匠作屏风"
-  ]
+  "memoryPoints": ["工具架", "墨斗与角尺", "匠作屏风"]
 }

@@ -111,9 +111,11 @@ describe('useImData', () => {
   it('重连补拉按 hasMore 连续翻页，不受单页 100 条限制', async () => {
     listMessages.mockImplementation(async (_id, params) => {
       if (params && 'afterSeq' in params && params.afterSeq !== undefined) {
-        return (params.afterSeq === 0
-          ? { records: [message('m1', 'A', 1), message('m2', 'A', 2)], hasMore: true }
-          : { records: [message('m3', 'A', 3)], hasMore: false }) as never;
+        return (
+          params.afterSeq === 0
+            ? { records: [message('m1', 'A', 1), message('m2', 'A', 2)], hasMore: true }
+            : { records: [message('m3', 'A', 3)], hasMore: false }
+        ) as never;
       }
       return { records: [], hasMore: false } as never;
     });

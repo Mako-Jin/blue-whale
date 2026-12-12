@@ -78,9 +78,5 @@
     "roomId": "office",
     "screenId": "hanlin"
   },
-  "memoryPoints": [
-    "书案与笔架",
-    "书格",
-    "翰林屏风"
-  ]
+  "memoryPoints": ["书案与笔架", "书格", "翰林屏风"]
 }

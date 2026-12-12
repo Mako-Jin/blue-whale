@@ -78,9 +78,5 @@
     "roomId": "office",
     "screenId": "xingtan"
   },
-  "memoryPoints": [
-    "讲堂鼓",
-    "讲席",
-    "杏坛屏风"
-  ]
+  "memoryPoints": ["讲堂鼓", "讲席", "杏坛屏风"]
 }

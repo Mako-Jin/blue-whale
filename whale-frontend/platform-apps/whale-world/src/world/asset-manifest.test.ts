@@ -5,10 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import cityLayout from './city-layout.json';
-import {
-  validateAssetManifest,
-  type AssetManifest,
-} from './asset-manifest';
+import { validateAssetManifest, type AssetManifest } from './asset-manifest';
 import { glbBudgetBytes } from './performance-budget';
 
 const MODELS_DIR = fileURLToPath(new URL('../../public/assets/models/', import.meta.url));

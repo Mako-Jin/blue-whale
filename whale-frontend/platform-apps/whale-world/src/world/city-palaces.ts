@@ -106,13 +106,8 @@ export function createCityPalaces(options: CityPalacesOptions): CityPalacesHandl
 
   // S9/P2 资产换模登记：全部殿宇按 nodeKey 查注册表，同文件实例合并成一批
   const swapByUrl = createSwapBatch();
-  const swap = (
-    nodeKey: string | undefined,
-    yaw: number,
-    x: number,
-    z: number,
-    g: THREE.Group,
-  ) => regSwap(swapByUrl, nodeKey, yaw, x, z, g);
+  const swap = (nodeKey: string | undefined, yaw: number, x: number, z: number, g: THREE.Group) =>
+    regSwap(swapByUrl, nodeKey, yaw, x, z, g);
   swap(MAIN_HALL.nodeKey, MAIN_HALL.yaw, MAIN_HALL.x, MAIN_HALL.z, mainHall);
 
   // 皇城内配殿

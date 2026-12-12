@@ -95,7 +95,11 @@ function harness(overrides: Partial<CityWhaleDeps> = {}) {
   };
 }
 
-function tickAt(stopLine: string, kind: 'arrive' | 'done', target: { x: number; z: number } | null): GuideTick {
+function tickAt(
+  stopLine: string,
+  kind: 'arrive' | 'done',
+  target: { x: number; z: number } | null,
+): GuideTick {
   return {
     target,
     signal: {

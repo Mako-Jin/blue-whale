@@ -84,9 +84,5 @@
     "roomId": "office",
     "screenId": "shichen"
   },
-  "memoryPoints": [
-    "铜壶漏刻",
-    "更鼓",
-    "日晷窗影"
-  ]
+  "memoryPoints": ["铜壶漏刻", "更鼓", "日晷窗影"]
 }

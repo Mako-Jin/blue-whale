@@ -121,7 +121,12 @@ function harness() {
     setContextLost: (v: boolean) => {
       contextLost = v;
     },
-    setTuneState: (next: { autoTune?: boolean; level?: number; scale?: number; envSec?: number }) => {
+    setTuneState: (next: {
+      autoTune?: boolean;
+      level?: number;
+      scale?: number;
+      envSec?: number;
+    }) => {
       if (next.autoTune !== undefined) autoTune = next.autoTune;
       if (next.level !== undefined) level = next.level;
       if (next.scale !== undefined) scale = next.scale;
@@ -225,7 +230,9 @@ describe('阴影与显隐', () => {
   it('__bwwShadowSize 先释放旧 FBO 再置空，否则改了也不重建', () => {
     const h = harness();
     const disposed: string[] = [];
-    h.sunLight.shadow.map = { dispose: () => disposed.push('old') } as unknown as THREE.WebGLRenderTarget;
+    h.sunLight.shadow.map = {
+      dispose: () => disposed.push('old'),
+    } as unknown as THREE.WebGLRenderTarget;
 
     expect(h.target.__bwwShadowSize(512)).toBe(512);
     expect(h.sunLight.shadow.mapSize.y).toBe(512);

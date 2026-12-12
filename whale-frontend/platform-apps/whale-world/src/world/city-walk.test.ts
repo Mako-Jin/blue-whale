@@ -70,10 +70,7 @@ describe('city-walk 场景装配', () => {
     expect(st.x).toBeCloseTo(goal.x, 2);
     expect(st.z).toBeCloseTo(goal.z, 2);
     /* 抬升必须真的加上去：6cm 会被御道压住，整片水埋在路面下 */
-    expect(walk.marker.root.position.y).toBeCloseTo(
-      terrainHeight(goal.x, goal.z) + MARKER_LIFT,
-      6,
-    );
+    expect(walk.marker.root.position.y).toBeCloseTo(terrainHeight(goal.x, goal.z) + MARKER_LIFT, 6);
     expect(MARKER_LIFT).toBeGreaterThan(0.07);
   });
 

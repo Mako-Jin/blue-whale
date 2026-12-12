@@ -32,7 +32,10 @@ export interface ClockState {
  */
 export function dayFractionOf(wall: Date): number {
   const seconds =
-    wall.getHours() * 3600 + wall.getMinutes() * 60 + wall.getSeconds() + wall.getMilliseconds() / 1000;
+    wall.getHours() * 3600 +
+    wall.getMinutes() * 60 +
+    wall.getSeconds() +
+    wall.getMilliseconds() / 1000;
   return seconds / 86_400;
 }
 

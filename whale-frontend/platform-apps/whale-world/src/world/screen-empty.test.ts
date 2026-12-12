@@ -45,7 +45,12 @@ const create = ((tag: string, cls?: string, text?: string) => {
   return node;
 }) as unknown as CreateElement;
 
-function card(state: Parameters<typeof emptyText>[0]['state'], denied = false, error = '', onRetry = () => {}) {
+function card(
+  state: Parameters<typeof emptyText>[0]['state'],
+  denied = false,
+  error = '',
+  onRetry = () => {},
+) {
   return emptyCard({
     state,
     denied,

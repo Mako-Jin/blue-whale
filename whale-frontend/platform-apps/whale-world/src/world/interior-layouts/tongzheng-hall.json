@@ -84,9 +84,5 @@
     "roomId": "office",
     "screenId": "tongzheng"
   },
-  "memoryPoints": [
-    "驿匣墙",
-    "铜铃",
-    "驿路图"
-  ]
+  "memoryPoints": ["驿匣墙", "铜铃", "驿路图"]
 }

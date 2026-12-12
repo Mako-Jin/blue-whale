@@ -135,10 +135,7 @@ describe('validateInteriorTheme', () => {
   });
 
   it('同一殿重复登记同一件陈设要报', () => {
-    const issues = validateInteriorTheme(
-      'shushu-hall',
-      broken({ props: ['orrery', 'orrery'] }),
-    );
+    const issues = validateInteriorTheme('shushu-hall', broken({ props: ['orrery', 'orrery'] }));
     expect(issues.join('\n')).toContain('重复登记');
   });
 
@@ -296,7 +293,9 @@ describe('INTERIOR_SHELL 几何参数', () => {
     ).toContain('screen.z');
     // 屏风跑到公案前面（z 更大）
     expect(
-      validateInteriorShell(shellBroken({ screen: { ...INTERIOR_SHELL.screen, z: -2 } })).join('\n'),
+      validateInteriorShell(shellBroken({ screen: { ...INTERIOR_SHELL.screen, z: -2 } })).join(
+        '\n',
+      ),
     ).toContain('必须在公案');
     // 屏风在对半线以南
     expect(
@@ -317,15 +316,29 @@ describe('INTERIOR_SHELL 几何参数', () => {
   });
 
   it('灯架贴着墙角、两座重叠、香炉挤在灯架脚下，各报一条', () => {
-    expect(validateInteriorShell(shellBroken({ lamps: [[8.8, 0], [5.6, -1.2]] })).join('\n')).toContain(
-      '贴着或穿出了墙',
-    );
-    expect(validateInteriorShell(shellBroken({ lamps: [[-5.6, -1.2], [-5.6, -1.2]] })).join('\n')).toContain(
-      '重复',
-    );
     expect(
-      validateInteriorShell(shellBroken({ incense: [-5.6, -0.8] })).join('\n'),
-    ).toContain('两个交互点会重叠');
+      validateInteriorShell(
+        shellBroken({
+          lamps: [
+            [8.8, 0],
+            [5.6, -1.2],
+          ],
+        }),
+      ).join('\n'),
+    ).toContain('贴着或穿出了墙');
+    expect(
+      validateInteriorShell(
+        shellBroken({
+          lamps: [
+            [-5.6, -1.2],
+            [-5.6, -1.2],
+          ],
+        }),
+      ).join('\n'),
+    ).toContain('重复');
+    expect(validateInteriorShell(shellBroken({ incense: [-5.6, -0.8] })).join('\n')).toContain(
+      '两个交互点会重叠',
+    );
     // 少于两座（lampSpot 会取到 undefined）
     expect(validateInteriorShell(shellBroken({ lamps: [[-5.6, -1.2]] })).join('\n')).toContain(
       '至少两座',

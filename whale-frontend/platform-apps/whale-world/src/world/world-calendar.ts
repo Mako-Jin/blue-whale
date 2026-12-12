@@ -145,7 +145,11 @@ const WEATHER_ALIASES: Record<string, number> = {
   haze: SKY_HAZE,
 };
 
-function parseAlias(raw: string | null, table: Record<string, number>, count: number): number | null {
+function parseAlias(
+  raw: string | null,
+  table: Record<string, number>,
+  count: number,
+): number | null {
   if (raw === null) {
     return null;
   }

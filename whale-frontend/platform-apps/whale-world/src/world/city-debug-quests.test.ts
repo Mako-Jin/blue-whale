@@ -24,7 +24,8 @@ function harness() {
       'npc-hanwu',
       {
         dataset: { quest: 'ready' },
-        querySelector: (selector) => (selector === '.bww-nlabel-quest' ? { textContent: '可交' } : null),
+        querySelector: (selector) =>
+          selector === '.bww-nlabel-quest' ? { textContent: '可交' } : null,
       },
     ],
     [

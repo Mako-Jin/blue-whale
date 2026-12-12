@@ -23,12 +23,13 @@ import {
   type WorldMetricsHandle,
   type WorldMetricsOptions,
 } from './metrics';
-import { createDataHall, type DataHallHandle, type DataHallOptions, type HallData } from './datahall';
 import {
-  createHallOverview,
-  type HallOverviewHandle,
-  type HallOverviewOptions,
-} from './halls';
+  createDataHall,
+  type DataHallHandle,
+  type DataHallOptions,
+  type HallData,
+} from './datahall';
+import { createHallOverview, type HallOverviewHandle, type HallOverviewOptions } from './halls';
 import type { PalaceSpec } from './layout';
 
 export interface CityHallsDeps {

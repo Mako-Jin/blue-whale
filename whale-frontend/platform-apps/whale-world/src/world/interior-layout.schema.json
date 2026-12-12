@@ -122,7 +122,15 @@
         },
         "name": { "type": "string", "minLength": 1, "maxLength": 20 },
         "kind": {
-          "enum": ["front-hall", "office", "back-room", "side-room", "courtyard", "stage", "feature"]
+          "enum": [
+            "front-hall",
+            "office",
+            "back-room",
+            "side-room",
+            "courtyard",
+            "stage",
+            "feature"
+          ]
         },
         "widthM": { "type": "number", "exclusiveMinimum": 0, "maximum": 60 },
         "depthM": { "type": "number", "exclusiveMinimum": 0, "maximum": 60 },

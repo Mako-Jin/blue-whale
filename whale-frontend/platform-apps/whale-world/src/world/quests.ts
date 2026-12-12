@@ -68,11 +68,7 @@ export interface QuestFarmStep extends QuestStepBase {
 }
 
 export type QuestStep =
-  | QuestVisitStep
-  | QuestEnterStep
-  | QuestTalkStep
-  | QuestScreenStep
-  | QuestFarmStep;
+  QuestVisitStep | QuestEnterStep | QuestTalkStep | QuestScreenStep | QuestFarmStep;
 
 export interface QuestDef {
   id: string;

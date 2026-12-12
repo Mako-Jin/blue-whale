@@ -84,9 +84,5 @@
     "roomId": "office",
     "screenId": "kaogong"
   },
-  "memoryPoints": [
-    "名册柜",
-    "朱笔考簿",
-    "考功榜"
-  ]
+  "memoryPoints": ["名册柜", "朱笔考簿", "考功榜"]
 }

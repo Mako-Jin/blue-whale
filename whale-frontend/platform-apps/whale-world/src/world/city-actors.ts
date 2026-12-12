@@ -303,10 +303,7 @@ export function createActorStep(deps: ActorStepDeps): ActorStep {
       if (id) {
         const npc = deps.npcs.list.find((n) => n.def.id === id);
         if (npc) {
-          const yaw = Math.atan2(
-            deps.player.pos.x - npc.pos.x,
-            deps.player.pos.z - npc.pos.z,
-          );
+          const yaw = Math.atan2(deps.player.pos.x - npc.pos.x, deps.player.pos.z - npc.pos.z);
           npc.yaw = yaw;
           npc.handle.group.rotation.y = yaw;
         }

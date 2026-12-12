@@ -47,9 +47,7 @@ describe('坊墙与坊门（P5.2 第十四片）', () => {
       expect(g.position.z).toBeCloseTo(DISTRICTS[i].z, 6);
       expect(g.rotation.y).toBeCloseTo(DISTRICTS[i].yaw, 6);
       // 坊门匾额：每个子组正好一块
-      const signs = g.children.filter(
-        (c) => (c as THREE.Mesh).geometry?.type === 'PlaneGeometry',
-      );
+      const signs = g.children.filter((c) => (c as THREE.Mesh).geometry?.type === 'PlaneGeometry');
       expect(signs).toHaveLength(1);
       expect((signs[0] as THREE.Mesh).position.y).toBeCloseTo(5.85, 6);
     });

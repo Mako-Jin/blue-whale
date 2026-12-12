@@ -169,7 +169,10 @@ describe('屏上内容', () => {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(8, 5.6));
     group.add(mesh);
     group.updateMatrixWorld(true);
-    h.setMapGround({ mesh, probe: () => ({ mode: 'live', fences: 3 }) } as unknown as MapGroundHandle);
+    h.setMapGround({
+      mesh,
+      probe: () => ({ mode: 'live', fences: 3 }),
+    } as unknown as MapGroundHandle);
 
     /* mesh.position 是 (0,0,0)：读它就会得到"舆图铺在皇城正中"的错答案 */
     expect(mesh.position.toArray()).toEqual([0, 0, 0]);

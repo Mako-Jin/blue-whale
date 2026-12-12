@@ -84,9 +84,5 @@
     "roomId": "office",
     "screenId": "cangshu"
   },
-  "memoryPoints": [
-    "通顶书格",
-    "卷轴函匣",
-    "晒书窗"
-  ]
+  "memoryPoints": ["通顶书格", "卷轴函匣", "晒书窗"]
 }

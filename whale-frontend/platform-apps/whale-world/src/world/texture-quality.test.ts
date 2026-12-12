@@ -102,8 +102,16 @@ describe('scaleTexPixels', () => {
 describe('applyTextureQuality（建城时落档 + ?tex= 覆盖）', () => {
   it('不带覆盖时严格跟渲染档：高/中档系数 1，低档 0.5', () => {
     expect(applyTextureQuality('mid', '')).toEqual({ quality: 'mid', scale: 1, overridden: false });
-    expect(applyTextureQuality('high', '')).toEqual({ quality: 'high', scale: 1, overridden: false });
-    expect(applyTextureQuality('low', '')).toEqual({ quality: 'low', scale: 0.5, overridden: false });
+    expect(applyTextureQuality('high', '')).toEqual({
+      quality: 'high',
+      scale: 1,
+      overridden: false,
+    });
+    expect(applyTextureQuality('low', '')).toEqual({
+      quality: 'low',
+      scale: 0.5,
+      overridden: false,
+    });
     expect(textureScale()).toBe(0.5);
   });
 
@@ -118,7 +126,12 @@ describe('applyTextureQuality（建城时落档 + ?tex= 覆盖）', () => {
   });
 
   it('非法覆盖值（0 / 负数 / 非数字 / 空）一律当作没给，退回档位系数', () => {
-    for (const search of ['?debug=1&tex=0', '?debug=1&tex=-2', '?debug=1&tex=abc', '?debug=1&tex=']) {
+    for (const search of [
+      '?debug=1&tex=0',
+      '?debug=1&tex=-2',
+      '?debug=1&tex=abc',
+      '?debug=1&tex=',
+    ]) {
       expect(applyTextureQuality('low', search)).toEqual({
         quality: 'low',
         scale: 0.5,

@@ -72,9 +72,5 @@
     "roomId": "office",
     "screenId": "libu-ritual"
   },
-  "memoryPoints": [
-    "礼器架",
-    "仪典乐谱",
-    "礼部屏风"
-  ]
+  "memoryPoints": ["礼器架", "仪典乐谱", "礼部屏风"]
 }

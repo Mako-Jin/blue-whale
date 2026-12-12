@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  INNER_RADIUS,
-  ROYAL_RADIUS,
-  cityZoneMix,
-  dominantCityZone,
-} from './city-soundscape';
+import { INNER_RADIUS, ROYAL_RADIUS, cityZoneMix, dominantCityZone } from './city-soundscape';
 
 describe('cityZoneMix 城区声景权重', () => {
   it('城心为皇城，58 米外为外城，权重和恒为 1', () => {

@@ -213,9 +213,9 @@ describe('pickGreeting', () => {
     const quests = book([
       { id: 'q1', giver: MUSICIAN_ID, state: 'ready', report: '禀', remind: '催' },
     ]);
-    expect(
-      pickGreeting({ ...base, npcId: MUSICIAN_ID, quests, pingshaCollected: true }),
-    ).toBe('禀');
+    expect(pickGreeting({ ...base, npcId: MUSICIAN_ID, quests, pingshaCollected: true })).toBe(
+      '禀',
+    );
   });
 
   it('曲牌已收但说话的不是琴师：默认寒暄', () => {

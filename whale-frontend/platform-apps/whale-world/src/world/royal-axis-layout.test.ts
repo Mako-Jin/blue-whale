@@ -23,7 +23,9 @@ describe('皇城中轴布局（P1.1）', () => {
       expect(node.x, node.nodeKey).toBe(0);
     }
     for (let i = 1; i < axis.length; i += 1) {
-      expect(axis[i].z, `${axis[i].nodeKey} 应在 ${axis[i - 1].nodeKey} 以北`).toBeLessThan(axis[i - 1].z);
+      expect(axis[i].z, `${axis[i].nodeKey} 应在 ${axis[i - 1].nodeKey} 以北`).toBeLessThan(
+        axis[i - 1].z,
+      );
     }
   });
 

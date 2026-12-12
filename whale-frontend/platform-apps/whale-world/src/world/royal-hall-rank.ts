@@ -105,10 +105,7 @@ export function createRoyalHallRanks(
 
     /* ---- 台基加高：殿身底部围一圈石须弥座，远看台基比下位殿高半档 ---- */
     const collarH = 0.42 * s;
-    putLocal(
-      mats.stone,
-      boxG(gw + 1.8 * s, collarH, gd + 1.8 * s, 0, baseH + collarH / 2, 0),
-    );
+    putLocal(mats.stone, boxG(gw + 1.8 * s, collarH, gd + 1.8 * s, 0, baseH + collarH / 2, 0));
 
     /* ---- 月台：殿前三米石台 + 三级踏跺，把入口抬出一层 ---- */
     const platH = 0.5 * s;
@@ -141,7 +138,10 @@ export function createRoyalHallRanks(
         const x = (i / 4 - 0.5) * gw * 0.82;
         putLocal(mats.red, cylG(0.2 * s, 0.24 * s, colH, 10, x, platH + colH / 2, colZ));
         putLocal(mats.stone, cylG(0.3 * s, 0.32 * s, 0.16 * s, 10, x, platH + 0.08 * s, colZ));
-        putLocal(mats.gold, cylG(0.26 * s, 0.22 * s, 0.12 * s, 10, x, platH + colH + 0.06 * s, colZ));
+        putLocal(
+          mats.gold,
+          cylG(0.26 * s, 0.22 * s, 0.12 * s, 10, x, platH + colH + 0.06 * s, colZ),
+        );
       }
       const lintelY = platH + colH + 0.2 * s;
       putLocal(mats.redDark, boxG(gw * 0.9, 0.28 * s, 0.3 * s, 0, lintelY, colZ));

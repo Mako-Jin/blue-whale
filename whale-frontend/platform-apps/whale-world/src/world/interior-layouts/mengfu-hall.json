@@ -72,9 +72,5 @@
     "roomId": "office",
     "screenId": "mengfu"
   },
-  "memoryPoints": [
-    "盟誓铜鼎",
-    "誓词拓片",
-    "盟府屏风"
-  ]
+  "memoryPoints": ["盟誓铜鼎", "誓词拓片", "盟府屏风"]
 }

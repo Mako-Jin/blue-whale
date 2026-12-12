@@ -3,12 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import {
-  glbMaterialNames,
-  glbTriangleCount,
-  glbTrianglesOf,
-  parseGlbJson,
-} from './glb-triangles';
+import { glbMaterialNames, glbTriangleCount, glbTrianglesOf, parseGlbJson } from './glb-triangles';
 
 /** 手工拼一个最小 GLB：两个 primitive（一个带索引、一个不带），用来钉住数法 */
 function tinyGlb(): Uint8Array {

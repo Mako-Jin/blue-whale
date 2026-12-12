@@ -118,7 +118,9 @@ describe('城防装配（P5.2 第十二片）', () => {
     expect(lanterns.count).toBe(32);
     const merlons = fort.cityGroup.getObjectByName('wall-merlons') as THREE.InstancedMesh;
     expect(merlons.count).toBeGreaterThan(0);
-    expect(fort.wallMats.wall).toBe((fort.cityGroup.getObjectByName('wall-wall') as THREE.Mesh).material);
+    expect(fort.wallMats.wall).toBe(
+      (fort.cityGroup.getObjectByName('wall-wall') as THREE.Mesh).material,
+    );
   });
 
   it('门楼板 / 两层瓦顶各建一次，其余材质复用传入实例', () => {

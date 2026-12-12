@@ -289,10 +289,7 @@ export function StandaloneLogin({ onSignedIn }: StandaloneLoginProps) {
                   {t.captchaRefresh}
                 </Button>
               </div>
-              <Form.Item
-                name="captchaAnswer"
-                rules={[{ required: true, message: t.captcha }]}
-              >
+              <Form.Item name="captchaAnswer" rules={[{ required: true, message: t.captcha }]}>
                 <Input placeholder={t.captcha} autoComplete="off" inputMode="numeric" />
               </Form.Item>
             </>

@@ -19,10 +19,7 @@ import {
 /** 顶点数可控的最小几何：position 每个 float 4 字节，索引按 Uint16 记 2 字节 */
 function triangle(vertices = 3, indexed = true): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    'position',
-    new THREE.BufferAttribute(new Float32Array(vertices * 3), 3),
-  );
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(vertices * 3), 3));
   if (indexed) geometry.setIndex([0, 1, 2]);
   return geometry;
 }

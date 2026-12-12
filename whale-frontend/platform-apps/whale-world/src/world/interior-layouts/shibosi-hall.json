@@ -72,9 +72,5 @@
     "roomId": "office",
     "screenId": "shibo"
   },
-  "memoryPoints": [
-    "货架与样货",
-    "订单簿",
-    "市舶屏风"
-  ]
+  "memoryPoints": ["货架与样货", "订单簿", "市舶屏风"]
 }

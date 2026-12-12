@@ -1414,7 +1414,7 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
         return { id: s.id, x: c.x, z: c.z, facing: s.facing(), front: s.isFront() };
       }),
       /* 亭子批的渲染状态：可见性、包围球、第一个实例的世界位置。
-         亭子看不见时，先看这三项就知道是"没写进去"还是"被剔除了"。 */      hallDebug: {
+         亭子看不见时，先看这三项就知道是"没写进去"还是"被剔除了"。 */ hallDebug: {
         visible: halls.wood.visible,
         count: halls.wood.count,
         verts: halls.wood.geometry.attributes.position?.count ?? -1,

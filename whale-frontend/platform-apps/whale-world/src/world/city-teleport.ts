@@ -106,11 +106,7 @@ export function createCityTeleport(deps: CityTeleportDeps): CityTeleport {
       deps.cam.yaw = pose.yaw + Math.PI;
       deps.cam.dist = TELEPORT_CAM.dist;
       deps.cam.pitch = TELEPORT_CAM.pitch;
-      deps.whale.position.set(
-        pose.x + WHALE_DROP.x,
-        WHALE_DROP.y,
-        pose.z + WHALE_DROP.z,
-      );
+      deps.whale.position.set(pose.x + WHALE_DROP.x, WHALE_DROP.y, pose.z + WHALE_DROP.z);
       deps.toast(
         ctf('已传送至 · {name}', { name: deps.nameOf(portal.nodeKey, portal.name) }),
         deps.subOf(portal.nodeKey, portal.sub),

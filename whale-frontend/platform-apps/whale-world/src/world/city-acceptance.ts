@@ -181,9 +181,7 @@ export function buildAcceptanceMatrix(
       // 只有"有布局"才谈屏风归属一致：布局里的 screenId 必须就是 SCREEN_HALL 那一块。
       // 无布局的殿无从核对，交给运行时的 SCREEN_HALL（`screenForHall` 只读那张表），
       // 记 true 而不是判红 —— 否则外城九处门厅会因为"没有布局文件"被当成错。
-      const screenConsistent = layout
-        ? (layout.screen?.screenId ?? null) === screenId
-        : true;
+      const screenConsistent = layout ? (layout.screen?.screenId ?? null) === screenId : true;
 
       const row: AcceptanceRow = {
         nodeKey: node.nodeKey,
@@ -217,9 +215,7 @@ export function buildAcceptanceMatrix(
         row.gaps.push('缺业务屏风（SCREEN_HALL 无登记）');
       }
       if (!row.screenConsistent) {
-        row.gaps.push(
-          `布局屏风 ${layout?.screen?.screenId ?? '无'} ≠ 注册表 ${screenId ?? '无'}`,
-        );
+        row.gaps.push(`布局屏风 ${layout?.screen?.screenId ?? '无'} ≠ 注册表 ${screenId ?? '无'}`);
       }
       if (!row.layoutRefsOk) {
         row.gaps.push('布局引用不闭合（入口/陈设/屏风房间缺失）');

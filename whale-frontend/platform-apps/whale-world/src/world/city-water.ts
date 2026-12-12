@@ -275,7 +275,10 @@ export function createCityWater(options: CityWaterOptions): CityWaterHandle {
     halfWidth: number,
     steps: number,
   ): THREE.Mesh => {
-    const mesh = new THREE.Mesh(riverRibbonGeometry(centerAt, t0, t1, halfWidth, WATER_Y, steps), material);
+    const mesh = new THREE.Mesh(
+      riverRibbonGeometry(centerAt, t0, t1, halfWidth, WATER_Y, steps),
+      material,
+    );
     /* 命名是殿内剔除的契约（city-render-scope.ts）：主河与支流都是城市侧水面 */
     mesh.name = 'city-water';
     mesh.renderOrder = 1;
@@ -285,7 +288,9 @@ export function createCityWater(options: CityWaterOptions): CityWaterHandle {
   // 主河·北江（东西向，含江湾段；槽深 13，水面 -4.4 与原河一致）。
   // 半宽 34 与河谷切槽口对齐：水沿延伸到槽口外被地形盖住，水线自然落在槽深 =
   // 水面处；半宽 24 时 d∈[24,34] 有一条宽达 10m 的干河床滩地（批3 评审发现）。
-  options.scene.add(ribbon((t) => ({ x: t, z: NORTH_RIVER(t) }), -380, 380, RIVER_HALF_WIDTH, SEGMENTS_MAIN));
+  options.scene.add(
+    ribbon((t) => ({ x: t, z: NORTH_RIVER(t) }), -380, 380, RIVER_HALF_WIDTH, SEGMENTS_MAIN),
+  );
   // 支流（南 → 北汇入北江；水面与主河同高避免汇口台阶，上游没入南岭山体；
   // 半宽 14 与支流槽口对齐，同上防干滩）
   for (const t of TRIBS) {

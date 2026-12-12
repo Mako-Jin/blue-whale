@@ -116,7 +116,10 @@ const ajv = new Ajv2020({ allErrors: true, strict: true });
 const validateSchema = ajv.compile<InteriorLayout>(schema as object);
 
 /** 允许作为入口的房间类型：前厅或前院 */
-const ENTRANCE_ROOM_KINDS: ReadonlySet<InteriorRoomKind> = new Set<InteriorRoomKind>(['front-hall', 'courtyard']);
+const ENTRANCE_ROOM_KINDS: ReadonlySet<InteriorRoomKind> = new Set<InteriorRoomKind>([
+  'front-hall',
+  'courtyard',
+]);
 
 /** 非 D 级必须提供 3 个记忆点 */
 const REQUIRED_MEMORY_POINTS = 3;

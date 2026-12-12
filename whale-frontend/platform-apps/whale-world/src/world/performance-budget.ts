@@ -182,7 +182,9 @@ export function glbBudgetBytes(
   fileName: string,
   assetBudget: AssetBudget = PERFORMANCE_BUDGET.assets,
 ): number {
-  return assetBudget.coreModels.includes(fileName) ? assetBudget.coreGlbBytesMax : assetBudget.glbBytesMax;
+  return assetBudget.coreModels.includes(fileName)
+    ? assetBudget.coreGlbBytesMax
+    : assetBudget.glbBytesMax;
 }
 
 /**

@@ -11,19 +11,11 @@
  * </ul>
  */
 import { describe, expect, it } from 'vitest';
-import type {
-  DataHallHandle,
-  DataHallOptions,
-  HallData,
-} from './datahall';
+import type { DataHallHandle, DataHallOptions, HallData } from './datahall';
 import type { GlyphsHandle } from './glyphs';
 import type { HallOverviewHandle, HallOverviewOptions } from './halls';
 import type { PalaceSpec } from './layout';
-import type {
-  GlyphCard,
-  WorldMetricsHandle,
-  WorldMetricsOptions,
-} from './metrics';
+import type { GlyphCard, WorldMetricsHandle, WorldMetricsOptions } from './metrics';
 import { createCityHalls } from './city-halls';
 
 const PALACES = [
@@ -284,7 +276,12 @@ describe('city-halls 接线', () => {
     const onChange = h.overviewOptions()?.onChange;
     expect(onChange).toBeTypeOf('function');
 
-    onChange?.(new Map([['a', row('a', [{ label: '营收', value: '9' }])], ['b', row('b', [{ label: '营收', value: '8' }])]]));
+    onChange?.(
+      new Map([
+        ['a', row('a', [{ label: '营收', value: '9' }])],
+        ['b', row('b', [{ label: '营收', value: '8' }])],
+      ]),
+    );
     const merged = h.hallPushes.at(-1) ?? [];
     expect(merged.map((r) => r.nodeKey)).toEqual(['a', 'b']);
     expect(merged[0].name).toBe('契约-a');
@@ -310,10 +307,7 @@ describe('city-halls 接线', () => {
     expect(h.timers.size).toBe(1);
     expect(h.timerMs()).toBe(30_000);
     expect(h.halls.hallRefreshing()).toBe(true);
-    expect(h.toasts.at(-1)).toEqual([
-      '甲殿!a · T:数据厅',
-      'T:← → 切厅 · Esc 出厅 · 30s 自动刷新',
-    ]);
+    expect(h.toasts.at(-1)).toEqual(['甲殿!a · T:数据厅', 'T:← → 切厅 · Esc 出厅 · 30s 自动刷新']);
 
     const tick = [...h.timers.values()][0];
     h.setVisible(false);
@@ -324,9 +318,7 @@ describe('city-halls 接线', () => {
     expect(h.refreshes()).toBe(2);
 
     engaged?.(null);
-    expect(h.log).toEqual(
-      expect.arrayContaining(['overview.stop', 'metrics.start', 'clear:1']),
-    );
+    expect(h.log).toEqual(expect.arrayContaining(['overview.stop', 'metrics.start', 'clear:1']));
     expect(h.timers.size).toBe(0);
     expect(h.halls.hallRefreshing()).toBe(false);
     expect(h.toasts).toHaveLength(1);
@@ -342,12 +334,7 @@ describe('city-halls 接线', () => {
     expect(h.log).toContain('clear:1');
     expect(h.timers.size).toBe(0);
     expect(h.halls.hallRefreshing()).toBe(false);
-    for (const name of [
-      'hall.dispose',
-      'metrics.dispose',
-      'overview.dispose',
-      'glyphs.dispose',
-    ]) {
+    for (const name of ['hall.dispose', 'metrics.dispose', 'overview.dispose', 'glyphs.dispose']) {
       expect(h.log).toContain(name);
     }
   });

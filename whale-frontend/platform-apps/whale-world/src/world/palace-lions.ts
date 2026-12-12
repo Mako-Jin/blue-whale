@@ -45,16 +45,9 @@ export function lionMatrices(halls: LionHall[] = LION_HALLS): THREE.Matrix4[] {
     for (const side of [-1, 1]) {
       const local = new THREE.Matrix4()
         .makeScale(hall.scale, hall.scale, hall.scale)
-        .setPosition(
-          side * (hall.w * 0.28 * hall.scale + 0.6),
-          PALACE_BASE_H * hall.scale,
-          door,
-        );
+        .setPosition(side * (hall.w * 0.28 * hall.scale + 0.6), PALACE_BASE_H * hall.scale, door);
       out.push(
-        new THREE.Matrix4()
-          .makeRotationY(hall.yaw)
-          .setPosition(hall.x, 0, hall.z)
-          .multiply(local),
+        new THREE.Matrix4().makeRotationY(hall.yaw).setPosition(hall.x, 0, hall.z).multiply(local),
       );
     }
   }

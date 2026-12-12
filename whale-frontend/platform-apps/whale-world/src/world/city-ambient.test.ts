@@ -132,9 +132,7 @@ describe('city-ambient 驿信回信', () => {
 
   it('收信人不存在或存档写不进去时静默跳过', () => {
     const bogus = storageWith(
-      JSON.stringify([
-        { id: 'x-1', to: 'nobody', at: 0, replyAt: 0, replied: false },
-      ]),
+      JSON.stringify([{ id: 'x-1', to: 'nobody', at: 0, replyAt: 0, replied: false }]),
     );
     const h = harness();
     h.setStorage(bogus);

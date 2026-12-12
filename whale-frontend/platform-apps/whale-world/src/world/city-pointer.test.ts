@@ -98,7 +98,8 @@ describe('installPointerControls：点地寻路', () => {
     fake.fire('pointerdown', { button: 2, clientX: 400, clientY: 300, pointerId: 1 });
     fake.fire('pointerup', { button: 2, clientX: 400, clientY: 300, pointerId: 1 });
     expect(deps.setWalkTarget).toHaveBeenCalledTimes(1);
-    const [x, z] = (deps.setWalkTarget as unknown as { mock: { calls: number[][] } }).mock.calls[0]!;
+    const [x, z] = (deps.setWalkTarget as unknown as { mock: { calls: number[][] } }).mock
+      .calls[0]!;
     // 俯视原点的相机在屏幕中心打下去应落在原点附近（透视矩阵有浮点误差，厘米级）
     expect(x).toBeCloseTo(0, 2);
     expect(z).toBeCloseTo(0, 2);
@@ -125,8 +126,18 @@ describe('installPointerControls：点地寻路', () => {
   it('位移刚好在容差内仍按点击算（手抖一下不该废掉这次派路）', () => {
     const { fake, deps } = setup();
     fake.fire('pointerdown', { button: 2, clientX: 400, clientY: 300, pointerId: 1 });
-    fake.fire('pointermove', { button: 2, clientX: 400 + (POINTER_CLICK_SLOP - 1), clientY: 300, pointerId: 1 });
-    fake.fire('pointerup', { button: 2, clientX: 400 + (POINTER_CLICK_SLOP - 1), clientY: 300, pointerId: 1 });
+    fake.fire('pointermove', {
+      button: 2,
+      clientX: 400 + (POINTER_CLICK_SLOP - 1),
+      clientY: 300,
+      pointerId: 1,
+    });
+    fake.fire('pointerup', {
+      button: 2,
+      clientX: 400 + (POINTER_CLICK_SLOP - 1),
+      clientY: 300,
+      pointerId: 1,
+    });
     expect(deps.setWalkTarget).toHaveBeenCalledTimes(1);
   });
 

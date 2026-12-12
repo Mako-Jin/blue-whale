@@ -89,12 +89,7 @@ export function createCityWhale(deps: CityWhaleDeps): CityWhale {
     // 导览时鲸鱼不再是"跟着玩家"，而是"领着玩家"：先飞到该站等，主公到了再讲解、再走下一站
     let tick: GuideTick | null = null;
     if (guiding) {
-      tick = deps.guide.update(
-        player.pos.x,
-        player.pos.z,
-        whale.position.x,
-        whale.position.z,
-      );
+      tick = deps.guide.update(player.pos.x, player.pos.z, whale.position.x, whale.position.z);
       if (tick.signal) {
         deps.whaleSay(tick.signal.stop.line);
         deps.renderGuideHud();

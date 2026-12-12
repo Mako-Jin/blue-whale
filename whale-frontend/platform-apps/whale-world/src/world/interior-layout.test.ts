@@ -36,7 +36,9 @@ const layoutModules = import.meta.glob('./interior-layouts/*.json', {
 }) as Record<string, unknown>;
 
 const layouts = Object.entries(layoutModules).map(([source, data]) => ({ source, data }));
-const sample = structuredClone(layoutModules['./interior-layouts/shushu-hall.json']) as InteriorLayout;
+const sample = structuredClone(
+  layoutModules['./interior-layouts/shushu-hall.json'],
+) as InteriorLayout;
 
 describe('interior-layout schema', () => {
   it('示例与全部已登记布局通过校验', () => {
@@ -69,7 +71,11 @@ describe('interior-layout schema', () => {
   it('皇城九中枢殿内景齐全，且每殿 3 个记忆点', () => {
     const royalHalls = layouts
       .map(({ data }) => data as InteriorLayout)
-      .filter((layout) => layout.zone === 'royal' && !['dianji-pavilion', 'yuheng-pavilion'].includes(layout.nodeKey));
+      .filter(
+        (layout) =>
+          layout.zone === 'royal' &&
+          !['dianji-pavilion', 'yuheng-pavilion'].includes(layout.nodeKey),
+      );
     expect(royalHalls.map((layout) => layout.nodeKey).sort()).toEqual(
       [
         'cangshu-hall',

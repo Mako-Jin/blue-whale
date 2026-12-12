@@ -155,7 +155,9 @@ export function validateInteriorTheme(tableKey: string, theme: InteriorTheme): s
   }
   for (const field of ['carpet', 'lamp', 'ambient'] as const) {
     if (!isHexColor(theme[field])) {
-      issues.push(`${tableKey}: ${field}=${String(theme[field])} 不是合法颜色（应为 0x000000–0xffffff 的整数）`);
+      issues.push(
+        `${tableKey}: ${field}=${String(theme[field])} 不是合法颜色（应为 0x000000–0xffffff 的整数）`,
+      );
     }
   }
   return issues;
@@ -351,7 +353,9 @@ export function validateInteriorShell(cfg: InteriorShellConfig): string[] {
   const seen = new Set<string>();
   for (const [lx, lz] of lamps) {
     if (Math.abs(lx) > halfW - 0.5 || Math.abs(lz) > halfD - 0.5) {
-      issues.push(`灯架 (${lx}, ${lz}) 贴着或穿出了墙（厅内可用范围 ±${halfW - 0.5} / ±${halfD - 0.5}）`);
+      issues.push(
+        `灯架 (${lx}, ${lz}) 贴着或穿出了墙（厅内可用范围 ±${halfW - 0.5} / ±${halfD - 0.5}）`,
+      );
     }
     const tag = `${lx},${lz}`;
     if (seen.has(tag)) {

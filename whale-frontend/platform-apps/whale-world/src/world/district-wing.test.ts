@@ -1,17 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import {
-  DISTRICTS,
-  DISTRICT_WING,
-  DISTRICT_WING_ENTRIES,
-} from './layout';
+import { DISTRICTS, DISTRICT_WING, DISTRICT_WING_ENTRIES } from './layout';
 
 describe('十二坊东厢可进入门槛（P2.7）', () => {
   it('每坊一个东厢入口，落在正房与厢房之间的支巷里', () => {
     expect(DISTRICT_WING_ENTRIES).toHaveLength(DISTRICTS.length);
     for (const d of DISTRICTS) {
-      const entry = DISTRICT_WING_ENTRIES.find(
-        (e) => e.nodeKey === `${d.nodeKey}-east-wing`,
-      );
+      const entry = DISTRICT_WING_ENTRIES.find((e) => e.nodeKey === `${d.nodeKey}-east-wing`);
       expect(entry, d.nodeKey).toBeDefined();
       if (!entry) continue;
       expect(entry.name).toContain('东厢');
@@ -26,9 +20,7 @@ describe('十二坊东厢可进入门槛（P2.7）', () => {
 
   it('入口点在厢房碰撞盒外、正房台基外，留出可站立的支巷', () => {
     for (const d of DISTRICTS) {
-      const entry = DISTRICT_WING_ENTRIES.find(
-        (e) => e.nodeKey === `${d.nodeKey}-east-wing`,
-      );
+      const entry = DISTRICT_WING_ENTRIES.find((e) => e.nodeKey === `${d.nodeKey}-east-wing`);
       if (!entry) continue;
       const dx = entry.x - d.x;
       const dz = entry.z - d.z;
@@ -41,9 +33,7 @@ describe('十二坊东厢可进入门槛（P2.7）', () => {
       expect(Math.abs(lx - DISTRICT_WING.centerX), d.nodeKey).toBeGreaterThan(
         DISTRICT_WING.halfW + 0.5,
       );
-      expect(Math.abs(lz - DISTRICT_WING.centerZ), d.nodeKey).toBeLessThan(
-        DISTRICT_WING.halfD,
-      );
+      expect(Math.abs(lz - DISTRICT_WING.centerZ), d.nodeKey).toBeLessThan(DISTRICT_WING.halfD);
     }
   });
 });

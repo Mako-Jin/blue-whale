@@ -78,9 +78,5 @@
     "roomId": "office",
     "screenId": "gongbu"
   },
-  "memoryPoints": [
-    "炉火与铁砧",
-    "工具架",
-    "工部屏风"
-  ]
+  "memoryPoints": ["炉火与铁砧", "工具架", "工部屏风"]
 }

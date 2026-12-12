@@ -72,9 +72,5 @@
     "roomId": "office",
     "screenId": "yingzao"
   },
-  "memoryPoints": [
-    "木料堆",
-    "脚手架",
-    "营造屏风"
-  ]
+  "memoryPoints": ["木料堆", "脚手架", "营造屏风"]
 }

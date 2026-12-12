@@ -111,9 +111,7 @@ function buildWoodGeometry(): THREE.BufferGeometry {
   const panelHalf = HALL_BASE_W / 2;
   const panelH = HALL_BEAM_BOTTOM - 0.16;
   for (const sx of [-1, 1]) {
-    parts.push(
-      box(FRAME_W, panelH, FRAME_D, sx * (panelHalf + FRAME_W / 2), 0.16 + panelH / 2, 0),
-    );
+    parts.push(box(FRAME_W, panelH, FRAME_D, sx * (panelHalf + FRAME_W / 2), 0.16 + panelH / 2, 0));
   }
 
   const merged = mergeGeometries(parts, false);

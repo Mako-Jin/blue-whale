@@ -84,9 +84,5 @@
     "roomId": "office",
     "screenId": "zhengshi"
   },
-  "memoryPoints": [
-    "文牍架",
-    "批红长案",
-    "流转屏风"
-  ]
+  "memoryPoints": ["文牍架", "批红长案", "流转屏风"]
 }

@@ -205,13 +205,13 @@ export function createCityHint(deps: CityHintDeps): CityHint {
       // 面板已打开时也算"在阅读案前"，E 用来合上；否则按距离判定
       const reading = deps.academyReading();
       state.classic =
-        deps.classicOpen() ||
-        Math.hypot(reading.x - pos.x, reading.z - pos.z) <= reading.radius;
+        deps.classicOpen() || Math.hypot(reading.x - pos.x, reading.z - pos.z) <= reading.radius;
       const mail = deps.postMail();
       state.mail = deps.mailOpen() || Math.hypot(mail.x - pos.x, mail.z - pos.z) <= mail.radius;
       // 茶桌在二层：脚高接近露台才算，站在楼下不会误触发
       const tea = teaSpot();
-      state.tea = pos.y > TEA_FLOOR_HEIGHT && Math.hypot(tea.x - pos.x, tea.z - pos.z) <= tea.radius;
+      state.tea =
+        pos.y > TEA_FLOOR_HEIGHT && Math.hypot(tea.x - pos.x, tea.z - pos.z) <= tea.radius;
       // 城外农庄：菜畦与城内提示分处两个区域，不会同点
       state.farm = deps.farmNearest ? deps.farmNearest(pos.x, pos.z) : null;
       const board = deps.farmBoard;
@@ -221,7 +221,8 @@ export function createCityHint(deps: CityHintDeps): CityHint {
     }
 
     const near = deps.portal();
-    const portal = !deps.indoor() && near.entry && near.dist < PORTAL_HINT_RADIUS ? near.entry : null;
+    const portal =
+      !deps.indoor() && near.entry && near.dist < PORTAL_HINT_RADIUS ? near.entry : null;
     // 城门楼只在没有更近的内页时提示：屏风 / 殿门槛 / 传送门都优先
     if (!deps.indoor() && !state.screen && !state.hallEntry && !portal) {
       state.gate = nearestGate(pos.x, pos.z);

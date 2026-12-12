@@ -48,10 +48,7 @@ describe('palace', () => {
   });
 
   it('S 级三层台基：逐层收进、总高不变、南向八级台阶', () => {
-    const g = createPalace(
-      { x: 0, z: 0, w: 27, d: 16, name: '数枢殿', baseTiers: 3 },
-      deps(),
-    );
+    const g = createPalace({ x: 0, z: 0, w: 27, d: 16, name: '数枢殿', baseTiers: 3 }, deps());
     const meshes = g.children as THREE.Mesh[];
     const tiers = meshes.filter(
       (m) => m.geometry.type === 'BoxGeometry' && boxParams(m).width >= 27 + 7,

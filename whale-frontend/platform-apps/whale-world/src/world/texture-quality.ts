@@ -86,7 +86,10 @@ export interface TextureQualityApplied {
  * @param quality 渲染档（`high` / `mid` / `low`）
  * @param search  `location.search`（传进来而不是读全局，单测能直接喂字符串）
  */
-export function applyTextureQuality(quality: TextureQuality, search: string): TextureQualityApplied {
+export function applyTextureQuality(
+  quality: TextureQuality,
+  search: string,
+): TextureQualityApplied {
   setTextureQuality(quality);
   const query = new URLSearchParams(search);
   const tex = Number(query.get('tex'));

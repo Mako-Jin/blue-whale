@@ -39,8 +39,7 @@ export const TALK_RANGE = 5.2;
 export const MUSICIAN_ID = 'musician-yue';
 
 /** 收齐曲牌后琴师的开场白（独立成常量，单测与文案表引用同一个字符串） */
-export const MUSICIAN_LINE =
-  '曲牌已收进琴谱了。往后夜里开台，主公只管来坐，台前第一位仍是主公的。';
+export const MUSICIAN_LINE = '曲牌已收进琴谱了。往后夜里开台，主公只管来坐，台前第一位仍是主公的。';
 
 /** 附近没人的提示：标题与副题分开，标题进 toast 的粗体行 */
 export const NOBODY_TITLE = '四下无人';

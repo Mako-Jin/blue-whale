@@ -168,10 +168,7 @@ describe('city-daynight 门楼檐灯落位', () => {
   it('距离衰减线性、到 50 米归零即熄灭', () => {
     const anchors = [{ x: 0, z: 0, yaw: 0 }];
     expect(pickGateLamp(anchors, { x: 0, z: 0 })!.falloff).toBeCloseTo(1, 6);
-    expect(pickGateLamp(anchors, { x: 0, z: GATE_LAMP_REACH / 2 })!.falloff).toBeCloseTo(
-      0.5,
-      6,
-    );
+    expect(pickGateLamp(anchors, { x: 0, z: GATE_LAMP_REACH / 2 })!.falloff).toBeCloseTo(0.5, 6);
     /* 边界取 >=：正好 50 米也不点，否则会在临界处闪一下 */
     expect(pickGateLamp(anchors, { x: 0, z: GATE_LAMP_REACH })).toBeNull();
     expect(pickGateLamp(anchors, { x: 0, z: GATE_LAMP_REACH + 1 })).toBeNull();

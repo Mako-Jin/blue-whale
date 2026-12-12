@@ -33,7 +33,14 @@ function harness() {
   let fxProbe = {
     active: 0,
     visible: false,
-    sample: null as null | { x: number; y: number; z: number; op: number; scale: number; vis: boolean },
+    sample: null as null | {
+      x: number;
+      y: number;
+      z: number;
+      op: number;
+      scale: number;
+      vis: boolean;
+    },
   };
   let wet = 0;
 

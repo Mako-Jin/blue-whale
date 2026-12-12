@@ -630,7 +630,10 @@ export function useImData() {
       /* 离线久时缺失的可能超过一页：只拉 100 条会让中间一段永远补不回来，
          而客户端又不会再次触发补拉（seq 已前进到最新可见位置之后） */
       for (let page = 0; page < RECONNECT_MAX_PAGES; page++) {
-        const result = await imApi.listMessages(id, { afterSeq: cursor, limit: RECONNECT_PAGE_SIZE });
+        const result = await imApi.listMessages(id, {
+          afterSeq: cursor,
+          limit: RECONNECT_PAGE_SIZE,
+        });
         if (activeIdRef.current !== id) {
           return;
         }

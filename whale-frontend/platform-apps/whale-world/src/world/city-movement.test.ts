@@ -42,7 +42,10 @@ function harness(overrides: Partial<CityMovementOptions> = {}) {
   const cam = { yaw: 0, pitch: 0.44, dist: 16, rise: 0 };
   const camera = new THREE.PerspectiveCamera();
   const avatar = new THREE.Object3D();
-  const rig: { calls: Array<{ dt: number; speed: number }>; update: (dt: number, speed: number) => void } = {
+  const rig: {
+    calls: Array<{ dt: number; speed: number }>;
+    update: (dt: number, speed: number) => void;
+  } = {
     calls: [],
     update(dt, speed) {
       rig.calls.push({ dt, speed });

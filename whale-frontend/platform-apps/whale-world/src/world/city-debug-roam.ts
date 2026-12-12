@@ -38,7 +38,10 @@ export interface AutoWalkSnapshot {
 
 export interface RoamProbeDeps {
   /** 玩家：`pos` 与 `speed` 都是主循环在用的同一个对象 */
-  player: { pos: { x: number; z: number; set(x: number, y: number, z: number): void }; speed: number };
+  player: {
+    pos: { x: number; z: number; set(x: number, y: number, z: number): void };
+    speed: number;
+  };
   /** 传送前先掐掉自动行走 */
   cancelAutoWalk: () => void;
   freeRoam: (on: boolean) => void;

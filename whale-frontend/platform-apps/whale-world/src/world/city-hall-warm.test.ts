@@ -13,11 +13,26 @@ function entry(nodeKey: string, x: number, z: number): HallEntry {
 function fakeRenderer() {
   const state = { renders: 0, textures: 3, programs: 5, resets: 0, shadowNeeds: false };
   const renderer = {
-    shadowMap: { get needsUpdate() { return state.shadowNeeds; }, set needsUpdate(v) { state.shadowNeeds = v; } },
+    shadowMap: {
+      get needsUpdate() {
+        return state.shadowNeeds;
+      },
+      set needsUpdate(v) {
+        state.shadowNeeds = v;
+      },
+    },
     info: {
-      memory: { get textures() { return state.textures; } },
-      get programs() { return new Array(state.programs).fill(null); },
-      reset: () => { state.resets += 1; },
+      memory: {
+        get textures() {
+          return state.textures;
+        },
+      },
+      get programs() {
+        return new Array(state.programs).fill(null);
+      },
+      reset: () => {
+        state.resets += 1;
+      },
     },
     getRenderTarget: () => null,
     setRenderTarget: () => undefined,

@@ -84,9 +84,5 @@
     "roomId": "office",
     "screenId": "qiju"
   },
-  "memoryPoints": [
-    "史册架",
-    "起居注案",
-    "御花园窗景"
-  ]
+  "memoryPoints": ["史册架", "起居注案", "御花园窗景"]
 }

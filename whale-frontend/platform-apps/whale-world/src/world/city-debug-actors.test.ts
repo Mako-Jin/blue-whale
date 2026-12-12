@@ -136,9 +136,7 @@ describe('__bwwGuide / __bwwGuideStops', () => {
 
   it('站点表原样摊平（nodeKey / name / x / z 四个字段）', () => {
     const h = harness();
-    expect(h.target.__bwwGuideStops()).toEqual([
-      { nodeKey: 'hubu', name: '户部', x: 26, z: 62.8 },
-    ]);
+    expect(h.target.__bwwGuideStops()).toEqual([{ nodeKey: 'hubu', name: '户部', x: 26, z: 62.8 }]);
   });
 });
 

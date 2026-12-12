@@ -7,11 +7,7 @@
  * 画歪的表现是"元素挤在左上四分之一、右边半张全空"，直接看代码看不出来。</p>
  */
 import { describe, expect, it } from 'vitest';
-import {
-  BACKDROP_DESIGN,
-  BACKDROP_SIZE,
-  paintInteriorBackdrop,
-} from './interior-backdrop';
+import { BACKDROP_DESIGN, BACKDROP_SIZE, paintInteriorBackdrop } from './interior-backdrop';
 import { INTERIOR_BACKDROPS } from './interior-schema';
 import type { InteriorBackdrop } from './interior-themes';
 

@@ -46,7 +46,9 @@ function harness(overrides: Partial<CityTeleportDeps> = {}) {
     speed: 3,
   };
   const cam = { yaw: 0, dist: 8, pitch: 0.3 };
-  const whale = { position: { set: (x: number, y: number, z: number) => setWhale.push([x, y, z]) } };
+  const whale = {
+    position: { set: (x: number, y: number, z: number) => setWhale.push([x, y, z]) },
+  };
   const toasts: Array<{ title: string; sub?: string }> = [];
   let closed = 0;
   let sounds = 0;

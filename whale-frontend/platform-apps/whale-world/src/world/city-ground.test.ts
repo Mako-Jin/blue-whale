@@ -1,11 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import {
-  GROUND_SEGMENTS,
-  GROUND_SIZE,
-  createCityGround,
-  groundColorAt,
-} from './city-ground';
+import { GROUND_SEGMENTS, GROUND_SIZE, createCityGround, groundColorAt } from './city-ground';
 import { estimateGeometryBytes } from './scene-budget';
 import { NORTH_RIVER, terrainHeight } from './terrain';
 

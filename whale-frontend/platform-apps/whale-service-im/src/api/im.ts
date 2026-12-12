@@ -218,8 +218,12 @@ export const imApi = {
   wsTicket: () => post<WsTicketVO>('/im/v1/ws-ticket'),
   getRun: (id: string) => get<AgentRunDetail>(`/im/v1/agent-runs/${id}`),
   /** 会话内运行记录分页（会话成员可见） */
-  listAgentRuns: (query: { conversationId: string; status?: string; page?: number; size?: number }) =>
-    get<AgentRunPageVO>('/im/v1/agent-runs', query),
+  listAgentRuns: (query: {
+    conversationId: string;
+    status?: string;
+    page?: number;
+    size?: number;
+  }) => get<AgentRunPageVO>('/im/v1/agent-runs', query),
   /** 跨会话待确认运行记录（需要 sys:im:admin） */
   pendingAgentRuns: (query: { page?: number; size?: number } = {}) =>
     get<AgentRunPageVO>('/im/v1/agent-runs/pending', query),

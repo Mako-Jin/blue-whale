@@ -72,9 +72,5 @@
     "roomId": "office",
     "screenId": "libu"
   },
-  "memoryPoints": [
-    "文牍架",
-    "考勤簿",
-    "吏部屏风"
-  ]
+  "memoryPoints": ["文牍架", "考勤簿", "吏部屏风"]
 }

@@ -84,9 +84,5 @@
     "roomId": "office",
     "screenId": "shumi"
   },
-  "memoryPoints": [
-    "符印架与朱印",
-    "名册墙",
-    "枢密屏风"
-  ]
+  "memoryPoints": ["符印架与朱印", "名册墙", "枢密屏风"]
 }

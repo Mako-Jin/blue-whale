@@ -40,12 +40,7 @@ describe('buildThemeProps 九中枢殿 3D 落位（P1.7）', () => {
   it('每殿三件陈设各生成一个碰撞盒，且都落在厅内', () => {
     for (const key of NINE) {
       const theme = interiorTheme(key);
-      const blockers = buildThemeProps(
-        theme,
-        { w: 18, d: 14, h: 7 },
-        mats(),
-        () => {},
-      );
+      const blockers = buildThemeProps(theme, { w: 18, d: 14, h: 7 }, mats(), () => {});
       expect(blockers, key).toHaveLength(3);
       for (const b of blockers) {
         expect(Math.abs(b.x) + b.hx, key).toBeLessThanOrEqual(9);

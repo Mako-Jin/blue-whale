@@ -72,9 +72,5 @@
     "roomId": "office",
     "screenId": "bingbu"
   },
-  "memoryPoints": [
-    "兵器架",
-    "烽燧图",
-    "兵部屏风"
-  ]
+  "memoryPoints": ["兵器架", "烽燧图", "兵部屏风"]
 }

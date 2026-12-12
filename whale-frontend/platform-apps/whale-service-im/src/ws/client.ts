@@ -33,9 +33,7 @@ export type SocketState = 'connecting' | 'open' | 'closed' | 'unauthorized';
  * <p>用鸭子类型判 `code`，传输层不依赖具体 HTTP 客户端实现。</p>
  */
 function isCredentialError(error: unknown): boolean {
-  return (
-    typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 401
-  );
+  return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 401;
 }
 
 export interface ImSocketOptions {

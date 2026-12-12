@@ -116,10 +116,7 @@ export function createDistrictLanes(
   for (let i = 0; i < backTiles; i += 1) {
     const x = -backHalf + tile / 2 + i * tile;
     if (x > backHalf) break;
-    put(
-      i % 2 === 0 ? mats.stoneDark : mats.stone,
-      boxG(tile - 0.06, 0.05, 1.2, x, 0.025, backZ),
-    );
+    put(i % 2 === 0 ? mats.stoneDark : mats.stone, boxG(tile - 0.06, 0.05, 1.2, x, 0.025, backZ));
   }
 
   /* ---------------------------------------------------------------- 两侧厢房 */

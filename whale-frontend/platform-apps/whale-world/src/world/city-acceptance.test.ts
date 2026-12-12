@@ -33,8 +33,9 @@ const rows = buildAcceptanceMatrix(layouts);
 
 describe('city-acceptance 验收矩阵', () => {
   it('覆盖布局里的每一座 BUILDING（32 座，含两座 D 级配殿）', () => {
-    const expected = (cityLayout as { buildings: { nodeType: string; parentKey: string | null }[] })
-      .buildings.filter((b) => b.nodeType === 'BUILDING' && b.parentKey !== null).length;
+    const expected = (
+      cityLayout as { buildings: { nodeType: string; parentKey: string | null }[] }
+    ).buildings.filter((b) => b.nodeType === 'BUILDING' && b.parentKey !== null).length;
     expect(rows).toHaveLength(expected);
     expect(rows).toHaveLength(32);
     expect(new Set(rows.map((r) => r.nodeKey)).size).toBe(rows.length);
@@ -47,14 +48,18 @@ describe('city-acceptance 验收矩阵', () => {
   it('有业务屏风的是 30 座，D 级两座显式豁免而不是漏掉', () => {
     const withScreen = rows.filter((r) => r.screenId !== null);
     expect(withScreen).toHaveLength(30);
-    expect(rows.filter((r) => r.screenId === null).map((r) => r.nodeKey).sort()).toEqual([
-      'dianji-pavilion',
-      'yuheng-pavilion',
-    ]);
-    expect(rows.filter((r) => r.grade === 'D').map((r) => r.nodeKey).sort()).toEqual([
-      'dianji-pavilion',
-      'yuheng-pavilion',
-    ]);
+    expect(
+      rows
+        .filter((r) => r.screenId === null)
+        .map((r) => r.nodeKey)
+        .sort(),
+    ).toEqual(['dianji-pavilion', 'yuheng-pavilion']);
+    expect(
+      rows
+        .filter((r) => r.grade === 'D')
+        .map((r) => r.nodeKey)
+        .sort(),
+    ).toEqual(['dianji-pavilion', 'yuheng-pavilion']);
   });
 
   it('六项零缺项（缺哪座、缺什么直接打出来）', () => {

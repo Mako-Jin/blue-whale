@@ -307,12 +307,7 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
       if (list) list.push(geo);
       else propBuckets.set(mat, [geo]);
     };
-    const locals = buildThemeProps(
-      theme,
-      { w: W, d: D, h: INTERIOR_SIZE.h },
-      M.props,
-      putProp,
-    );
+    const locals = buildThemeProps(theme, { w: W, d: D, h: INTERIOR_SIZE.h }, M.props, putProp);
     for (const [mat, list] of propBuckets) {
       if (list.length === 0) continue;
       const geo = list.length === 1 ? list[0] : mergeGeometries(list, false);

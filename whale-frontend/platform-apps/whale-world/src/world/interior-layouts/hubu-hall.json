@@ -78,9 +78,5 @@
     "roomId": "office",
     "screenId": "hubu-erp"
   },
-  "memoryPoints": [
-    "粮囤与斗斛",
-    "钱柜与算盘",
-    "户部屏风"
-  ]
+  "memoryPoints": ["粮囤与斗斛", "钱柜与算盘", "户部屏风"]
 }

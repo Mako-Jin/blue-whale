@@ -113,7 +113,11 @@ export function createCityGround(options: CityGroundOptions): CityGroundHandle {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
 
-  const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.97, metalness: 0.02 });
+  const material = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.97,
+    metalness: 0.02,
+  });
   material.vertexColors = true;
 
   const mesh = new THREE.Mesh(geo, material);

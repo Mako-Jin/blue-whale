@@ -61,7 +61,11 @@ export function createCityRoads(options: CityRoadOptions): CityRoads {
 
   // 环城路：12 坊落在 r=76 的环上，环带宽 22
   const ring = new THREE.Mesh(
-    new THREE.RingGeometry(CITY_GEOMETRY.ringRoadRadius - RING_HALF_BAND, CITY_GEOMETRY.ringRoadRadius + RING_HALF_BAND, 96),
+    new THREE.RingGeometry(
+      CITY_GEOMETRY.ringRoadRadius - RING_HALF_BAND,
+      CITY_GEOMETRY.ringRoadRadius + RING_HALF_BAND,
+      96,
+    ),
     road,
   );
   ring.name = 'road-ring';
@@ -91,7 +95,11 @@ export function createCityRoads(options: CityRoadOptions): CityRoads {
     const geo = new THREE.PlaneGeometry(ROAD_WIDTH, roadLength);
     const uv = geo.attributes.uv;
     for (let i = 0; i < uv.count; i += 1) {
-      uv.setXY(i, (uv.getX(i) * ROAD_WIDTH) / ROAD_TEX_METERS, (uv.getY(i) * roadLength) / ROAD_TEX_METERS);
+      uv.setXY(
+        i,
+        (uv.getX(i) * ROAD_WIDTH) / ROAD_TEX_METERS,
+        (uv.getY(i) * roadLength) / ROAD_TEX_METERS,
+      );
     }
     const mesh = new THREE.Mesh(geo, roadTex);
     mesh.name = name;

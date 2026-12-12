@@ -72,9 +72,5 @@
     "roomId": "office",
     "screenId": "xuanfu"
   },
-  "memoryPoints": [
-    "舆图长案",
-    "宣抚印信",
-    "宣抚屏风"
-  ]
+  "memoryPoints": ["舆图长案", "宣抚印信", "宣抚屏风"]
 }

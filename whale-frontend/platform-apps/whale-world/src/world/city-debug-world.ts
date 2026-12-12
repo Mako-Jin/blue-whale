@@ -32,7 +32,9 @@ export interface WorldDebugDeps {
   renderScopeReport: () => unknown;
   say: (text: string) => unknown;
   /** 气泡根元素（读已渲染的喊话） */
-  speechRoot: () => { querySelectorAll(selector: string): ArrayLike<{ textContent: string | null }> };
+  speechRoot: () => {
+    querySelectorAll(selector: string): ArrayLike<{ textContent: string | null }>;
+  };
   audio: { isReady(): boolean; isMuted(): boolean; stageGain(): number };
   /** 脚下是什么地面（石板 / 草地 / 木台…），决定脚步声 */
   groundAt: (x: number, z: number) => string;

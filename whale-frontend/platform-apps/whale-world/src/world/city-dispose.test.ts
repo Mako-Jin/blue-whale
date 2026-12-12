@@ -15,7 +15,10 @@ function ledgerHarness() {
   const mod = (name: string) => ({ dispose: () => order.push(name) });
   const panel = (name: string) => ({ destroy: () => order.push(name) });
 
-  const texture = { isTexture: true, dispose: () => order.push('texture') } as unknown as THREE.Texture;
+  const texture = {
+    isTexture: true,
+    dispose: () => order.push('texture'),
+  } as unknown as THREE.Texture;
   const material = new THREE.MeshStandardMaterial();
   material.map = texture;
   vi.spyOn(material, 'dispose').mockImplementation(() => {
@@ -31,13 +34,18 @@ function ledgerHarness() {
   scene.add(new THREE.Mesh(geometry, material));
   scene.add(new THREE.Mesh(geometry, material));
 
-  const domElement = { remove: () => order.push('domElement.remove') } as unknown as HTMLCanvasElement;
+  const domElement = {
+    remove: () => order.push('domElement.remove'),
+  } as unknown as HTMLCanvasElement;
   const renderer = {
     dispose: () => order.push('renderer'),
     domElement,
   } as unknown as THREE.WebGLRenderer;
 
-  const cleanups: Array<() => void> = [() => order.push('cleanup-1'), () => order.push('cleanup-2')];
+  const cleanups: Array<() => void> = [
+    () => order.push('cleanup-1'),
+    () => order.push('cleanup-2'),
+  ];
 
   const teardown: CityTeardown = {
     halls: mod('halls'),

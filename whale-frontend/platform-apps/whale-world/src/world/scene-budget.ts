@@ -62,11 +62,7 @@ function bytesPerPixel(texture: THREE.Texture): number {
           ? 3
           : 4;
   const perComponent =
-    texture.type === THREE.FloatType
-      ? 4
-      : texture.type === THREE.HalfFloatType
-        ? 2
-        : 1;
+    texture.type === THREE.FloatType ? 4 : texture.type === THREE.HalfFloatType ? 2 : 1;
   return components * perComponent;
 }
 
@@ -105,9 +101,8 @@ export function estimateGeometryBytes(geometry: THREE.BufferGeometry): number {
   for (const attribute of Object.values(geometry.attributes)) {
     if (!attribute) continue;
     const plain = (attribute.array as unknown as { byteLength?: number } | undefined)?.byteLength;
-    const interleaved = (
-      attribute as { data?: { array?: { byteLength?: number } } }
-    ).data?.array?.byteLength;
+    const interleaved = (attribute as { data?: { array?: { byteLength?: number } } }).data?.array
+      ?.byteLength;
     bytes += plain ?? interleaved ?? 0;
   }
   return bytes;
@@ -309,7 +304,10 @@ export function estimateSceneBudget(scene: THREE.Object3D): SceneBudget {
  * @param root 根对象（整场传 `scene`，殿内传 `interior.group`）
  * @param limit 只截断 `items`，合计与聚合始终是全量
  */
-export function listSceneAssets(root: THREE.Object3D, limit = Number.POSITIVE_INFINITY): AssetListing {
+export function listSceneAssets(
+  root: THREE.Object3D,
+  limit = Number.POSITIVE_INFINITY,
+): AssetListing {
   const collected = collectAssets(root);
   const items: AssetEntry[] = [
     ...collected.instances,

@@ -84,9 +84,5 @@
     "roomId": "office",
     "screenId": "duzhi"
   },
-  "memoryPoints": [
-    "钱柜",
-    "账册长案",
-    "算盘声景"
-  ]
+  "memoryPoints": ["钱柜", "账册长案", "算盘声景"]
 }

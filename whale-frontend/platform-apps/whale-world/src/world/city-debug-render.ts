@@ -22,7 +22,12 @@
 import type * as THREE from 'three';
 import type { CityTune } from './city-tune';
 import { fpsOf, type FrameStats } from './frame-policy';
-import { estimateSceneBudget, listSceneAssets, type AssetListing, type SceneBudget } from './scene-budget';
+import {
+  estimateSceneBudget,
+  listSceneAssets,
+  type AssetListing,
+  type SceneBudget,
+} from './scene-budget';
 import { dumpSubtree, sceneStats } from './scene-probe';
 import type { PlaqueLazyStats } from './plaque-lazy';
 import type { PlaqueAtlasStats } from './plaque-atlas';

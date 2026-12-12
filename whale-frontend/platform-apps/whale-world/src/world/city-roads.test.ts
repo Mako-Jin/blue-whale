@@ -82,6 +82,8 @@ describe('城内道路（P5.2 第十八片）', () => {
     const { scene, roads } = build();
     const meshes: THREE.Mesh[] = [roads.ring, roads.plazaRing, roads.axis, roads.cross];
     for (const m of meshes) expect(m.parent).toBe(scene);
-    expect(scene.children.filter((c) => (c as THREE.Mesh).name.startsWith('road-'))).toHaveLength(4);
+    expect(scene.children.filter((c) => (c as THREE.Mesh).name.startsWith('road-'))).toHaveLength(
+      4,
+    );
   });
 });
