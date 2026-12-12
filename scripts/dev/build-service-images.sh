@@ -60,6 +60,7 @@ SERVICE_JAR_DIRS=(
   "scene:whale-backend/whale-services/whale-scene"
   "twin:whale-backend/whale-services/whale-twin"
   "forum:whale-backend/whale-services/whale-forum"
+  "bi:whale-backend/whale-services/whale-bi"
 )
 
 jar_dir_of() {

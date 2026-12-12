@@ -17,6 +17,7 @@
     { "service": "whale-video", "module": "whale-services/whale-video", "match": "whale-services/whale-video/", "port": 8098 },
     { "service": "whale-service-mail", "module": "whale-services/whale-service-mail", "match": "whale-services/whale-service-mail/", "port": 8099 },
     { "service": "whale-farm", "module": "whale-services/whale-farm", "match": "whale-services/whale-farm/", "port": 9012 },
+    { "service": "whale-bi", "module": "whale-services/whale-bi", "match": "whale-services/whale-bi/", "port": 9013 },
     { "service": "whale-erp", "module": "whale-apps/whale-erp", "match": "whale-apps/whale-erp/", "port": 9001 },
     { "service": "whale-mes", "module": "whale-apps/whale-mes", "match": "whale-apps/whale-mes/", "port": 9002 },
     { "service": "whale-pdm", "module": "whale-apps/whale-pdm", "match": "whale-apps/whale-pdm/", "port": 9003 },
@@ -50,6 +51,7 @@
     { "image": "whale-service-mail", "app": "whale-service-mail", "dir": "platform-apps/whale-service-mail", "base": "/mail", "namespace": "frontend" },
     { "image": "whale-form-designer", "app": "whale-form-designer", "dir": "platform-apps/whale-form-designer", "base": "/", "namespace": "root" },
     { "image": "whale-workflow-designer", "app": "whale-workflow-designer", "dir": "platform-apps/whale-workflow-designer", "base": "/", "namespace": "root" },
-    { "image": "whale-world", "app": "whale-world", "dir": "platform-apps/whale-world", "base": "/world", "namespace": "root" }
+    { "image": "whale-world", "app": "whale-world", "dir": "platform-apps/whale-world", "base": "/world", "namespace": "root" },
+    { "image": "whale-bi", "app": "whale-bi", "dir": "platform-apps/whale-bi", "base": "/bi", "namespace": "frontend" }
   ]
 }

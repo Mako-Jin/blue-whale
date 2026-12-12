@@ -59,7 +59,12 @@ const files = (process.env.CHANGED_FILES ?? '')
 
 const backend = all || files.some((file) => backendAll.includes(file) || backendAll.some((prefix) => prefix.endsWith('/') && under(file, prefix)))
   ? manifest.backend
-  : manifest.backend.filter((entry) => files.some((file) => under(file, entry.match)));
+  // git diff --name-only 输出的是仓库相对路径（whale-backend/whale-services/...），
+  // 而清单里的 match 写的是默认源根之下的模块路径。只按 entry.match 前缀比会永远匹配不到，
+  // 结果是「改了某服务却算出 backend 矩阵为空」→ 部署侧继续跑旧镜像。
+  // 兼容两种写法：带 whale-backend/ 前缀（CI 实际输入）与裸模块路径（本地手工输入）。
+  : manifest.backend.filter((entry) => files.some((file) =>
+      under(file, `whale-backend/${entry.match}`) || under(file, entry.match)));
 
 const frontend = all || files.some((file) => frontendAll.includes(file) || frontendAll.some((prefix) => prefix.endsWith('/') && under(file, prefix)))
   ? manifest.frontend
