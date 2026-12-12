@@ -366,6 +366,14 @@ whale:
           patterns: /farm/**
       filters: []
       order: -1
+    - id: whale-bi
+      uri: lb://whale-bi
+      predicates:
+      - name: Path
+        args:
+          patterns: /bi/**
+      filters: []
+      order: -1
     - id: whale-erp
       uri: lb://whale-erp
       predicates:

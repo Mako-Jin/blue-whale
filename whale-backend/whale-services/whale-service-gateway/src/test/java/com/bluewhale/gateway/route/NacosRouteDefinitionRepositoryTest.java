@@ -395,8 +395,12 @@ class NacosRouteDefinitionRepositoryTest {
 
         List<RouteDefinition> routes = repository.convert(content);
 
-        assertEquals(56, routes.size());
+        assertEquals(57, routes.size());
         assertTrue(RouteDefinitionValidator.validateAll(routes).isEmpty());
+        // 只断言条数时「新增一条路由忘了改断言」与「真删了一条」长得一样；
+        // BI 是 /bi/** 的唯一承载者，缺它时前端页面与开放 API 在 Nacos 回落到兜底后全部 404。
+        assertTrue(routes.stream().anyMatch(route -> "whale-bi".equals(route.getId())),
+                "兜底路由必须包含 whale-bi：/bi/** 在 Nacos 缺条目时需要它兜住");
     }
 
     @Test
