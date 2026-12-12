@@ -24,8 +24,8 @@ public class OpenAppUpdateCommand {
     @Size(max = 16, message = "数据范围最多 16 个字符")
     private String maxScope;
 
-    /** 数据集白名单（逗号分隔） */
-    @Size(max = 2048, message = "数据集白名单最多 2048 个字符")
+    /** 数据集白名单（逗号分隔；最多 200 个） */
+    @Size(max = 4096, message = "数据集白名单最多 4096 个字符")
     private String datasetWhitelist;
 
     /** 限流（次/分钟） */

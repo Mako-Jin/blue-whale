@@ -7,7 +7,9 @@ import com.bluewhale.bi.application.view.OpenAppSecretView;
 import com.bluewhale.bi.application.view.OpenAppView;
 import com.bluewhale.bi.config.BiProperties;
 import com.bluewhale.bi.domain.exception.BiErrorCode;
+import com.bluewhale.bi.domain.model.BiDataset;
 import com.bluewhale.bi.domain.model.BiOpenApp;
+import com.bluewhale.bi.domain.repository.BiDatasetRepository;
 import com.bluewhale.bi.domain.repository.BiOpenAppRepository;
 import com.bluewhale.bi.domain.security.BiSecretCipher;
 import com.bluewhale.common.core.result.PageResult;
@@ -47,10 +49,15 @@ public class BiOpenAppServiceImpl implements BiOpenAppService {
     /** AppSecret 字节数 */
     private static final int SECRET_BYTES = 32;
 
+    /** 白名单最多数据集数（受命令 4096 字符上限约束） */
+    private static final int MAX_DATASETS = 200;
+
     /** 随机源 */
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final BiOpenAppRepository openAppRepository;
+
+    private final BiDatasetRepository datasetRepository;
 
     private final BiSecretCipher secretCipher;
 
@@ -152,7 +159,10 @@ public class BiOpenAppServiceImpl implements BiOpenAppService {
     }
 
     /**
-     * 归一化数据集白名单（数字主键，去重）。
+     * 归一化数据集白名单（数字主键，去重并校验存在）。
+     *
+     * <p>只校验「格式 + 存在」不校验权限：白名单是「收窄」而不是「授权」，写错 ID 的后果是
+     * 调用方永远拿不到数据（403），所以保存期就把不存在的 ID 拦下来，避免线上排查半天。</p>
      *
      * @param raw 原始白名单
      * @return 归一化白名单；空输入返回 {@code null}
@@ -173,7 +183,43 @@ public class BiOpenAppServiceImpl implements BiOpenAppService {
             }
             datasets.add(value);
         }
-        return datasets.isEmpty() ? null : String.join(",", datasets);
+        if (datasets.isEmpty()) {
+            return null;
+        }
+        if (datasets.size() > MAX_DATASETS) {
+            throw BiErrorCode.exception(BiErrorCode.OPEN_APP_CONFIG_INVALID,
+                    "数据集白名单最多 " + MAX_DATASETS + " 个");
+        }
+        Set<Long> ids = new LinkedHashSet<>();
+        for (String value : datasets) {
+            ids.add(parseDatasetId(value));
+        }
+        Set<Long> existing = new LinkedHashSet<>();
+        for (BiDataset dataset : datasetRepository.listByIds(ids)) {
+            existing.add(dataset.getId());
+        }
+        for (String value : datasets) {
+            if (!existing.contains(Long.parseLong(value))) {
+                throw BiErrorCode.exception(BiErrorCode.OPEN_APP_CONFIG_INVALID,
+                        "数据集白名单包含不存在的数据集：" + value);
+            }
+        }
+        return String.join(",", datasets);
+    }
+
+    /**
+     * 解析数据集 ID（超出 long 范围按配置非法处理）。
+     *
+     * @param value 原始文本
+     * @return 数据集 ID
+     */
+    private Long parseDatasetId(String value) {
+        try {
+            return Long.parseLong(value);
+        } catch (NumberFormatException exception) {
+            throw BiErrorCode.exception(BiErrorCode.OPEN_APP_CONFIG_INVALID,
+                    "数据集 ID 超出范围：" + value);
+        }
     }
 
     /**

@@ -30,6 +30,7 @@ import {
   deleteOpenApp,
   issueShareTicket,
   pageDashboards,
+  pageDatasets,
   pageOpenApps,
   pageShares,
   revokeShare,
@@ -37,6 +38,7 @@ import {
   updateOpenApp,
   updateShare,
   type Dashboard,
+  type Dataset,
   type OpenApp,
   type OpenAppPayload,
   type OpenAppSecret,
@@ -50,6 +52,9 @@ import { format, messages as m } from '../messages';
 
 /** 每次加载的大屏选项数量 */
 const DASHBOARD_OPTIONS = 200;
+
+/** 每次加载的数据集选项数量（与开放应用白名单上限一致） */
+const DATASET_OPTIONS = 200;
 
 /** 分享表单值 */
 interface ShareFormValues {
@@ -65,7 +70,7 @@ interface ShareFormValues {
 interface OpenAppFormValues {
   appName: string;
   maxScope: 'TENANT' | 'ALL';
-  datasetWhitelist?: string;
+  datasetIds?: string[];
   rateLimit?: number;
   description?: string;
 }
@@ -90,6 +95,7 @@ export default function SharePage() {
   const [openAppForm] = Form.useForm<OpenAppFormValues>();
 
   const [dashboards, setDashboards] = useState<Dashboard[]>([]);
+  const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [shares, setShares] = useState<Share[]>([]);
   const [shareTotal, setShareTotal] = useState(0);
   const [sharePage, setSharePage] = useState(1);
@@ -152,6 +158,13 @@ export default function SharePage() {
   useEffect(() => {
     void loadDashboards();
   }, [loadDashboards]);
+
+  // 数据集选项只用于开放应用白名单多选，加载失败时退化为「只能看到已保存的 ID」
+  useEffect(() => {
+    pageDatasets({ current: 1, size: DATASET_OPTIONS })
+      .then((result) => setDatasets(result.records ?? []))
+      .catch(() => setDatasets([]));
+  }, []);
 
   useEffect(() => {
     void loadShares();
@@ -263,7 +276,9 @@ export default function SharePage() {
     openAppForm.setFieldsValue({
       appName: row.appName,
       maxScope: row.maxScope === 'ALL' ? 'ALL' : 'TENANT',
-      datasetWhitelist: row.datasetWhitelist ?? undefined,
+      datasetIds: row.datasetWhitelist
+        ? row.datasetWhitelist.split(',').map((item) => item.trim()).filter(Boolean)
+        : [],
       rateLimit: row.rateLimit,
       description: row.description ?? undefined,
     });
@@ -272,11 +287,16 @@ export default function SharePage() {
 
   const submitOpenApp = async () => {
     const values = await openAppForm.validateFields();
+    const datasetWhitelist = values.datasetIds?.length ? values.datasetIds.join(',') : undefined;
     setSubmitting(true);
     try {
       if (editingApp) {
         await updateOpenApp(editingApp.id, {
-          ...values,
+          appName: values.appName,
+          maxScope: values.maxScope,
+          datasetWhitelist,
+          rateLimit: values.rateLimit,
+          description: values.description,
           status: editingApp.status,
           version: editingApp.version,
         });
@@ -285,7 +305,7 @@ export default function SharePage() {
         const payload: OpenAppPayload = {
           appName: values.appName,
           maxScope: values.maxScope,
-          datasetWhitelist: values.datasetWhitelist,
+          datasetWhitelist,
           rateLimit: values.rateLimit,
           description: values.description,
         };
@@ -397,7 +417,10 @@ export default function SharePage() {
     {
       title: m.oaColumnDatasets,
       dataIndex: 'datasetWhitelist',
-      render: (value?: string | null) => value || '不限',
+      render: (value?: string | null) =>
+        value
+          ? value.split(',').map((id) => datasetLabel(id.trim())).join('、')
+          : '不限',
     },
     { title: m.oaColumnRate, dataIndex: 'rateLimit', width: 120 },
     {
@@ -436,6 +459,12 @@ export default function SharePage() {
   ];
 
   const anonymous = Form.useWatch('anonymous', shareForm);
+
+  // 白名单列展示数据集名而非雪花 ID；找不到（已删除/超出一页）时回落 ID，避免显示空白
+  const datasetLabel = (id: string): string => {
+    const found = datasets.find((item) => item.id === id);
+    return found ? `${found.name}（${found.code}）` : id;
+  };
 
   return (
     <Card
@@ -616,8 +645,22 @@ export default function SharePage() {
               ]}
             />
           </Form.Item>
-          <Form.Item name="datasetWhitelist" label={m.oaFormDatasets}>
-            <Input placeholder={m.oaFormDatasetsPlaceholder} />
+          <Form.Item
+            name="datasetIds"
+            label={m.oaFormDatasets}
+            extra={m.oaFormDatasetsHint}
+          >
+            <Select
+              mode="multiple"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder={m.oaFormDatasetsPlaceholder}
+              options={datasets.map((dataset) => ({
+                value: dataset.id,
+                label: `${dataset.name}（${dataset.code}）`,
+              }))}
+            />
           </Form.Item>
           <Form.Item name="rateLimit" label={m.oaFormRate}>
             <InputNumber min={1} max={6000} style={{ width: '100%' }} />
