@@ -79,17 +79,27 @@ const renderScope = () =>
   });
 
 /**
- * 测量一段窗口内的主循环推进量。
+ * 等主循环再推进 `target` 帧（最多等 `timeout` 毫秒），返回实际推进量。
  *
- * <p>窗口取 1.5 秒而不是 1 秒：首屏几个 GLB 换模与着色器编译会卡出几百毫秒的
- * 空档，按 1 秒量会让「刚起来那一下」误判成停滞。阈值 >10 相当于 6.7fps，
- * 集显目标环境（14fps）有近一倍余量，只用来抓「主循环停了」。</p>
+ * <p>不按墙钟窗口量：CI 是 SwiftShader 软渲染，1.5 秒只推进一两帧，「慢」与
+ * 「停」在窗口里根本分不出来——这条断言原本就是这么红的（1.5s 判 >10 帧等于
+ * 要求 6.7fps，把「设备速度」写进了「主循环是否还在跑」）。改成按帧数预算等：
+ * 真停了就永远等不到，与设备快慢无关。`world-city-smoke.mjs` 的走位判据
+ * （按住 W 直到够 12 帧或连续 12 帧无位移）早就是这个口径。</p>
  */
-async function frameAdvance(ms = 1500) {
+async function frameAdvance(target = 12, timeout = 40_000) {
   const start = await ticks();
-  await sleep(ms);
-  return (await ticks()) - start;
+  const deadline = Date.now() + timeout;
+  let advanced = 0;
+  while (Date.now() < deadline) {
+    advanced = (await ticks()) - start;
+    if (advanced >= target) return { advanced, target, reached: true };
+    await sleep(200);
+  }
+  return { advanced, target, reached: false };
 }
+/** 主循环推进不足目标帧数即判红：判据跟着 target 走，改阈值时断言不会失效 */
+const stalled = (label, r) => ok(r.reached, `${label}：主循环推进 ${r.advanced}/${r.target} 帧`);
 const indoor = () => page.evaluate(() => document.body.classList.contains('bww-indoor'));
 
 /* 0. 场景就绪：资产注册表非空才算页面真的起来了 */
@@ -107,7 +117,7 @@ ok(errs.length === 0, `加载期无 pageerror（实际 ${errs.length} 条）`);
 
 /* 1. 自由行走时帧在推进（先热身：首屏换模与着色器编译会卡出空档） */
 await sleep(2000);
-ok((await frameAdvance()) > 10, '城中自由行走：主循环推进 > 10 帧/1.5s');
+stalled('城中自由行走', await frameAdvance());
 const outdoorLoad = await load();
 ok(outdoorLoad.dc > 0 && outdoorLoad.tri > 0, `城中出画（DC ${outdoorLoad.dc} / tri ${outdoorLoad.tri}）`);
 
@@ -120,7 +130,7 @@ ok(await indoor(), '入殿后 body.bww-indoor 生效');
 /* 3. 殿内：城市侧系统停更，但渲染与主循环必须继续
       （门控若写错成整帧跳过，人眼表现为「进殿后画面冻住」——帧数照样在涨
       （countFrame 在提前返回之前），所以这里用「绘制数变了」做出画证据） */
-ok((await frameAdvance()) > 10, '殿内：主循环仍在推进（渲染未冻结）');
+stalled('殿内渲染未冻结', await frameAdvance());
 const indoorLoad = await load();
 ok(indoorLoad.dc > 0, `殿内出画（DC ${indoorLoad.dc} / tri ${indoorLoad.tri}）`);
 ok(
@@ -152,7 +162,7 @@ ok(errs.length === 0, `殿内无 pageerror（实际 ${errs.length} 条）`);
 await page.evaluate(() => window.__bwwExitHall?.());
 await sleep(HALL_TRANSITION_MS);
 ok(!(await indoor()), '出殿后 body.bww-indoor 已移除');
-ok((await frameAdvance()) > 10, '出殿后：主循环继续推进');
+stalled('出殿后', await frameAdvance());
 /* 剔除必须是可逆的：出殿后城池要回来，否则玩家走出殿门看见空场 */
 const scopeOutdoor = await renderScope();
 const exitLoad = await load();
