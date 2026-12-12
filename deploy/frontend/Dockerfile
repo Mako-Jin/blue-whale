@@ -14,6 +14,10 @@ FROM ${NODE_IMAGE} AS builder
 ARG APP_NAME=whale-admin
 # 应用目录（相对 whale-frontend/，包名与目录名不一定相同）
 ARG APP_DIR=admin
+# 依赖下载源：留空则沿用 whale-frontend/.npmrc（内含 strict-peer 等设置，不含 registry，等价 npmjs.org）。
+# 国内构建/无外网直连时传 --build-arg NPM_REGISTRY=https://registry.npmmirror.com 即可，
+# 仓库根 .npmrc 的 registry 不会被拷进镜像（构建上下文只 COPY whale-frontend），故此处是唯一入口。
+ARG NPM_REGISTRY=
 
 ENV PNPM_HOME="/pnpm" \
     PATH="/pnpm:$PATH" \
@@ -30,7 +34,9 @@ WORKDIR /build
 COPY whale-frontend ./
 
 # 全量安装依赖（含 devDependencies，vite/tsc 构建需要）
-RUN pnpm install --frozen-lockfile
+# 追加而非覆盖 .npmrc：whale-frontend/.npmrc 里的 strict-peer-dependencies 等设置必须保留
+RUN if [ -n "${NPM_REGISTRY}" ]; then echo "registry=${NPM_REGISTRY}" >> .npmrc; fi \
+    && pnpm install --frozen-lockfile
 
 # 构建目标应用及其 workspace 依赖（@bluewhale/whale-ui 等需先构建）
 # 注意：COPY whale-frontend ./ 拷贝的是目录内容，workspace 直接位于 /build
