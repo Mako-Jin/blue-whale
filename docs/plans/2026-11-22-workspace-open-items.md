@@ -947,3 +947,16 @@
     必抛 NativeCommandError；并钉死「Nacos 只准用该脚本起」——手搓 java 命令行会漏
     `--spring.config.additional-location` / `--add-opens` / identity / `nacos.deployment.type=merged`
     四个参数，最后一个的症状是注册报 `302 RequestHandler Not Found`，极易误判成 client/server 版本不匹配。
+
+36. **702 个权限码从未入库，OA/PDM 链路冒烟 403（2026-12-13）**。
+    现象是 `HTTP 200` + `{"code":403,"message":"无权限"}`（服务侧 `RequirePermissionInterceptor`，
+    不是网关）。真因：超管的权限等于 `listAllCodes()`（库里已存在的码），而代码里
+    `@RequirePermission` 要求 812 个码、Flyway 只登记 123 个——**没入库的码超管也拿不到**；
+    网关注入的权限码头非空又让拦截器的 `super_admin` 分支永不生效（配合既定的「超管退役」策略）。
+    库里看似有 212 个，其中 89 个来自 `migration-5.x-*.sql` 手工脚本，私有化交付后会消失。
+    定性为回归：11-29 那次「20/20 绿」时这些创建接口还没有权限注解，注解是后加的、种子没跟着加。
+    修法：`V67__permission_seed_coverage.sql` 补 701 条种子（名称取 javadoc 首句、路径/方法取真实映射，
+    **执行期取号 `MAX(id)+ROW_NUMBER()`** 避免撞主键——仓库既有「撞号即整条跳过」写法正是本类缺陷病根）；
+    新增门禁 `scripts/security/gen-perm-seeds.py --check`（真源只认 Flyway V 脚本，不连库），
+    四类负向验证通过（正常 0／源码空 1／真源空 1／植入假码 1），已接 CI `permission-seed-coverage`。
+    验证：库内权限码 212→807、V67 success、**链路冒烟 20/20**。
