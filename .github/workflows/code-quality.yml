@@ -119,6 +119,23 @@ jobs:
       - name: Permission & Menu ID Range Scan
         run: python3 scripts/security/scan-id-ranges.py
 
+  permission-seed-coverage:
+    name: Backend · 权限种子覆盖
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # `@RequirePermission("sys:x:y")` 只是个字符串：漏建种子时编译、启动、单测、号段门禁全绿，
+      # 只有真人点那个按钮才 403。而超管的权限等于「库里全部码」（SessionAppServiceImpl
+      # 走 listAllCodes），**没入库的码谁都拿不到**，超管也不行。
+      # 2026-12-13 实测：代码要求 812 个码、Flyway 只登记 123 个，缺 702 个 —— OA/PDM 链路冒烟
+      # 直接 403；库里多出的 89 个码来自 `migration-5.x-*.sql` 手工脚本，私有化交付后会消失。
+      # 此步以**迁移真源**为基准（不连库，可复现），缺一条即阻断；源码或真源解析为 0 也判失败。
+      - name: Permission Seed Coverage Scan
+        run: python3 scripts/security/gen-perm-seeds.py --check
+
   role-coverage:
     name: Backend · 角色码覆盖
     runs-on: ubuntu-latest
