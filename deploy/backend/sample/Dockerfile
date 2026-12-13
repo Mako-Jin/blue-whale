@@ -52,10 +52,12 @@ COPY whale-backend whale-backend
 # 镜像构建不执行单测：单测由 backend-ci 单独负责，镜像环境缺 .git/docs/MySQL 等，
 # 跑测试会引入环境性失败。使用 maven.test.skip（同时跳过测试编译），
 # 因为父 pom 一旦在 pluginManagement 里硬编码 skipTests，-DskipTests 会失效。
-# 依赖下载对中央仓瞬时失败（429/断流）做整体重试，避免多 job 并发拉包时随机失败。
+# 依赖下载对中央仓瞬时失败（429/断流）做整体重试：429 是「限速窗口」而不是永久失败，
+# 退避必须指数增长（20s→40s→80s→120s 封顶），短间隔连续重试仍落在同一限速窗口里，
+# 之前 3 次×20s 在多镜像并发时几乎必然全撞 429。
 RUN set -eu; \
     ok=0; \
-    for i in 1 2 3; do \
+    for i in 1 2 3 4 5; do \
         if mvn -B -ntp \
             -Dmaven.test.skip=true \
             -Dmaven.wagon.http.retryHandler.count=5 \
@@ -63,8 +65,10 @@ RUN set -eu; \
             -f whale-backend/pom.xml -pl "${MODULE_PATH}" -am package; then \
             ok=1; break; \
         fi; \
-        echo "--- mvn attempt ${i} failed, retrying in 20s ---"; \
-        sleep 20; \
+        backoff=$((20 << (i - 1))); \
+        [ "${backoff}" -gt 120 ] && backoff=120; \
+        echo "--- mvn attempt ${i} failed, retrying in ${backoff}s ---"; \
+        sleep "${backoff}"; \
     done; \
     [ "${ok}" = "1" ]; \
     mkdir -p /out; \

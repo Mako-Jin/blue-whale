@@ -108,6 +108,10 @@ jobs:
       contents: read
       packages: write
     strategy:
+      # 一次改动会命中整个后端镜像矩阵（最多 34 个），全部并行时每个 job 各自
+      # 跑 mvn 从 Maven Central 拉同一批依赖 → 触发 429 Too Many Requests，
+      # 表现为「某个镜像构建随机失败、重跑就过」。限并发把峰值压到平台能承受的量级。
+      max-parallel: 8
       fail-fast: false
       matrix:
         include: ${{ fromJson(needs.changes.outputs.backend) }}
