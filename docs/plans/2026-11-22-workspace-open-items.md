@@ -937,3 +937,13 @@
     与代码无关，rerun 后 34 job 全 success。加固：backend 矩阵 `max-parallel: 8`、
     `sample/Dockerfile` 重试 3→5 次且退避改指数 20/40/80/120 封顶；用假 mvn 双向仿真实测
     （两次 429 后成功 rc=0 / 全程 429 五次后 rc=1）。
+
+35. **`qa_admin` 的容器口径补齐验证 + Nacos 本地启动脚本修复（2026-12-13）**。
+    上一轮只验离线 jar，本轮按真实 compose 复跑：`bluewhale/whale-auth:dev` 重建后
+    `--force-recreate --no-deps` 起容器 **30s healthy**，日志 `QA 账号 qa_admin 已就绪`；
+    建号路径在容器内实测（探针 `qa_seed_probe3` → 3 个动作：建用户 id=900000102 / 绑 super_admin /
+    登记租户，二次启动零动作），`POST /auth/v1/login` 返回 200 + accessToken + `roles=['super_admin']`。
+    顺带修 `scripts/dev/start-nacos.ps1`：原在 PS 5.1 下因 `java -XshowSettings` 写 stderr 而 EAP=Stop
+    必抛 NativeCommandError；并钉死「Nacos 只准用该脚本起」——手搓 java 命令行会漏
+    `--spring.config.additional-location` / `--add-opens` / identity / `nacos.deployment.type=merged`
+    四个参数，最后一个的症状是注册报 `302 RequestHandler Not Found`，极易误判成 client/server 版本不匹配。
