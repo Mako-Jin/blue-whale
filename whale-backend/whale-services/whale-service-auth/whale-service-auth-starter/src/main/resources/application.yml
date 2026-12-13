@@ -88,6 +88,16 @@ whale:
   security:
     degradation:
       fail-closed: ${SECURITY_DEGRADATION_FAIL_CLOSED:false}
+  # QA 管理员账号启动期供给（本地/联调）：默认关闭，prod profile 恒跳过。
+  # 账号不能做进 Flyway——迁移跨环境共享（含私有化交付），已知口令入库等于留后门。
+  # 开关与凭据都由环境变量注入，yml 必须镜像出来，否则 compose 注入的变量没人接收（静默不生效）。
+  qa:
+    account:
+      enabled: ${WHALE_QA_ACCOUNT_ENABLED:false}
+      username: ${QA_ADMIN_USER:}
+      password: ${QA_ADMIN_PASSWORD:}
+      role-code: ${QA_ADMIN_ROLE:}
+      tenant-id: ${QA_ADMIN_TENANT_ID:}
   auth:
     # 超级管理员硬旁路开关（三员分立收尾）：交付完成三员拆分后置 false，
     # 超管账号立即按停用处理（登录 + 存量 accessToken 同时失效），

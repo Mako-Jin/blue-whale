@@ -17,6 +17,12 @@
 它不是 CI 门禁（依赖 pymysql/bcrypt、且会写库），而是**一次性的环境准备**：
 冒烟脚本自己在 401 时会提示来跑它（见 `scripts/lib/qa_credentials.py`）。
 
+**2026-12-13 起**：正常「起服」路径已由 auth 启动期供给替代——
+`QaAccountInitializer` + `QaAccountProvisioner`（`WHALE_QA_ACCOUNT_ENABLED=true` 时按
+`QA_ADMIN_USER`/`QA_ADMIN_PASSWORD` 幂等建号，prod profile 恒跳过）。
+本脚本只在**不起服务、只想连库修账号**时使用，两处口径（id 段 900000101、角色解析、
+BCrypt、三张表）必须保持一致。
+
 用法
 ----
     python scripts/dev/provision-qa-account.py             # 建或校正（幂等）
