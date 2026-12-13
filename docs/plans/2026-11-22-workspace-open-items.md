@@ -929,3 +929,11 @@
     单一真源 700k、流水线样板 `dianji-pavilion*` 移出运行时期望清单）。
     证据：HEAD `663cd5a3e` 触发的 5 个 workflow 全 success；`world-perf-gate` 真机
     438 DC / 649,963 tri / 37.0fps。
+
+34. **GitHub 镜像漏推 + Docker 构建 Maven 429（2026-12-13）**。
+    `origin`=Gitee、CI 跑在 `github` 远端，两笔提交只推 Gitee → GitHub 端 0 条 run（不是绿，是没跑）；
+    补推后 `Backend CI` success、`Docker Build & Deploy` 的 `whale-bi` 失败，真因是 34 个镜像并行
+    各自拉 Maven Central 触发 `429 Too Many Requests`（`maven-checkstyle-plugin` pom 解析失败），
+    与代码无关，rerun 后 34 job 全 success。加固：backend 矩阵 `max-parallel: 8`、
+    `sample/Dockerfile` 重试 3→5 次且退避改指数 20/40/80/120 封顶；用假 mvn 双向仿真实测
+    （两次 429 后成功 rc=0 / 全程 429 五次后 rc=1）。
