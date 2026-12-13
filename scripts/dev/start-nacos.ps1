@@ -36,10 +36,19 @@ catch { } finally { $c.Dispose() }
 
 # JAVA_HOME 为空时从 PATH 上的 java 反推（Nacos 3.x 需 17+）
 if (-not $env:JAVA_HOME -or -not (Test-Path "$($env:JAVA_HOME)\bin\java.exe")) {
-  $line = & java.exe -XshowSettings:properties -version 2>&1 |
-          Select-String -Pattern '^\s*java\.home\s*=' | Select-Object -First 1
-  if (-not $line) { throw '未找到 java：请设置 JAVA_HOME 或 WHALE_NACOS_JAVA_HOME' }
-  $env:JAVA_HOME = ($line.ToString() -split '=', 2)[1].Trim()
+  # java -version / -XshowSettings 的输出全在 stderr，而本脚本是 $ErrorActionPreference='Stop'：
+  # PS 5.1 遇到原生命令写 stderr 会抛 NativeCommandError，连取值都走不到。
+  # 必须在这段内临时放开，否则脚本在这个分支上 100% 失败（2026-12-13 实测）。
+  $prevEap = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try {
+    $settings = (& java.exe -XshowSettings:properties -version 2>&1) | Out-String
+  } finally {
+    $ErrorActionPreference = $prevEap
+  }
+  $m = [regex]::Match($settings, 'java\.home\s*=\s*(.+)')
+  if (-not $m.Success) { throw '未找到 java：请设置 JAVA_HOME 或 WHALE_NACOS_JAVA_HOME' }
+  $env:JAVA_HOME = $m.Groups[1].Value.Trim()
 }
 Write-Host "JAVA_HOME=$($env:JAVA_HOME)"
 
