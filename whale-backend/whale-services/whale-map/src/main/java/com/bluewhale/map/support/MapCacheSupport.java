@@ -16,6 +16,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * 解析结果缓存。
@@ -50,6 +51,9 @@ public class MapCacheSupport {
 
     /** JSON 序列化器 */
     private final ObjectMapper objectMapper;
+
+    /** 命中计数器：只用于采样（每 N 次记 1 次），进程内计数，重启归零不影响统计意义 */
+    private final AtomicLong hitCounter = new AtomicLong();
 
     /**
      * 规整查询文本：去首尾空白、压缩连续空白、转小写
@@ -100,13 +104,53 @@ public class MapCacheSupport {
         }
         try {
             T value = objectMapper.readValue(row.getResultJson(), clazz);
-            cacheMapper.increaseHit(row.getId());
+            countHit(row);
             return value;
         } catch (Exception ex) {
             // 缓存内容坏了就当没命中：化掉它比让整个接口 500 更划算
             log.warn("缓存内容无法解析，按未命中处理：provider={}，type={}，key={}", provider, type, cacheKey);
             return null;
         }
+    }
+
+    /**
+     * 记录一次命中（按采样率）。
+     *
+     * <p><b>为什么采样</b>：命中计数是纯统计量，但逐次记录会把「读缓存」变成「写库」——
+     * 热点地址上每次读都更新同一行，形成行锁竞争；这张表的 {@code update_time} 还带
+     * {@code ON UPDATE}，等于每读一次写两列。按 {@code hit-count-sample-rate} 每 N 次记 1 次，
+     * 写库量降一个量级，代价是 {@code hit_count} 成为近似值（算真实命中数要乘回采样率）。</p>
+     *
+     * <p><b>为什么取模而不是随机数</b>：取模是确定性的，「第 N 次必记」可以被测试断言；
+     * 用随机数只能断言「概率大致如此」，等于没测。</p>
+     *
+     * <p>计数失败不影响本次命中：缓存行可能刚被清理任务删掉，UPDATE 影响 0 行或抛错，
+     * 都不该让一个本来能命中的读请求失败。</p>
+     *
+     * @param row 命中的缓存行
+     */
+    private void countHit(MapGeocodeCache row) {
+        if (!shouldCountHit()) {
+            return;
+        }
+        try {
+            cacheMapper.increaseHit(row.getId());
+        } catch (RuntimeException ex) {
+            log.debug("命中计数失败（不影响本次命中）：id={}，原因={}", row.getId(), ex.getMessage());
+        }
+    }
+
+    /**
+     * 本次命中是否要落库计数
+     *
+     * @return 是否计数
+     */
+    private boolean shouldCountHit() {
+        int rate = properties.getCache().getHitCountSampleRate();
+        if (rate <= 1) {
+            return true;
+        }
+        return hitCounter.incrementAndGet() % rate == 0;
     }
 
     /**

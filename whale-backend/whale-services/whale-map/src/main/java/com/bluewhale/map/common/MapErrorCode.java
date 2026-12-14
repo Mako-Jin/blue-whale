@@ -47,6 +47,9 @@ public final class MapErrorCode {
     /** 地点检索无结果 */
     public static final int POI_EMPTY = 44013;
 
+    /** 地点检索缺少关键词 */
+    public static final int POI_KEYWORD_REQUIRED = 44014;
+
     /** 业务对象标识非法（类型或 ID 为空） */
     public static final int BIZ_KEY_INVALID = 44020;
 

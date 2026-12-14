@@ -8,6 +8,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -31,6 +32,7 @@ import java.util.List;
  *
  * @author BlueWhale
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class MapIpWhitelistFilter extends OncePerRequestFilter {
@@ -79,6 +81,10 @@ public class MapIpWhitelistFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
             return;
         }
+        // 拒绝必须留痕：白名单是收紧手段，被拒的请求要么是调用方配置错了、要么是在试探，
+        // 两种情况都需要有日志可查；放行不记（量大且无信息量）。
+        log.warn("拒绝地图接口调用：clientIp={}，method={}，uri={}", clientIp, request.getMethod(),
+                request.getRequestURI());
         response.setStatus(HttpStatus.FORBIDDEN.value());
         response.setCharacterEncoding("UTF-8");
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);

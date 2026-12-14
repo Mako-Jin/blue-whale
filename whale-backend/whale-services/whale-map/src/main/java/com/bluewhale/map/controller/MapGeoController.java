@@ -1,7 +1,9 @@
 package com.bluewhale.map.controller;
 
 import com.bluewhale.auth.sdk.annotation.RequirePermission;
+import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.result.Result;
+import com.bluewhale.map.common.MapErrorCode;
 import com.bluewhale.map.dto.DistanceRequest;
 import com.bluewhale.map.dto.GeocodeRequest;
 import com.bluewhale.map.dto.RegeoRequest;
@@ -15,6 +17,7 @@ import com.bluewhale.map.vo.RegeoVO;
 import com.bluewhale.map.vo.RouteVO;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -79,6 +82,13 @@ public class MapGeoController {
                                        @RequestParam(required = false) String city,
                                        @RequestParam(required = false) Integer page,
                                        @RequestParam(required = false) Integer size) {
+        // Spring 的 required 只拦「参数缺失」，空串 {@code ?keyword=} 照样进来；
+        // 不在这里拦，PoiQuery 的紧凑构造器会抛 IllegalArgumentException，落到兜底处理器
+        // 变成「系统异常」并打一条 ERROR 堆栈——调用方的错被记成服务端的错。
+        if (!StringUtils.hasText(keyword)) {
+            throw new BizException(MapErrorCode.POI_KEYWORD_REQUIRED, "map.poi.keyword-required",
+                    "地点检索关键词不能为空");
+        }
         return Result.ok(geoService.searchPoi(keyword, city, page, size));
     }
 

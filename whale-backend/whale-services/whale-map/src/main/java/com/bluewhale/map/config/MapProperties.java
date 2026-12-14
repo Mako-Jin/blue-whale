@@ -81,6 +81,29 @@ public class MapProperties {
 
         /** 允许缓存的最大地址长度，超长不缓存 */
         private int maxTextLength = 200;
+
+        /**
+         * 过期行保留天数（清理任务的宽限期）。
+         *
+         * <p>过期即不再被读命中，但仍留一段时间用于排障：例如「上周这个地址解析成了哪」，
+         * 行还在就能查，删早了只能去翻供应商账单。</p>
+         */
+        private int retentionDays = 7;
+
+        /** 清理任务单批删除行数：分批删，避免一条大 DELETE 长时间持锁 */
+        private int cleanupBatch = 2000;
+
+        /** 是否注册过期清理任务 */
+        private boolean cleanupEnabled = true;
+
+        /**
+         * 命中计数采样率：每 N 次命中往库里记 1 次，1 表示逐次记录。
+         *
+         * <p>命中计数是统计量，但逐次记录会让「读缓存」变成「写库」：热点地址上每次读都
+         * 更新一行，形成行锁竞争，而这张表的 {@code update_time} 还带 ON UPDATE，
+         * 等于每读一次写两列。采样后写库量降一个量级，代价是 {@code hit_count} 是近似值。</p>
+         */
+        private int hitCountSampleRate = 10;
     }
 
     /**
