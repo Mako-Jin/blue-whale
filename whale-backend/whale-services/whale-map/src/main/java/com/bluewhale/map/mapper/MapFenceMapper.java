@@ -51,4 +51,20 @@ public interface MapFenceMapper extends BaseMapper<MapFence> {
                                     @Param("bizId") String bizId,
                                     @Param("lng") BigDecimal lng,
                                     @Param("lat") BigDecimal lat);
+
+    /**
+     * 统计某租户未删除的围栏数（配额校验用）。
+     *
+     * <p><b>为什么不用 {@code selectCount(null)}</b>：那种写法把租户隔离完全托付给插件，
+     * 而插件在 {@code TenantContext} 缺失时会<b>整表跳过条件</b>（不报错、不告警），
+     * 数出来的是全平台围栏——500 个上限会被别家占满，新建围栏被误拒且查不出原因。
+     * 与 {@link #selectCandidates} 同口径显式带租户，两处不会再漂移。</p>
+     *
+     * <p>停用（{@code enabled = 0}）的围栏照样计数：它们仍占着台账，恢复启用不该被上限卡住。</p>
+     *
+     * @param tenantId 租户ID
+     * @return 未删除的围栏数
+     */
+    @Select("SELECT COUNT(*) FROM map_fence WHERE tenant_id = #{tenantId} AND deleted = 0")
+    long countByTenant(@Param("tenantId") Long tenantId);
 }

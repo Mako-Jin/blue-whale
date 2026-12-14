@@ -20,8 +20,8 @@ public final class MapErrorCode {
     /** 坐标系非法或缺失 */
     public static final int COORD_INVALID = 44002;
 
-    /** 坐标点不在服务范围内（境外坐标不做偏移换算） */
-    public static final int COORD_OUT_OF_CHINA = 44003;
+    /* 44003 曾定义为 COORD_OUT_OF_CHINA（境外坐标），但「境外不偏移」是设计而非错误：
+       转换对境外坐标原样返回，没有任何出口会抛它。留着只会让人以为存在一道范围校验。 */
 
     /** 供应商月度配额已用尽 */
     public static final int QUOTA_EXCEEDED = 44004;

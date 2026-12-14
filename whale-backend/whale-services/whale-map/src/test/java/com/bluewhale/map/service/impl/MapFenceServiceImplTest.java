@@ -45,6 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -91,7 +92,7 @@ class MapFenceServiceImplTest {
         CoordContext coords = new CoordContext(properties);
         service = new MapFenceServiceImpl(fenceMapper, coords, new ObjectMapper());
         TenantContext.set(TENANT_ID);
-        when(fenceMapper.selectCount(any())).thenReturn(0L);
+        when(fenceMapper.countByTenant(anyLong())).thenReturn(0L);
     }
 
     @AfterEach
@@ -173,11 +174,12 @@ class MapFenceServiceImplTest {
     }
 
     @Test
-    @DisplayName("围栏数量达到上限后拒绝新建")
+    @DisplayName("围栏数量达到上限后拒绝新建（计数显式带租户，不靠插件）")
     void quotaExceeded() {
-        when(fenceMapper.selectCount(any())).thenReturn(500L);
+        when(fenceMapper.countByTenant(TENANT_ID)).thenReturn(500L);
         assertEquals(MapErrorCode.FENCE_LIMIT_EXCEEDED,
                 errorCode(() -> service.save(circleRequest(GCJ_LNG, GCJ_LAT, 100.0))));
+        verify(fenceMapper).countByTenant(TENANT_ID);
     }
 
     @Test

@@ -383,15 +383,6 @@ public class MapGeoServiceImpl implements MapGeoService {
     }
 
     /**
-     * 存储坐标系
-     *
-     * @return 坐标系
-     */
-    private CoordType storageType() {
-        return coords.storage();
-    }
-
-    /**
      * 坐标保留 7 位小数（约 1 厘米），避免把浮点噪声吐给前端
      *
      * @param value 原始值

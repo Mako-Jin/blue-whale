@@ -1,11 +1,13 @@
 package com.bluewhale.map.overview;
 
+import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.map.entity.MapQuotaUsage;
 import com.bluewhale.map.mapper.MapFenceMapper;
 import com.bluewhale.map.mapper.MapGeocodeCacheMapper;
 import com.bluewhale.map.mapper.MapLocationMapper;
 import com.bluewhale.map.mapper.MapQuotaUsageMapper;
 import com.bluewhale.map.service.MapQuotaService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,6 +36,9 @@ class MapOverviewStatsServiceTest {
 
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 23, 10, 30);
 
+    /** 测试租户ID（入参与线程上下文必须是同一个） */
+    private static final long TENANT_ID = 9001L;
+
     private final MapLocationMapper locationMapper = mock(MapLocationMapper.class);
 
     private final MapFenceMapper fenceMapper = mock(MapFenceMapper.class);
@@ -49,10 +54,19 @@ class MapOverviewStatsServiceTest {
 
     /**
      * 默认月度口径为零：各用例只断言自己关心的部分。
+     *
+     * <p>同时把租户绑到「本线程」：快照要求执行线程的租户上下文与入参一致，
+     * 否则租户插件会静默跳过条件（见 {@code MapOverviewStatsService#snapshot}）。</p>
      */
     @BeforeEach
     void stubMonthly() {
+        TenantContext.set(TENANT_ID);
         when(quotaService.monthlyQuota()).thenReturn(new MapQuotaService.MonthlyQuota(0L, 0L, 0));
+    }
+
+    @AfterEach
+    void clearTenant() {
+        TenantContext.clear();
     }
 
     /**
@@ -97,6 +111,14 @@ class MapOverviewStatsServiceTest {
         assertThatThrownBy(() -> service.snapshot(null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("tenantId");
+    }
+
+    @Test
+    @DisplayName("入参与执行线程租户不一致直接抛：插件在上下文缺失时会跳过条件，不能放行")
+    void shouldRejectTenantMismatch() {
+        assertThatThrownBy(() -> service.snapshot(7001L))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("7001");
     }
 
     @Test

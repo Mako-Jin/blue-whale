@@ -8,6 +8,7 @@ import com.bluewhale.map.common.MapErrorCode;
 import com.bluewhale.map.common.coord.CoordTransform;
 import com.bluewhale.map.common.coord.CoordType;
 import com.bluewhale.map.common.coord.GeoPoint;
+import com.bluewhale.map.common.geo.GeoHash;
 import com.bluewhale.map.config.MapProperties;
 import com.bluewhale.map.dto.LocationSaveRequest;
 import com.bluewhale.map.entity.MapLocation;
@@ -30,15 +31,20 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -63,6 +69,9 @@ class MapLocationServiceImplTest {
 
     /** 业务对象ID */
     private static final String BIZ_ID = "10086";
+
+    /** geohash 存储精度（与表列/服务一致：9 位定长） */
+    private static final int STORAGE_PRECISION = 9;
 
     /** 打点 Mapper */
     @Mock
@@ -144,10 +153,37 @@ class MapLocationServiceImplTest {
     @Test
     @DisplayName("附近查询做半径精筛并按距离升序")
     void nearbyFiltersByRadius() {
-        when(locationMapper.selectList(any())).thenReturn(List.of(row(116.404, 39.915), row(116.55, 39.915)));
+        when(locationMapper.selectByGeohashPrefixes(anyLong(), any(), any(), anyString(), anyInt()))
+                .thenReturn(List.of(row(116.404, 39.915), row(116.55, 39.915)));
         List<MapLocationVO> hits = service.nearby(BIZ_TYPE, 116.404, 39.915, "GCJ02", 500, 10);
         assertEquals(1, hits.size());
         assertTrue(hits.get(0).getDistanceMeters() < 5, "中心点距离应接近 0");
+    }
+
+    @Test
+    @DisplayName("附近查询按前缀区间圈候选：前缀短于 9 位，且中心点的 9 位编码必须落在区间内")
+    void nearbyUsesPrefixRanges() {
+        when(locationMapper.selectByGeohashPrefixes(anyLong(), any(), any(), anyString(), anyInt()))
+                .thenReturn(List.of());
+        service.nearby(BIZ_TYPE, 116.404, 39.915, "GCJ02", 500, 10);
+
+        ArgumentCaptor<Collection<String>> prefixes = ArgumentCaptor.forClass(Collection.class);
+        ArgumentCaptor<String> pad = ArgumentCaptor.forClass(String.class);
+        verify(locationMapper).selectByGeohashPrefixes(eq(TENANT_ID), any(), prefixes.capture(),
+                pad.capture(), anyInt());
+
+        // 半径 500 米算出的前缀只有 6 位：等值匹配（IN）永远等不上 9 位的存储值，必须用区间
+        assertFalse(prefixes.getValue().isEmpty(), "九宫格至少给一个前缀");
+        assertTrue(prefixes.getValue().stream().allMatch(prefix -> prefix.length() < STORAGE_PRECISION),
+                "500 米半径的前缀必然短于存储精度，这正是不能写 IN 的原因");
+        assertEquals(STORAGE_PRECISION, pad.getValue().length(), "补齐串要补到存储精度");
+        assertTrue(pad.getValue().chars().allMatch(ch -> ch == 'z'), "补齐串必须取字母表最大字符");
+
+        // 真值校验：中心点落库后是 9 位编码，它必须能被某一个前缀区间圈到，否则附近查询恒空
+        GeoPoint wgs = CoordTransform.convert(new GeoPoint(116.404, 39.915, CoordType.GCJ02), CoordType.WGS84);
+        String stored = GeoHash.encode(wgs.lng(), wgs.lat(), STORAGE_PRECISION);
+        assertTrue(prefixes.getValue().stream().anyMatch(prefix -> covers(prefix, pad.getValue(), stored)),
+                "存储的 9 位 geohash 必须落在某个前缀区间内：" + stored + " / " + prefixes.getValue());
     }
 
     @Test
@@ -171,7 +207,23 @@ class MapLocationServiceImplTest {
     void removeDeletesPhysically() {
         when(locationMapper.selectOne(any())).thenReturn(existingRow());
         service.remove(BIZ_TYPE, BIZ_ID);
-        verify(locationMapper).deletePhysical(anyLong(), org.mockito.ArgumentMatchers.eq(TENANT_ID));
+        verify(locationMapper).deletePhysical(anyLong(), eq(TENANT_ID));
+    }
+
+    /**
+     * 判断某个 9 位 geohash 是否落在「前缀 + 补齐串」的检索区间内。
+     *
+     * <p>这个断言替代了「mock 直接返回行」的写法：它校验的是<b>查询条件本身</b>能不能圈到
+     * 真实存储值，而 {@code geohash IN (前缀)} 这种等值写法在这里必然为假。</p>
+     *
+     * @param prefix  查询前缀
+     * @param pad     右边界补齐串
+     * @param stored  库里的定长编码
+     * @return 命中返回 {@code true}
+     */
+    private static boolean covers(String prefix, String pad, String stored) {
+        String upper = prefix + pad;
+        return stored.compareTo(prefix) >= 0 && stored.compareTo(upper) <= 0;
     }
 
     /**

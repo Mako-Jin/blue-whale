@@ -150,6 +150,12 @@ public class AmapMapProvider implements MapProvider {
 
     /**
      * {@inheritDoc}
+     *
+     * <p><b>街道与门牌在嵌套对象里</b>：高德的 {@code addressComponent} 没有平铺的
+     * {@code street} / {@code street_number}，两者在 {@code addressComponent.streetNumber}
+     * 这个对象下的 {@code street} 与 {@code number}。按平铺字段取会恒为 {@code null}
+     * （{@code JsonNodes.text} 对对象节点取不到文本），而且 {@code extensions=all}
+     * <b>不会</b>把它拍平——{@code base} 已经包含这段信息，加大响应体没用。</p>
      */
     @Override
     public RegeoResult regeo(RegeoQuery query) {
@@ -167,9 +173,10 @@ public class AmapMapProvider implements MapProvider {
                     "amap 未匹配到地址");
         }
         JsonNode comp = JsonNodes.child(regeocode, "addressComponent");
+        JsonNode street = JsonNodes.child(comp, "streetNumber");
         return new RegeoResult(formatted, JsonNodes.text(comp, "province"), JsonNodes.text(comp, "city"),
                 JsonNodes.text(comp, "district"), JsonNodes.text(comp, "adcode"),
-                JsonNodes.text(comp, "street"), JsonNodes.text(comp, "streetNumber"), NAME);
+                JsonNodes.text(street, "street"), JsonNodes.text(street, "number"), NAME);
     }
 
     /**

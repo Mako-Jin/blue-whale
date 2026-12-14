@@ -454,10 +454,12 @@ public class MapFenceServiceImpl implements MapFenceService {
 
     /**
      * 校验租户围栏数量
+     *
+     * <p>显式带租户，不依赖插件：插件在上下文缺失时会跳过条件，那时数的是全平台围栏。</p>
      */
     private void checkQuota() {
-        Long count = fenceMapper.selectCount(null);
-        if (count != null && count >= MAX_FENCES) {
+        long count = fenceMapper.countByTenant(TenantContext.requireId());
+        if (count >= MAX_FENCES) {
             throw new BizException(MapErrorCode.FENCE_LIMIT_EXCEEDED, "map.fence.limit-exceeded",
                     "单租户围栏数量已达上限 " + MAX_FENCES + " 个", MAX_FENCES);
         }

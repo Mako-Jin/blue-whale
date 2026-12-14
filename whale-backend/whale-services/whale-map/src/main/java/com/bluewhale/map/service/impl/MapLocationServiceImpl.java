@@ -52,7 +52,8 @@ public class MapLocationServiceImpl implements MapLocationService {
     /** 坐标小数位（与表定义一致） */
     private static final int COORD_SCALE = 7;
 
-    /** 附近查询候选行上限：超过就先取最近的 1000 条，避免「市中心一个点」拉回半张表 */
+    /** 附近查询候选行上限：一个格子最多回这些行，避免「市中心一个点」拉回半张表。
+     *  这是防爆阀，不是「最近 N 条」——SQL 没有距离排序，精筛与排序在内存里做 */
     private static final int CANDIDATE_LIMIT = 1000;
 
     /** 默认附近半径（米） */
@@ -161,6 +162,11 @@ public class MapLocationServiceImpl implements MapLocationService {
     /**
      * 按 geohash 九宫格取候选
      *
+     * <p><b>前缀是查询出来的、不是存进去的</b>：库里存 9 位定长编码，查询按半径算出 5–7 位
+     * 前缀（见 {@link GeoHash#precisionForRadius}）。两者长度不同，所以 SQL 必须是
+     * 前缀<b>区间</b>而不是等值匹配——等值匹配会让半径大于约 4.7 米的所有附近查询
+     * 静默返回空。区间的下界与上界都由 {@link GeoHash#prefixUpperBound} 给出。</p>
+     *
      * @param bizType 业务类型（可空）
      * @param center  中心点（存储坐标系）
      * @param radius  半径（米）
@@ -168,12 +174,12 @@ public class MapLocationServiceImpl implements MapLocationService {
      */
     private List<MapLocation> selectCandidates(String bizType, GeoPoint center, int radius) {
         Set<String> prefixes = GeoHash.coveringPrefixes(center.lng(), center.lat(), radius);
-        boolean hasType = StringUtils.hasText(bizType);
-        LambdaQueryWrapper<MapLocation> wrapper = new LambdaQueryWrapper<MapLocation>()
-                .in(MapLocation::getGeohash, prefixes)
-                .eq(hasType, MapLocation::getBizType, hasType ? bizType.trim() : null)
-                .last("LIMIT " + CANDIDATE_LIMIT);
-        return locationMapper.selectList(wrapper);
+        if (prefixes.isEmpty()) {
+            return List.of();
+        }
+        return locationMapper.selectByGeohashPrefixes(TenantContext.requireId(),
+                StringUtils.hasText(bizType) ? bizType.trim() : null,
+                prefixes, GeoHash.upperPad(GEOHASH_PRECISION), CANDIDATE_LIMIT);
     }
 
     /**

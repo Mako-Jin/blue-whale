@@ -1,6 +1,7 @@
 package com.bluewhale.map.overview;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.map.entity.MapFence;
 import com.bluewhale.map.entity.MapGeocodeCache;
 import com.bluewhale.map.entity.MapLocation;
@@ -39,9 +40,10 @@ import java.util.Map;
  * 也就不用自拼 {@code tenant_id}：租户条件始终由 MyBatis-Plus 插件追加，
  * 一旦漏了就是跨租户串数且不报错（营造成批的老教训）。</p>
  *
- * <p><b>租户 ID 必须显式传入。</b>概览 provider 在独立线程里执行，SDK 会把租户绑到
- * 执行线程（{@code OverviewService} 负责），这里是第二道闸：传 {@code null} 直接抛——
- * 缺租户说明调用方配错了，宁可让屏风降级，也不要在上面显示一个跨租户的和。</p>
+ * <p><b>租户 ID 必须显式传入，且必须与执行线程绑定的一致。</b>概览 provider 在独立线程里
+ * 执行，SDK 会把租户绑到执行线程（{@code OverviewService} 负责），这里是第二道闸：
+ * 传 {@code null} 直接抛；与线程上下文不一致也抛——缺租户说明调用方配错了，宁可让屏风
+ * 降级，也不要在上面显示一个跨租户的和。</p>
  *
  * <p>统计只读，不写库：概览被前端按 30s 轮询，任何写操作都会变成"每 30 秒写一次"。</p>
  *
@@ -87,13 +89,25 @@ public class MapOverviewStatsService {
     /**
      * 取一次统计快照（时间可注入，便于断言"今日"与窗口边界）。
      *
-     * @param tenantId 租户 ID（必填）
+     * <p><b>只校验入参不够。</b>本类的查询全走 MyBatis-Plus 的租户插件，而插件在
+     * {@code TenantContext} 为空时<b>整表跳过租户条件</b>（不报错、不告警），于是每个租户
+     * 看到的都是全平台数——屏风上只会"觉得数有点怪"，不会有人来查。所以这里把入参与
+     * 执行线程的租户上下文对上：不一致就抛，让屏风降级成 stale/degraded，
+     * 而不是端出一个跨租户的和。</p>
+     *
+     * @param tenantId 租户 ID（必填，且必须与执行线程的租户上下文一致）
      * @param now      当前时刻
      * @return 统计快照
      */
     MapOverviewStats snapshot(Long tenantId, LocalDateTime now) {
         if (tenantId == null) {
             throw new IllegalArgumentException("tenantId is required for map overview stats");
+        }
+        Long bound = TenantContext.get();
+        if (!tenantId.equals(bound)) {
+            throw new IllegalStateException("map overview stats require the execution thread to bind tenant "
+                    + tenantId + " (current: " + bound + "); otherwise the tenant plugin drops the condition "
+                    + "and every tenant sees platform-wide numbers");
         }
         LocalDate today = now.toLocalDate();
 

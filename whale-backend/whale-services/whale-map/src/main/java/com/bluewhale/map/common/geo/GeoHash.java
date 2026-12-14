@@ -22,6 +22,9 @@ public final class GeoHash {
     /** geohash 字母表（去掉 a/i/l/o，避免与数字混淆） */
     private static final String BASE32 = "0123456789bcdefghjkmnpqrstuvwxyz";
 
+    /** 前缀检索的右边界补齐字符：字母表里的最大字符 */
+    private static final char PREFIX_UPPER_CHAR = 'z';
+
     /** 单字符承载的比特数 */
     private static final int BITS_PER_CHAR = 5;
 
@@ -159,6 +162,26 @@ public final class GeoHash {
             }
         }
         return 1;
+    }
+
+    /**
+     * 前缀检索的右边界补齐串：存储精度个 {@code 'z'}。
+     *
+     * <p><b>为什么需要它</b>：附近查询按半径算出的是 5–7 位前缀，而库里的 {@code geohash}
+     * 是 9 位定长。{@code geohash IN ('abcde')} 是等值匹配，永远等不上 {@code 'abcde1234'}——
+     * 半径大于约 4.7 米（此时前缀不足 9 位）附近查询就恒返回空，且不报错。正确写法是
+     * 区间：{@code geohash >= 前缀 AND geohash <= 前缀 + 补齐串}，走索引范围扫描；
+     * {@code LIKE '前缀%'} 也可以，但参数化 LIKE 拿不到索引范围，还要处理转义。</p>
+     *
+     * <p>{@code 'z'} 是 base32 字母表里的最大字符，所以「前缀 + 补齐串」是任何以该前缀开头的
+     * 定长编码的上界。</p>
+     *
+     * @param precision 存储精度（编码长度）
+     * @return 补齐串（精度非正时返回空串，此时区间退化为「等于该前缀」）
+     */
+    public static String upperPad(int precision) {
+        int length = Math.min(Math.max(precision, 0), MAX_PRECISION);
+        return String.valueOf(PREFIX_UPPER_CHAR).repeat(length);
     }
 
     /**
