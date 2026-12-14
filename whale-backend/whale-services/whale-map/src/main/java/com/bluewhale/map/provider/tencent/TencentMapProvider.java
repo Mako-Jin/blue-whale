@@ -20,6 +20,7 @@ import com.bluewhale.map.provider.RouteQuery;
 import com.bluewhale.map.provider.RouteResult;
 import com.bluewhale.map.provider.support.JsonNodes;
 import com.bluewhale.map.provider.support.ProviderHttp;
+import com.bluewhale.map.provider.support.RoutePolyline;
 import com.bluewhale.map.service.MapProviderSettingsService;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.stereotype.Component;
@@ -42,6 +43,10 @@ import java.util.List;
  *
  * <p><b>耗时单位</b>：路径规划的 {@code duration} 是分钟，与高德的秒不同，
  * 在这里就地换算成分钟，避免上层拿到两种量纲。</p>
+ *
+ * <p><b>折线格式</b>：腾讯的 {@code polyline} 是<b>前向差分压缩</b>的数值数组
+ * （纬度在前、首点绝对、其余为相对 i-2 的差分），与高德的 {@code "lng,lat;"} 文本串
+ * 没有共性，解析交给 {@link RoutePolyline#decodeTencent}。</p>
  *
  * @author BlueWhale
  */
@@ -193,6 +198,21 @@ public class TencentMapProvider implements MapProvider {
         params.add("from", from.lat() + "," + from.lng());
         params.add("to", to.lat() + "," + to.lng());
         JsonNode root = ProviderHttp.get(client(), NAME, pathOf(query.mode()), params);
+        return parseRoute(root, query);
+    }
+
+    /**
+     * 解析路径规划响应。
+     *
+     * <p>包内可见而非私有：折线是「纬度在前 + 前向差分压缩」的数值数组，与高德的文本串
+     * 完全两套格式，最容易抄错且错了不报错（画出来是一条错的线）。拆出来才能拿官方样例
+     * 直接断言，不必为它起 HTTP 桩。</p>
+     *
+     * @param root  响应根节点
+     * @param query 原始查询（回填出行方式与供应商名）
+     * @return 路径规划结果
+     */
+    RouteResult parseRoute(JsonNode root, RouteQuery query) {
         requireStatus(root, MapErrorCode.ROUTE_EMPTY);
         JsonNode routes = JsonNodes.child(root, "result", "routes");
         JsonNode first = routes == null || !routes.isArray() || routes.isEmpty() ? null : routes.get(0);
@@ -202,9 +222,11 @@ public class TencentMapProvider implements MapProvider {
         }
         Double distance = JsonNodes.number(first, "distance");
         Double duration = JsonNodes.number(first, "duration");
-        // 腾讯的 duration 单位是分钟，不需要再除 60
+        // 腾讯的 duration 单位是分钟，与高德的秒不同，这里不再除 60
+        List<GeoPoint> polyline = RoutePolyline.toWgs84(
+                RoutePolyline.decodeTencent(first.get("polyline"), RoutePolyline.MAX_POINTS));
         return new RouteResult(distance == null ? 0 : distance, duration == null ? 0 : duration.intValue(),
-                query.mode(), NAME, List.of());
+                query.mode(), NAME, polyline);
     }
 
     /**

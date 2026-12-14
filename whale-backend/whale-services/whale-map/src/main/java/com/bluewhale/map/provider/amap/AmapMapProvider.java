@@ -20,6 +20,7 @@ import com.bluewhale.map.provider.RouteQuery;
 import com.bluewhale.map.provider.RouteResult;
 import com.bluewhale.map.provider.support.JsonNodes;
 import com.bluewhale.map.provider.support.ProviderHttp;
+import com.bluewhale.map.provider.support.RoutePolyline;
 import com.bluewhale.map.service.MapProviderSettingsService;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.stereotype.Component;
@@ -75,9 +76,6 @@ public class AmapMapProvider implements MapProvider {
 
     /** 参数名：Key */
     private static final String PARAM_KEY = "key";
-
-    /** 折线点数量上限：超出只取前 N 个，避免一条长途路线把响应撑到几 MB */
-    private static final int MAX_POLYLINE_POINTS = 2000;
 
     /** 供应商配置服务；每次外呼按运行时配置解析，支持管理页保存后即时生效 */
     private final MapProviderSettingsService settings;
@@ -310,15 +308,15 @@ public class AmapMapProvider implements MapProvider {
             return List.of();
         }
         String[] points = text.split(";");
-        int limit = Math.min(points.length, MAX_POLYLINE_POINTS);
-        List<GeoPoint> result = new ArrayList<>(limit);
-        for (int i = 0; i < limit; i++) {
-            GeoPoint gcj = JsonNodes.parseLngLat(points[i], CoordType.GCJ02);
+        List<GeoPoint> parsed = new ArrayList<>(points.length);
+        for (String point : points) {
+            GeoPoint gcj = JsonNodes.parseLngLat(point, CoordType.GCJ02);
             if (gcj != null) {
-                result.add(CoordTransform.convert(gcj, CoordType.WGS84));
+                parsed.add(gcj);
             }
         }
-        return result;
+        // 先抽样再转坐标系：原始点串可能上千个，逐点做 GCJ-02 反解没有必要
+        return RoutePolyline.toWgs84(RoutePolyline.sample(parsed, RoutePolyline.MAX_POINTS));
     }
 
     /**

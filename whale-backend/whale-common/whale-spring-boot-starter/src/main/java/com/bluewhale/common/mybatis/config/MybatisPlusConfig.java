@@ -87,8 +87,17 @@ public class MybatisPlusConfig {
     /**
      * 基于忽略白名单的租户处理器。
      *
-     * <p>默认对所有表追加租户条件；平台共享表与无租户上下文的线程
-     * （启动期/未传播的后台任务）忽略，避免生成非法 SQL 或串租户。</p>
+     * <p>默认对所有表追加 {@code tenant_id = ?} 条件；白名单内的平台共享表跳过。</p>
+     *
+     * <p><b>无租户上下文时是 fail-open</b>：{@link TenantContext#get()} 为空时
+     * {@link #ignoreTable} 直接返回 {@code true}，SQL 里<b>不追加任何租户条件</b>——
+     * 不是报错、也不是按「未知租户」过滤，而是原样扫全表。之所以不改成 fail-closed：
+     * 登录、初始化、定时任务等大量链路在执行时确实没有租户上下文，改成抛异常会全线红灯。</p>
+     *
+     * <p>因此<b>不要把租户隔离寄托在插件上</b>：需要隔离的调用点必须显式带租户
+     * （如 {@code MapFenceMapper#countByTenant}），或在服务层校验执行线程的租户与入参一致
+     * （如 {@code MapOverviewStatsService#snapshot}）。插件在这里只是「有上下文时顺手加条件」，
+     * 不承担隔离保证。</p>
      *
      * @author BlueWhale
      */
@@ -109,6 +118,8 @@ public class MybatisPlusConfig {
         @Override
         public Expression getTenantId() {
             Long tenantId = TenantContext.get();
+            // 这里的 null 兜底实际走不到：ignoreTable 在无上下文时已整表跳过。
+            // 保留它是为了将来若改写 ignoreTable（例如只按白名单判断），不至于生成非法 SQL。
             return new LongValue(tenantId == null ? TenantContext.UNKNOWN_TENANT_ID : tenantId);
         }
 
