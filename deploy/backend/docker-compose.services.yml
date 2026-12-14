@@ -905,7 +905,7 @@ services:
   # 底图/逆地理走腾讯与高德公网 API，密钥缺省时相关能力关闭，服务本身可起
   map:
     <<: *common
-    image: bluewhale/whale-map:dev
+    image: bluewhale/whale-service-map:dev
     container_name: bw-map
     profiles: ["biz", "ext"]
     mem_limit: 600m

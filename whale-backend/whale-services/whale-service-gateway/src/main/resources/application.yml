@@ -262,7 +262,7 @@ whale:
         - whale-service-mail
         - whale-doc
         - whale-music
-        - whale-map
+        - whale-service-map
     # T6 内网接口屏蔽（由 InternalApiDenyGlobalFilter 执行）：命中 patterns 的外部请求直接返回 403
     # 2026-11-09 第九批收口（上线必检 network-boundary）：原为逐 Wave 累积的 20+ 条显式清单，
     # 新服务易漏配；现收敛为单段星号通配（星号不跨段）覆盖全部 /<service>/internal/** 形态，

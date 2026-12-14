@@ -310,8 +310,8 @@ whale:
           patterns: /mail/**
       filters: []
       order: -1
-    - id: whale-map
-      uri: lb://whale-map
+    - id: whale-service-map
+      uri: lb://whale-service-map
       predicates:
       - name: Path
         args:

@@ -1,4 +1,4 @@
-# 地图服务运行手册（whale-map）
+# 地图服务运行手册（whale-service-map）
 
 > 适用版本：Wave 5.91 M0（2026-11-06）
 > 服务坐标：**8100** / `/map/**` / 库 **`bluewhale_map`**
@@ -70,7 +70,7 @@ mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS bluewhale_map DEFAULT CHARSET 
 mysql -uroot -p bluewhale_auth < whale-backend/whale-services/whale-service-auth/whale-service-auth-starter/src/main/resources/db/migration-5.91-map-m0.sql
 
 # 3. 启动
-cd whale-backend/whale-services/whale-map && ../../../../mvnw spring-boot:run
+cd whale-backend/whale-services/whale-service-map && ../../../../mvnw spring-boot:run
 
 # 4. 健康检查
 curl -s localhost:8100/actuator/health
@@ -249,7 +249,7 @@ curl -s -X POST http://127.0.0.1:8100/map/fence/match \
 
 ## 七、监控
 
-Prometheus job：`whale-map`（`127.0.0.1:8100/actuator/prometheus`）。
+Prometheus job：`whale-service-map`（`127.0.0.1:8100/actuator/prometheus`）。
 
 建议告警：
 
@@ -283,7 +283,7 @@ Prometheus job：`whale-map`（`127.0.0.1:8100/actuator/prometheus`）。
 
 | Key | 谁用 | 配置在哪 | 白名单 |
 |---|---|---|---|
-| **服务端 Key** | `whale-map` 调 WebService（地址解析、POI、路径） | `TENCENT_MAP_KEY` / `AMAP_MAP_KEY`（环境变量） | 通常按 IP 或账号额度 |
+| **服务端 Key** | `whale-service-map` 调 WebService（地址解析、POI、路径） | `TENCENT_MAP_KEY` / `AMAP_MAP_KEY`（环境变量） | 通常按 IP 或账号额度 |
 | **底图 Key** | 浏览器加载 JS SDK 画地图 | 前端 `VITE_TENCENT_MAP_KEY` | **必须配 Referer 白名单** |
 
 混用会出现「本地能跑、线上 403」：服务端 Key 没有 Referer 白名单，浏览器直接调用会被拒；

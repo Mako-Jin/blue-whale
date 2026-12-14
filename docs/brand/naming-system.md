@@ -49,7 +49,7 @@
 | `whale-assistant` | **鲸伴** | 工作助手，同行者 |
 | `whale-pay` | **鲸贝** | 支付结算（贝为古币） |
 | `whale-service-mail` | **鲸笺** | 邮件，正式的笺 |
-| `whale-map` | **鲸图** | 地理与位置 |
+| `whale-service-map` | **鲸图** | 地理与位置 |
 | `whale-music` | **鲸歌** | 音乐（这是最贴的一个，蓝鲸本就会唱歌） |
 | `whale-video` | **鲸影** | 视频 |
 | `whale-iot` | **鲸感** | 设备接入与感知 |

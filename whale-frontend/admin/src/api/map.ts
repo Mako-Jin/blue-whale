@@ -1,4 +1,4 @@
-// 地图服务管理 API（经网关 → whale-map /map）
+// 地图服务管理 API（经网关 → whale-service-map /map）
 // Key 只以脱敏形式返回；保存时留空表示不修改。
 
 import { get, put } from './client';

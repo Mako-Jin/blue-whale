@@ -71,7 +71,7 @@ scrape_configs:
     static_configs:
       - targets: ['127.0.0.1:8099']
   # Wave 5.91 地图服务（M0）：地址解析/打点/配额
-  - job_name: whale-map
+  - job_name: whale-service-map
     metrics_path: /actuator/prometheus
     static_configs:
       - targets: ['127.0.0.1:8100']
