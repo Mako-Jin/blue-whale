@@ -1,6 +1,8 @@
 package com.bluewhale.message.service.impl;
 
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.message.channel.ChannelGuard;
@@ -29,6 +31,8 @@ import com.bluewhale.message.support.MessageRecipientResolver;
 import com.bluewhale.message.vo.SendMessageResult;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -95,6 +99,24 @@ class MessageSendServiceImplTest {
 
     private final MessageLocaleResolver localeResolver = new MessageLocaleResolver(
             localeProperties, localeClient);
+
+    /**
+     * 初始化 MyBatis-Plus 表元数据，预热 lambda 列缓存。
+     *
+     * <p>{@code claimDispatch}/{@code releaseToPending} 用 {@code LambdaUpdateWrapper.set(...)}
+     * 立刻解析实体 lambda 为列名，而纯 Mockito 单测里没有 MyBatis 扫描 Mapper 的过程，
+     * lambda 缓存为空会抛 {@code MybatisPlusException: can not find lambda cache}。
+     * 该异常是否触发取决于测试执行顺序（是否有别的测试先预热），会让 CI 偶发失败，
+     * 因此显式初始化，消除顺序依赖。</p>
+     */
+    @BeforeAll
+    static void initTableInfo() {
+        MybatisConfiguration configuration = new MybatisConfiguration();
+        MapperBuilderAssistant assistant = new MapperBuilderAssistant(configuration, "");
+        TableInfoHelper.initTableInfo(assistant, MessageRecordPo.class);
+        TableInfoHelper.initTableInfo(assistant, MessageDeliveryPo.class);
+        TableInfoHelper.initTableInfo(assistant, MessageTemplatePo.class);
+    }
 
     /**
      * 构造带指定渠道适配器的发送服务。
