@@ -6,6 +6,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -103,6 +107,40 @@ class RoleAggregateTest {
         RoleAggregate role = RoleAggregate.create(1L, CODE, "旧名", null, 1, 1);
 
         assertThrows(BizException.class, () -> role.rename(""));
+    }
+
+    @Test
+    @DisplayName("assignPermissions：超过 500 个权限点抛参数错误（手工分配上限防护）")
+    void shouldRejectMoreThanMaxPermissionsOnManualAssign() {
+        RoleAggregate role = RoleAggregate.create(1L, CODE, "测试角色", null, null, null);
+        List<Long> tooMany = LongStream.rangeClosed(1, RoleAggregate.MAX_PERMISSIONS_PER_ROLE + 1L)
+                .boxed().collect(Collectors.toList());
+
+        BizException ex = assertThrows(BizException.class, () -> role.assignPermissions(tooMany));
+        assertEquals(PARAM_ERROR_CODE, ex.getCode());
+    }
+
+    @Test
+    @DisplayName("assignAllPermissions：超过 500 个权限点仍全量归一化（系统内置全权角色不受手工上限约束）")
+    void shouldAcceptMoreThanMaxPermissionsOnSystemAssign() {
+        RoleAggregate role = RoleAggregate.create(1L, CODE, "测试角色", null, null, null);
+        List<Long> bulk = LongStream.rangeClosed(1, RoleAggregate.MAX_PERMISSIONS_PER_ROLE + 200L)
+                .boxed().collect(Collectors.toList());
+
+        List<Long> normalized = role.assignAllPermissions(bulk);
+
+        assertEquals(RoleAggregate.MAX_PERMISSIONS_PER_ROLE + 200, normalized.size());
+    }
+
+    @Test
+    @DisplayName("assignAllPermissions：null 抛参数错误，重复与 null 元素被去重去空")
+    void shouldNormalizeSystemAssign() {
+        RoleAggregate role = RoleAggregate.create(1L, CODE, "测试角色", null, null, null);
+
+        BizException ex = assertThrows(BizException.class, () -> role.assignAllPermissions(null));
+        assertEquals(PARAM_ERROR_CODE, ex.getCode());
+        assertEquals(List.of(1L, 2L), role.assignAllPermissions(Arrays.asList(1L, null, 2L, 1L, null)));
+        assertEquals(List.of(), role.assignAllPermissions(List.of()));
     }
 
     @Test

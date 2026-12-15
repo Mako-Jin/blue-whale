@@ -159,7 +159,9 @@ public class TenantProvisioningAppServiceImpl implements TenantProvisioningAppSe
                 .toList();
         RoleAggregate adminRole = roleRepository.save(RoleAggregate.create(tenantId, RoleCode.of(AuthRoleCodes.TENANT_ADMIN),
                 "租户管理员", "租户开通时自动创建，管理本租户用户、角色、菜单与部门", 0, RoleAggregate.STATUS_ENABLED));
-        roleRepository.replacePermissions(adminRole.getId(), adminRole.assignPermissions(permissionIds));
+        // 全权限角色用 assignAllPermissions：种子规模（700+）已超过手工分配上限 500，
+        // 该上限只防管理端误传，不应阻断系统内置租户管理员的全量授权。
+        roleRepository.replacePermissions(adminRole.getId(), adminRole.assignAllPermissions(permissionIds));
 
         // 4. 业务角色：按平台租户模板下发同名角色并复制模板当前权限集
         copyBusinessRolesFromPlatform(tenantId, tenantGrantablePermissions);

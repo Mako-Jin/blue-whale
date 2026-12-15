@@ -254,6 +254,29 @@ public class RoleAggregate implements Entity<Long> {
     }
 
     /**
+     * 行为：系统内置角色（如租户开通时的 {@code tenant_admin}）的全量授权归一化。
+     *
+     * <p>与 {@link #assignPermissions(Collection)} 的区别：本方法<b>不施加
+     * {@link #MAX_PERMISSIONS_PER_ROLE} 上限</b>。该上限的语义是「防止用户在管理端误传超大集合
+     * 导致关联表爆炸」，仅适用于手工分配路径（{@code RoleAppServiceImpl#assignPermissions}）。</p>
+     *
+     * <p>租户开通给 {@code tenant_admin} 授予的是「除平台专属/三员专属外的全部启用权限」，
+     * 来源可信（数据库启用权限全集）且规模随权限种子增长——权限种子已达 700+ 条，必然超过 500。
+     * 全权限角色（超管、租户管理员）本就应持有全部权限码，若套用手工分配上限会导致租户开通
+     * 永久失败（接口 400「单角色最多分配 500 个权限点」）。本方法只做去重去空，保留空集合校验。</p>
+     *
+     * @param permissionIds 待分配的权限点 ID 集合（允许为空集合，表示清空全部权限）
+     * @return 去重去空后的权限点 ID 列表（应作为 {@code replacePermissions} 落库入参）
+     * @throws DomainException 集合为 {@code null} 时抛出参数错误
+     */
+    public List<Long> assignAllPermissions(Collection<Long> permissionIds) {
+        if (permissionIds == null) {
+            throw new DomainException(ErrorCode.PARAM_ERROR, "权限点 ID 列表不能为空");
+        }
+        return permissionIds.stream().filter(Objects::nonNull).distinct().toList();
+    }
+
+    /**
      * 获取角色 ID
      *
      * @return 角色 ID（新建且未落库时为 {@code null}）

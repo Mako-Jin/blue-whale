@@ -33,6 +33,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -169,6 +171,51 @@ class TenantProvisioningAppServiceTest {
 
         assertEquals("acme", result.getTenantCode());
         assertEquals(Long.valueOf(NEW_TENANT_ID), result.getId());
+    }
+
+    @Test
+    @DisplayName("开通：权限种子超过 500 时 tenant_admin 仍获全量授权（种子扩容后租户开通不失败）")
+    void shouldGrantAllPermissionsWhenSeedExceedsManualLimit() {
+        when(tenantAppService.requirePlatformTenant()).thenReturn(platformTenant());
+        when(tenantRepository.findByCode("acme")).thenReturn(Optional.empty());
+        when(tenantRepository.save(any(TenantAggregate.class))).thenAnswer(invocation -> {
+            TenantAggregate draft = invocation.getArgument(0);
+            return TenantAggregate.reconstitute(NEW_TENANT_ID, draft.getTenantCode(), draft.getTenantName(), "TENANT",
+                    draft.getStatus(), draft.getExpireTime(), draft.getQuotaJson(),
+                    draft.getCreateTime(), draft.getUpdateTime());
+        });
+        when(deptRepository.save(any(DeptAggregate.class))).thenAnswer(invocation -> {
+            DeptAggregate draft = invocation.getArgument(0);
+            return DeptAggregate.reconstitute(ROOT_DEPT_ID, draft.getTenantId(), draft.getParentId(), draft.getDeptName(),
+                    draft.getSort(), draft.getLeader(), draft.getCreateTime(), draft.getUpdateTime());
+        });
+        when(menuRepository.findAllByTenantId(TenantAggregate.PLATFORM_TENANT_ID)).thenReturn(List.of());
+        // 模拟权限种子扩容到 700+（超过手工分配上限 500）
+        List<PermissionAggregate> many = LongStream.rangeClosed(1, 700)
+                .mapToObj(id -> permission(10_000L + id, "sys:seed:" + id))
+                .collect(Collectors.toList());
+        when(permissionRepository.findEnabledAll()).thenReturn(many);
+        when(roleRepository.save(any(RoleAggregate.class))).thenAnswer(invocation -> {
+            RoleAggregate draft = invocation.getArgument(0);
+            return RoleAggregate.reconstitute(ROLE_ID, draft.getTenantId(), draft.getRoleCode(), draft.getRoleName(),
+                    draft.getDescription(), draft.getSortNo(), draft.getStatus(),
+                    draft.getCreateTime(), draft.getUpdateTime());
+        });
+        when(userRepository.save(any(UserAggregate.class))).thenAnswer(invocation -> {
+            UserAggregate draft = invocation.getArgument(0);
+            return UserAggregate.reconstitute(ADMIN_ID, draft.getTenantId(), draft.getUsername(), draft.getPassword(),
+                    draft.getNickname(), draft.getPhone(), draft.getEmail(), draft.getDeptId(), draft.getStatus(),
+                    draft.getCreateTime(), draft.getUpdateTime());
+        });
+        when(passwordHasher.encode("initPwd")).thenReturn(CIPHER);
+
+        TenantVO result = service.provision(new CreateTenantCommand("acme", "ACME",
+                null, null, "admin", "initPwd", "管理员"));
+
+        assertEquals("acme", result.getTenantCode());
+        // tenant_admin 拿到全部 700 条，不因 500 上限失败
+        verify(roleRepository).replacePermissions(eq(ROLE_ID),
+                eq(LongStream.rangeClosed(1, 700).mapToObj(id -> 10_000L + id).collect(Collectors.toList())));
     }
 
     @Test
