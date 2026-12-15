@@ -55,6 +55,8 @@ COPY whale-backend whale-backend
 # 依赖下载对中央仓瞬时失败（429/断流）做整体重试：429 是「限速窗口」而不是永久失败，
 # 退避必须指数增长（20s→40s→80s→120s 封顶），短间隔连续重试仍落在同一限速窗口里，
 # 之前 3 次×20s 在多镜像并发时几乎必然全撞 429。
+# 退避用纯乘法循环（20/40/80/120）：整条 RUN 内不能出现双左尖括号，
+# Dockerfile 解析器会把它当作 heredoc 起始并报 unterminated heredoc。
 RUN set -eu; \
     ok=0; \
     for i in 1 2 3 4 5; do \
@@ -65,7 +67,7 @@ RUN set -eu; \
             -f whale-backend/pom.xml -pl "${MODULE_PATH}" -am package; then \
             ok=1; break; \
         fi; \
-        backoff=$((20 << (i - 1))); \
+        backoff=20; bj=1; while [ "${bj}" -lt "${i}" ]; do backoff=$((backoff * 2)); bj=$((bj + 1)); done; \
         [ "${backoff}" -gt 120 ] && backoff=120; \
         echo "--- mvn attempt ${i} failed, retrying in ${backoff}s ---"; \
         sleep "${backoff}"; \
