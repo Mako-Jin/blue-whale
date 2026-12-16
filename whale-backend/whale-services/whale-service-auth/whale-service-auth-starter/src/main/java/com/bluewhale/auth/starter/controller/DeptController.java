@@ -104,7 +104,12 @@ public class DeptController implements DeptApi {
      * @return 保存部门命令
      */
     private SaveDeptCommand toCommand(DeptRequest request) {
-        return new SaveDeptCommand(request.getParentId(), request.getDeptName(), request.getSort(),
-                request.getLeader(), request.getLeaderUserId());
+        return new SaveDeptCommand(
+            request.getParentId(),
+            request.getDeptName(),
+            request.getSort(),
+            request.getLeader(),
+            request.getLeaderUserId()
+        );
     }
 }

@@ -1,6 +1,7 @@
 package com.bluewhale.auth.starter.controller;
 
 import com.bluewhale.auth.application.model.command.SaveGatewayAccessRuleCommand;
+import com.bluewhale.auth.application.model.vo.GatewayAccessRuleVO;
 import com.bluewhale.auth.application.service.GatewayWhitelistAppService;
 import com.bluewhale.auth.interfaces.api.GatewayWhitelistApi;
 import com.bluewhale.auth.interfaces.dto.request.GatewayAccessRuleRequest;
@@ -41,7 +42,8 @@ public class GatewayWhitelistController implements GatewayWhitelistApi {
     @Override
     @RequirePermission("sys:gateway:whitelist:list")
     public Result<List<GatewayAccessRuleResponse>> list(@RequestParam(required = false) Integer status) {
-        return Result.ok(gatewayAccessRuleAssembler.toResponses(gatewayWhitelistAppService.list(status)));
+        List<GatewayAccessRuleVO> gatewayAccessRuleVOList = gatewayWhitelistAppService.list(status);
+        return Result.ok(gatewayAccessRuleAssembler.toResponses(gatewayAccessRuleVOList));
     }
 
     /**
@@ -67,8 +69,12 @@ public class GatewayWhitelistController implements GatewayWhitelistApi {
      */
     @Override
     @RequirePermission("sys:gateway:whitelist:edit")
-    @AuditLog(operation = "更新网关白名单", type = OperateType.UPDATE, targetType = "sys_gateway_whitelist",
-            targetId = "#id")
+    @AuditLog(
+        operation = "更新网关白名单",
+        type = OperateType.UPDATE,
+        targetType = "sys_gateway_whitelist",
+        targetId = "#id"
+    )
     public Result<Void> update(@PathVariable Long id, @Valid @RequestBody GatewayAccessRuleRequest request) {
         gatewayWhitelistAppService.update(id, toCommand(request));
         return Result.ok();
@@ -82,8 +88,12 @@ public class GatewayWhitelistController implements GatewayWhitelistApi {
      */
     @Override
     @RequirePermission("sys:gateway:whitelist:delete")
-    @AuditLog(operation = "删除网关白名单", type = OperateType.DELETE, targetType = "sys_gateway_whitelist",
-            targetId = "#id")
+    @AuditLog(
+        operation = "删除网关白名单",
+        type = OperateType.DELETE,
+        targetType = "sys_gateway_whitelist",
+        targetId = "#id"
+    )
     public Result<Void> delete(@PathVariable Long id) {
         gatewayWhitelistAppService.delete(id);
         return Result.ok();
@@ -96,8 +106,14 @@ public class GatewayWhitelistController implements GatewayWhitelistApi {
      * @return 保存命令
      */
     private SaveGatewayAccessRuleCommand toCommand(GatewayAccessRuleRequest request) {
-        return new SaveGatewayAccessRuleCommand(request.getPathPattern(), request.getHttpMethod(),
-                request.getScope(), request.getTenantId(), request.getStatus(), request.getSortNo(),
-                request.getRemark());
+        return new SaveGatewayAccessRuleCommand(
+            request.getPathPattern(),
+            request.getHttpMethod(),
+            request.getScope(),
+            request.getTenantId(),
+            request.getStatus(),
+            request.getSortNo(),
+            request.getRemark()
+        );
     }
 }

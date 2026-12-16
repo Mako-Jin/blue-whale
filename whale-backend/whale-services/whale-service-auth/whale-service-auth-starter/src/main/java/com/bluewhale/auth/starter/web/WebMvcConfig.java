@@ -22,10 +22,14 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @RequiredArgsConstructor
 public class WebMvcConfig implements WebMvcConfigurer {
 
-    /** @RequirePermission 权限拦截器 */
+    /**
+     * RequirePermission 权限拦截器
+     */
     private final PermissionInterceptor permissionInterceptor;
 
-    /** @RequireReauth 二次认证拦截器 */
+    /**
+     * RequireReauth 二次认证拦截器
+     */
     private final ReauthInterceptor reauthInterceptor;
 
     @Override

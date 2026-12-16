@@ -69,8 +69,12 @@ public class GatewayBlacklistController implements GatewayBlacklistApi {
      */
     @Override
     @RequirePermission("sys:gateway:blacklist:edit")
-    @AuditLog(operation = "更新网关黑名单", type = OperateType.UPDATE, targetType = "sys_gateway_blacklist",
-            targetId = "#id")
+    @AuditLog(
+        operation = "更新网关黑名单",
+        type = OperateType.UPDATE,
+        targetType = "sys_gateway_blacklist",
+        targetId = "#id"
+    )
     public Result<Void> update(@PathVariable Long id, @Valid @RequestBody GatewayAccessRuleRequest request) {
         gatewayBlacklistAppService.update(id, toCommand(request));
         return Result.ok();
@@ -84,8 +88,12 @@ public class GatewayBlacklistController implements GatewayBlacklistApi {
      */
     @Override
     @RequirePermission("sys:gateway:blacklist:delete")
-    @AuditLog(operation = "删除网关黑名单", type = OperateType.DELETE, targetType = "sys_gateway_blacklist",
-            targetId = "#id")
+    @AuditLog(
+        operation = "删除网关黑名单",
+        type = OperateType.DELETE,
+        targetType = "sys_gateway_blacklist",
+        targetId = "#id"
+    )
     public Result<Void> delete(@PathVariable Long id) {
         gatewayBlacklistAppService.delete(id);
         return Result.ok();
@@ -98,7 +106,14 @@ public class GatewayBlacklistController implements GatewayBlacklistApi {
      * @return 保存命令
      */
     private SaveGatewayAccessRuleCommand toCommand(GatewayAccessRuleRequest request) {
-        return new SaveGatewayAccessRuleCommand(request.getPathPattern(), request.getHttpMethod(),
-                null, null, request.getStatus(), request.getSortNo(), request.getRemark());
+        return new SaveGatewayAccessRuleCommand(
+            request.getPathPattern(),
+            request.getHttpMethod(),
+            null,
+            null,
+            request.getStatus(),
+            request.getSortNo(),
+            request.getRemark()
+        );
     }
 }

@@ -32,18 +32,24 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class PasswordExpiryNoticeJob {
 
-    /** 口令到期提醒查询端口 */
+    /**
+     * 口令到期提醒查询端口
+     */
     private final PasswordExpiryQuery passwordExpiryQuery;
 
-    /** 租户口令策略服务（按租户计算有效期与提醒窗口） */
+    /**
+     * 租户口令策略服务（按租户计算有效期与提醒窗口）
+     */
     private final TenantPasswordPolicyService tenantPasswordPolicyService;
 
     /**
      * 扫描并在口令到期前 {@code warnDays} 天输出告警；已到期账号按「已过期」分级告警
      */
-    @ScheduledJob(code = "auth.password.expiry-notice",
-            cron = "${whale.auth.password.notice-cron:0 0 2 * * ?}",
-            timeoutSeconds = 1800)
+    @ScheduledJob(
+        code = "auth.password.expiry-notice",
+        cron = "${whale.auth.password.notice-cron:0 0 2 * * ?}",
+        timeoutSeconds = 1800
+    )
     public String notifyExpiringPasswords() {
         Map<Long, TenantPasswordPolicy> policies = tenantPasswordPolicyService.effectivePolicies();
         int minWindowDays = minReminderWindowDays(policies);
@@ -51,8 +57,7 @@ public class PasswordExpiryNoticeJob {
             return "skipped: no tenant has password expiry enabled";
         }
         LocalDateTime now = LocalDateTime.now();
-        List<PasswordExpiryCandidate> candidates =
-                passwordExpiryQuery.findCandidates(now.minusDays(minWindowDays));
+        List<PasswordExpiryCandidate> candidates = passwordExpiryQuery.findCandidates(now.minusDays(minWindowDays));
         if (candidates.isEmpty()) {
             return "candidates=0, notified=0";
         }
@@ -98,8 +103,9 @@ public class PasswordExpiryNoticeJob {
      * @param policy 账号所属租户的生效策略
      * @return 本次已提醒返回 true；未进入该租户提醒窗口或策略不适用时返回 false
      */
-    private boolean notifyIfDue(PasswordExpiryCandidate candidate, LocalDateTime now,
-                                TenantPasswordPolicy policy) {
+    private boolean notifyIfDue(
+        PasswordExpiryCandidate candidate, LocalDateTime now, TenantPasswordPolicy policy
+    ) {
         if (policy == null || policy.maxAgeDays() <= 0 || candidate.passwordUpdatedTime() == null) {
             return false;
         }
@@ -107,14 +113,17 @@ public class PasswordExpiryNoticeJob {
         if (candidate.passwordUpdatedTime().isAfter(now.minusDays(windowDays))) {
             return false;
         }
-        long remainingDays = Duration.between(now,
-                candidate.passwordUpdatedTime().plusDays(policy.maxAgeDays())).toDays();
+        long remainingDays = Duration.between(now, candidate.passwordUpdatedTime().plusDays(policy.maxAgeDays())).toDays();
         if (remainingDays < 0) {
-            log.warn("账号口令已过期: tenantId={}, userId={}, username={}, overdueDays={}",
-                    candidate.tenantId(), candidate.userId(), candidate.username(), -remainingDays);
+            log.warn(
+                "账号口令已过期: tenantId={}, userId={}, username={}, overdueDays={}",
+                candidate.tenantId(), candidate.userId(), candidate.username(), -remainingDays
+            );
         } else {
-            log.warn("账号口令即将到期: tenantId={}, userId={}, username={}, remainingDays={}",
-                    candidate.tenantId(), candidate.userId(), candidate.username(), remainingDays);
+            log.warn(
+                "账号口令即将到期: tenantId={}, userId={}, username={}, remainingDays={}",
+                candidate.tenantId(), candidate.userId(), candidate.username(), remainingDays
+            );
         }
         passwordExpiryQuery.markNoticed(candidate.userId(), now);
         return true;

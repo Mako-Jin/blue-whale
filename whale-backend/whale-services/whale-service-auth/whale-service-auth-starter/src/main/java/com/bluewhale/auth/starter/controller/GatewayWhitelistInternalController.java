@@ -1,5 +1,6 @@
 package com.bluewhale.auth.starter.controller;
 
+import com.bluewhale.auth.application.model.vo.GatewayWhitelistVO;
 import com.bluewhale.auth.application.service.GatewayWhitelistAppService;
 import com.bluewhale.auth.interfaces.api.GatewayWhitelistInternalApi;
 import com.bluewhale.auth.interfaces.dto.response.GatewayWhitelistItemResponse;
@@ -32,6 +33,7 @@ public class GatewayWhitelistInternalController implements GatewayWhitelistInter
      */
     @Override
     public Result<List<GatewayWhitelistItemResponse>> listEnabled() {
-        return Result.ok(gatewayWhitelistAssembler.toResponses(gatewayWhitelistAppService.listEnabled()));
+        List<GatewayWhitelistVO> gatewayWhitelistVOList = gatewayWhitelistAppService.listEnabled();
+        return Result.ok(gatewayWhitelistAssembler.toResponses(gatewayWhitelistVOList));
     }
 }

@@ -1,6 +1,7 @@
 package com.bluewhale.auth.starter.controller;
 
 import com.bluewhale.auth.application.model.command.SaveGatewayRouteOverrideCommand;
+import com.bluewhale.auth.application.model.vo.GatewayRouteOverrideVO;
 import com.bluewhale.auth.application.service.GatewayRouteOverrideAppService;
 import com.bluewhale.auth.interfaces.api.GatewayRouteOverrideApi;
 import com.bluewhale.auth.interfaces.dto.request.GatewayRouteOverrideRequest;
@@ -41,7 +42,8 @@ public class GatewayRouteOverrideController implements GatewayRouteOverrideApi {
     @Override
     @RequirePermission("sys:gateway:route-override:list")
     public Result<List<GatewayRouteOverrideResponse>> list() {
-        return Result.ok(gatewayRouteOverrideAssembler.toResponses(gatewayRouteOverrideAppService.listAll()));
+        List<GatewayRouteOverrideVO> gatewayRouteOverrideVOList = gatewayRouteOverrideAppService.listAll();
+        return Result.ok(gatewayRouteOverrideAssembler.toResponses(gatewayRouteOverrideVOList));
     }
 
     /**
@@ -53,8 +55,12 @@ public class GatewayRouteOverrideController implements GatewayRouteOverrideApi {
      */
     @Override
     @RequirePermission("sys:gateway:route-override:add")
-    @AuditLog(operation = "新增网关路由覆盖", type = OperateType.CREATE, targetType = "sys_gateway_route_override",
-            targetId = "#routeId")
+    @AuditLog(
+        operation = "新增网关路由覆盖",
+        type = OperateType.CREATE,
+        targetType = "sys_gateway_route_override",
+        targetId = "#routeId"
+    )
     public Result<Void> create(@PathVariable String routeId, @Valid @RequestBody GatewayRouteOverrideRequest request) {
         gatewayRouteOverrideAppService.create(routeId, toCommand(request));
         return Result.ok();
@@ -69,8 +75,12 @@ public class GatewayRouteOverrideController implements GatewayRouteOverrideApi {
      */
     @Override
     @RequirePermission("sys:gateway:route-override:edit")
-    @AuditLog(operation = "更新网关路由覆盖", type = OperateType.UPDATE, targetType = "sys_gateway_route_override",
-            targetId = "#routeId")
+    @AuditLog(
+        operation = "更新网关路由覆盖",
+        type = OperateType.UPDATE,
+        targetType = "sys_gateway_route_override",
+        targetId = "#routeId"
+    )
     public Result<Void> update(@PathVariable String routeId, @Valid @RequestBody GatewayRouteOverrideRequest request) {
         gatewayRouteOverrideAppService.update(routeId, toCommand(request));
         return Result.ok();
@@ -84,8 +94,12 @@ public class GatewayRouteOverrideController implements GatewayRouteOverrideApi {
      */
     @Override
     @RequirePermission("sys:gateway:route-override:delete")
-    @AuditLog(operation = "删除网关路由覆盖", type = OperateType.DELETE, targetType = "sys_gateway_route_override",
-            targetId = "#routeId")
+    @AuditLog(
+        operation = "删除网关路由覆盖",
+        type = OperateType.DELETE,
+        targetType = "sys_gateway_route_override",
+        targetId = "#routeId"
+    )
     public Result<Void> delete(@PathVariable String routeId) {
         gatewayRouteOverrideAppService.delete(routeId);
         return Result.ok();
@@ -98,7 +112,11 @@ public class GatewayRouteOverrideController implements GatewayRouteOverrideApi {
      * @return 保存命令
      */
     private SaveGatewayRouteOverrideCommand toCommand(GatewayRouteOverrideRequest request) {
-        return new SaveGatewayRouteOverrideCommand(request.getEnabled(), request.getEffectiveFrom(),
-                request.getEffectiveTo(), request.getRemark());
+        return new SaveGatewayRouteOverrideCommand(
+            request.getEnabled(),
+            request.getEffectiveFrom(),
+            request.getEffectiveTo(),
+            request.getRemark()
+        );
     }
 }

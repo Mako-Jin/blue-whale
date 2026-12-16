@@ -5,6 +5,7 @@ import com.bluewhale.auth.application.model.command.RefreshCommand;
 import com.bluewhale.auth.application.model.command.SwitchTenantCommand;
 import com.bluewhale.auth.application.model.query.CurrentUserQuery;
 import com.bluewhale.auth.application.model.query.TenantListQuery;
+import com.bluewhale.auth.application.model.result.CurrentUserResult;
 import com.bluewhale.auth.application.model.result.LoginResult;
 import com.bluewhale.auth.application.model.result.TenantResult;
 import com.bluewhale.auth.application.service.SessionAppService;
@@ -98,7 +99,8 @@ public class AuthController implements AuthApi {
     @Override
     @RequirePermission
     public Result<CurrentUserResponse> me() {
-        return Result.ok(authAssembler.toCurrentUserResponse(sessionAppService.me(new CurrentUserQuery())));
+        CurrentUserResult currentUserResult = sessionAppService.me(new CurrentUserQuery());
+        return Result.ok(authAssembler.toCurrentUserResponse(currentUserResult));
     }
 
     /**

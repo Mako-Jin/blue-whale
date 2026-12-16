@@ -15,7 +15,6 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -111,8 +110,11 @@ public class AuthOverviewProvider implements OverviewProvider {
 
         long enabledUsers = statQuery.countEnabledUsers(tenantId);
         long activeSessions = statQuery.countActiveSessions(tenantId, now);
-        List<LoginDayCount> trend = statQuery.countLoginByDay(tenantId,
-                today.minusDays(TREND_DAYS - 1L), today.plusDays(1L));
+        List<LoginDayCount> trend = statQuery.countLoginByDay(
+            tenantId,
+            today.minusDays(TREND_DAYS - 1L),
+            today.plusDays(1L)
+        );
         Map<LocalDate, long[]> byDay = pivot(trend);
 
         long[] todayCounts = byDay.getOrDefault(today, new long[]{0L, 0L, 0L});
@@ -125,8 +127,7 @@ public class AuthOverviewProvider implements OverviewProvider {
                 .kpi(Overviews.count("users", "启用账号", enabledUsers))
                 .kpi(Overviews.count("sessions", "在用会话", activeSessions))
                 .kpi(Overviews.count("logins", "今日登录", successToday, OverviewTone.GOOD, "成功"))
-                .kpi(Overviews.count("failures", "今日失败", failureToday,
-                        failureToday > 0 ? OverviewTone.WARN : OverviewTone.GOOD, "次"))
+                .kpi(Overviews.count("failures", "今日失败", failureToday, failureToday > 0 ? OverviewTone.WARN : OverviewTone.GOOD, "次"))
                 /* 趋势两张图取同一份聚合：分开查会在跨零点时对不上，
                    而"今日失败 3 次、图上今天却有 5 根"这种矛盾没人能解释。 */
                 .chart(Overviews.chart("login-trend", "近 " + TREND_DAYS + " 日登录（成功 / 失败）",
@@ -136,8 +137,7 @@ public class AuthOverviewProvider implements OverviewProvider {
                 .chart(Overviews.chart("today-mix", "今日登录结果构成", "bar", OverviewFormat.COUNT,
                         List.of("成功", "失败", "登出"),
                         Overviews.series("次数", successToday, failureToday, logoutToday)))
-                .note("scope", "口径：启用账号（未删除且启用）、在用会话（未撤销且未过期）、"
-                        + "登录结果按事件时间统计，均限本租户");
+                .note("scope", "口径：启用账号（未删除且启用）、在用会话（未撤销且未过期）、登录结果按事件时间统计，均限本租户");
         if (tenantId == null) {
             /* 没租户上下文时四个数都会是 0——不写清楚，看的人会以为这个租户真的没人。 */
             builder.note("tenant-missing", "未识别租户上下文，仅展示空口径（请从网关携带租户头访问）");
@@ -198,7 +198,7 @@ public class AuthOverviewProvider implements OverviewProvider {
     private List<String> labels(LocalDate today) {
         List<String> labels = new ArrayList<>(TREND_DAYS);
         for (int i = TREND_DAYS - 1; i >= 0; i--) {
-            labels.add(DAY_LABEL.format(today.minus(i, ChronoUnit.DAYS)));
+            labels.add(DAY_LABEL.format(today.minusDays(i)));
         }
         return List.copyOf(labels);
     }
@@ -217,7 +217,7 @@ public class AuthOverviewProvider implements OverviewProvider {
     private Number[] seriesOf(Map<LocalDate, long[]> byDay, LocalDate today, int slot) {
         Number[] values = new Number[TREND_DAYS];
         for (int i = 0; i < TREND_DAYS; i++) {
-            LocalDate day = today.minus(TREND_DAYS - 1L - i, ChronoUnit.DAYS);
+            LocalDate day = today.minusDays(TREND_DAYS - 1L - i);
             long[] counts = byDay.get(day);
             values[i] = counts == null ? 0L : counts[slot];
         }
@@ -236,16 +236,17 @@ public class AuthOverviewProvider implements OverviewProvider {
      */
     private void appendAlert(Overviews.Builder builder, long successToday, long failureToday) {
         if (failureToday >= FAILURE_ALERT_COUNT) {
-            builder.alert(OverviewAlertLevel.CRITICAL,
-                    "login-failed", "今日登录失败 " + failureToday + " 次，疑似撞库，请查登录历史", (int) failureToday);
+            builder.alert(OverviewAlertLevel.CRITICAL, "login-failed", "今日登录失败 " + failureToday + " 次，疑似撞库，请查登录历史", (int) failureToday);
             return;
         }
         long attempts = successToday + failureToday;
-        if (attempts > 0 && failureToday >= FAILURE_RATIO_MIN_COUNT
-                && (double) failureToday / attempts >= FAILURE_RATIO_ALERT) {
-            builder.alert(OverviewAlertLevel.WARNING, "login-fail-ratio",
-                    String.format(Locale.CHINA, "今日失败占比 %.0f%%，高于常态",
-                            failureToday * 100d / attempts), (int) failureToday);
+        if (attempts > 0 && failureToday >= FAILURE_RATIO_MIN_COUNT && (double) failureToday / attempts >= FAILURE_RATIO_ALERT) {
+            builder.alert(
+                OverviewAlertLevel.WARNING,
+                "login-fail-ratio",
+                String.format(Locale.CHINA, "今日失败占比 %.0f%%，高于常态", failureToday * 100d / attempts),
+                (int) failureToday
+            );
         }
     }
 }

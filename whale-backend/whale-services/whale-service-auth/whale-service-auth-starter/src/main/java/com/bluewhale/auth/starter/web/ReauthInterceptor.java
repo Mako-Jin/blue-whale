@@ -5,6 +5,7 @@ import com.bluewhale.auth.application.security.ReauthRequiredException;
 import com.bluewhale.auth.sdk.annotation.RequireReauth;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.AntPathMatcher;
@@ -55,16 +56,19 @@ public class ReauthInterceptor implements HandlerInterceptor {
      * @param reauthAppService 二次认证应用服务
      * @param rules 路径规则（默认空，自助改密刻意不入默认清单，见类注释）
      */
-    public ReauthInterceptor(ReauthAppService reauthAppService,
-                             @Value("${whale.auth.reauth.protected-rules:}") List<String> rules) {
+    public ReauthInterceptor(
+        ReauthAppService reauthAppService,
+        @Value("${whale.auth.reauth.protected-rules:}") List<String> rules
+    ) {
         this.reauthAppService = reauthAppService;
         // `${…:}` 的空默认值会被 Spring 解析成含空串的列表，过滤掉空白项，避免规则表里混进 "" 匹配
-        this.protectedRules = rules == null ? List.of()
-                : rules.stream().filter(StringUtils::hasText).map(String::trim).toList();
+        this.protectedRules = rules == null
+            ? List.of()
+            : rules.stream().filter(StringUtils::hasText).map(String::trim).toList();
     }
 
     @Override
-    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+    public boolean preHandle(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response, @NonNull Object handler) {
         if (!(handler instanceof HandlerMethod handlerMethod)) {
             return true;
         }

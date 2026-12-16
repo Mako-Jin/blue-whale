@@ -1,5 +1,6 @@
 package com.bluewhale.auth.starter.controller;
 
+import com.bluewhale.auth.application.model.vo.GatewayRouteOverrideVO;
 import com.bluewhale.auth.application.service.GatewayRouteOverrideAppService;
 import com.bluewhale.auth.interfaces.api.GatewayRouteOverrideInternalApi;
 import com.bluewhale.auth.interfaces.dto.response.GatewayRouteOverrideItemResponse;
@@ -32,7 +33,7 @@ public class GatewayRouteOverrideInternalController implements GatewayRouteOverr
      */
     @Override
     public Result<List<GatewayRouteOverrideItemResponse>> listAll() {
-        return Result.ok(gatewayRouteOverrideAssembler.toItemResponses(
-                gatewayRouteOverrideAppService.listAll()));
+        List<GatewayRouteOverrideVO> gatewayRouteOverrideVOList = gatewayRouteOverrideAppService.listAll();
+        return Result.ok(gatewayRouteOverrideAssembler.toItemResponses(gatewayRouteOverrideVOList));
     }
 }

@@ -1,5 +1,6 @@
 package com.bluewhale.auth.starter.controller;
 
+import com.bluewhale.auth.application.model.vo.GatewayBlacklistVO;
 import com.bluewhale.auth.application.service.GatewayBlacklistAppService;
 import com.bluewhale.auth.interfaces.api.GatewayBlacklistInternalApi;
 import com.bluewhale.auth.interfaces.dto.response.GatewayBlacklistItemResponse;
@@ -32,6 +33,7 @@ public class GatewayBlacklistInternalController implements GatewayBlacklistInter
      */
     @Override
     public Result<List<GatewayBlacklistItemResponse>> listEnabled() {
-        return Result.ok(gatewayBlacklistAssembler.toResponses(gatewayBlacklistAppService.listEnabled()));
+        List<GatewayBlacklistVO> gatewayBlacklistVOList = gatewayBlacklistAppService.listEnabled();
+        return Result.ok(gatewayBlacklistAssembler.toResponses(gatewayBlacklistVOList));
     }
 }
