@@ -48,10 +48,12 @@ public class RoleController implements RoleApi {
      */
     @Override
     @RequirePermission("sys:role:list")
-    public Result<PageResult<RoleResponse>> page(PageQuery pageQuery,
-                                                 @RequestParam(required = false) String keyword) {
-        return Result.ok(roleAssembler.toPage(roleAppService.page(
-                new RolePageQuery(pageQuery.getCurrent(), pageQuery.getSize(), keyword))));
+    public Result<PageResult<RoleResponse>> page(
+        PageQuery pageQuery,
+        @RequestParam(required = false) String keyword
+    ) {
+        RolePageQuery rolePageQuery = new RolePageQuery(pageQuery.getCurrent(), pageQuery.getSize(), keyword);
+        return Result.ok(roleAssembler.toPage(roleAppService.page(rolePageQuery)));
     }
 
     /**
@@ -76,9 +78,14 @@ public class RoleController implements RoleApi {
     @RequirePermission("sys:role:add")
     @AuditLog(operation = "创建角色", type = OperateType.CREATE, targetType = "sys_role")
     public Result<RoleResponse> create(@Valid @RequestBody RoleCreateRequest request) {
-        return Result.ok(roleAssembler.toResponse(roleAppService.create(new CreateRoleCommand(
-                request.getRoleCode(), request.getRoleName(), request.getDescription(),
-                request.getSortNo(), request.getStatus()))));
+        CreateRoleCommand createRoleCommand = new CreateRoleCommand(
+            request.getRoleCode(),
+            request.getRoleName(),
+            request.getDescription(),
+            request.getSortNo(),
+            request.getStatus()
+        );
+        return Result.ok(roleAssembler.toResponse(roleAppService.create(createRoleCommand)));
     }
 
     /**
@@ -91,11 +98,17 @@ public class RoleController implements RoleApi {
     @Override
     @RequirePermission("sys:role:edit")
     @AuditLog(operation = "更新角色", type = OperateType.UPDATE, targetType = "sys_role", targetId = "#id")
-    public Result<RoleResponse> update(@PathVariable Long id,
-                                       @Valid @RequestBody RoleUpdateRequest request) {
-        return Result.ok(roleAssembler.toResponse(roleAppService.update(id, new UpdateRoleCommand(
-                request.getRoleName(), request.getDescription(), request.getSortNo(),
-                request.getStatus()))));
+    public Result<RoleResponse> update(
+        @PathVariable Long id,
+        @Valid @RequestBody RoleUpdateRequest request
+    ) {
+        UpdateRoleCommand updateRoleCommand = new UpdateRoleCommand(
+            request.getRoleName(),
+            request.getDescription(),
+            request.getSortNo(),
+            request.getStatus()
+        );
+        return Result.ok(roleAssembler.toResponse(roleAppService.update(id, updateRoleCommand)));
     }
 
     /**
@@ -122,10 +135,12 @@ public class RoleController implements RoleApi {
     @Override
     @RequirePermission("sys:role:assign")
     @AuditLog(operation = "分配角色权限", type = OperateType.GRANT, targetType = "sys_role", targetId = "#id")
-    public Result<Void> assignPermissions(@PathVariable Long id,
-                                          @Valid @RequestBody AssignPermissionsRequest request) {
-        roleAppService.assignPermissions(id,
-                new AssignRolePermissionsCommand(request.getPermissionIds()));
+    public Result<Void> assignPermissions(
+        @PathVariable Long id,
+        @Valid @RequestBody AssignPermissionsRequest request
+    ) {
+        AssignRolePermissionsCommand command = new AssignRolePermissionsCommand(request.getPermissionIds());
+        roleAppService.assignPermissions(id, command);
         return Result.ok();
     }
 

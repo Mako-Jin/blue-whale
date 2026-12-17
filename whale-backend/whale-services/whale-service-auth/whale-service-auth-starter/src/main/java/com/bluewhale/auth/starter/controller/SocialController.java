@@ -55,8 +55,8 @@ public class SocialController implements SocialApi {
      */
     @Override
     public Result<SocialAuthorizeResponse> authorize(String provider, String tenantCode, String redirect) {
-        SocialAuthorizeResult result = socialLoginAppService.startLogin(
-                new SocialAuthorizeCommand(provider, tenantCode, redirect));
+        SocialAuthorizeCommand command = new SocialAuthorizeCommand(provider, tenantCode, redirect);
+        SocialAuthorizeResult result = socialLoginAppService.startLogin(command);
         return Result.ok(new SocialAuthorizeResponse(result.authorizeUrl(), result.state()));
     }
 
@@ -70,8 +70,8 @@ public class SocialController implements SocialApi {
      */
     @Override
     public ResponseEntity<Void> callback(String provider, String code, String state) {
-        SocialCallbackResult result = socialLoginAppService.completeCallback(
-                new SocialCallbackCommand(provider, code, state));
+        SocialCallbackCommand command = new SocialCallbackCommand(provider, code, state);
+        SocialCallbackResult result = socialLoginAppService.completeCallback(command);
         HttpHeaders headers = new HttpHeaders();
         headers.setLocation(URI.create(result.redirectUrl()));
         return new ResponseEntity<>(headers, HttpStatus.FOUND);
@@ -86,8 +86,8 @@ public class SocialController implements SocialApi {
      */
     @Override
     public Result<LoginResponse> loginByCode(SocialLoginByCodeRequest request, HttpServletResponse response) {
-        LoginResult result = socialLoginAppService.exchangeLoginCode(
-                new SocialLoginByCodeCommand(request.getLoginCode()));
+        SocialLoginByCodeCommand command = new SocialLoginByCodeCommand(request.getLoginCode());
+        LoginResult result = socialLoginAppService.exchangeLoginCode(command);
         cookieManager.writeAuthCookies(response, result.refreshToken());
         return Result.ok(authAssembler.toLoginResponse(result));
     }
@@ -100,8 +100,8 @@ public class SocialController implements SocialApi {
      */
     @Override
     public Result<SocialAuthorizeResponse> bindAuthorize(SocialBindAuthorizeRequest request) {
-        SocialAuthorizeResult result = socialLoginAppService.startBind(
-                new SocialBindAuthorizeCommand(request.getProvider(), request.getRedirect()));
+        SocialBindAuthorizeCommand command = new SocialBindAuthorizeCommand(request.getProvider(), request.getRedirect());
+        SocialAuthorizeResult result = socialLoginAppService.startBind(command);
         return Result.ok(new SocialAuthorizeResponse(result.authorizeUrl(), result.state()));
     }
 
@@ -125,9 +125,16 @@ public class SocialController implements SocialApi {
     @Override
     public Result<List<SocialBindingResponse>> bindings() {
         List<SocialBindingResult> results = socialLoginAppService.listBindings();
-        return Result.ok(results.stream()
-                .map(item -> SocialBindingResponse.of(item.provider(), item.providerName(),
-                        item.nickname(), item.avatar(), item.boundTime()))
-                .toList());
+        List<SocialBindingResponse> socialBindingResponseList = results.stream()
+            .map(item ->
+                SocialBindingResponse.of(
+                    item.provider(),
+                    item.providerName(),
+                    item.nickname(),
+                    item.avatar(),
+                    item.boundTime()
+                )
+            ).toList();
+        return Result.ok(socialBindingResponseList);
     }
 }

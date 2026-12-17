@@ -2,6 +2,7 @@ package com.bluewhale.auth.starter.controller;
 
 import com.bluewhale.auth.application.model.command.SaveRoleConstraintCommand;
 import com.bluewhale.auth.application.model.query.ConstraintPageQuery;
+import com.bluewhale.auth.application.model.vo.RoleConstraintVO;
 import com.bluewhale.auth.application.service.RoleConstraintAppService;
 import com.bluewhale.auth.interfaces.api.RoleConstraintApi;
 import com.bluewhale.auth.interfaces.dto.request.RoleConstraintSaveRequest;
@@ -42,11 +43,16 @@ public class RoleConstraintController implements RoleConstraintApi {
      */
     @Override
     @RequirePermission("sys:role:constraint:list")
-    public Result<PageResult<RoleConstraintResponse>> page(PageQuery pageQuery,
-                                                           @RequestParam(required = false) String keyword,
-                                                           @RequestParam(required = false) String constraintType) {
-        return Result.ok(roleConstraintAssembler.toPage(roleConstraintAppService.page(new ConstraintPageQuery(
-                pageQuery.getCurrent(), pageQuery.getSize(), keyword, constraintType))));
+    public Result<PageResult<RoleConstraintResponse>> page(
+        PageQuery pageQuery,
+        @RequestParam(required = false) String keyword,
+        @RequestParam(required = false) String constraintType
+    ) {
+        ConstraintPageQuery constraintPageQuery = new ConstraintPageQuery(
+            pageQuery.getCurrent(), pageQuery.getSize(), keyword, constraintType
+        );
+        PageResult<RoleConstraintVO> roleConstraintVOPageResult = roleConstraintAppService.page(constraintPageQuery);
+        return Result.ok(roleConstraintAssembler.toPage(roleConstraintVOPageResult));
     }
 
     /**
@@ -72,10 +78,16 @@ public class RoleConstraintController implements RoleConstraintApi {
      */
     @Override
     @RequirePermission("sys:role:constraint:edit")
-    @AuditLog(operation = "编辑角色约束", type = OperateType.UPDATE, targetType = "sys_role_constraint",
-            targetId = "#id")
-    public Result<RoleConstraintResponse> update(@PathVariable Long id,
-                                                 @Valid @RequestBody RoleConstraintSaveRequest request) {
+    @AuditLog(
+        operation = "编辑角色约束",
+        type = OperateType.UPDATE,
+        targetType = "sys_role_constraint",
+        targetId = "#id"
+    )
+    public Result<RoleConstraintResponse> update(
+        @PathVariable Long id,
+        @Valid @RequestBody RoleConstraintSaveRequest request
+    ) {
         SaveRoleConstraintCommand command = roleConstraintAssembler.toCommand(request);
         return Result.ok(roleConstraintAssembler.toResponse(roleConstraintAppService.update(id, command)));
     }
@@ -88,8 +100,12 @@ public class RoleConstraintController implements RoleConstraintApi {
      */
     @Override
     @RequirePermission("sys:role:constraint:delete")
-    @AuditLog(operation = "删除角色约束", type = OperateType.DELETE, targetType = "sys_role_constraint",
-            targetId = "#id")
+    @AuditLog(
+        operation = "删除角色约束",
+        type = OperateType.DELETE,
+        targetType = "sys_role_constraint",
+        targetId = "#id"
+    )
     public Result<Void> delete(@PathVariable Long id) {
         roleConstraintAppService.delete(id);
         return Result.ok();

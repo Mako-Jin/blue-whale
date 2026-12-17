@@ -75,9 +75,16 @@ public class RegistrationController implements RegistrationApi {
     @Override
     @AuditLog(operation = "用户自助注册", type = OperateType.CREATE, targetType = "sys_user", recordParams = false)
     public Result<RegisterResponse> register(@Valid @RequestBody RegisterRequest request) {
-        RegisterResult result = registrationAppService.register(new RegisterCommand(request.getTenantCode(),
-                request.getUsername(), request.getPassword(), request.getNickname(), request.getEmail(),
-                request.getCaptchaId(), request.getCaptchaAnswer()));
+        RegisterCommand registerCommand = new RegisterCommand(
+            request.getTenantCode(),
+            request.getUsername(),
+            request.getPassword(),
+            request.getNickname(),
+            request.getEmail(),
+            request.getCaptchaId(),
+            request.getCaptchaAnswer()
+        );
+        RegisterResult result = registrationAppService.register(registerCommand);
         RegisterResponse response = new RegisterResponse();
         response.setUserId(result.userId());
         response.setUsername(result.username());

@@ -1,6 +1,7 @@
 package com.bluewhale.auth.starter.controller;
 
 import com.bluewhale.auth.application.model.query.SessionPageQuery;
+import com.bluewhale.auth.application.model.vo.SessionVOs;
 import com.bluewhale.auth.application.service.SessionManageAppService;
 import com.bluewhale.auth.interfaces.api.SessionApi;
 import com.bluewhale.auth.interfaces.dto.response.SessionResponse;
@@ -38,11 +39,14 @@ public class SessionController implements SessionApi {
      */
     @Override
     @RequirePermission("sys:session:list")
-    public Result<PageResult<SessionResponse>> page(PageQuery pageQuery,
-                                                    @RequestParam(required = false) Long userId,
-                                                    @RequestParam(required = false, defaultValue = "false") boolean onlyActive) {
-        return Result.ok(sessionAssembler.toPage(sessionManageAppService.pageSessions(new SessionPageQuery(
-                pageQuery.getCurrent(), pageQuery.getSize(), userId, onlyActive))));
+    public Result<PageResult<SessionResponse>> page(
+        PageQuery pageQuery,
+        @RequestParam(required = false) Long userId,
+        @RequestParam(required = false, defaultValue = "false") boolean onlyActive
+    ) {
+        SessionPageQuery query = new SessionPageQuery(pageQuery.getCurrent(), pageQuery.getSize(), userId, onlyActive);
+        PageResult<SessionVOs.SessionVO> sessionVOPageResult = sessionManageAppService.pageSessions(query);
+        return Result.ok(sessionAssembler.toPage(sessionVOPageResult));
     }
 
     /**
@@ -53,8 +57,12 @@ public class SessionController implements SessionApi {
      */
     @Override
     @RequirePermission("sys:session:revoke")
-    @AuditLog(operation = "强制下线会话", type = OperateType.UPDATE, targetType = "sys_refresh_token",
-            targetId = "#jti")
+    @AuditLog(
+        operation = "强制下线会话",
+        type = OperateType.UPDATE,
+        targetType = "sys_refresh_token",
+        targetId = "#jti"
+    )
     public Result<Void> revoke(@PathVariable String jti) {
         sessionManageAppService.revokeSession(jti);
         return Result.ok();

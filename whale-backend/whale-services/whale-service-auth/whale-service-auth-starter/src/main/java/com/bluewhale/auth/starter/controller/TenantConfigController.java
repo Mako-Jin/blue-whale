@@ -1,5 +1,6 @@
 package com.bluewhale.auth.starter.controller;
 
+import com.bluewhale.auth.application.model.TenantConfigEntry;
 import com.bluewhale.auth.application.service.TenantConfigAppService;
 import com.bluewhale.auth.application.model.command.SaveTenantConfigCommand;
 import com.bluewhale.auth.interfaces.api.TenantConfigApi;
@@ -41,8 +42,8 @@ public class TenantConfigController implements TenantConfigApi {
     @Override
     @RequirePermission("sys:tenant:config:list")
     public Result<List<TenantConfigEntryResponse>> list(@RequestParam(required = false) String prefix) {
-        return Result.ok(configAssembler.toTenantConfigResponses(
-                tenantConfigAppService.list(TenantContext.requireId(), prefix)));
+        List<TenantConfigEntry> tenantConfigEntryList = tenantConfigAppService.list(TenantContext.requireId(), prefix);
+        return Result.ok(configAssembler.toTenantConfigResponses(tenantConfigEntryList));
     }
 
     /**
@@ -54,11 +55,13 @@ public class TenantConfigController implements TenantConfigApi {
      */
     @Override
     @RequirePermission("sys:tenant:config:edit")
-    public Result<Void> upsert(HttpServletRequest request,
-                               @Valid @RequestBody SaveTenantConfigRequest body) {
+    public Result<Void> upsert(
+        HttpServletRequest request,
+        @Valid @RequestBody SaveTenantConfigRequest body
+    ) {
         Long userId = UserContext.findUserId(request);
-        tenantConfigAppService.upsert(TenantContext.requireId(),
-                new SaveTenantConfigCommand(body.configKey(), body.configValue(), userId));
+        SaveTenantConfigCommand command = new SaveTenantConfigCommand(body.configKey(), body.configValue(), userId);
+        tenantConfigAppService.upsert(TenantContext.requireId(), command);
         return Result.ok();
     }
 }

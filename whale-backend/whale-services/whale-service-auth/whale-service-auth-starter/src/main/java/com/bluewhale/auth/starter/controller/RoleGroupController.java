@@ -35,25 +35,40 @@ public class RoleGroupController implements RoleGroupApi {
     @Override
     @RequirePermission("sys:role:list")
     public Result<List<RoleGroupResponse>> list() {
-        return Result.ok(roleGroupAppService.list().stream().map(RoleGroupController::toResponse).toList());
+        List<RoleGroupVO> roleGroupVOList = roleGroupAppService.list();
+        List<RoleGroupResponse> roleGroupResponseList = roleGroupVOList.stream().map(RoleGroupController::toResponse).toList();
+        return Result.ok(roleGroupResponseList);
     }
 
     @Override
     @RequirePermission("sys:role:add")
     @AuditLog(operation = "新建角色组", type = OperateType.CREATE, targetType = "sys_role_group")
     public Result<RoleGroupResponse> create(@Valid @RequestBody RoleGroupCreateRequest request) {
-        RoleGroupVO result = roleGroupAppService.create(new CreateRoleGroupCommand(request.getGroupCode(),
-                request.getGroupName(), request.getDescription(), request.getSortNo(), request.getStatus()));
+        CreateRoleGroupCommand command = new CreateRoleGroupCommand(
+            request.getGroupCode(),
+            request.getGroupName(),
+            request.getDescription(),
+            request.getSortNo(),
+            request.getStatus()
+        );
+        RoleGroupVO result = roleGroupAppService.create(command);
         return Result.ok(toResponse(result));
     }
 
     @Override
     @RequirePermission("sys:role:edit")
     @AuditLog(operation = "编辑角色组", type = OperateType.UPDATE, targetType = "sys_role_group")
-    public Result<RoleGroupResponse> update(@PathVariable Long id,
-                                            @Valid @RequestBody RoleGroupUpdateRequest request) {
-        RoleGroupVO result = roleGroupAppService.update(id, new UpdateRoleGroupCommand(request.getGroupName(),
-                request.getDescription(), request.getSortNo(), request.getStatus()));
+    public Result<RoleGroupResponse> update(
+        @PathVariable Long id,
+        @Valid @RequestBody RoleGroupUpdateRequest request
+    ) {
+        UpdateRoleGroupCommand command = new UpdateRoleGroupCommand(
+            request.getGroupName(),
+            request.getDescription(),
+            request.getSortNo(),
+            request.getStatus()
+        );
+        RoleGroupVO result = roleGroupAppService.update(id, command);
         return Result.ok(toResponse(result));
     }
 
@@ -74,8 +89,10 @@ public class RoleGroupController implements RoleGroupApi {
     @Override
     @RequirePermission("sys:role:assign")
     @AuditLog(operation = "设置角色组成员", type = OperateType.UPDATE, targetType = "sys_role_group")
-    public Result<Void> assignRoles(@PathVariable Long id,
-                                    @Valid @RequestBody AssignRoleGroupRolesRequest request) {
+    public Result<Void> assignRoles(
+        @PathVariable Long id,
+        @Valid @RequestBody AssignRoleGroupRolesRequest request
+    ) {
         roleGroupAppService.assignRoles(id, request.getRoleIds());
         return Result.ok(null);
     }
