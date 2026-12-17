@@ -43,165 +43,25 @@ AUTH_MIGRATION = os.environ.get("WHALE_AUTH_MIGRATION_DIR") or os.path.join(
     "src", "main", "resources", "db", "migration",
 )
 
-PERM_RE = re.compile(r'@RequirePermission\(\s*"([^"]+)"\s*\)')
 SEED_RE = re.compile(r"'(sys:[A-Za-z0-9:._*-]+)'")
 INTEGRATION_RE = re.compile(r"INSERT\s+INTO\s+sys_permission", re.I)
 
-MAPPING_RE = re.compile(
-    r"@(Get|Post|Put|Delete|Patch)Mapping\b\s*(?:\(([^)]*)\))?|"
-    r"@RequestMapping\b\s*\(([^)]*)\)"
-)
-VERB = {"Get": "GET", "Post": "POST", "Put": "PUT", "Delete": "DELETE", "Patch": "PATCH"}
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import perm_scan  # noqa: E402  同目录共享的注解扫描库（常量解析 + 接口映射合并）
 
-PATH_ATTR_RE = re.compile(r'(?:value\s*=\s*|path\s*=\s*)?"([^"]*)"')
-CLASS_DECL_RE = re.compile(r"^\s*(?:public\s+|final\s+|abstract\s+)*class\s+\w+")
-DOC_LINE_CLEAN = re.compile(r"^\s*/?\*+\s?|^\s*\*/\s*$")
-
-
-def iter_java_files() -> List[str]:
-    """列出参与判定的 Java 源文件（排除 target 与测试）。"""
-    files: List[str] = []
-    for path in glob.glob(os.path.join(BACKEND, "**", "*.java"), recursive=True):
-        norm = path.replace("\\", "/")
-        if "/target/" in norm or "/src/test/" in norm:
-            continue
-        files.append(path)
-    return files
-
-
-def class_level_mapping(lines: List[str]) -> Tuple[str, str]:
-    """取文件内类级 `@RequestMapping` 的 (path, version)。
-
-    约定：一个 Controller 文件只有一个类级映射；取类声明之前最近的一条。
-    没有则返回空串（顶层路径直接由方法映射给出）。
-    """
-    class_idx = None
-    for i, line in enumerate(lines):
-        if CLASS_DECL_RE.match(line):
-            class_idx = i
-            break
-    upper = lines if class_idx is None else lines[:class_idx]
-    for i in range(len(upper) - 1, -1, -1):
-        m = MAPPING_RE.search(upper[i])
-        if not m or m.group(3) is None:
-            continue
-        args = m.group(3)
-        pm = PATH_ATTR_RE.search(args)
-        path = pm.group(1) if pm else ""
-        vm = re.search(r'version\s*=\s*"([^"]*)"', args)
-        return path, (vm.group(1) if vm else "")
-    return "", ""
-
-
-def javadoc_summary(lines: List[str], start: int) -> str:
-    """取 start 之前最近一段 `/** */` 的首句（用作权限名）。"""
-    end = start - 1
-    while end >= 0 and (not lines[end].strip() or lines[end].strip().startswith("@")):
-        end -= 1
-    if end < 0 or not lines[end].strip().endswith("*/"):
-        return ""
-    begin = end
-    while begin >= 0 and "/**" not in lines[begin]:
-        begin -= 1
-    if begin < 0:
-        return ""
-    body = []
-    for line in lines[begin:end + 1]:
-        text = DOC_LINE_CLEAN.sub("", line).strip()
-        if not text or text.startswith("@") or text.startswith("/**"):
-            continue
-        body.append(text)
-    if not body:
-        return ""
-    summary = body[0]
-    for sep in ("。", "；", "."):
-        if sep in summary:
-            summary = summary.split(sep)[0]
-            break
-    return summary.strip()
-
-
-def render_path(base: str, version: str, method_path: str) -> str:
-    """拼接类级与方法级路径，并把 `{version}` 渲染为实际版本号。"""
-    segments = [s for s in (base, method_path) if s]
-    if not segments:
-        return ""
-    path = "/".join(s.strip("/") for s in segments)
-    path = "/" + path
-    if "{version}" in path:
-        path = path.replace("{version}", version or "1")
-    return re.sub(r"/{2,}", "/", path)
-
-
-BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
-LINE_COMMENT_RE = re.compile(r"//[^\n]*")
-
-
-def strip_comments(text: str) -> str:
-    """去掉 Java 注释后再匹配注解。
-
-    必要性：javadoc 里常写 `{@code @RequirePermission("sys:x:y")}` 举例，
-    不去注释会把它当成真实声明——本门禁第一次跑就栽在
-    `sys:tenant:config:list/edit` 这条**注释里的示例**上。
-    """
-    return LINE_COMMENT_RE.sub("", BLOCK_COMMENT_RE.sub("", text))
+# 无法解析的 @RequirePermission 参数（非常量/未知常量）在 main 中判失败
+UNRESOLVED: List[Tuple[str, str, str]] = []
 
 
 def scan_handlers() -> Dict[str, Dict[str, str]]:
-    """扫描全部 `@RequirePermission` 处理方法的（权限码 -> 名称/路径/方法/来源）。"""
-    found: Dict[str, Dict[str, str]] = {}
-    for path in iter_java_files():
-        raw = io.open(path, encoding="utf-8", errors="replace").read()
-        if "@RequirePermission" not in raw:
-            continue
-        text = strip_comments(raw)
-        lines = text.splitlines()
-        base, version = class_level_mapping(lines)
-        for idx, line in enumerate(lines):
-            for code in PERM_RE.findall(line):
-                mapping = None
-                for back in range(idx, min(idx + 6, len(lines))):
-                    m = MAPPING_RE.search(lines[back])
-                    if m:
-                        mapping = m
-                        break
-                if mapping is None:
-                    for fwd in range(idx, max(idx - 6, 0), -1):
-                        m = MAPPING_RE.search(lines[fwd])
-                        if m:
-                            mapping = m
-                            break
-                name = javadoc_summary(lines, idx)
-                verb, method_path = "", ""
-                if mapping is not None:
-                    if mapping.group(1):
-                        verb = VERB.get(mapping.group(1), "")
-                        args = mapping.group(2) or ""
-                        pm = PATH_ATTR_RE.search(args)
-                        method_path = pm.group(1) if pm else ""
-                    else:
-                        args = mapping.group(3) or ""
-                        pm = PATH_ATTR_RE.search(args)
-                        method_path = pm.group(1) if pm else ""
-                        vm = re.search(r"method\s*=\s*(?:RequestMethod\.)?([A-Z]+)", args)
-                        verb = vm.group(1) if vm else ""
-                rel = os.path.relpath(path, ROOT).replace("\\", "/")
-                prev = found.get(code)
-                entry = {
-                    "name": name, "path": render_path(base, version, method_path),
-                    "method": verb, "source": rel,
-                }
-                # 同一权限码可能挂在多个接口上：合并路径，保留第一个可用的名称
-                if prev is None:
-                    found[code] = entry
-                else:
-                    paths = {p for p in (prev.get("path"), entry["path"]) if p}
-                    prev["path"] = ",".join(sorted(paths))
-                    if not prev.get("name") and entry.get("name"):
-                        prev["name"] = entry["name"]
-                    if not prev.get("method") and entry.get("method"):
-                        prev["method"] = entry["method"]
-    return found
+    """扫描全部 `@RequirePermission` 处理方法的（权限码 -> 名称/路径/方法/来源）。
+
+    用共享的语法级扫描器：解析常量引用（`CrmPermissions.XXX` / 本地 `PERM_LIST`），
+    并把「映射注解在 API 接口、权限注解在实现类」的方法按方法名合并出真实路径。
+    """
+    scan = perm_scan.scan_repository(BACKEND)
+    UNRESOLVED.extend(scan.unresolved)
+    return perm_scan.permission_handlers(scan)
 
 
 GENERATED_SENTINEL = "-- 由 scripts/security/gen-perm-seeds.py --emit 生成"
@@ -317,6 +177,12 @@ def main() -> int:
     handlers = scan_handlers()
     # 生成时排除自己的产物（自引用会让缺口"凭空消失"）；校验时把产物算作合法种子
     seeds = scan_seeds(include_generated=not args.emit)
+    if UNRESOLVED:
+        for src, args_text, why in UNRESOLVED[:20]:
+            print("  UNRESOLVED @RequirePermission({0})  <- {1}：{2}".format(args_text, src, why), file=sys.stderr)
+        print("[FAIL] {0} 处 @RequirePermission 参数无法静态解析（常量不在索引/歧义），会漏扫权限码".format(
+            len(UNRESOLVED)), file=sys.stderr)
+        return 1
     if not handlers:
         print("[FAIL] 未从源码解析到任何 @RequirePermission —— 扫描对象为 0，判失败", file=sys.stderr)
         return 1

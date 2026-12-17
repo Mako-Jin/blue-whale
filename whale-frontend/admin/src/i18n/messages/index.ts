@@ -15,6 +15,7 @@ import { menuPermissionMessages } from './menuPermission';
 import { messageMessages } from './message';
 import { musicMessages } from './music';
 import { payMessages } from './pay';
+import { resourceMessages } from './resource';
 import { roleMessages } from './role';
 import { systemAuthMessages } from './systemAuth';
 import { systemOpsMessages } from './systemOps';
@@ -46,6 +47,7 @@ const zhCN = {
   ...userMessages.zh,
   ...roleMessages.zh,
   ...farmMessages.zh,
+  ...resourceMessages.zh,
 };
 
 /** 文案键 */
@@ -74,6 +76,7 @@ const enUS: Record<MessageKey, string> = {
   ...userMessages.en,
   ...roleMessages.en,
   ...farmMessages.en,
+  ...resourceMessages.en,
 };
 
 /** 全部语言字典 */

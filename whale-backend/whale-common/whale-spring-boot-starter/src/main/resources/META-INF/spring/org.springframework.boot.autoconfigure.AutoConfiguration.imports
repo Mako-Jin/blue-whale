@@ -16,3 +16,4 @@ com.bluewhale.common.security.DataSourcePasswordGuardAutoConfiguration
 com.bluewhale.common.internaltoken.config.InternalTokenAutoConfiguration
 com.bluewhale.common.jobschedule.config.JobScheduleAutoConfiguration
 com.bluewhale.common.springdoc.SpringdocConfig
+com.bluewhale.common.security.resource.ResourceReporterAutoConfiguration

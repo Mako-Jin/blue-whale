@@ -34,6 +34,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 /**
  * 接口/数据资源管理接口实现（Web 适配层）：协议适配 + DTO 转换，业务编排在 application 层。
  *
@@ -61,18 +63,28 @@ public class ResourceController implements ResourceApi {
      */
     @Override
     @RequirePermission("sys:auth:resource:list")
-    public Result<PageResult<ResourceResponse>> page(PageQuery pageQuery,
-                                                     @RequestParam(required = false) String serviceName,
-                                                     @RequestParam(required = false) String resourceType,
-                                                     @RequestParam(required = false) String accessMode,
-                                                     @RequestParam(required = false) String visibility,
-                                                     @RequestParam(required = false) String keyword,
-                                                     @RequestParam(defaultValue = "false") boolean docView) {
-        ResourcePageQuery query = new ResourcePageQuery(pageQuery.getCurrent(), pageQuery.getSize(), serviceName,
-                resourceType, accessMode, visibility, keyword, docView);
+    public Result<PageResult<ResourceResponse>> page(
+        PageQuery pageQuery,
+        @RequestParam(required = false) String serviceName,
+        @RequestParam(required = false) String resourceType,
+        @RequestParam(required = false) String accessMode,
+        @RequestParam(required = false) String visibility,
+        @RequestParam(required = false) String keyword,
+        @RequestParam(defaultValue = "false") boolean docView
+    ) {
+        ResourcePageQuery query = new ResourcePageQuery(
+            pageQuery.getCurrent(),
+            pageQuery.getSize(),
+            serviceName,
+            resourceType,
+            accessMode,
+            visibility,
+            keyword,
+            docView
+        );
         PageResult<ResourceVO> page = resourceAppService.page(query);
-        PageResult<ResourceResponse> result = PageResult.of(resourceAssembler.toResponses(page.getRecords()),
-                page.getTotal(), page.getCurrent(), page.getSize());
+        List<ResourceResponse> resourceResponseList = resourceAssembler.toResponses(page.getRecords());
+        PageResult<ResourceResponse> result = PageResult.of(resourceResponseList, page.getTotal(), page.getCurrent(), page.getSize());
         return Result.ok(result);
     }
 
@@ -85,8 +97,10 @@ public class ResourceController implements ResourceApi {
     @RequirePermission("sys:auth:resource:list")
     public Result<ResourceStatsResponse> stats() {
         ResourceStatsVO vo = resourceAppService.stats();
-        return Result.ok(new ResourceStatsResponse(vo.total(), vo.neverReported(), vo.byAccessMode(),
-                vo.byResourceType()));
+        ResourceStatsResponse resourceStatsResponse = new ResourceStatsResponse(
+            vo.total(), vo.neverReported(), vo.byAccessMode(), vo.byResourceType()
+        );
+        return Result.ok(resourceStatsResponse);
     }
 
     /**
@@ -98,7 +112,8 @@ public class ResourceController implements ResourceApi {
     @RequirePermission("sys:auth:resource:list")
     public Result<ResourceDiffResponse> diff() {
         ResourceDiffVO vo = resourceAppService.diff();
-        return Result.ok(new ResourceDiffResponse(vo.total(), vo.ungoverned(), vo.neverReported()));
+        ResourceDiffResponse resourceDiffResponse = new ResourceDiffResponse(vo.total(), vo.ungoverned(), vo.neverReported());
+        return Result.ok(resourceDiffResponse);
     }
 
     /**
@@ -110,7 +125,8 @@ public class ResourceController implements ResourceApi {
     @RequirePermission("sys:auth:resource:list")
     public Result<ApiDocSettingResponse> getDocSetting() {
         ApiDocSettingVO vo = resourceAppService.getDocSetting();
-        return Result.ok(new ApiDocSettingResponse(vo.docMode(), vo.effectiveMode()));
+        ApiDocSettingResponse apiDocSettingResponse = new ApiDocSettingResponse(vo.docMode(), vo.effectiveMode());
+        return Result.ok(apiDocSettingResponse);
     }
 
     /**
@@ -123,8 +139,10 @@ public class ResourceController implements ResourceApi {
     @RequirePermission("sys:auth:resource:sync")
     @AuditLog(operation = "更新接口文档设置", type = OperateType.UPDATE, targetType = "sys_api_doc_setting")
     public Result<ApiDocSettingResponse> updateDocSetting(@Valid @RequestBody UpdateApiDocSettingRequest request) {
-        ApiDocSettingVO vo = resourceAppService.updateDocSetting(new UpdateApiDocSettingCommand(request.getDocMode()));
-        return Result.ok(new ApiDocSettingResponse(vo.docMode(), vo.effectiveMode()));
+        UpdateApiDocSettingCommand updateApiDocSettingCommand = new UpdateApiDocSettingCommand(request.getDocMode());
+        ApiDocSettingVO vo = resourceAppService.updateDocSetting(updateApiDocSettingCommand);
+        ApiDocSettingResponse apiDocSettingResponse = new ApiDocSettingResponse(vo.docMode(), vo.effectiveMode());
+        return Result.ok(apiDocSettingResponse);
     }
 
     /**
@@ -136,7 +154,8 @@ public class ResourceController implements ResourceApi {
     @RequirePermission("sys:auth:resource:sync")
     public Result<ResourceDiffResponse> sync() {
         ResourceDiffVO vo = resourceAppService.diff();
-        return Result.ok(new ResourceDiffResponse(vo.total(), vo.ungoverned(), vo.neverReported()));
+        ResourceDiffResponse resourceDiffResponse = new ResourceDiffResponse(vo.total(), vo.ungoverned(), vo.neverReported());
+        return Result.ok(resourceDiffResponse);
     }
 
     /**
@@ -148,7 +167,8 @@ public class ResourceController implements ResourceApi {
     @Override
     @RequirePermission("sys:auth:resource:list")
     public Result<ResourceResponse> detail(@PathVariable Long id) {
-        return Result.ok(resourceAssembler.toResponse(resourceAppService.detail(id)));
+        ResourceVO resourceVO = resourceAppService.detail(id);
+        return Result.ok(resourceAssembler.toResponse(resourceVO));
     }
 
     /**
@@ -160,10 +180,16 @@ public class ResourceController implements ResourceApi {
      */
     @Override
     @RequirePermission("sys:auth:resource:edit")
-    @AuditLog(operation = "替换资源绑定权限", type = OperateType.UPDATE, targetType = "sys_resource",
-            targetId = "#id")
-    public Result<ResourceResponse> replacePermissions(@PathVariable Long id,
-                                                       @Valid @RequestBody ReplaceResourcePermissionsRequest request) {
+    @AuditLog(
+        operation = "替换资源绑定权限",
+        type = OperateType.UPDATE,
+        targetType = "sys_resource",
+        targetId = "#id"
+    )
+    public Result<ResourceResponse> replacePermissions(
+        @PathVariable Long id,
+        @Valid @RequestBody ReplaceResourcePermissionsRequest request
+    ) {
         ResourceVO vo = resourceAppService.replacePermissions(id, request.getPermCodes());
         return Result.ok(resourceAssembler.toResponse(vo));
     }
@@ -177,12 +203,18 @@ public class ResourceController implements ResourceApi {
      */
     @Override
     @RequirePermission("sys:auth:resource:edit")
-    @AuditLog(operation = "变更资源治理状态", type = OperateType.UPDATE, targetType = "sys_resource",
-            targetId = "#id")
-    public Result<ResourceResponse> changeAccessMode(@PathVariable Long id,
-                                                     @Valid @RequestBody ChangeResourceAccessModeRequest request) {
-        ResourceVO vo = resourceAppService.changeAccessMode(id,
-                new ChangeResourceAccessModeCommand(request.getAccessMode()));
+    @AuditLog(
+        operation = "变更资源治理状态",
+        type = OperateType.UPDATE,
+        targetType = "sys_resource",
+        targetId = "#id"
+    )
+    public Result<ResourceResponse> changeAccessMode(
+        @PathVariable Long id,
+        @Valid @RequestBody ChangeResourceAccessModeRequest request
+    ) {
+        ChangeResourceAccessModeCommand command = new ChangeResourceAccessModeCommand(request.getAccessMode());
+        ResourceVO vo = resourceAppService.changeAccessMode(id, command);
         return Result.ok(resourceAssembler.toResponse(vo));
     }
 
@@ -195,11 +227,18 @@ public class ResourceController implements ResourceApi {
      */
     @Override
     @RequirePermission("sys:auth:resource:whitelist")
-    @AuditLog(operation = "接口资源加入白名单", type = OperateType.CREATE, targetType = "sys_gateway_whitelist",
-            targetId = "#id")
-    public Result<ResourceResponse> whitelist(@PathVariable Long id,
-                                              @Valid @RequestBody WhitelistResourceRequest request) {
-        ResourceVO vo = resourceAppService.whitelist(id, new WhitelistResourceCommand(request.getRemark()));
+    @AuditLog(
+        operation = "接口资源加入白名单",
+        type = OperateType.CREATE,
+        targetType = "sys_gateway_whitelist",
+        targetId = "#id"
+    )
+    public Result<ResourceResponse> whitelist(
+        @PathVariable Long id,
+        @Valid @RequestBody WhitelistResourceRequest request
+    ) {
+        WhitelistResourceCommand whitelistResourceCommand = new WhitelistResourceCommand(request.getRemark());
+        ResourceVO vo = resourceAppService.whitelist(id, whitelistResourceCommand);
         return Result.ok(resourceAssembler.toResponse(vo));
     }
 
@@ -212,12 +251,18 @@ public class ResourceController implements ResourceApi {
      */
     @Override
     @RequirePermission("sys:auth:resource:edit")
-    @AuditLog(operation = "变更资源可见级别", type = OperateType.UPDATE, targetType = "sys_resource",
-            targetId = "#id")
-    public Result<ResourceResponse> changeVisibility(@PathVariable Long id,
-                                                     @Valid @RequestBody ChangeResourceVisibilityRequest request) {
-        ResourceVO vo = resourceAppService.changeVisibility(id,
-                new ChangeResourceVisibilityCommand(request.getVisibility()));
+    @AuditLog(
+        operation = "变更资源可见级别",
+        type = OperateType.UPDATE,
+        targetType = "sys_resource",
+        targetId = "#id"
+    )
+    public Result<ResourceResponse> changeVisibility(
+        @PathVariable Long id,
+        @Valid @RequestBody ChangeResourceVisibilityRequest request
+    ) {
+        ChangeResourceVisibilityCommand command = new ChangeResourceVisibilityCommand(request.getVisibility());
+        ResourceVO vo = resourceAppService.changeVisibility(id, command);
         return Result.ok(resourceAssembler.toResponse(vo));
     }
 }

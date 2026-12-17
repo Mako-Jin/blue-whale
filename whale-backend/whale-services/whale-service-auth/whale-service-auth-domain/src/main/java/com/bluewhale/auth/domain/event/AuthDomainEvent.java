@@ -15,7 +15,7 @@ public sealed interface AuthDomainEvent extends DomainEvent
         DeptDomainEvent, UserPermissionDomainEvent, SocialBindingDomainEvent,
         UserProfileDomainEvent, UserGroupDomainEvent, PermissionStrategyDomainEvent,
         RoleConstraintDomainEvent, RoleHierarchyDomainEvent, SessionDomainEvent,
-        RoleGroupDomainEvent {
+        RoleGroupDomainEvent, ResourceDomainEvent {
 
     /**
      * 聚合根标识

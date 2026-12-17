@@ -1,6 +1,7 @@
 package com.bluewhale.auth.infrastructure.security;
 
 import com.bluewhale.auth.domain.repository.RoleRepository;
+import com.bluewhale.auth.infrastructure.config.ResourceDrivenProperties;
 import com.bluewhale.auth.infrastructure.config.SuperAdminProperties;
 import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.exception.BizException;
@@ -29,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
@@ -60,7 +62,8 @@ class PermissionInterceptorTest {
 
     @BeforeEach
     void setUp() {
-        interceptor = new PermissionInterceptor(permissionCache, roleRepository, superAdminProperties);
+        interceptor = new PermissionInterceptor(permissionCache, roleRepository, superAdminProperties,
+                new ResourceDrivenProperties(), mock(ResourceSnapshotHolder.class));
     }
 
     /**

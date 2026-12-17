@@ -12,6 +12,7 @@ import com.bluewhale.auth.starter.assemble.ResourceAssembler;
 import com.bluewhale.common.core.result.Result;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.NonNull;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -42,17 +43,42 @@ public class ResourceInternalController implements ResourceInternalApi {
      */
     @Override
     public Result<ResourceReportResponse> report(@Valid @RequestBody ResourceReportRequest request) {
+        List<ResourceReportCommand.ReportItem> items = getReportItems(request);
+        ResourceReportCommand command = new ResourceReportCommand(
+            request.getServiceName(),
+            request.getInstanceId(),
+            request.getAppVersion(),
+            request.getChecksum(),
+            items
+        );
+        ResourceReportVO vo = resourceAppService.report(command);
+        ResourceReportResponse response = new ResourceReportResponse(vo.serviceName(), vo.reported(), vo.appVersion());
+        return Result.ok(response);
+    }
+
+    /**
+     * 转换上报资源项
+     *
+     * @param request 上报请求
+     * @return 领域命令项列表
+     */
+    private static @NonNull List<ResourceReportCommand.ReportItem> getReportItems(ResourceReportRequest request) {
         List<ResourceReportCommand.ReportItem> items = new ArrayList<>();
         if (request.getResources() != null) {
+            ResourceReportCommand.ReportItem reportItem;
             for (ResourceReportRequest.Item item : request.getResources()) {
-                items.add(new ResourceReportCommand.ReportItem(item.getResourceKey(), item.getResourceType(),
-                        item.getParentKey(), item.getHttpMethod(), item.getPathPattern(), item.getResourceName()));
+                reportItem = new ResourceReportCommand.ReportItem(
+                    item.getResourceKey(),
+                    item.getResourceType(),
+                    item.getParentKey(),
+                    item.getHttpMethod(),
+                    item.getPathPattern(),
+                    item.getResourceName()
+                );
+                items.add(reportItem);
             }
         }
-        ResourceReportCommand command = new ResourceReportCommand(request.getServiceName(), request.getInstanceId(),
-                request.getAppVersion(), request.getChecksum(), items);
-        ResourceReportVO vo = resourceAppService.report(command);
-        return Result.ok(new ResourceReportResponse(vo.serviceName(), vo.reported(), vo.appVersion()));
+        return items;
     }
 
     /**

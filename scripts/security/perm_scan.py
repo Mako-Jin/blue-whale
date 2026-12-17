@@ -1,0 +1,839 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""BlueWhale 后端注解扫描共享库（权限码 / 接口端点）。
+
+为什么要单独成库
+----------------
+`gen-perm-seeds.py`（权限种子门禁）与 `gen-resource-manifest.py` / `check-resource-coverage.py`
+（接口资源清单与门禁）都要回答同一个问题：「源码里哪些接口受什么权限保护、路径是什么」。
+以前只有正则 `@RequirePermission("...")`，扫不到常量引用（`CrmPermissions.CUSTOMER_LIST`、
+`PERM_LIST`），也拿不到 API 接口上的 `@GetMapping`（映射注解在接口、权限注解在实现类）。
+本库做轻量语法级解析（去注释/字符串感知、注解参数配对、常量表解析、实现类→API 接口方法合并）。
+
+口径
+----
+- 只扫 `src/main`，排除 `target` 与测试目录；
+- 权限注解 `@RequirePermission` 以「实现类方法」为主，接口方法上的同注解也兼容；
+- 映射注解（`@GetMapping` 等）实现类方法优先，缺失时按「方法名 + 参数个数」到其实现的 API 接口合并；
+- 空 `@RequirePermission`（只有登录要求）→ `perm_codes=[]`、`require_login=True`。
+"""
+from __future__ import annotations
+
+import glob
+import io
+import os
+import re
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Tuple
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DEFAULT_BACKEND = os.path.join(ROOT, "whale-backend")
+
+VERBS = {"GetMapping": "GET", "PostMapping": "POST", "PutMapping": "PUT",
+         "DeleteMapping": "DELETE", "PatchMapping": "PATCH"}
+MAPPING_ANNOTATIONS = set(VERBS) | {"RequestMapping"}
+PERMISSION_ANNOTATION = "RequirePermission"
+
+CLASS_DECL_RE = re.compile(
+    r"(?:^|[\s;}])(?:(?:public|protected|private|abstract|final|sealed|non-sealed|static)\s+)*"
+    r"(class|interface|enum|record)\s+([A-Za-z_$][\w$]*)"
+)
+ANNOTATION_RE = re.compile(r"@([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)")
+STATIC_CONST_RE = re.compile(
+    r"(?:public|protected|private)?\s*(?:static\s+)?(?:final\s+)?String\s+([A-Za-z_$][\w$]*)\s*=\s*\"((?:[^\"\\]|\\.)*)\""
+)
+STRING_LITERAL_RE = re.compile(r'^"((?:[^"\\]|\\.)*)"$')
+IDENTIFIER_RE = re.compile(r"^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$")
+SIG_RE = re.compile(
+    r"(?:(?:public|protected|private|static|final|abstract|synchronized|default|native)\s+)*"
+    r"(?:<[^{;()]*?>\s*)?[\w$.\[\]<>?, ]+?\s+([A-Za-z_$][\w$]*)\s*\("
+)
+JAVADOC_CLEAN_RE = re.compile(r"^\s*/?\*+\s?|^\s*\*/\s*$")
+PACKAGE_RE = re.compile(r"^\s*package\s+([\w.]+)\s*;", re.M)
+IMPORT_RE = re.compile(r"^\s*import\s+(static\s+)?([\w.*]+)\s*;", re.M)
+
+
+def backend_dir() -> str:
+    """后端根目录（可用 WHALE_BACKEND_DIR 覆盖，仅供门禁负向验证）。"""
+    return os.environ.get("WHALE_BACKEND_DIR") or DEFAULT_BACKEND
+
+
+def iter_java_files(backend: Optional[str] = None) -> List[str]:
+    """列出参与扫描的 Java 源文件（排除 target 与测试目录）。"""
+    root = backend or backend_dir()
+    files: List[str] = []
+    for path in glob.glob(os.path.join(root, "**", "*.java"), recursive=True):
+        norm = path.replace("\\", "/")
+        if "/target/" in norm or "/src/test/" in norm:
+            continue
+        files.append(path)
+    return files
+
+
+def strip_comments(text: str) -> str:
+    """字符串感知地去掉 Java 注释，保留换行与字符串字面量。
+
+    旧实现用正则删 `//...` 会误伤字符串里的 `http://`；这里逐字符走状态机，
+    块注释替换为等长空白（保留换行），保证行号与原始文件一致（javadoc 回溯要用）。
+    """
+    out: List[str] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch == '"':
+            if text.startswith('"""', i):
+                j = text.find('"""', i + 3)
+                j = n if j < 0 else j + 3
+                out.append(text[i:j])
+                i = j
+                continue
+            j = i + 1
+            while j < n:
+                if text[j] == "\\":
+                    j += 2
+                    continue
+                if text[j] == '"':
+                    j += 1
+                    break
+                j += 1
+            out.append(text[i:j])
+            i = j
+            continue
+        if ch == "'":
+            j = i + 1
+            while j < n:
+                if text[j] == "\\":
+                    j += 2
+                    continue
+                if text[j] == "'":
+                    j += 1
+                    break
+                j += 1
+            out.append(text[i:j])
+            i = j
+            continue
+        if ch == "/" and i + 1 < n and text[i + 1] == "/":
+            j = text.find("\n", i)
+            if j < 0:
+                j = n
+            out.append(" " * (j - i))
+            i = j
+            continue
+        if ch == "/" and i + 1 < n and text[i + 1] == "*":
+            j = text.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            out.append("".join("\n" if c == "\n" else " " for c in text[i:j]))
+            i = j
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def find_matching(text: str, open_idx: int, open_ch: str = "(", close_ch: str = ")") -> int:
+    """从 open_idx 处的左括号找到配对的右括号之后的位置（字符串感知）。"""
+    depth = 0
+    i = open_idx
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch == '"':
+            j = i + 1
+            while j < n:
+                if text[j] == "\\":
+                    j += 2
+                    continue
+                if text[j] == '"':
+                    j += 1
+                    break
+                j += 1
+            i = j
+            continue
+        if ch == "'":
+            j = i + 1
+            while j < n:
+                if text[j] == "\\":
+                    j += 2
+                    continue
+                if text[j] == "'":
+                    j += 1
+                    break
+                j += 1
+            i = j
+            continue
+        if ch == open_ch:
+            depth += 1
+        elif ch == close_ch:
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return n
+
+
+@dataclass
+class Annotation:
+    """一个注解出现（名称不含 @，参数为括号内原文）。"""
+
+    name: str
+    args: str
+    start: int
+    end: int
+
+
+def iter_annotations(text: str) -> List[Annotation]:
+    """按出现顺序解析注解（跳过字符串字面量与嵌套括号）。"""
+    result: List[Annotation] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch == '"':
+            if text.startswith('"""', i):
+                j = text.find('"""', i + 3)
+                i = n if j < 0 else j + 3
+                continue
+            j = i + 1
+            while j < n:
+                if text[j] == "\\":
+                    j += 2
+                    continue
+                if text[j] == '"':
+                    j += 1
+                    break
+                j += 1
+            i = j
+            continue
+        if ch == "'":
+            j = i + 1
+            while j < n:
+                if text[j] == "\\":
+                    j += 2
+                    continue
+                if text[j] == "'":
+                    j += 1
+                    break
+                j += 1
+            i = j
+            continue
+        if ch == "@":
+            m = ANNOTATION_RE.match(text, i)
+            if m:
+                j = m.end()
+                k = j
+                while k < n and text[k].isspace():
+                    k += 1
+                if k < n and text[k] == "(":
+                    end = find_matching(text, k)
+                    result.append(Annotation(m.group(1), text[k + 1:end - 1], i, end))
+                    i = end
+                    continue
+                result.append(Annotation(m.group(1), "", i, j))
+                i = j
+                continue
+        i += 1
+    return result
+
+
+def split_top_level(text: str, delimiter: str = ",") -> List[str]:
+    """按顶层分隔符切分（忽略字符串/圆括号/花括号/方括号内部）。"""
+    parts: List[str] = []
+    depth = 0
+    start = 0
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch == '"':
+            j = i + 1
+            while j < n:
+                if text[j] == "\\":
+                    j += 2
+                    continue
+                if text[j] == '"':
+                    j += 1
+                    break
+                j += 1
+            i = j
+            continue
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == delimiter and depth == 0:
+            parts.append(text[start:i])
+            start = i + 1
+        i += 1
+    parts.append(text[start:])
+    return [p.strip() for p in parts if p.strip()]
+
+
+def split_named_args(args: str) -> Tuple[List[str], Dict[str, str]]:
+    """把注解参数拆成位置参数列表与命名参数表。"""
+    positional: List[str] = []
+    named: Dict[str, str] = {}
+    for part in split_top_level(args, ","):
+        m = re.match(r"^([A-Za-z_$][\w$]*)\s*=\s*(.*)$", part, re.S)
+        if m and not part.startswith('"'):
+            named[m.group(1)] = m.group(2).strip()
+        else:
+            positional.append(part.strip())
+    return positional, named
+
+
+def unescape_java(value: str) -> str:
+    """反转义 Java 字符串中的常见转义。"""
+    return value.replace('\\"', '"').replace("\\\\", "\\")
+
+
+def parse_string_values(expr: str) -> List[str]:
+    """解析 `"a"` / `{"a","b"}` 形式的字符串表达式；非字面量返回空列表。"""
+    expr = expr.strip()
+    if expr.startswith("{") and expr.endswith("}"):
+        items = split_top_level(expr[1:-1], ",")
+    else:
+        items = [expr]
+    values: List[str] = []
+    for item in items:
+        m = STRING_LITERAL_RE.match(item.strip())
+        if not m:
+            return []
+        values.append(unescape_java(m.group(1)))
+    return values
+
+
+@dataclass
+class ConstantTable:
+    """Java 字符串常量索引（`类名.常量名` 与 `常量名` 两种引用口径）。"""
+
+    by_class: Dict[Tuple[str, str], List[str]] = field(default_factory=dict)
+    by_name: Dict[str, List[str]] = field(default_factory=dict)
+
+    def add(self, class_name: str, name: str, value: str) -> None:
+        self.by_class.setdefault((class_name, name), []).append(value)
+        self.by_name.setdefault(name, []).append(value)
+
+    def resolve_qualified(self, class_name: str, name: str) -> Optional[str]:
+        values = set(self.by_class.get((class_name, name), []))
+        return next(iter(values)) if len(values) == 1 else None
+
+    def resolve_bare(self, name: str) -> Optional[str]:
+        values = set(self.by_name.get(name, []))
+        return next(iter(values)) if len(values) == 1 else None
+
+
+@dataclass
+class MethodInfo:
+    name: str
+    param_count: int
+    annotations: List[Annotation]
+    javadoc: str
+    line: int
+
+
+@dataclass
+class TypeInfo:
+    path: str
+    package: str
+    name: str
+    kind: str
+    annotations: List[Annotation]
+    interfaces: List[str]
+    imports: Dict[str, str]
+    static_imports: List[str]
+    methods: List[MethodInfo]
+    raw_lines: List[str]
+    local_constants: Dict[str, str]
+
+
+def javadoc_before(lines: List[str], line_idx: int) -> str:
+    """取指定行之前最近一段 `/** */` 的首句。"""
+    end = line_idx - 1
+    while end >= 0 and (not lines[end].strip() or lines[end].strip().startswith("@")):
+        end -= 1
+    if end < 0 or not lines[end].strip().endswith("*/"):
+        return ""
+    begin = end
+    while begin >= 0 and "/**" not in lines[begin]:
+        begin -= 1
+    if begin < 0:
+        return ""
+    body: List[str] = []
+    for line in lines[begin:end + 1]:
+        text = JAVADOC_CLEAN_RE.sub("", line).strip()
+        if not text or text.startswith("@") or text.startswith("/**"):
+            continue
+        body.append(text)
+    if not body:
+        return ""
+    summary = body[0]
+    for sep in ("。", "；", "."):
+        if sep in summary:
+            summary = summary.split(sep)[0]
+            break
+    return summary.strip()
+
+
+def parse_type(path: str, raw: str, constants: ConstantTable) -> Optional[TypeInfo]:
+    """解析一个 Java 文件中的主类型（注解、父接口、方法、本地常量）。"""
+    text = strip_comments(raw)
+    raw_lines = raw.splitlines()
+    decl = CLASS_DECL_RE.search(text)
+    if not decl:
+        return None
+    kind, type_name = decl.group(1), decl.group(2)
+    type_start = decl.start()
+    brace = text.find("{", decl.end())
+    if brace < 0:
+        return None
+    pkg_m = PACKAGE_RE.search(text)
+    package = pkg_m.group(1) if pkg_m else ""
+    imports: Dict[str, str] = {}
+    static_imports: List[str] = []
+    for m in IMPORT_RE.finditer(text):
+        is_static = bool(m.group(1))
+        fq = m.group(2)
+        if is_static:
+            static_imports.append(fq)
+        else:
+            imports[fq.rsplit(".", 1)[-1]] = fq
+    header = text[decl.start():brace]
+    interfaces: List[str] = []
+    impl_m = re.search(r"\bimplements\s+([\w.,\s<>]+?)(?:\{|$)", header)
+    if impl_m:
+        interfaces = [x.strip().split("<")[0].replace(" ", "") for x in impl_m.group(1).split(",") if x.strip()]
+    ext_m = re.search(r"\bextends\s+([\w.,\s<>]+?)(?:\bimplements\b|\{|$)", header)
+    if ext_m and kind == "interface":
+        interfaces = [x.strip().split("<")[0].replace(" ", "") for x in ext_m.group(1).split(",") if x.strip()]
+
+    # 类级注解：类型声明之前、上一个顶层成员边界之后的注解
+    all_anns = iter_annotations(text)
+    class_anns = [a for a in all_anns if a.end <= type_start]
+    body_anns = [a for a in all_anns if a.start > brace]
+
+    # 本地常量（同文件 static final String，含 private）
+    local_constants: Dict[str, str] = {}
+    for c in STATIC_CONST_RE.finditer(text):
+        local_constants[c.group(1)] = unescape_java(c.group(2))
+        constants.add(type_name, c.group(1), unescape_java(c.group(2)))
+
+    # 方法：把连续注解分块，块后紧跟方法签名
+    methods: List[MethodInfo] = []
+    i = 0
+    while i < len(body_anns):
+        block = [body_anns[i]]
+        j = i + 1
+        while j < len(body_anns) and not text[block[-1].end:body_anns[j].start].strip():
+            block.append(body_anns[j])
+            j += 1
+        pos = block[-1].end
+        while pos < len(text) and text[pos].isspace():
+            pos += 1
+        sig = SIG_RE.match(text, pos)
+        if sig:
+            name = sig.group(1)
+            paren = text.find("(", sig.end() - 1)
+            close = find_matching(text, paren)
+            params = text[paren + 1:close - 1].strip()
+            if params:
+                depth = 0
+                count = 1
+                k = 0
+                while k < len(params):
+                    ch = params[k]
+                    if ch == '"':
+                        m2 = k + 1
+                        while m2 < len(params) and params[m2] != '"':
+                            m2 += 2 if params[m2] == "\\" else 1
+                        k = m2 + 1
+                        continue
+                    if ch in "(<[{":
+                        depth += 1
+                    elif ch in ")>]}":
+                        depth -= 1
+                    elif ch == "," and depth == 0:
+                        count += 1
+                    k += 1
+            else:
+                count = 0
+            line = text.count("\n", 0, block[0].start)
+            methods.append(MethodInfo(name, count, block, javadoc_before(raw_lines, line), line))
+        i = j
+    return TypeInfo(path, package, type_name, kind, class_anns, interfaces, imports, static_imports,
+                    methods, raw_lines, local_constants)
+
+
+def parse_int(expr: str, default: int = 0) -> int:
+    """从注解参数里解析整型属性值。"""
+    m = re.search(r"-?\d+", expr or "")
+    return int(m.group(0)) if m else default
+
+
+def resolve_expr(expr: str, type_info: TypeInfo, constants: ConstantTable) -> Optional[str]:
+    """解析注解参数表达式：字符串字面量 / 类限定常量 / 本地或静态导入常量。"""
+    expr = expr.strip()
+    m = STRING_LITERAL_RE.match(expr)
+    if m:
+        return unescape_java(m.group(1))
+    if not IDENTIFIER_RE.match(expr):
+        return None
+    if "." in expr:
+        cls, name = expr.rsplit(".", 1)
+        cls = cls.rsplit(".", 1)[-1]
+        return constants.resolve_qualified(cls, name)
+    if expr in type_info.local_constants:
+        return type_info.local_constants[expr]
+    for imp in type_info.static_imports:
+        if imp.endswith("." + expr):
+            cls = imp.rsplit(".", 2)[-2]
+            value = constants.resolve_qualified(cls, expr)
+            if value is not None:
+                return value
+        elif imp.endswith(".*"):
+            cls = imp.rsplit(".", 2)[-2]
+            value = constants.resolve_qualified(cls, expr)
+            if value is not None:
+                return value
+    return constants.resolve_bare(expr)
+
+
+def permission_value(ann: Annotation, type_info: TypeInfo,
+                     constants: ConstantTable) -> Tuple[Optional[str], bool]:
+    """解析 `@RequirePermission` 的 (value, requireLogin)。
+
+    `value` 为 `None` 表示注解参数无法解析（调用方应判失败，不能静默放行）。
+    """
+    positional, named = split_named_args(ann.args)
+    require_login = True
+    if "requireLogin" in named:
+        require_login = named["requireLogin"].strip() != "false"
+    value_expr = named.get("value")
+    if value_expr is None and positional:
+        value_expr = positional[0]
+    if value_expr is None:
+        return "", require_login
+    return resolve_expr(value_expr, type_info, constants), require_login
+
+
+def mapping_info(ann: Annotation, type_info: TypeInfo,
+                 constants: ConstantTable) -> Tuple[List[str], List[str], Optional[str]]:
+    """解析映射注解 → (http methods, paths, version)。
+
+    `paths` 为空列表表示方法映射未写路径（沿用类级路径）。
+    """
+    name = ann.name.rsplit(".", 1)[-1]
+    if name in VERBS:
+        verbs = [VERBS[name]]
+        version = None
+    elif name == "RequestMapping":
+        verbs = []
+        positional, named = split_named_args(ann.args)
+        version_expr = named.get("version")
+        version = resolve_expr(version_expr, type_info, constants) if version_expr else None
+        method_expr = named.get("method", "")
+        if method_expr:
+            verbs = re.findall(r"RequestMethod\.([A-Z]+)", method_expr)
+        path_expr = named.get("path") or named.get("value") or (positional[0] if positional else None)
+        paths = _parse_path_expr(path_expr, type_info, constants) if path_expr else []
+        return verbs, paths, version
+    else:
+        return [], [], None
+    positional, named = split_named_args(ann.args)
+    version_expr = named.get("version")
+    version = resolve_expr(version_expr, type_info, constants) if version_expr else None
+    path_expr = named.get("path") or named.get("value") or (positional[0] if positional else None)
+    paths = _parse_path_expr(path_expr, type_info, constants) if path_expr else []
+    return verbs, paths, version
+
+
+def _parse_path_expr(expr: str, type_info: TypeInfo, constants: ConstantTable) -> List[str]:
+    values = parse_string_values(expr)
+    if values:
+        return values
+    single = resolve_expr(expr, type_info, constants)
+    return [single] if single is not None else []
+
+
+def render_path(base: str, version: str, method_path: str) -> str:
+    """拼接类级与方法级路径，并把 `{version}` 渲染为实际版本号。"""
+    segments = [s for s in (base, method_path) if s]
+    if not segments:
+        return ""
+    path = "/" + "/".join(s.strip("/") for s in segments)
+    if "{version}" in path:
+        path = path.replace("{version}", version or "1")
+    return re.sub(r"/{2,}", "/", path)
+
+
+def has_annotation(anns: List[Annotation], simple_name: str) -> bool:
+    """判断注解列表是否包含指定简单名注解。"""
+    return any(a.name.rsplit(".", 1)[-1] == simple_name for a in anns)
+
+
+def service_name_for(path: str, cache: Dict[str, str]) -> str:
+    """按就近 `application*.yml/properties` 解析 spring.application.name。"""
+    directory = os.path.dirname(path)
+    if directory in cache:
+        return cache[directory]
+    cur = directory
+    found = ""
+    # 向上找模块的 src/main/resources 配置
+    while cur and cur != os.path.dirname(cur):
+        res_dir = os.path.join(cur, "src", "main", "resources")
+        if os.path.isdir(res_dir):
+            for name in ("application.yml", "application.yaml", "application.properties"):
+                candidate = os.path.join(res_dir, name)
+                if not os.path.isfile(candidate):
+                    continue
+                value = _read_service_name(candidate)
+                if value:
+                    found = value
+                    break
+            if found:
+                break
+        cur = os.path.dirname(cur)
+    if not found:
+        # 回退：取模块目录名（whale-xxx）
+        marker = os.sep + "src" + os.sep
+        if marker in path:
+            module_dir = path.split(marker)[0]
+            found = os.path.basename(module_dir)
+    cache[directory] = found
+    return found
+
+
+def _read_service_name(config_path: str) -> str:
+    try:
+        text = io.open(config_path, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return ""
+    if config_path.endswith(".properties"):
+        m = re.search(r"^\s*spring\.application\.name\s*=\s*(\S+)", text, re.M)
+        return m.group(1).strip() if m else ""
+    # YAML：找 spring: 块下的 application: 块下的 name:
+    lines = text.splitlines()
+    in_spring = False
+    spring_indent = -1
+    in_app = False
+    app_indent = -1
+    for line in lines:
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip())
+        if stripped == "spring:":
+            in_spring, spring_indent = True, indent
+            in_app = False
+            continue
+        if in_spring and indent <= spring_indent and not stripped.startswith("application:"):
+            in_spring, in_app = False, False
+        if in_spring and stripped == "application:":
+            in_app, app_indent = True, indent
+            continue
+        if in_app and indent <= app_indent:
+            in_app = False
+        if in_app:
+            m = re.match(r"name:\s*['\"]?([^'\"#\s]+)", stripped)
+            if m:
+                return m.group(1).strip()
+    return ""
+
+
+@dataclass
+class Endpoint:
+    """一个可调用的接口端点（HTTP 方法 + 路径）。"""
+
+    service_name: str
+    class_name: str
+    method_name: str
+    http_method: str
+    path: str
+    perm_codes: List[str]
+    require_login: bool
+    annotated: bool
+    name: str
+    file: str
+
+    @property
+    def resource_key(self) -> str:
+        return "{0}:{1}:{2}".format(self.service_name, self.http_method, self.path)
+
+
+@dataclass
+class ScanResult:
+    """全仓扫描结果。"""
+
+    endpoints: List[Endpoint]
+    unresolved: List[Tuple[str, str, str]]  # (文件, 注解参数, 原因)
+    types: Dict[Tuple[str, str], TypeInfo]
+
+
+def find_type(type_info: TypeInfo, simple_name: str,
+              by_simple: Dict[str, List[TypeInfo]]) -> Optional[TypeInfo]:
+    """按 implements 关系解析被实现的接口类型。"""
+    candidates = by_simple.get(simple_name, [])
+    if len(candidates) == 1:
+        return candidates[0]
+    for cand in candidates:
+        if cand.package == type_info.package:
+            return cand
+    imported = type_info.imports.get(simple_name)
+    if imported:
+        for cand in candidates:
+            if cand.package + "." + cand.name == imported:
+                return cand
+    return candidates[0] if candidates else None
+
+
+def scan_repository(backend: Optional[str] = None) -> ScanResult:
+    """扫描全仓控制器端点与 `@RequirePermission` 绑定。"""
+    files = iter_java_files(backend)
+    constants = ConstantTable()
+    types: List[TypeInfo] = []
+    # 第一遍：解析全部类型并建立常量表
+    file_raw: Dict[str, str] = {}
+    for path in files:
+        raw = io.open(path, encoding="utf-8", errors="replace").read()
+        file_raw[path] = raw
+        info = parse_type(path, raw, constants)
+        if info is not None:
+            types.append(info)
+    by_name: Dict[Tuple[str, str], TypeInfo] = {(t.package, t.name): t for t in types}
+    by_simple: Dict[str, List[TypeInfo]] = {}
+    for t in types:
+        by_simple.setdefault(t.name, []).append(t)
+
+    endpoints: List[Endpoint] = []
+    unresolved: List[Tuple[str, str, str]] = []
+    service_cache: Dict[str, str] = {}
+
+    for t in types:
+        if t.kind != "class":
+            continue
+        # 合并被实现接口（最多一层，够用：Controller implements XxxApi）
+        resolved_interfaces: List[TypeInfo] = []
+        for iface_name in t.interfaces:
+            iface = find_type(t, iface_name, by_simple)
+            if iface is not None:
+                resolved_interfaces.append(iface)
+        # 类级映射：实现类优先，否则取接口
+        class_verbs, class_paths, class_version = [], [], ""
+        class_map_ann = None
+        for a in t.annotations:
+            if a.name.rsplit(".", 1)[-1] == "RequestMapping":
+                class_map_ann = a
+                break
+        if class_map_ann is None:
+            for iface in resolved_interfaces:
+                for a in iface.annotations:
+                    if a.name.rsplit(".", 1)[-1] == "RequestMapping":
+                        class_map_ann = a
+                        break
+                if class_map_ann is not None:
+                    break
+        if class_map_ann is not None:
+            _, class_paths, version = mapping_info(class_map_ann, t, constants)
+            class_version = version or ""
+            class_base_paths = class_paths or [""]
+        else:
+            class_base_paths = [""]
+
+        for method in t.methods:
+            own_map_ann = None
+            perm_anns: List[Annotation] = []
+            for a in method.annotations:
+                simple = a.name.rsplit(".", 1)[-1]
+                if simple in MAPPING_ANNOTATIONS and own_map_ann is None:
+                    own_map_ann = a
+                if simple == PERMISSION_ANNOTATION:
+                    perm_anns.append(a)
+            iface_method: Optional[MethodInfo] = None
+            if own_map_ann is None:
+                for iface in resolved_interfaces:
+                    matches = [m for m in iface.methods if m.name == method.name]
+                    exact = [m for m in matches if m.param_count == method.param_count]
+                    if exact:
+                        iface_method = exact[0]
+                    elif len(matches) == 1:
+                        iface_method = matches[0]
+                    if iface_method is not None:
+                        break
+            map_ann = own_map_ann
+            if map_ann is None and iface_method is not None:
+                for a in iface_method.annotations:
+                    if a.name.rsplit(".", 1)[-1] in MAPPING_ANNOTATIONS:
+                        map_ann = a
+                        break
+            if map_ann is None:
+                continue
+            # 权限注解缺失时兼容接口方法上的注解
+            if not perm_anns and iface_method is not None:
+                perm_anns = [a for a in iface_method.annotations
+                             if a.name.rsplit(".", 1)[-1] == PERMISSION_ANNOTATION]
+            verbs, method_paths, m_version = mapping_info(map_ann, t, constants)
+            if not verbs:
+                verbs = [""]
+            perm_codes: List[str] = []
+            require_login = True
+            for pa in perm_anns:
+                value, rl = permission_value(pa, t, constants)
+                require_login = require_login and rl
+                if value is None:
+                    unresolved.append((os.path.relpath(t.path, ROOT).replace("\\", "/"), pa.args,
+                                       "无法解析 @RequirePermission 参数（非常量/未知常量）"))
+                    continue
+                if value:
+                    if value not in perm_codes:
+                        perm_codes.append(value)
+            annotated = bool(perm_anns)
+            summary = method.javadoc or (iface_method.javadoc if iface_method else "")
+            if not summary:
+                summary = "{0}#{1}".format(t.name, method.name)
+            service = service_name_for(t.path, service_cache)
+            base_paths = class_paths if class_paths else [""]
+            if not base_paths:
+                base_paths = [""]
+            final_method_paths = method_paths if method_paths else [""]
+            for verb in verbs:
+                for base in base_paths:
+                    for mp in final_method_paths:
+                        rendered = render_path(base, class_version or m_version or "", mp)
+                        if not rendered:
+                            continue
+                        endpoints.append(Endpoint(
+                            service_name=service,
+                            class_name=t.name,
+                            method_name=method.name,
+                            http_method=verb,
+                            path=rendered,
+                            perm_codes=list(perm_codes),
+                            require_login=require_login,
+                            annotated=annotated,
+                            name=summary,
+                            file=os.path.relpath(t.path, ROOT).replace("\\", "/"),
+                        ))
+    return ScanResult(endpoints=endpoints, unresolved=unresolved, types=by_name)
+
+
+def permission_handlers(scan: ScanResult) -> Dict[str, Dict[str, str]]:
+    """由端点汇总「权限码 → 名称/路径/方法/来源」，兼容 gen-perm-seeds.py 的数据结构。"""
+    found: Dict[str, Dict[str, str]] = {}
+    for ep in scan.endpoints:
+        for code in ep.perm_codes:
+            entry = found.get(code)
+            if entry is None:
+                found[code] = {
+                    "name": ep.name,
+                    "path": ep.path,
+                    "method": ep.http_method,
+                    "source": ep.file,
+                }
+            else:
+                paths = sorted({p for p in entry["path"].split(",") if p} | {ep.path})
+                methods = sorted({m for m in entry["method"].split(",") if m} | {ep.http_method})
+                entry["path"] = ",".join(paths)
+                entry["method"] = ",".join(methods)
+                if not entry.get("name"):
+                    entry["name"] = ep.name
+    return found

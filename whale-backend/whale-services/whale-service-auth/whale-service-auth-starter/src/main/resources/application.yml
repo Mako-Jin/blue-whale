@@ -98,6 +98,23 @@ whale:
       password: ${QA_ADMIN_PASSWORD:}
       role-code: ${QA_ADMIN_ROLE:}
       tenant-id: ${QA_ADMIN_TENANT_ID:}
+  # 资源驱动判权（P4 灰度）：默认关闭；开启后按 sys_resource 本地快照 + PathPattern 判权，
+  # 与 @RequirePermission 不一致/缺资源/UNGOVERNED 均 fail-closed 403（B0 先在 auth 自证）。
+  permission:
+    resource-driven:
+      enabled: ${WHALE_RESOURCE_DRIVEN_ENABLED:false}
+      service-name: ${spring.application.name}
+      refresh-interval-seconds: ${WHALE_RESOURCE_DRIVEN_REFRESH_SECONDS:60}
+      broadcast-enabled: ${WHALE_RESOURCE_DRIVEN_BROADCAST_ENABLED:true}
+  # 启动资源清单上报（P3）：默认关闭，按服务灰度开启；异步尽力而为，失败只 WARN。
+  resource:
+    report:
+      enabled: ${WHALE_RESOURCE_REPORT_ENABLED:false}
+      url: ${WHALE_SERVICE_AUTH_URL:http://whale-service-auth}
+      report-path: /auth/v1/internal/resource/report
+      timeout-millis: 1500
+      max-attempts: 3
+      initial-backoff-millis: 2000
   auth:
     # 超级管理员硬旁路开关（三员分立收尾）：交付完成三员拆分后置 false，
     # 超管账号立即按停用处理（登录 + 存量 accessToken 同时失效），

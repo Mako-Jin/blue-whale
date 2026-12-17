@@ -63,6 +63,16 @@ class ResourceAggregateTest {
     }
 
     @Test
+    @DisplayName("AUTHENTICATED：仅需登录模式可设置，清空绑定不会把它降级为 UNGOVERNED")
+    void shouldAllowAuthenticatedMode() {
+        ResourceAggregate resource = apiResource();
+        resource.changeAccessMode(ResourceAggregate.ACCESS_AUTHENTICATED);
+        assertEquals(ResourceAggregate.ACCESS_AUTHENTICATED, resource.getAccessMode());
+        resource.bindPermissions(List.of());
+        assertEquals(ResourceAggregate.ACCESS_AUTHENTICATED, resource.getAccessMode());
+    }
+
+    @Test
     @DisplayName("changeVisibility：仅允许 INTERNAL / EXTERNAL")
     void shouldValidateVisibility() {
         ResourceAggregate resource = apiResource();

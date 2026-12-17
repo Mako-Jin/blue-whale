@@ -36,6 +36,7 @@ import AnnouncementList from '../pages/message/AnnouncementList';
 import TemplateList from '../pages/message/TemplateList';
 import OrderList from '../pages/pay/OrderList';
 import PermissionList from '../pages/permission/PermissionList';
+import ResourceList from '../pages/system/api-resource/ResourceList';
 import RoleList from '../pages/role/RoleList';
 import CatalogPage from '../pages/music/CatalogPage';
 import PasswordPolicy from '../pages/system/password-policy';
@@ -103,6 +104,7 @@ const COMPONENT_MAP: Record<
   | 'system/brand'
   | 'system/user-profile'
   | 'system/user-group'
+  | 'system/api-resource'
   | 'system/perm-strategy'
   | 'system/role-constraint'
   | 'system/session'
@@ -150,6 +152,7 @@ const COMPONENT_MAP: Record<
   'system/brand': BrandList,
   'system/user-profile': UserProfilePage,
   'system/user-group': UserGroupList,
+  'system/api-resource': ResourceList,
   'system/perm-strategy': PermStrategyList,
   'system/role-constraint': RoleConstraintList,
   'system/session': SessionList,

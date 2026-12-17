@@ -12,7 +12,10 @@ import com.bluewhale.auth.application.model.vo.ResourceReportVO;
 import com.bluewhale.auth.application.model.vo.ResourceSnapshotVO;
 import com.bluewhale.auth.application.model.vo.ResourceStatsVO;
 import com.bluewhale.auth.application.model.vo.ResourceVO;
+import com.bluewhale.auth.application.event.DomainEventPublisher;
 import com.bluewhale.auth.application.service.ResourceAppService;
+import com.bluewhale.auth.domain.event.AuthDomainEvent;
+import com.bluewhale.auth.domain.event.ResourceDomainEvent;
 import com.bluewhale.auth.domain.aggregate.GatewayWhitelistAggregate;
 import com.bluewhale.auth.domain.aggregate.ResourceAggregate;
 import com.bluewhale.auth.domain.repository.GatewayWhitelistRepository;
@@ -58,6 +61,7 @@ public class ResourceAppServiceImpl implements ResourceAppService {
     private final PermissionRepository permissionRepository;
     private final GatewayWhitelistRepository gatewayWhitelistRepository;
     private final Environment environment;
+    private final DomainEventPublisher domainEventPublisher;
 
     /**
      * 分页查询资源
@@ -119,7 +123,9 @@ public class ResourceAppServiceImpl implements ResourceAppService {
             }
         }
         resource.bindPermissions(normalized);
-        return ResourceVO.from(resourceRepository.save(resource));
+        ResourceAggregate saved = resourceRepository.save(resource);
+        publishChanged(saved.getId());
+        return ResourceVO.from(saved);
     }
 
     /**
@@ -140,7 +146,9 @@ public class ResourceAppServiceImpl implements ResourceAppService {
                     "置为白名单请使用加入白名单接口（需填写放行原因）");
         }
         resource.changeAccessMode(target);
-        return ResourceVO.from(resourceRepository.save(resource));
+        ResourceAggregate saved = resourceRepository.save(resource);
+        publishChanged(saved.getId());
+        return ResourceVO.from(saved);
     }
 
     /**
@@ -172,7 +180,9 @@ public class ResourceAppServiceImpl implements ResourceAppService {
                     command.remark().trim()));
         }
         resource.changeAccessMode(ResourceAggregate.ACCESS_WHITELIST);
-        return ResourceVO.from(resourceRepository.save(resource));
+        ResourceAggregate saved = resourceRepository.save(resource);
+        publishChanged(saved.getId());
+        return ResourceVO.from(saved);
     }
 
     /**
@@ -187,7 +197,9 @@ public class ResourceAppServiceImpl implements ResourceAppService {
     public ResourceVO changeVisibility(Long id, ChangeResourceVisibilityCommand command) {
         ResourceAggregate resource = requireResource(id);
         resource.changeVisibility(command.visibility());
-        return ResourceVO.from(resourceRepository.save(resource));
+        ResourceAggregate saved = resourceRepository.save(resource);
+        publishChanged(saved.getId());
+        return ResourceVO.from(saved);
     }
 
     /**
@@ -219,6 +231,9 @@ public class ResourceAppServiceImpl implements ResourceAppService {
             reported.add(resource);
         }
         int affected = reported.isEmpty() ? 0 : resourceRepository.upsertReport(reported, now);
+        if (affected > 0) {
+            publishChanged(null);
+        }
         return new ResourceReportVO(command.serviceName().trim(), affected, command.appVersion());
     }
 
@@ -330,6 +345,15 @@ public class ResourceAppServiceImpl implements ResourceAppService {
         }
         Boolean externalOnly = environment.getProperty("whale.api-doc.external-only", Boolean.class);
         return Boolean.TRUE.equals(externalOnly);
+    }
+
+    /**
+     * 发布资源变更领域事件（事务提交后由基础设施层刷新本实例快照并广播其他实例）
+     *
+     * @param resourceId 资源主键（批量上报等场景可为空）
+     */
+    private void publishChanged(Long resourceId) {
+        domainEventPublisher.publish(new ResourceDomainEvent(resourceId, AuthDomainEvent.ChangeType.UPDATED));
     }
 
     /**

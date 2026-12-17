@@ -7,6 +7,7 @@ import com.bluewhale.auth.application.model.query.ResourcePageQuery;
 import com.bluewhale.auth.application.model.vo.ApiDocSettingVO;
 import com.bluewhale.auth.application.model.vo.ResourceReportVO;
 import com.bluewhale.auth.application.model.vo.ResourceVO;
+import com.bluewhale.auth.application.event.DomainEventPublisher;
 import com.bluewhale.auth.domain.aggregate.GatewayWhitelistAggregate;
 import com.bluewhale.auth.domain.aggregate.ResourceAggregate;
 import com.bluewhale.auth.domain.repository.GatewayWhitelistRepository;
@@ -41,10 +42,11 @@ class ResourceAppServiceImplTest {
     private final PermissionRepository permissionRepository = mock(PermissionRepository.class);
     private final GatewayWhitelistRepository gatewayWhitelistRepository = mock(GatewayWhitelistRepository.class);
     private final MockEnvironment environment = new MockEnvironment();
+    private final DomainEventPublisher domainEventPublisher = mock(DomainEventPublisher.class);
 
     private ResourceAppServiceImpl service() {
         return new ResourceAppServiceImpl(resourceRepository, permissionRepository, gatewayWhitelistRepository,
-                environment);
+                environment, domainEventPublisher);
     }
 
     private static ResourceAggregate apiResource(Long id) {
