@@ -17,6 +17,8 @@
 4. **改造节奏**：分服务、分批改造；**当前批次只改权限服务（whale-service-auth）**。控制器上的 `@RequirePermission` 完全去掉要等体系建立后，前期兼容保留。
 5. **数据对象资源的消费方**：见 §四-5 说明；ABAC 引擎是主要消费方，权限树/管理页与审计是前两批消费方。
 6. **`sys_permission.path/method` 两列**：资源表稳定后再决定是否删除；过渡期保留并明确为只读展示字段。
+7. **接口文档两态（2026-12-17 追加）**：正式环境只展示「允许外部调用」的接口；内部环境（联调/测试）展示全部接口；管理员界面可设置（全局 `doc_mode` + 单资源 `visibility`），见 §3.3。
+8. **数据权限（ABAC）先设计、后开发（2026-12-17 追加）**：模型/注解/策略/执行点/缓存/审计先在 §3.6 定稿，代码实现排到接口资源体系之后（M1–M3 延后排期）。
 
 ---
 
@@ -85,7 +87,11 @@ sys_resource  ──<  sys_resource_permission  >──  sys_permission  ──<
 2. **资源详情**：方法/路径/参数/请求响应结构（聚合各服务 `/v3/api-docs` 后渲染，见下）、绑定权限列表（可编辑）、命中的白名单规则（可跳转/新增）、上报实例与版本、变更记录（审计）。
 3. **治理操作**：绑定/解绑权限（写 `sys_resource_permission`，`MANUAL` 覆盖标注 `source`）、加入白名单（写 `sys_gateway_whitelist`，必填原因）、标记 INTERNAL、停用资源；均需权限码 + `@AuditLog`。
 4. **差异视图**：清单有库无（未跑迁移/漏上报）、库有清单无（脏数据/旧版本）、上报有清单无（服务跑了未登记路径）、未治理资源数。
-5. **Swagger 能力**：按服务聚合 `/v3/api-docs`（auth 代理或网关聚合，按需缓存）；未引入 springdoc 的服务在批次里逐个补 starter 依赖；在线调试（Try it out）复用现有网关 + 当前登录会话，首版可以不开放或仅对平台超管开放。
+5. **Swagger 能力与文档两态**：
+   - `sys_resource.visibility ∈ {INTERNAL, EXTERNAL}`：`EXTERNAL` = 允许外部调用，正式环境文档展示；默认 `INTERNAL`（仅内部联调可见）。
+   - `sys_api_doc_setting` 全局键 `doc_mode ∈ {AUTO, EXTERNAL_ONLY, ALL}`（管理员界面可设）：`AUTO` 按部署环境判定（prod → EXTERNAL_ONLY，其余 → ALL）；`EXTERNAL_ONLY` 只出 `visibility=EXTERNAL` 的资源；`ALL` 全量。
+   - 文档查询/页面按生效模式过滤：正式环境只出现 `EXTERNAL` 接口（可按服务过滤），内部环境（联调）展示全部（含 `INTERNAL` 与未治理提示）。
+   - 按服务聚合 `/v3/api-docs`（auth 代理或网关聚合，按需缓存）；未引入 springdoc 的服务在批次里逐个补 starter 依赖；在线调试（Try it out）复用现有网关 + 当前登录会话，首版可以不开放或仅对平台超管开放。
 
 管理接口权限种子（V68 同批）：`sys:auth:resource:list`、`sys:auth:resource:edit`、`sys:auth:resource:whitelist`、`sys:auth:resource:sync`（触发清单/上报对账），附菜单种子；号段按 `MAX(id)+ROW_NUMBER` 取号。
 
@@ -104,9 +110,27 @@ sys_resource  ──<  sys_resource_permission  >──  sys_permission  ──<
 | **B0（当前）** | 基础设施 + `whale-service-auth` | V68 建表+种子；auth 资源聚合/仓储/内部上报与查询接口；构建期清单生成器（修常量盲点、收编 CRM 手工种子）；`ResourceReporter`；auth 管理接口 + admin 管理页（总览/详情/治理/差异）；auth 自身开资源驱动开关（灰度自证） | auth 自身所有受保护接口均有资源且治理状态非 UNGOVERNED；单测+门禁+管理页可用 |
 | **B1** | 选 2–3 个试点服务（建议 gateway、audit、file） | 补清单与资源行、开 `ResourceReporter`、按需补 springdoc、OpenAPI 聚合上线 | 试点服务资源驱动判权开且链路冒烟全绿 |
 | **B2…Bn** | 其余业务应用按域分批（oa/pdm/workflow → crm/erp/mes → 其余） | 每批：清单生成 → 迁移 → 上报 → 开关灰度 → 回归链路 | 每批 `check-resource-coverage` 绿 + 对应链路冒烟绿 |
-| **ABAC-M1** | 公共 SDK | `@DataResource`/`@DataField`、数据资源登记进 `sys_resource`、对象级判权（服务方法切面） | 对象级授权可用、权限树可见 |
-| **ABAC-M2** | 公共 SDK + 试点域 | 字段级：出参按字段权限脱敏/裁剪（Jackson/ResponseBodyAdvice 或 `@DataField` 序列化过滤）；`sys_abac_policy` + 管理页 | 试点域字段级生效、单测覆盖 |
-| **ABAC-M3** | 按域逐批 | 行级：MyBatis 拦截器按策略注入条件（condition JSON），逐域开白名单式接入 | 每域单独评审后开启，默认关 |
+| **ABAC-M1（设计已定，开发延后）** | 公共 SDK | `@DataResource`/`@DataField`、数据资源登记进 `sys_resource`、对象级判权（服务方法切面） | 对象级授权可用、权限树可见 |
+| **ABAC-M2（设计已定，开发延后）** | 公共 SDK + 试点域 | 字段级：出参按字段权限脱敏/裁剪；`sys_abac_policy` + 管理页 | 试点域字段级生效、单测覆盖 |
+| **ABAC-M3（设计已定，开发延后）** | 按域逐批 | 行级：MyBatis 拦截器按策略注入条件（condition JSON），逐域开白名单式接入 | 每域单独评审后开启，默认关 |
+
+### 3.6 数据权限（ABAC）设计稿（先设计，开发延后）
+
+**定位**：ABAC 消费 `sys_resource` 的数据对象/字段资源与 `sys_abac_policy` 策略，执行点在业务服务（PEP），判权数据（策略快照）从 auth 下发。
+
+1. **资源声明（对象 + 字段）**
+   - `@DataResource(key="data:crm:customer", name="客户档案", domain="crm", actions={READ,UPDATE,EXPORT,DELETE})` 标注在聚合/DTO/服务方法上；`@DataField(key="amount", name="合同金额", sensitive=true, mask="***")` 标注在字段/DTO 属性上；字段资源 `parent_key` 指向对象资源键。
+   - 构建期扫描器把注解产出到资源清单 JSON + Flyway 种子（与 API 资源同一管线、同一门禁：未登记/未治理即失败）。`resource_type=DATA_OBJECT/FIELD`，`service_name` 记声明方服务。
+2. **策略模型 `sys_abac_policy`**
+   - 字段：`policy_code`(唯一)、`resource_pattern`（`data:crm:customer`、`data:crm:customer:amount`、`data:crm:*`）、`action`（READ/UPDATE/EXPORT/DELETE…）、`subject_type`（ROLE/USER/DEPT/ATTR）、`subject_value`、`effect`（ALLOW/DENY，DENY 优先）、`condition_json`（行过滤/字段规则：`{"field":"dept_id","op":"IN","value":"$user.deptId"}`、`{"mask":"amount"}`）、`priority`、`status`、审计列。
+   - 判定：`(resource_key, action, subject集合)` 匹配 → 优先级 + DENY 覆盖 → 默认拒绝（字段级默认原样但对象级必须显式放行；字段敏感项默认脱敏，白名单式开放）。缓存键 `whale:{tenantId}:cache:auth:abac:{userId}`，变更走现有 Redisson 广播失效（复用 `AuthPermissionCacheInvalidator` 模式）。
+3. **执行点 PEP（业务服务内，SDK 提供）**
+   - 对象级：服务方法切面读 `@DataResource`/参数，调 auth-sdk `AbacDecision`（本地策略快照 + 缓存），无权限抛统一 403；批量查询可按集合一次判定。
+   - 字段级：出参序列化阶段（Jackson `BeanSerializerModifier` / `ResponseBodyAdvice`）按策略对 `@DataField` 做脱敏（`mask`）或字段裁剪；`@JsonView` 不动，避免与既有接口序列化冲突。
+   - 行级：MyBatis `Interceptor` 解析 SQL 表 ↔ `resource_key` 映射（清单显式声明 `table_name`），注入 `AND dept_id IN (...)` 类条件；只对开启行级策略的域生效，默认关，可回滚。
+4. **管理面**：授权树挂数据对象/字段节点；策略 CRUD 页面 + 命中预览（选用户/角色看可见对象/字段）；接口资源页数据资源 Tab。
+5. **审计与可观测**：对象级拒绝/字段级脱敏/行级注入计数打点；审计日志带 `resource_key`、`action`、`policy`。
+6. **排期**：本节仅设计定稿，开发延后到接口资源体系（B0–B1）稳定后按 ABAC-M1→M2→M3 逐里程碑排期。
 
 ---
 
