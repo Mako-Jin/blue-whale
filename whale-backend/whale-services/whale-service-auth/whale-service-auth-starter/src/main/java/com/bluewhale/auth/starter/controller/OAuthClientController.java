@@ -2,6 +2,7 @@ package com.bluewhale.auth.starter.controller;
 
 import com.bluewhale.auth.application.model.command.SaveOAuthClientCommand;
 import com.bluewhale.auth.application.model.query.OAuthClientPageQuery;
+import com.bluewhale.auth.application.model.vo.OAuthClientSecretVO;
 import com.bluewhale.auth.application.service.OAuthClientAppService;
 import com.bluewhale.auth.interfaces.api.OAuthClientApi;
 import com.bluewhale.auth.interfaces.dto.request.OAuthClientSaveRequest;
@@ -43,11 +44,13 @@ public class OAuthClientController implements OAuthClientApi {
      */
     @Override
     @RequirePermission("sys:oauth:client:list")
-    public Result<PageResult<OAuthClientResponse>> page(PageQuery pageQuery,
-                                                        @RequestParam(required = false) String keyword,
-                                                        @RequestParam(required = false) Integer status) {
-        return Result.ok(oauthClientAssembler.toPage(oauthClientAppService.page(new OAuthClientPageQuery(
-                pageQuery.getCurrent(), pageQuery.getSize(), keyword, status))));
+    public Result<PageResult<OAuthClientResponse>> page(
+        PageQuery pageQuery,
+        @RequestParam(required = false) String keyword,
+        @RequestParam(required = false) Integer status
+    ) {
+        OAuthClientPageQuery oAuthClientPageQuery = new OAuthClientPageQuery(pageQuery.getCurrent(), pageQuery.getSize(), keyword, status);
+        return Result.ok(oauthClientAssembler.toPage(oauthClientAppService.page(oAuthClientPageQuery)));
     }
 
     /**
@@ -58,8 +61,12 @@ public class OAuthClientController implements OAuthClientApi {
      */
     @Override
     @RequirePermission("sys:oauth:client:add")
-    @AuditLog(operation = "注册 OAuth 客户端", type = OperateType.CREATE, targetType = "sys_oauth_client",
-            recordParams = false)
+    @AuditLog(
+        operation = "注册 OAuth 客户端",
+        type = OperateType.CREATE,
+        targetType = "sys_oauth_client",
+        recordParams = false
+    )
     public Result<OAuthClientSecretResponse> create(@Valid @RequestBody OAuthClientSaveRequest request) {
         SaveOAuthClientCommand command = oauthClientAssembler.toCommand(request);
         return Result.ok(oauthClientAssembler.toSecretResponse(oauthClientAppService.create(command)));
@@ -74,10 +81,17 @@ public class OAuthClientController implements OAuthClientApi {
      */
     @Override
     @RequirePermission("sys:oauth:client:edit")
-    @AuditLog(operation = "编辑 OAuth 客户端", type = OperateType.UPDATE, targetType = "sys_oauth_client",
-            targetId = "#id", recordParams = false)
-    public Result<OAuthClientResponse> update(@PathVariable Long id,
-                                              @Valid @RequestBody OAuthClientSaveRequest request) {
+    @AuditLog(
+        operation = "编辑 OAuth 客户端",
+        type = OperateType.UPDATE,
+        targetType = "sys_oauth_client",
+        targetId = "#id",
+        recordParams = false
+    )
+    public Result<OAuthClientResponse> update(
+        @PathVariable Long id,
+        @Valid @RequestBody OAuthClientSaveRequest request
+    ) {
         SaveOAuthClientCommand command = oauthClientAssembler.toCommand(request);
         return Result.ok(oauthClientAssembler.toResponse(oauthClientAppService.update(id, command)));
     }
@@ -90,10 +104,16 @@ public class OAuthClientController implements OAuthClientApi {
      */
     @Override
     @RequirePermission("sys:oauth:client:secret")
-    @AuditLog(operation = "轮换 OAuth 客户端密钥", type = OperateType.UPDATE,
-            targetType = "sys_oauth_client", targetId = "#id", recordParams = false)
+    @AuditLog(
+        operation = "轮换 OAuth 客户端密钥",
+        type = OperateType.UPDATE,
+        targetType = "sys_oauth_client",
+        targetId = "#id",
+        recordParams = false
+    )
     public Result<OAuthClientSecretResponse> rotateSecret(@PathVariable Long id) {
-        return Result.ok(oauthClientAssembler.toSecretResponse(oauthClientAppService.rotateSecret(id)));
+        OAuthClientSecretVO oAuthClientSecretVO = oauthClientAppService.rotateSecret(id);
+        return Result.ok(oauthClientAssembler.toSecretResponse(oAuthClientSecretVO));
     }
 
     /**
@@ -104,8 +124,12 @@ public class OAuthClientController implements OAuthClientApi {
      */
     @Override
     @RequirePermission("sys:oauth:client:delete")
-    @AuditLog(operation = "停用 OAuth 客户端", type = OperateType.UPDATE, targetType = "sys_oauth_client",
-            targetId = "#id")
+    @AuditLog(
+        operation = "停用 OAuth 客户端",
+        type = OperateType.UPDATE,
+        targetType = "sys_oauth_client",
+        targetId = "#id"
+    )
     public Result<Void> disable(@PathVariable Long id) {
         oauthClientAppService.disable(id);
         return Result.ok();

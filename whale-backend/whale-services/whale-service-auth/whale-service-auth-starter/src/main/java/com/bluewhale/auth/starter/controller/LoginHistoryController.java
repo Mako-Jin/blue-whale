@@ -65,16 +65,20 @@ public class LoginHistoryController implements LoginHistoryApi {
      */
     @Override
     @RequirePermission("sys:login:history:list")
-    public Result<PageResult<LoginHistoryResponse>> page(PageQuery pageQuery,
-                                                         @RequestParam(required = false) Long userId,
-                                                         @RequestParam(required = false) String result,
-                                                         @RequestParam(required = false)
-                                                         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startTime,
-                                                         @RequestParam(required = false)
-                                                         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endTime) {
-        return Result.ok(loginHistoryAssembler.toPage(sessionManageAppService.pageLoginHistory(
-                new LoginHistoryPageQuery(pageQuery.getCurrent(), pageQuery.getSize(), userId, result,
-                        startTime, endTime))));
+    public Result<PageResult<LoginHistoryResponse>> page(
+        PageQuery pageQuery,
+        @RequestParam(required = false) Long userId,
+        @RequestParam(required = false) String result,
+        @RequestParam(required = false)
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startTime,
+        @RequestParam(required = false)
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endTime
+    ) {
+        LoginHistoryPageQuery loginHistoryPageQuery = new LoginHistoryPageQuery(
+            pageQuery.getCurrent(), pageQuery.getSize(), userId, result, startTime, endTime
+        );
+        PageResult<LoginHistoryVO> loginHistoryVOPageResult = sessionManageAppService.pageLoginHistory(loginHistoryPageQuery);
+        return Result.ok(loginHistoryAssembler.toPage(loginHistoryVOPageResult));
     }
 
     /**
@@ -89,13 +93,19 @@ public class LoginHistoryController implements LoginHistoryApi {
      */
     @Override
     @RequirePermission("sys:login:history:export")
-    @AuditLog(operation = "导出登录历史", type = OperateType.EXPORT, targetType = "sys_login_history",
-            recordResult = false)
-    public void export(@RequestParam(required = false) Long userId,
-                       @RequestParam(required = false) String result,
-                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startTime,
-                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endTime,
-                       HttpServletResponse response) throws IOException {
+    @AuditLog(
+        operation = "导出登录历史",
+        type = OperateType.EXPORT,
+        targetType = "sys_login_history",
+        recordResult = false
+    )
+    public void export(
+        @RequestParam(required = false) Long userId,
+        @RequestParam(required = false) String result,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startTime,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endTime,
+        HttpServletResponse response
+    ) throws IOException {
         List<LoginHistoryVO> rows = fetchAllForExport(userId, result, startTime, endTime);
         writeCsv(response, rows);
     }
@@ -109,14 +119,17 @@ public class LoginHistoryController implements LoginHistoryApi {
      * @param endTime 截止时间（可空）
      * @return 全量导出行
      */
-    private List<LoginHistoryVO> fetchAllForExport(Long userId, String result,
-                                                   LocalDateTime startTime, LocalDateTime endTime) {
+    private List<LoginHistoryVO> fetchAllForExport(
+        Long userId, String result, LocalDateTime startTime, LocalDateTime endTime
+    ) {
         List<LoginHistoryVO> rows = new ArrayList<>();
         long current = 1;
         PageResult<LoginHistoryVO> page;
         do {
-            page = sessionManageAppService.pageLoginHistory(new LoginHistoryPageQuery(
-                    current, EXPORT_PAGE_SIZE, userId, result, startTime, endTime));
+            LoginHistoryPageQuery loginHistoryPageQuery = new LoginHistoryPageQuery(
+                current, EXPORT_PAGE_SIZE, userId, result, startTime, endTime
+            );
+            page = sessionManageAppService.pageLoginHistory(loginHistoryPageQuery);
             rows.addAll(page.getRecords());
             current++;
         } while (!page.getRecords().isEmpty() && rows.size() < page.getTotal());
@@ -134,11 +147,15 @@ public class LoginHistoryController implements LoginHistoryApi {
         String fileName = "login-history-" + FILE_NAME_FORMATTER.format(LocalDateTime.now()) + ".csv";
         response.setContentType("text/csv;charset=UTF-8");
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        response.setHeader("Content-Disposition", "attachment; filename=\"" + fileName
-                + "\"; filename*=UTF-8''" + URLEncoder.encode(fileName, StandardCharsets.UTF_8));
+        response.setHeader(
+            "Content-Disposition", "attachment; filename=\"" + fileName
+                + "\"; filename*=UTF-8''" + URLEncoder.encode(fileName, StandardCharsets.UTF_8)
+        );
         response.getOutputStream().write(new byte[]{(byte) 0xEF, (byte) 0xBB, (byte) 0xBF});
-        try (Writer writer = new BufferedWriter(
-                new OutputStreamWriter(response.getOutputStream(), StandardCharsets.UTF_8))) {
+        try (
+            OutputStreamWriter outputStreamWriter = new OutputStreamWriter(response.getOutputStream(), StandardCharsets.UTF_8);
+            Writer writer = new BufferedWriter(outputStreamWriter)
+        ) {
             writer.write(CSV_HEADER);
             for (LoginHistoryVO row : rows) {
                 writer.write('\n');
@@ -154,10 +171,15 @@ public class LoginHistoryController implements LoginHistoryApi {
      * @return CSV 行文本
      */
     private String toCsvLine(LoginHistoryVO row) {
-        return quote(String.valueOf(row.id())) + ',' + quote(String.valueOf(row.tenantId())) + ','
-                + quote(String.valueOf(row.userId())) + ',' + quote(row.username()) + ','
-                + quote(row.loginType()) + ',' + quote(row.loginResult()) + ',' + quote(row.failureReason())
-                + ',' + quote(row.ip()) + ',' + quote(row.userAgent()) + ','
+        return quote(String.valueOf(row.id())) + ','
+                + quote(String.valueOf(row.tenantId())) + ','
+                + quote(String.valueOf(row.userId())) + ','
+                + quote(row.username()) + ','
+                + quote(row.loginType()) + ','
+                + quote(row.loginResult()) + ','
+                + quote(row.failureReason())
+                + ',' + quote(row.ip()) + ','
+                + quote(row.userAgent()) + ','
                 + quote(row.deviceFingerprint()) + ','
                 + quote(row.loginTime() == null ? null : LOGIN_TIME_FORMATTER.format(row.loginTime()));
     }

@@ -51,9 +51,7 @@ public class ReauthController {
      * @param password 当前登录用户的明文口令
      * @author BlueWhale
      */
-    public record ReauthRequest(
-            @NotBlank(message = "{validation.auth.reauth.password-required}") String password) {
-    }
+    public record ReauthRequest(@NotBlank(message = "{validation.auth.reauth.password-required}") String password) {}
 
     /**
      * 验密响应
@@ -62,6 +60,5 @@ public class ReauthController {
      * @param expiresIn 有效期秒数
      * @author BlueWhale
      */
-    public record ReauthResponse(String token, long expiresIn) {
-    }
+    public record ReauthResponse(String token, long expiresIn) {}
 }

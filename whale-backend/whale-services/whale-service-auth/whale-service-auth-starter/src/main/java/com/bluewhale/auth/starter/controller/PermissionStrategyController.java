@@ -2,6 +2,7 @@ package com.bluewhale.auth.starter.controller;
 
 import com.bluewhale.auth.application.model.command.SavePermissionStrategyCommand;
 import com.bluewhale.auth.application.model.query.StrategyPageQuery;
+import com.bluewhale.auth.application.model.vo.PermissionStrategyVO;
 import com.bluewhale.auth.application.service.PermissionStrategyAppService;
 import com.bluewhale.auth.interfaces.api.PermissionStrategyApi;
 import com.bluewhale.auth.interfaces.dto.request.PermissionStrategySaveRequest;
@@ -42,11 +43,13 @@ public class PermissionStrategyController implements PermissionStrategyApi {
      */
     @Override
     @RequirePermission("sys:perm:strategy:list")
-    public Result<PageResult<PermissionStrategyResponse>> page(PageQuery pageQuery,
-                                                               @RequestParam(required = false) String keyword,
-                                                               @RequestParam(required = false) String strategyType) {
-        return Result.ok(permissionStrategyAssembler.toPage(permissionStrategyAppService.page(
-                new StrategyPageQuery(pageQuery.getCurrent(), pageQuery.getSize(), keyword, strategyType))));
+    public Result<PageResult<PermissionStrategyResponse>> page(
+        PageQuery pageQuery,
+        @RequestParam(required = false) String keyword,
+        @RequestParam(required = false) String strategyType
+    ) {
+        StrategyPageQuery strategyPageQuery = new StrategyPageQuery(pageQuery.getCurrent(), pageQuery.getSize(), keyword, strategyType);
+        return Result.ok(permissionStrategyAssembler.toPage(permissionStrategyAppService.page(strategyPageQuery)));
     }
 
     /**
@@ -72,10 +75,16 @@ public class PermissionStrategyController implements PermissionStrategyApi {
      */
     @Override
     @RequirePermission("sys:perm:strategy:edit")
-    @AuditLog(operation = "编辑权限策略", type = OperateType.UPDATE, targetType = "sys_permission_strategy",
-            targetId = "#id")
-    public Result<PermissionStrategyResponse> update(@PathVariable Long id,
-                                                     @Valid @RequestBody PermissionStrategySaveRequest request) {
+    @AuditLog(
+        operation = "编辑权限策略",
+        type = OperateType.UPDATE,
+        targetType = "sys_permission_strategy",
+        targetId = "#id"
+    )
+    public Result<PermissionStrategyResponse> update(
+        @PathVariable Long id,
+        @Valid @RequestBody PermissionStrategySaveRequest request
+    ) {
         SavePermissionStrategyCommand command = permissionStrategyAssembler.toCommand(request);
         return Result.ok(permissionStrategyAssembler.toResponse(permissionStrategyAppService.update(id, command)));
     }
@@ -88,8 +97,12 @@ public class PermissionStrategyController implements PermissionStrategyApi {
      */
     @Override
     @RequirePermission("sys:perm:strategy:delete")
-    @AuditLog(operation = "删除权限策略", type = OperateType.DELETE, targetType = "sys_permission_strategy",
-            targetId = "#id")
+    @AuditLog(
+        operation = "删除权限策略",
+        type = OperateType.DELETE,
+        targetType = "sys_permission_strategy",
+        targetId = "#id"
+    )
     public Result<Void> delete(@PathVariable Long id) {
         permissionStrategyAppService.delete(id);
         return Result.ok();
@@ -103,9 +116,14 @@ public class PermissionStrategyController implements PermissionStrategyApi {
      */
     @Override
     @RequirePermission("sys:perm:strategy:set-default")
-    @AuditLog(operation = "设置默认权限策略", type = OperateType.UPDATE, targetType = "sys_permission_strategy",
-            targetId = "#id")
+    @AuditLog(
+        operation = "设置默认权限策略",
+        type = OperateType.UPDATE,
+        targetType = "sys_permission_strategy",
+        targetId = "#id"
+    )
     public Result<PermissionStrategyResponse> setDefault(@PathVariable Long id) {
-        return Result.ok(permissionStrategyAssembler.toResponse(permissionStrategyAppService.setDefault(id)));
+        PermissionStrategyVO permissionStrategyVO = permissionStrategyAppService.setDefault(id);
+        return Result.ok(permissionStrategyAssembler.toResponse(permissionStrategyVO));
     }
 }

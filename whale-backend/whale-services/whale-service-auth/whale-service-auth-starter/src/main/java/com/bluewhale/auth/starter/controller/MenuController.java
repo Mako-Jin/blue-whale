@@ -104,8 +104,17 @@ public class MenuController implements MenuApi {
      * @return 保存菜单命令
      */
     private SaveMenuCommand toCommand(MenuRequest request) {
-        return new SaveMenuCommand(request.getParentId(), request.getName(), request.getPath(),
-                request.getComponent(), request.getIcon(), request.getSort(), request.getMenuType(),
-                request.getPermissionCode(), request.getVisible(), request.getStatus());
+        return new SaveMenuCommand(
+            request.getParentId(),
+            request.getName(),
+            request.getPath(),
+            request.getComponent(),
+            request.getIcon(),
+            request.getSort(),
+            request.getMenuType(),
+            request.getPermissionCode(),
+            request.getVisible(),
+            request.getStatus()
+        );
     }
 }

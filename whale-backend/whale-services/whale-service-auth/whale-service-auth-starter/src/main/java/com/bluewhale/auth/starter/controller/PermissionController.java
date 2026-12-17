@@ -1,5 +1,6 @@
 package com.bluewhale.auth.starter.controller;
 
+import com.bluewhale.auth.application.model.vo.PermissionVO;
 import com.bluewhale.auth.application.service.PermissionAppService;
 import com.bluewhale.auth.application.model.command.SavePermissionCommand;
 import com.bluewhale.auth.application.model.query.PermissionPageQuery;
@@ -43,11 +44,13 @@ public class PermissionController implements PermissionApi {
      */
     @Override
     @RequirePermission("sys:permission:list")
-    public Result<PageResult<PermissionResponse>> page(PageQuery pageQuery,
-                                                       @RequestParam(required = false) String keyword,
-                                                       @RequestParam(required = false) String permType) {
-        return Result.ok(permissionAssembler.toPage(permissionAppService.page(
-                new PermissionPageQuery(pageQuery.getCurrent(), pageQuery.getSize(), keyword, permType))));
+    public Result<PageResult<PermissionResponse>> page(
+        PageQuery pageQuery,
+        @RequestParam(required = false) String keyword,
+        @RequestParam(required = false) String permType
+    ) {
+        PermissionPageQuery permissionPageQuery = new PermissionPageQuery(pageQuery.getCurrent(), pageQuery.getSize(), keyword, permType);
+        return Result.ok(permissionAssembler.toPage(permissionAppService.page(permissionPageQuery)));
     }
 
     /**
@@ -59,7 +62,8 @@ public class PermissionController implements PermissionApi {
     @Override
     @RequirePermission("sys:permission:list")
     public Result<PermissionResponse> detail(@PathVariable Long id) {
-        return Result.ok(permissionAssembler.toResponse(permissionAppService.getDetail(id)));
+        PermissionVO permissionVO = permissionAppService.getDetail(id);
+        return Result.ok(permissionAssembler.toResponse(permissionVO));
     }
 
     /**
@@ -85,8 +89,12 @@ public class PermissionController implements PermissionApi {
      */
     @Override
     @RequirePermission("sys:permission:edit")
-    @AuditLog(operation = "更新权限点", type = OperateType.UPDATE, targetType = "sys_permission",
-            targetId = "#id")
+    @AuditLog(
+        operation = "更新权限点",
+        type = OperateType.UPDATE,
+        targetType = "sys_permission",
+        targetId = "#id"
+    )
     public Result<Void> update(@PathVariable Long id, @Valid @RequestBody PermissionRequest request) {
         permissionAppService.update(id, toCommand(request));
         return Result.ok();
@@ -100,8 +108,12 @@ public class PermissionController implements PermissionApi {
      */
     @Override
     @RequirePermission("sys:permission:delete")
-    @AuditLog(operation = "删除权限点", type = OperateType.DELETE, targetType = "sys_permission",
-            targetId = "#id")
+    @AuditLog(
+        operation = "删除权限点",
+        type = OperateType.DELETE,
+        targetType = "sys_permission",
+        targetId = "#id"
+    )
     public Result<Void> delete(@PathVariable Long id) {
         permissionAppService.delete(id);
         return Result.ok();
@@ -114,8 +126,15 @@ public class PermissionController implements PermissionApi {
      * @return 保存权限点命令
      */
     private SavePermissionCommand toCommand(PermissionRequest request) {
-        return new SavePermissionCommand(request.getParentId(), request.getPermCode(), request.getPermName(),
-                request.getPermType(), request.getPath(), request.getMethod(), request.getSortNo(),
-                request.getStatus());
+        return new SavePermissionCommand(
+            request.getParentId(),
+            request.getPermCode(),
+            request.getPermName(),
+            request.getPermType(),
+            request.getPath(),
+            request.getMethod(),
+            request.getSortNo(),
+            request.getStatus()
+        );
     }
 }
