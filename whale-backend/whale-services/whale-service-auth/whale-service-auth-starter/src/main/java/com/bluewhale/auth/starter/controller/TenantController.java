@@ -1,5 +1,8 @@
 package com.bluewhale.auth.starter.controller;
 
+import com.bluewhale.auth.application.model.vo.TenantMemberVO;
+import com.bluewhale.auth.application.model.vo.TenantPasswordPolicyVO;
+import com.bluewhale.auth.application.model.vo.TenantVO;
 import com.bluewhale.auth.application.service.TenantAppService;
 import com.bluewhale.auth.application.service.TenantMembershipAppService;
 import com.bluewhale.auth.application.service.TenantProvisioningAppService;
@@ -71,7 +74,8 @@ public class TenantController implements TenantApi {
     @Override
     @RequirePermission("sys:tenant:member:list")
     public Result<List<TenantMemberResponse>> members() {
-        return Result.ok(tenantAssembler.toMemberResponses(tenantMembershipAppService.listMembers()));
+        List<TenantMemberVO> tenantMemberVOList = tenantMembershipAppService.listMembers();
+        return Result.ok(tenantAssembler.toMemberResponses(tenantMemberVOList));
     }
 
     /**
@@ -84,10 +88,16 @@ public class TenantController implements TenantApi {
     @Override
     @RequirePermission("sys:tenant:member:assign")
     @RequireReauth
-    @AuditLog(operation = "分配租户成员角色", type = OperateType.GRANT, targetType = "sys_user",
-            targetId = "#userId")
-    public Result<Void> assignMemberRoles(@PathVariable Long userId,
-                                          @Valid @RequestBody AssignRolesRequest request) {
+    @AuditLog(
+        operation = "分配租户成员角色",
+        type = OperateType.GRANT,
+        targetType = "sys_user",
+        targetId = "#userId"
+    )
+    public Result<Void> assignMemberRoles(
+        @PathVariable Long userId,
+        @Valid @RequestBody AssignRolesRequest request
+    ) {
         tenantMembershipAppService.assignMemberRoles(userId, request.getRoleIds());
         return Result.ok();
     }
@@ -102,11 +112,13 @@ public class TenantController implements TenantApi {
      */
     @Override
     @RequirePermission("sys:tenant:list")
-    public Result<PageResult<TenantAdminResponse>> page(PageQuery pageQuery,
-                                                        @RequestParam(required = false) String keyword,
-                                                        @RequestParam(required = false) Integer status) {
-        return Result.ok(tenantAssembler.toPage(tenantAppService.page(
-                new TenantPageQuery(pageQuery.getCurrent(), pageQuery.getSize(), keyword, status))));
+    public Result<PageResult<TenantAdminResponse>> page(
+        PageQuery pageQuery,
+        @RequestParam(required = false) String keyword,
+        @RequestParam(required = false) Integer status
+    ) {
+        TenantPageQuery tenantPageQuery = new TenantPageQuery(pageQuery.getCurrent(), pageQuery.getSize(), keyword, status);
+        return Result.ok(tenantAssembler.toPage(tenantAppService.page(tenantPageQuery)));
     }
 
     /**
@@ -129,14 +141,25 @@ public class TenantController implements TenantApi {
      */
     @Override
     @RequirePermission("sys:tenant:add")
-    @AuditLog(operation = "开通租户", type = OperateType.CREATE, targetType = "sys_tenant",
-            recordParams = false)
+    @AuditLog(
+        operation = "开通租户",
+        type = OperateType.CREATE,
+        targetType = "sys_tenant",
+        recordParams = false
+    )
     @Idempotent(biz = "auth:tenant:create", key = "#request.tenantCode")
     public Result<TenantAdminResponse> create(@Valid @RequestBody TenantCreateRequest request) {
-        return Result.ok(tenantAssembler.toResponse(tenantProvisioningAppService.provision(
-                new CreateTenantCommand(request.getTenantCode(), request.getTenantName(),
-                        request.getExpireTime(), request.getQuotaJson(), request.getAdminUsername(),
-                        request.getAdminPassword(), request.getAdminNickname()))));
+        CreateTenantCommand command = new CreateTenantCommand(
+            request.getTenantCode(),
+            request.getTenantName(),
+            request.getExpireTime(),
+            request.getQuotaJson(),
+            request.getAdminUsername(),
+            request.getAdminPassword(),
+            request.getAdminNickname()
+        );
+        TenantVO tenantVO = tenantProvisioningAppService.provision(command);
+        return Result.ok(tenantAssembler.toResponse(tenantVO));
     }
 
     /**
@@ -149,10 +172,12 @@ public class TenantController implements TenantApi {
     @Override
     @RequirePermission("sys:tenant:edit")
     @AuditLog(operation = "更新租户", type = OperateType.UPDATE, targetType = "sys_tenant", targetId = "#id")
-    public Result<TenantAdminResponse> update(@PathVariable Long id,
-                                              @Valid @RequestBody TenantUpdateRequest request) {
-        return Result.ok(tenantAssembler.toResponse(tenantAppService.update(id,
-                new UpdateTenantCommand(request.getTenantName(), request.getQuotaJson()))));
+    public Result<TenantAdminResponse> update(
+        @PathVariable Long id,
+        @Valid @RequestBody TenantUpdateRequest request
+    ) {
+        UpdateTenantCommand updateTenantCommand = new UpdateTenantCommand(request.getTenantName(), request.getQuotaJson());
+        return Result.ok(tenantAssembler.toResponse(tenantAppService.update(id, updateTenantCommand)));
     }
 
     /**
@@ -166,10 +191,12 @@ public class TenantController implements TenantApi {
     @RequirePermission("sys:tenant:status")
     @RequireReauth
     @AuditLog(operation = "启停租户", type = OperateType.UPDATE, targetType = "sys_tenant", targetId = "#id")
-    public Result<TenantAdminResponse> changeStatus(@PathVariable Long id,
-                                                    @Valid @RequestBody TenantStatusRequest request) {
-        return Result.ok(tenantAssembler.toResponse(tenantAppService.changeStatus(id,
-                new ChangeTenantStatusCommand(request.getStatus()))));
+    public Result<TenantAdminResponse> changeStatus(
+        @PathVariable Long id,
+        @Valid @RequestBody TenantStatusRequest request
+    ) {
+        ChangeTenantStatusCommand command = new ChangeTenantStatusCommand(request.getStatus());
+        return Result.ok(tenantAssembler.toResponse(tenantAppService.changeStatus(id, command)));
     }
 
     /**
@@ -182,10 +209,13 @@ public class TenantController implements TenantApi {
     @Override
     @RequirePermission("sys:tenant:renew")
     @AuditLog(operation = "租户续期", type = OperateType.UPDATE, targetType = "sys_tenant", targetId = "#id")
-    public Result<TenantAdminResponse> renew(@PathVariable Long id,
-                                             @Valid @RequestBody TenantRenewRequest request) {
-        return Result.ok(tenantAssembler.toResponse(
-                tenantAppService.renew(id, new RenewTenantCommand(request.getExpireTime()))));
+    public Result<TenantAdminResponse> renew(
+        @PathVariable Long id,
+        @Valid @RequestBody TenantRenewRequest request
+    ) {
+        RenewTenantCommand command = new RenewTenantCommand(request.getExpireTime());
+        TenantVO tenantVO = tenantAppService.renew(id, command);
+        return Result.ok(tenantAssembler.toResponse(tenantVO));
     }
 
     /**
@@ -196,8 +226,8 @@ public class TenantController implements TenantApi {
     @Override
     @RequirePermission("sys:tenant:pwdpolicy:list")
     public Result<TenantPasswordPolicyResponse> passwordPolicy() {
-        return Result.ok(tenantAssembler.toPasswordPolicyResponse(
-                tenantPasswordPolicyService.current()));
+        TenantPasswordPolicyVO tenantPasswordPolicyVO = tenantPasswordPolicyService.current();
+        return Result.ok(tenantAssembler.toPasswordPolicyResponse(tenantPasswordPolicyVO));
     }
 
     /**
@@ -208,11 +238,15 @@ public class TenantController implements TenantApi {
      */
     @Override
     @RequirePermission("sys:tenant:pwdpolicy:edit")
-    @AuditLog(operation = "配置租户口令策略", type = OperateType.UPDATE,
-            targetType = "sys_tenant_password_policy")
+    @AuditLog(
+        operation = "配置租户口令策略",
+        type = OperateType.UPDATE,
+        targetType = "sys_tenant_password_policy"
+    )
     public Result<TenantPasswordPolicyResponse> updatePasswordPolicy(
-            @Valid @RequestBody TenantPasswordPolicyRequest request) {
-        return Result.ok(tenantAssembler.toPasswordPolicyResponse(tenantPasswordPolicyService.update(
-                new UpdateTenantPasswordPolicyCommand(request.getMaxAgeDays(), request.getWarnDays()))));
+            @Valid @RequestBody TenantPasswordPolicyRequest request
+    ) {
+        UpdateTenantPasswordPolicyCommand command = new UpdateTenantPasswordPolicyCommand(request.getMaxAgeDays(), request.getWarnDays());
+        return Result.ok(tenantAssembler.toPasswordPolicyResponse(tenantPasswordPolicyService.update(command)));
     }
 }
