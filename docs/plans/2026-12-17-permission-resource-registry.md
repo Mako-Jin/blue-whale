@@ -1,11 +1,22 @@
-# 权限资源化评审：从 `@RequirePermission("码")` 到「资源表 + 资源注解」
+# 权限资源化：接口资源管理（类 Swagger 扩展）+ 权限表受控/白名单 + ABAC 数据资源
 
 | 项 | 内容 |
 |---|---|
-| 日期 | 2026-12-17 |
-| 状态 | 待拍板（P0 未决，见 §八） |
-| 关联 | `RequirePermissionInterceptor`、`PermissionHeaderGlobalFilter`、`whale-service-auth`、`scripts/security/gen-perm-seeds.py` |
-| 触发 | 评审「注解硬编码权限码 → 接口资源表 + 资源注解 + 启动期自动注册」的设想 |
+| 日期 | 2026-12-17（v2，已记录 P0 决策） |
+| 状态 | 决策已定，待按批次实施 |
+| 关联 | `RequirePermissionInterceptor`、`PermissionHeaderGlobalFilter`、`sys_gateway_whitelist`、`sys_permission`、`whale-service-auth`、`scripts/security/gen-perm-seeds.py` |
+| 触发 | 评审「注解硬编码权限码 → 接口资源表 + 资源注解 + 启动期自动注册」 |
+
+---
+
+## 〇、P0 已决（2026-12-17）
+
+1. **形态**：做成「像 Swagger、但要扩展」的接口资源管理体系——有接口资源管理页面（不止看文档），所有接口注册进资源表与权限表、受管控或进白名单。
+2. **P4 做**：运行期资源驱动判权纳入范围（本地快照 + PathPattern + 广播刷新）。
+3. **ABAC 也做**：不只 `@ApiResource`（接口资源），还要**数据资源注解**（数据对象/字段），作为 ABAC 的资源底座。
+4. **改造节奏**：分服务、分批改造；**当前批次只改权限服务（whale-service-auth）**。控制器上的 `@RequirePermission` 完全去掉要等体系建立后，前期兼容保留。
+5. **数据对象资源的消费方**：见 §四-5 说明；ABAC 引擎是主要消费方，权限树/管理页与审计是前两批消费方。
+6. **`sys_permission.path/method` 两列**：资源表稳定后再决定是否删除；过渡期保留并明确为只读展示字段。
 
 ---
 
@@ -17,159 +28,205 @@
 | 其中以**常量**引用（`CrmPermissions.XXX` 等） | 220 处 / 91 个码，全部在 CRM | `whale-apps/whale-crm/**` |
 | 前端硬编码 `sys:` 权限码 | 1761 处 / 822 个唯一码 / 285 个文件 | `whale-frontend/**` |
 | Flyway 已登记权限种子 | 824 行（`V*.sql`） | `whale-service-auth-starter/.../db/migration` |
-| 运行时判定 | 网关 `PermissionHeaderGlobalFilter` 解析用户码串 → 头 `X-User-Permissions`；服务侧 `RequirePermissionInterceptor` 只做 `codes.contains(注解值)`，**不读表、不查路径** | 见上 |
-| `sys_permission` 的 `path`/`method` 列 | 已存在，且 `V67` 种子已按「注解+映射注解」反推填好（含多端点逗号串）；**仅展示/审计用，不参与鉴权** | `V1__baseline.sql:135`、`V67__permission_seed_coverage.sql` |
-
-结论：**「接口地址—权限码」的数据其实已经有了，只是它是构建期脚本从注解反推写进 `sys_permission.path` 的派生字段，没有独立身份，也没有门禁保证它和代码一致。**
-
----
-
-## 二、现状的真实缺陷（不是「有字符串」本身）
-
-1. **双真源**：授权时认的是注解里的字符串；角色能拿到哪些码认的是库里 `sys_permission`。「注解有、库里无」→ 超管也拿不到（`listAllCodes()` 只列库里已有码），接口 200 + 全员 403。这条已靠 `V67` + `gen-perm-seeds.py --check` 兜底，但门禁本身有盲点（见 2、3）。
-2. **门禁正则盲点（实测）**：`gen-perm-seeds.py` 的 `PERM_RE = @RequirePermission\(\s*"([^"]+)"\s*\)` 只认字面量单行写法，**220 处常量引用（91 个 CRM 码）完全扫不到**；`check-perm-coverage.py` 扫描的是 `"sys:..."` 字面量，同样漏。`--report` 报「799 码、缺失 0」是假安心：实际代码引用 812 个码。
-3. **CRM 91 个码的种子只在手工脚本里**：`db/migration-5.83-crm-m6-analytics.sql`（不在 Flyway `db/migration/` 下，按项目既有结论「手工脚本至今没被执行过」），意味着这些码在被扫到的门禁口径里是「已登记之外」的黑洞。
-4. **路径元数据靠人肉/脚本反推且无人校验**：控制器路径版本化（`V31`~`V46` 一批 `*_api_path_versioning.sql`）要靠迁移脚本一批批追着改 `sys_permission.path`，改漏了只能靠排障发现。
-5. **一个接口 ↔ 一个权限码**：无法表达「一个接口需要多个权限之一」「多个接口共用一个权限码」「同一路径不同 method 不同权限」「资源存在但无需权限（公开/内部）」。权限码与接口地址被绑死在同一个注解上。
+| 运行时判定 | 网关解析用户码串 → 头 `X-User-Permissions`；服务侧拦截器只做 `codes.contains(注解值)`，**不读表、不查路径** | `PermissionHeaderGlobalFilter` / `RequirePermissionInterceptor` |
+| 既有白名单 | `sys_gateway_whitelist`（`path_pattern`+`http_method`+`scope`，网关每 60s 拉取）+ 网关 yml 兜底 | `V13__gateway_whitelist.sql` |
+| `sys_permission.path/method` | 已存在，`V67` 种子已按注解+映射注解反推填充（多端点逗号串）；**仅展示，不参与鉴权** | `V1__baseline.sql:135`、`V67` |
+| springdoc | 已在父 pom 管理（3.1.1），仅 5 个模块引入（starter/auth/file/message + 父 pom） | 需在接口文档聚合阶段补齐 |
+| 管理端前端 | `whale-frontend/admin/src/pages/permission`、`pages/system/*` | 新页面落 `pages/system/api-resource` 或 `pages/permission/resource` |
 
 ---
 
-## 三、你的设想拆解
+## 二、现状的真实缺陷
 
-| 设想 | 评价 | 结论 |
-|---|---|---|
-| A. 建接口资源表，存各接口地址 | 方向正确，且与现有 `sys_permission.perm_type=API` + `path/method` 语义一致 | **做**，但要独立建 `sys_resource` + `sys_resource_permission`，**不要**继续把地址塞在 `sys_permission.path` 里当唯一载体 |
-| B. 资源表关联权限表 | 正确，且是多对多 | **做**，`sys_resource_permission(resource_id, perm_code)`，角色授权仍只认 `sys_permission`，不动 RBAC 主链 |
-| C. 接口用资源注解声明，不再在注解里写权限码 | 方向对，但「注解里完全不写码」意味着判权要改成**运行期查表**，这是真正的成本点 | **分两步**：先让资源注解只承载元数据、鉴权仍认码；确认需要动态改绑后再切运行期解析（见 §四-4） |
-| D. 服务启动时自动调权限服务注册资源 | 作为**清单发现/对账**有价值；作为**授权真源**不可接受 | **改造后做**：构建期清单为真源（进 Flyway），启动期上报只做 inventory 对账、best-effort、可关 |
-| E. 资源不限于接口，还有数据对象 | 与 `sys_permission.perm_type` 的 `DATA/ATTR` 对齐，预留 `resource_type` 即可 | **预留模型，延后落地**；先只登记/展示，不接行/列级数据权限引擎 |
+1. **双真源**：授权时认注解字符串；角色能拿到哪些码认库里 `sys_permission`。注解有库里无 → 超管也 403（`listAllCodes()` 只列库里已有码）。已靠 `V67` + `gen-perm-seeds.py --check` 兜底，但门禁有盲点。
+2. **门禁正则盲点（实测）**：`gen-perm-seeds.py` 只认 `@RequirePermission("...")` 字面量单行，**220 处常量引用（91 个 CRM 码）扫不到**；`--report` 报「799 码、缺失 0」是假绿，实际引用 812 个码。
+3. **CRM 91 码种子只在手工脚本**：`db/migration-5.83-crm-m6-analytics.sql`（不在 Flyway），门禁口径外黑洞。
+4. **路径元数据无校验**：控制器路径版本化（`V31`~`V46`）靠一批迁移手追 `sys_permission.path`，改漏只能排障发现。
+5. **一接口 ↔ 一权限码**：表达不了「一接口多权限」「多接口一权限」「同路径不同 method 不同权限」「有资源但公开/白名单」。
 
 ---
 
-## 四、逐点评审
+## 三、目标体系
 
-### 4.1 资源表：为什么独立建表，而不是复用 `sys_permission.path`
+### 3.1 三层模型
 
-`sys_permission` 是「可被授予的权限点」，`sys_resource` 是「被保护的对象」。二者不是一一对应：一个 `perm` 对应多条路径（`V67` 里已有逗号拼多路径的写法，如 `sys:agent:knowledge:manage` 7 条）；一个资源可能被多个权限点覆盖（读写分离、管理员与普通用户同接口）；也存在无需权限的资源（公开/内部/登出）。继续用 `path` 逗号串表达，查询、唯一约束、路径匹配、版本化都对不齐。
+```
+资源（被保护对象）                          权限（可授予）              主体
+sys_resource  ──<  sys_resource_permission  >──  sys_permission  ──< sys_role_permission <── sys_user_role
+  │  type: API / DATA_OBJECT / FIELD / MENU / BUTTON          （角色授权主链不变）
+  │  access_mode: PERMISSION / WHITELIST / INTERNAL / UNGOVERNED
+  ├── 白名单关联：命中 sys_gateway_whitelist(path_pattern, method) → WHITELIST
+  └── ABAC：sys_abac_policy(subject, resource_key/pattern, action, condition_json) ← 数据资源配置
+```
 
-建议模型（草案，最终以 Flyway 迁移为准）：
+- **资源表**是「被保护对象」的清单与治理面；**权限表**仍是可授予权限点；角色授权不动。
+- 治理要求：**每个 API 资源必须落到 PERMISSION（已绑定权限）或 WHITELIST（已进白名单）或 INTERNAL（内网令牌接口）；落不进 = UNGOVERNED，门禁失败 / 页面红标**。
+- 控制台里可直接把 `UNGOVERNED` 资源改绑权限或一键加白名单（写 `sys_gateway_whitelist`，带 `source=MANUAL` 与 `remark` 必填原因），均走 `@AuditLog`。
+
+### 3.2 资源注解
+
+- **`@ApiResource`**（接口）：可选。默认由扫描器从类级/方法级映射注解 + `@RequirePermission` 自动派生资源键；需要覆盖（一方法多权限、显式公开、自定义资源名/分组/标签）时手写：
+  ```java
+  @ApiResource(key = "auth:user:detail", name = "查询用户详情", group = "用户管理", mode = AccessMode.PERMISSION)
+  ```
+- **`@DataResource` / `@DataField`**（ABAC 数据资源，ABAC 里程碑落地）：
+  ```java
+  @DataResource(key = "crm:customer", name = "客户档案", actions = {READ, UPDATE, EXPORT})
+  public class CustomerDTO { @DataField(key = "amount", name = "合同金额", sensitive = true) private BigDecimal amount; }
+  ```
+- 资源键规范：API `{service}:{METHOD}:{pathPattern}`；数据对象 `data:{domain}:{object}`；字段 `data:{domain}:{object}:{field}`；菜单/按钮沿用 `perm_code`。
+- 兼容期：`@RequirePermission` 保留为判权兜底与一致性断言（见 3.4）。
+
+### 3.3 接口资源管理页面（类 Swagger 扩展）
+
+页面内容（`whale-frontend/admin`，菜单挂系统管理下）：
+
+1. **资源总览**：按服务、资源类型、治理状态（UNGOVERNED/PERMISSION/WHITELIST/INTERNAL）、来源（清单/手写/上报）筛选；列：`METHOD 路径`、服务名、控制器.方法、资源名称、绑定权限码、治理状态、最近上报时间、状态。
+2. **资源详情**：方法/路径/参数/请求响应结构（聚合各服务 `/v3/api-docs` 后渲染，见下）、绑定权限列表（可编辑）、命中的白名单规则（可跳转/新增）、上报实例与版本、变更记录（审计）。
+3. **治理操作**：绑定/解绑权限（写 `sys_resource_permission`，`MANUAL` 覆盖标注 `source`）、加入白名单（写 `sys_gateway_whitelist`，必填原因）、标记 INTERNAL、停用资源；均需权限码 + `@AuditLog`。
+4. **差异视图**：清单有库无（未跑迁移/漏上报）、库有清单无（脏数据/旧版本）、上报有清单无（服务跑了未登记路径）、未治理资源数。
+5. **Swagger 能力**：按服务聚合 `/v3/api-docs`（auth 代理或网关聚合，按需缓存）；未引入 springdoc 的服务在批次里逐个补 starter 依赖；在线调试（Try it out）复用现有网关 + 当前登录会话，首版可以不开放或仅对平台超管开放。
+
+管理接口权限种子（V68 同批）：`sys:auth:resource:list`、`sys:auth:resource:edit`、`sys:auth:resource:whitelist`、`sys:auth:resource:sync`（触发清单/上报对账），附菜单种子；号段按 `MAX(id)+ROW_NUMBER` 取号。
+
+### 3.4 判权与兼容
+
+- **构建期清单 = 真源**：扫描器（语法级，替换正则）产出资源清单 JSON（入库评审）+ Flyway SQL（`sys_resource` / `sys_resource_permission` / `sys_permission` 种子）。
+- **启动期上报 = inventory 对账**：`ResourceReporter` 异步批量上报，带实例/版本/checksum，超时退避、失败仅 WARN、不阻塞启动；auth 只刷新 `last_seen_at` 不删行。默认开、可关。
+- **运行期（P4）**：auth 自己先切。本地快照 `(service, method, pathPattern) → resource + required perm codes`，Spring `PathPattern` 匹配；刷新靠启动加载 + Redisson 广播（已有 `AuthPermissionCacheInvalidator` 模式）。
+- **兼容规则（灰度期）**：开关 `whale.permission.resource-driven.enabled` 默认关；开启后拦截器顺序：资源快照命中 → 以快照绑定判权，若方法上仍有 `@RequirePermission` 则校验其值 ∈ 快照绑定（不一致 → 403 + WARN + 指标，防双真源漂移）；快照未命中但有注解 → 回落注解判权；两者皆无 → 原样放行（并由门禁把该接口标为 UNGOVERNED 提前拦住）。
+- **注解退场**：所有服务都切资源驱动 + 门禁全绿后，再从 auth 开始分批删 `@RequirePermission`；退场前它始终是兜底与一致性哨兵。
+
+### 3.5 分服务批次
+
+| 批次 | 范围 | 内容 | 退出条件 |
+|---|---|---|---|
+| **B0（当前）** | 基础设施 + `whale-service-auth` | V68 建表+种子；auth 资源聚合/仓储/内部上报与查询接口；构建期清单生成器（修常量盲点、收编 CRM 手工种子）；`ResourceReporter`；auth 管理接口 + admin 管理页（总览/详情/治理/差异）；auth 自身开资源驱动开关（灰度自证） | auth 自身所有受保护接口均有资源且治理状态非 UNGOVERNED；单测+门禁+管理页可用 |
+| **B1** | 选 2–3 个试点服务（建议 gateway、audit、file） | 补清单与资源行、开 `ResourceReporter`、按需补 springdoc、OpenAPI 聚合上线 | 试点服务资源驱动判权开且链路冒烟全绿 |
+| **B2…Bn** | 其余业务应用按域分批（oa/pdm/workflow → crm/erp/mes → 其余） | 每批：清单生成 → 迁移 → 上报 → 开关灰度 → 回归链路 | 每批 `check-resource-coverage` 绿 + 对应链路冒烟绿 |
+| **ABAC-M1** | 公共 SDK | `@DataResource`/`@DataField`、数据资源登记进 `sys_resource`、对象级判权（服务方法切面） | 对象级授权可用、权限树可见 |
+| **ABAC-M2** | 公共 SDK + 试点域 | 字段级：出参按字段权限脱敏/裁剪（Jackson/ResponseBodyAdvice 或 `@DataField` 序列化过滤）；`sys_abac_policy` + 管理页 | 试点域字段级生效、单测覆盖 |
+| **ABAC-M3** | 按域逐批 | 行级：MyBatis 拦截器按策略注入条件（condition JSON），逐域开白名单式接入 | 每域单独评审后开启，默认关 |
+
+---
+
+## 四、关键设计与评审结论
+
+### 4.1 资源表为什么独立建
+
+`sys_permission` 是「可被授予的权限点」，`sys_resource` 是「被保护对象」，不是一一对应（一码多路径、一路径多码、公开/白名单资源无权限码）。独立建表 + 多对多关联，才能表达上述所有组合。
 
 ```sql
 CREATE TABLE sys_resource (
-    id            BIGINT       NOT NULL COMMENT '主键（执行期 MAX(id)+ROW_NUMBER 取号，不硬编码）',
-    resource_key  VARCHAR(191) NOT NULL COMMENT '稳定资源键：{service}:{METHOD}:{pathPattern}',
+    id            BIGINT       NOT NULL,
+    resource_key  VARCHAR(191) NOT NULL COMMENT '{service}:{METHOD}:{pathPattern} / data:{domain}:{object}[:{field}]',
     resource_type VARCHAR(16)  NOT NULL COMMENT 'API / DATA_OBJECT / FIELD / MENU / BUTTON',
-    service_name  VARCHAR(64)  NOT NULL COMMENT 'spring.application.name',
-    http_method   VARCHAR(8)   DEFAULT NULL COMMENT 'GET/POST/...；非 API 为空',
-    path_pattern  VARCHAR(512) DEFAULT NULL COMMENT '{id} 占位，与代码映射注解一致',
+    parent_key    VARCHAR(191) DEFAULT NULL COMMENT '字段→数据对象 / 子资源',
+    service_name  VARCHAR(64)  NOT NULL,
+    http_method   VARCHAR(8)   DEFAULT NULL,
+    path_pattern  VARCHAR(512) DEFAULT NULL,
     resource_name VARCHAR(128) NOT NULL,
-    source        VARCHAR(16)  NOT NULL DEFAULT 'ANNOTATION' COMMENT 'ANNOTATION / MANUAL',
+    source        VARCHAR(16)  NOT NULL DEFAULT 'MANIFEST' COMMENT 'MANIFEST / ANNOTATION / MANUAL / REPORT',
+    access_mode   VARCHAR(16)  NOT NULL DEFAULT 'UNGOVERNED' COMMENT 'PERMISSION / WHITELIST / INTERNAL / UNGOVERNED',
     status        TINYINT      NOT NULL DEFAULT 1,
-    last_seen_at  DATETIME     DEFAULT NULL COMMENT '启动上报刷新；构建期清单为 NULL',
-    create_time / update_time / deleted ...
+    last_seen_at  DATETIME     DEFAULT NULL,
+    last_seen_ver VARCHAR(64)  DEFAULT NULL,
+    create_time / update_time / deleted ...,
     UNIQUE KEY uk_resource_key (resource_key)
 );
 
 CREATE TABLE sys_resource_permission (
-    resource_id BIGINT      NOT NULL,
+    resource_id BIGINT       NOT NULL,
     perm_code   VARCHAR(128) NOT NULL COMMENT '逻辑关联 sys_permission.perm_code',
     PRIMARY KEY (resource_id, perm_code)
 );
+
+CREATE TABLE sys_abac_policy (            -- ABAC-M2 用，先规划
+    id BIGINT NOT NULL,
+    policy_code VARCHAR(64) NOT NULL,
+    resource_pattern VARCHAR(191) NOT NULL COMMENT '支持 data:crm:customer:*',
+    action VARCHAR(32) NOT NULL COMMENT 'READ/UPDATE/EXPORT/DELETE...',
+    subject_type VARCHAR(16) NOT NULL COMMENT 'ROLE/USER/DEPT/ATTR',
+    subject_value VARCHAR(128) NOT NULL,
+    effect VARCHAR(8) NOT NULL DEFAULT 'ALLOW',
+    condition_json JSON DEFAULT NULL COMMENT '行过滤/字段脱敏条件',
+    status TINYINT NOT NULL DEFAULT 1,
+    ...,
+    UNIQUE KEY uk_abac_policy (policy_code)
+);
 ```
 
-- 全局表、不按租户分（与 `sys_permission` 一致）；`perm_code` 不以自增 id 关联，避免跨环境号段不同。
-- 与 `sys_permission.path/method` 并存期：明确「`sys_permission.path` 降级为展示字段，鉴权/门禁只认 `sys_resource`」，两者由同一生成器产出，避免双写漂移；后续再评估是否删列。
+约束：全局表不分租户（与 `sys_permission` 一致）；不硬编码 id（`MAX(id)+ROW_NUMBER()` 执行期取号）；迁移进 Flyway `V*.sql`。
 
-### 4.2 资源注解：承载什么
+### 4.2 启动期自动注册：上报可以，真源不行
 
-- **不要一次替换 1755 处注解**。建议新增 `@ApiResource`（或扩展 `@RequirePermission` 加 `name/type/tags` 可选属性），由构建期扫描器从「类级+方法级映射注解 + `@RequirePermission`」自动派生资源键；只有需要覆盖默认值（一个方法多权限、公开接口显式标注、资源名不想取 Javadoc 首句）时才手写 `@ApiResource`。
-- 扫描器不要用正则：现有门禁已在常量引用上漏了 220 处。P2 换成**编译期注解处理器**（或基于 JavaParser 的独立扫描脚本），要求能解析常量引用/多行注解/`value =` 写法；并加「每个带映射注解的方法要么有资源、要么显式 `@PublicApi`/白名单」的完整性门禁（扫描对象为 0 时 rc=1，按项目红线做负向验证）。
-- 权限码仍留在 `@RequirePermission` 里到 P4 之前不动，保证已全绿的 8 条业务链路冒烟零回归。
+真源放构建期清单（私有化交付先迁移后起服、auth 未起/抖动、多实例与滚动发布、删除语义、34 服务写 auth 库、本地巡检污染、PR 无 diff 不可评审）。启动期 `ResourceReporter` 只做 inventory 对账：异步、批量、超时退避、失败 WARN、不阻塞；auth 只刷 `last_seen_at` 不删行；走 `http://whale-service-auth/...` + `resolveOutboundToken()`。
 
-### 4.3 启动期自动注册：可以上报，不能当真源
+### 4.3 运行期三档
 
-反对把「服务启动调用 auth 写表」作为授权真源，理由都是本项目已经踩过的坑：
-
-1. **交付口径**：私有化是「先跑 Flyway 迁移、后起服务」，迁移才是唯一可复现真源（`gen-perm-seeds.py` 文档已立此口径）。启动期副作用注册出的行在交付包里不存在，且每次部署结果依赖 34 个服务的启动顺序。
-2. **启动顺序/可用性**：auth 未起来或抖动时服务起不起？强依赖会把 auth 变成全站启动单点；弱依赖则首次启动缺行，首访 403。
-3. **多实例与滚动发布**：同服务多副本并发 upsert、新旧版本同时在跑时「旧路径是否删除」无解；自动删会误删蓝绿实例仍在用的行，不删则残余越积越多。
-4. **权限归属**：34 个服务都直连 auth 库或拿写接口，权限模型被 34 个上游耦合；auth 也没有现成的内部资源写入接口与令牌口径。
-5. **噪声**：本地起单个服务、测试容器、`--all-default` 巡检都会写生产结构，清单不可评审、diff 不可见。
-6. **门禁反向**：没有 PR diff 就看不到「新增/删除/改绑了哪些资源」，出事故无法在合并前拦住。
-
-**推荐形态**：构建期清单（`gen-perm-seeds.py` 升级产出 JSON + Flyway SQL 迁移）= 真源；启动期 **`ResourceReporter`**（放进 `whale-spring-boot-starter` 或 auth-sdk）：`ApplicationRunner` 异步批量上报，带 `instanceId`/应用版本/清单 checksum，超时+退避+失败仅 WARN、绝不阻塞启动，auth 端 upsert 只刷 `last_seen_at` 不删行；用途是巡检/治理页回答「哪些服务上报了清单外的路径」「哪些资源太久没被看见」，默认只告警、配置可关。上报走 `http://whale-service-auth/...` 内网地址 + `resolveOutboundToken()`（`resolveToken()` 在 issuers 模式返回空串，静默不发头）。
-
-### 4.4 运行期判权：三档，建议停在第 2 档
-
-| 档位 | 做法 | 评价 |
+| 档位 | 做法 | 结论 |
 |---|---|---|
-| 1（现状） | 注解码 → 网关头码 → `contains` | 最快、无新增依赖；缺点是「注解码 vs 库」双真源仍在，且改绑必须改代码发版 |
-| 2（推荐中期） | 服务启动/刷新时从 auth 拉「`service + method + pathPattern → requiredCodes`」快照到本地内存，拦截器用 Spring `PathPattern` 匹配后判码；Redis 广播（auth 已有 `AuthPermissionCacheInvalidator` / Redisson RTopic）触发刷新 | 支持后台改绑、单接口多权限、公开资源；新增的是**本地内存查表**而非每请求远程调用；需 fail-closed 并有「缺资源」启动对账告警 |
-| 3（不推荐） | 网关按路径表统一判权 | 版本化路径（`/x/v1/...`）、通配、白名单、`/internal/**`、网关不剥前缀等既有约定会和匹配器打架；网关匹配失败必须全拒，一点漏配就是全站 403 或越权放行 |
+| 1 现状 | 注解码 → 头码 → `contains` | 兼容期兜底保留 |
+| 2 资源驱动（**P4 采用**） | 本地快照 + `PathPattern` + Redisson 广播刷新，缺资源 fail-closed | 做，auth 先行 |
+| 3 网关按路径统一判权 | 版本化路径/通配/白名单/`/internal` 冲突 | 不做 |
 
-档位 1→2 必须带开关 `whale.permission.resource-driven.enabled`（默认关），按服务灰度（先 auth 自身 + audit），保留注解码兜底回退。
+### 4.4 白名单治理
 
-### 4.5 数据对象资源
+- 复用 `sys_gateway_whitelist`，不另建表；资源 `access_mode=WHITELIST` 的判定 = 存在启用且 `(path_pattern, http_method)` 命中资源的白名单行。
+- 管理页新增白名单必须 `remark` 非空 + `@AuditLog`；白名单变更沿用网关 60s 拉取节奏（可加立即刷新内部接口）。
+- `INTERNAL` = `/internal/**` 或显式标记，走内网令牌（沿用 `check-internal-token-clients.py` 口径），网关不放行外部直访。
 
-- 先只定 `resource_type ∈ {DATA_OBJECT, FIELD}` 与命名规范（如 `data:{domain}:{object}`、`data:{domain}:{object}:{field}`），支持注解登记 + 清单展示 + 角色授权树可见；**不接**数据权限执行引擎（行级/列级是 ABAC 策略域，`sys_permission_strategy` 已有雏形，另立项）。
-- 没有消费方（前端权限树/审计报表/数据权限）之前不做，避免为「可能会用」加一层无人读的表。
+### 4.5 「数据对象资源的消费方」是什么意思
+
+「消费方」= **谁会读这份数据资源登记来做决定或展示**。如果没有任何代码/页面/引擎读它，登记进表就只是死元数据（做了也白做）。数据资源至少要有下面几类消费方之一：
+
+1. **ABAC 策略引擎（真正的主力消费方）**：判权时按 `resource_key`（`data:crm:customer:amount`）查 `sys_abac_policy`，决定某用户/角色/部门能否读该对象、看该字段、导出；这是数据资源登记存在的根本理由。
+2. **ABAC 执行点 PEP（第二消费方，挂在业务服务里）**：对象级 = 服务方法切面校验；字段级 = 出参序列化时按策略脱敏/裁剪；行级 = SQL 拦截器注入过滤条件。没有 PEP，策略配了也不生效。
+3. **权限管理与授权页面**：角色授权树把数据对象/字段作为可勾选资源展示（与 API 权限同一套页面）。
+4. **管理端接口资源页**：做数据资源清单、字段血缘、敏感字段标识展示。
+5. **审计/前端动态渲染**：审计记录操作对象键；前端按数据字段权限显隐列。
+
+所以本次拍板的 ABAC 顺序是：先让登记（`@DataResource`/`@DataField` → `sys_resource`）+ 管理页/授权树可见落地（ABAC-M1），再接对象级执行点（M1 末）、字段级（M2）、行级（M3，逐域开）。**每加一类执行点必须同时有对应消费方和回归用例，不做无人读的表。**
 
 ### 4.6 明确不做
 
-- 不做启动期「auth 不可用则服务起不来」的强注册；
-- 不做自动删除资源（只置 `status=0`/告警，离线清理走人工/定时治理）；
-- 不让 34 个服务直连 auth 库写 `sys_resource`；
-- 不在本次改动里顺手把 `@RequirePermission` 全删/全改（812 码、8/8 链路冒烟刚全绿，风险收益不匹配）。
+- 不做「auth 不可用服务起不来」的强注册；不自动删资源（只置停用/告警，离线治理）。
+- 不让业务服务直连 auth 库写资源表；不一次性删 1755 处注解。
+- 不在资源表稳定前删 `sys_permission.path/method`。
 
 ---
 
-## 五、目标形态
+## 五、批次 B0 任务卡（whale-service-auth 先行）
 
-```
-代码（@RequirePermission + 映射注解 [+ @ApiResource]）
-        │  构建期扫描（P2，替换正则，支持常量/多行）
-        ▼
-资源清单 JSON（入库评审）──► 生成 Flyway SQL（sys_resource / sys_resource_permission / sys_permission 种子）
-        │                                   │
-        │（P3 可选）启动上报 checksum       ▼
-        └──────────────► auth 资源表（唯一真源之一）──► 本地快照（P4）──► 拦截器判权
-                                                            │
-前端按钮/菜单 ← sys_permission（不变）                        └─ 广播失效（复用 Redisson）
-```
-
----
-
-## 六、分阶段计划
-
-| 阶段 | 内容 | 主要产出 / 涉及文件 | 验收 / 门禁 |
+| # | 任务 | 产出 / 位置 | 验收 |
 |---|---|---|---|
-| **P0 拍板** | 回答 §八 四问，定运行期档位（默认 P0→P2 落地，P4 待确认再开） | 本文件补「已决」段 | 四问有明确结论 |
-| **P1 数据模型 + 内部接口** | `V68__resource_registry.sql` 建两表；auth 增加 `Resource` 聚合/仓储/内部 upsert 接口（`POST /auth/internal/resources/report`，幂等批量，校验内网令牌）；治理查询接口（资源分页、按服务/类型过滤、缺清单告警数） | `whale-service-auth` 四层 + `db/migration/V68`；`whale-auth-sdk` 契约 | 迁移在空库/金仓回归通过；单测覆盖幂等/部分失败；不硬编码 id（`MAX(id)+ROW_NUMBER`） |
-| **P2 构建期清单 + 门禁** | 升级 `scripts/security/gen-perm-seeds.py`：解析常量引用（先修 CRM 91 码盲点，把 `migration-5.83-*` 等手工 CRM 种子收编进 `V*.sql`）；同时 emit 资源清单与资源种子 SQL；新增门禁 `check-resource-coverage.py`（每个映射方法必须挂资源或显式公开；扫描 0 对象 rc=1；负向验证）接 CI | `scripts/security/*`、`.github/workflows`、auth 迁移 | 门禁在删掉一条修复对象后 rc=1；`--check` 全绿；812 码 + 资源清单一致 |
-| **P3 启动上报（可关）** | `ResourceReporter` 放 starter：异步、批量、超时退避、失败 WARN、不影响启动；上报清单 checksum + 应用版本；auth 只刷新 `last_seen_at`，不删行；治理页/脚本给「库里有清单无」「清单有库里无」两类差异 | `whale-spring-boot-starter` 新增 `security/resource` 包；巡检脚本扩展 | 杀掉 auth 时业务服务启动耗时不变、日志可见降级；重复上报幂等；`service-fleet-smoke` 34/34 仍全绿 |
-| **P4 运行期资源驱动（灰度，待定）** | 服务侧本地快照加载 + `PathPattern` 匹配 + 广播刷新；开关默认关；按服务灰度；注解码兜底 | 拦截器改造、缓存/广播、配置 | 单测覆盖匹配优先级/版本路径/通配；灰度服务链路冒烟全绿；回切开关一分钟内生效 |
-| **P5 数据对象资源** | `DATA_OBJECT/FIELD` 命名规范 + 示例登记 + 权限树展示；不接执行引擎 | auth 查询接口、管理端页面 | 仅在 P0 确认有消费方后启动 |
-| **P6 收口** | 文档（`docs/design/ddd-whale-auth.md`、本计划）、`sys_permission.path` 降级说明、镜像重建 + 34 巡检 + 8 条业务链路冒烟 | 文档、验证记录 | `git status` 干净、`origin/main..HEAD=0`；全链路无回归 |
-
-工作量粗估：P1 约 1–2 天，P2 约 2–3 天（常量解析 + 收编 CRM 种子是重点），P3 约 1–2 天，P4 约 3–5 天（含灰度与回归），P5/P6 视拍板。
+| 1 | `V68__api_resource_registry.sql` | `sys_resource`、`sys_resource_permission`、`sys_abac_policy`(预留)、权限点/菜单种子、把 `migration-5.83-crm-m6-analytics.sql` 等手工 CRM 种子收编入 `V*.sql` | 空库/金仓迁移回归通过；幂等；不硬编码 id |
+| 2 | auth 资源领域与仓储 | `domain/aggregate/ResourceAggregate`、`ResourceRepository`、infra PO/Mapper/assembler | 单测（不变量、key 唯一、access_mode 状态机） |
+| 3 | auth 内部接口 | `POST /auth/internal/resources/report`（批量幂等 upsert，只刷 `last_seen_*`）；`GET /auth/internal/resources/snapshot?service=`（运行期快照） | 内网令牌校验；重复上报幂等；单测 |
+| 4 | 管理接口 | 资源分页/详情/绑定权限/加白名单/标记 INTERNAL/差异统计；每接口带 `@RequirePermission("sys:auth:resource:*")` + `@AuditLog` | 接口测试 + checkstyle |
+| 5 | 管理页面 | `whale-frontend/admin` 新接口资源页（总览/详情/治理/差异）；按 i18n 规范 | lint/build 绿；真实点验 |
+| 6 | 清单生成器升级 | `scripts/security/gen-perm-seeds.py` 改语法级扫描（修 CRM 常量 220 处盲点），emit 资源清单 JSON + 资源/权限种子 SQL；新增 `check-resource-coverage.py`（含 UNGOVERNED 禁入 CI；扫描 0 对象 rc=1；负向验证） | 门禁负向验证 rc=1；`--check` 全绿；812 码一致 |
+| 7 | `ResourceReporter` | `whale-spring-boot-starter` 新增 `security/resource` 包（`ApplicationRunner` 异步、退避、可关） | auth 不来时启动不变慢；重复上报幂等 |
+| 8 | auth 自证资源驱动 | auth 自身拦截器接本地快照 + 开关（默认关），auth 23 个 controller 文件资源行齐全 | 开关开/关两条路径单测；链路冒烟全绿 |
 
 ---
 
-## 七、风险与回滚
+## 六、风险与回滚
 
 | 风险 | 缓解 |
 |---|---|
-| 资源键与真实路径不一致（版本化前缀、`@RequestMapping(version=)`） | 清单生成直接复用 `gen-perm-seeds.py` 已有 class-level + version 解析，不另写一套；门禁比对 `path_pattern` 与代码 |
-| 常量解析器漏写法 | 改为语法级解析（注解处理器/JavaParser）而非正则；扫描 0 对象 rc=1；负向验证 |
-| P4 切资源驱动后「缺行」静默 403/放行 | 启动期对账 + 缺资源 fail-closed 且只影响该接口；开关回退到注解码判定 |
-| 与既有 `sys_permission.path` 双写漂移 | 同一生成器同批产出；P6 前明确其只读展示定位 |
-| 手工脚本种子（CRM 等）未进 Flyway | P2 一次性收编进 `V*.sql` 并纳入 `gen-perm-seeds` 真源口径 |
+| 资源键/路径与真实版本化路径不一致 | 清单复用 `gen-perm-seeds.py` 既有 class-level + `version=` 解析；门禁比对 |
+| 扫描器漏写法 | 改语法级解析；0 对象 rc=1；负向验证 |
+| 资源驱动切换后缺行 | 启动对账 + fail-closed 只影响该接口 + 开关回退注解码 |
+| 白名单被滥用放行 | 白名单新增必填原因 + 审计 + 管理页差异视图持续暴露豁免面 |
+| ABAC 字段级误脱敏/漏脱敏 | 默认不脱敏，按域开启；试点域全量回归；敏感字段清单门禁 |
+| 手工种子未进 Flyway | B0 #1 一次性收编并纳入真源口径 |
+| 双写 `sys_permission.path` 漂移 | 同批生成器产出；`path/method` 明确只读展示，稳定后再议删列 |
 
 ---
 
-## 八、待拍板（P0）
+## 七、遗留待定
 
-1. **运行期判权档位**：只做到 P2/P3（资源表作为治理与清单，鉴权仍按注解码），还是明确要 P4（后台改绑即时生效、接口上不写码也能判权）？
-2. **注解形态**：保留 `@RequirePermission("码")` 只新增 `@ApiResource` 派生资源，还是允许资源注解完全取代权限码（后者必须同时上 P4）？
-3. **数据对象资源的消费方**：P5 是否现在就要（权限树展示/数据权限），还是先只预留 `resource_type` 枚举？
-4. **`sys_permission.path/method` 的归宿**：保留为展示字段（推荐），还是资源表稳定后删除该两列？
+- `sys_permission.path/method` 是否删除：资源表稳定后再定（用户已明确）。
+- OpenAPI 聚合是否开放在线调试（Try it out）：B1 页面成型时定。
+- ABAC 行级拦截的接入范围与性能预算：M3 按域评审。
