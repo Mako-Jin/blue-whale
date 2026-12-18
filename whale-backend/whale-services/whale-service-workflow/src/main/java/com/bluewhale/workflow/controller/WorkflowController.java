@@ -1,6 +1,5 @@
 package com.bluewhale.workflow.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.workflow.request.DefinitionMigrationRequest;
@@ -28,8 +27,8 @@ import java.util.List;
  * 流程定义管理接口。
  *
  * <p>服务内路径前缀 {@code /workflow/v1}；经网关按 {@code Path=/workflow/**} 规则转发，外部路径与本文档一致。
- * 全部接口受 {@code @RequirePermission("sys:workflow:*")} 保护
- * （AUTH-06：由网关权限码头 {@code X-Permission-Codes} + starter {@code RequirePermissionInterceptor} 判定）。</p>
+ * 全部接口受资源清单绑定保护（权限码 {@code sys:workflow:*}）
+ * （由网关权限码头 {@code X-Permission-Codes} + starter 拦截器按资源清单判定）。</p>
  *
  * @author BlueWhale
  */
@@ -47,7 +46,6 @@ public class WorkflowController {
      * @return 流程定义视图对象
      */
     @PostMapping("/definition")
-    @RequirePermission("sys:workflow:add")
     public Result<ProcessDefinitionVO> create(@Valid @RequestBody ProcessDefinitionSaveRequest request) {
         return Result.ok(processDefinitionService.create(request));
     }
@@ -60,7 +58,6 @@ public class WorkflowController {
      * @return 流程定义视图对象
      */
     @PutMapping("/definition/{id}")
-    @RequirePermission("sys:workflow:edit")
     public Result<ProcessDefinitionVO> update(@PathVariable Long id,
                                               @Valid @RequestBody ProcessDefinitionSaveRequest request) {
         return Result.ok(processDefinitionService.update(id, request));
@@ -73,7 +70,6 @@ public class WorkflowController {
      * @return 空结果
      */
     @DeleteMapping("/definition/{id}")
-    @RequirePermission("sys:workflow:delete")
     public Result<Void> delete(@PathVariable Long id) {
         processDefinitionService.delete(id);
         return Result.ok();
@@ -86,7 +82,6 @@ public class WorkflowController {
      * @return 流程定义视图对象
      */
     @GetMapping("/definition/{id}")
-    @RequirePermission("sys:workflow:list")
     public Result<ProcessDefinitionVO> detail(@PathVariable Long id) {
         return Result.ok(processDefinitionService.getDetail(id));
     }
@@ -98,7 +93,6 @@ public class WorkflowController {
      * @return 流程定义分页结果
      */
     @GetMapping("/definition/page")
-    @RequirePermission("sys:workflow:list")
     public Result<PageResult<ProcessDefinitionVO>> page(ProcessQueryRequest request) {
         return Result.ok(processDefinitionService.page(request));
     }
@@ -110,7 +104,6 @@ public class WorkflowController {
      * @return 版本快照列表
      */
     @GetMapping("/definition/{id}/versions")
-    @RequirePermission("sys:workflow:list")
     public Result<List<ProcessDefinitionVersionVO>> versions(@PathVariable Long id) {
         return Result.ok(processDefinitionService.versions(id));
     }
@@ -123,7 +116,6 @@ public class WorkflowController {
      * @return 切换后的流程定义视图对象
      */
     @PostMapping("/definition/{id}/publish")
-    @RequirePermission("sys:workflow:edit")
     public Result<ProcessDefinitionVO> publish(@PathVariable Long id,
                                                @Valid @RequestBody DefinitionPublishRequest request) {
         return Result.ok(processDefinitionService.publish(id, request.getVersion()));
@@ -137,7 +129,6 @@ public class WorkflowController {
      * @return 迁移结果
      */
     @PostMapping("/definition/{id}/migrate")
-    @RequirePermission("sys:workflow:edit")
     public Result<DefinitionMigrationVO> migrate(@PathVariable Long id,
                                                  @Valid @RequestBody DefinitionMigrationRequest request) {
         return Result.ok(processDefinitionService.migrate(id, request));

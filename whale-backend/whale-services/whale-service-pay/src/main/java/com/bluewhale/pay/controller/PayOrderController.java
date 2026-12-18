@@ -1,6 +1,5 @@
 package com.bluewhale.pay.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -29,9 +28,9 @@ import java.util.List;
  * 支付单管理接口
  *
  * <p>服务内路径 {@code /pay/v1/order/**}；经网关按 {@code Path=/pay/**} 规则转发且不剥前缀，
- * 外部路径与本文档一致。全部接口返回统一响应体 {@link Result}，受
- * {@code @RequirePermission("sys:pay:*")} 保护（由网关权限码头
- * {@code X-Permission-Codes} + starter {@code RequirePermissionInterceptor} 判定），
+ * 外部路径与本文档一致。全部接口返回统一响应体 {@link Result}，受资源清单绑定保护
+ * （权限码 {@code sys:pay:*}，由网关权限码头
+ * {@code X-Permission-Codes} + starter 拦截器按资源清单判定），
  * 写操作均标注 {@link AuditLog} 留痕。</p>
  *
  * @author BlueWhale
@@ -55,7 +54,6 @@ public class PayOrderController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:pay:list")
     public Result<PageResult<PayOrderVO>> page(PayOrderQueryRequest request) {
         return Result.ok(payOrderService.page(request));
     }
@@ -67,7 +65,6 @@ public class PayOrderController {
      * @return 支付单视图对象
      */
     @GetMapping("/{id:\\d+}")
-    @RequirePermission("sys:pay:list")
     public Result<PayOrderVO> detail(@PathVariable Long id) {
         return Result.ok(payOrderService.getDetail(id));
     }
@@ -79,7 +76,6 @@ public class PayOrderController {
      * @return 创建后的支付单视图对象
      */
     @PostMapping
-    @RequirePermission("sys:pay:add")
     @AuditLog(operation = "创建支付单", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<PayOrderVO> create(@Valid @RequestBody PayOrderCreateRequest request) {
         return Result.ok(payOrderService.create(request));
@@ -92,7 +88,6 @@ public class PayOrderController {
      * @return 支付后的支付单视图对象
      */
     @PostMapping("/{id}/pay")
-    @RequirePermission("sys:pay:pay")
     @AuditLog(operation = "支付支付单", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<PayOrderVO> pay(@PathVariable Long id) {
         return Result.ok(payOrderService.pay(id));
@@ -105,7 +100,6 @@ public class PayOrderController {
      * @return 取消后的支付单视图对象
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission("sys:pay:cancel")
     @AuditLog(operation = "取消支付单", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<PayOrderVO> cancel(@PathVariable Long id) {
         return Result.ok(payOrderService.cancel(id));
@@ -118,7 +112,6 @@ public class PayOrderController {
      * @return 退款后的支付单视图对象
      */
     @PostMapping("/{id}/refund")
-    @RequirePermission("sys:pay:refund")
     @AuditLog(operation = "退款支付单", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<PayOrderVO> refund(@PathVariable Long id) {
         return Result.ok(payOrderService.refund(id));
@@ -135,7 +128,6 @@ public class PayOrderController {
      * @return 退款单
      */
     @PostMapping("/{id}/refund/partial")
-    @RequirePermission("sys:pay:refund")
     @AuditLog(operation = "部分退款", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<PayRefundVO> refundPartial(@PathVariable Long id,
             @Valid @RequestBody PayPartialRefundRequest request) {
@@ -150,7 +142,6 @@ public class PayOrderController {
      * @return 对账结果
      */
     @GetMapping("/{id}/reconcile")
-    @RequirePermission("sys:pay:reconcile")
     public Result<PayReconcileVO> reconcile(@PathVariable Long id) {
         return Result.ok(payOrderService.reconcile(id));
     }
@@ -162,7 +153,6 @@ public class PayOrderController {
      * @return 流水列表
      */
     @GetMapping("/{id}/transactions")
-    @RequirePermission("sys:pay:list")
     public Result<List<PayTransactionVO>> transactions(@PathVariable Long id) {
         return Result.ok(payOrderService.listTransactions(id));
     }

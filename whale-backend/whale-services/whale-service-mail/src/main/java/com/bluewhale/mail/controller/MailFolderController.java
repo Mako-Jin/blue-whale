@@ -1,6 +1,5 @@
 package com.bluewhale.mail.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.web.UserContext;
 import com.bluewhale.mail.service.MailAccountService;
@@ -39,7 +38,6 @@ public class MailFolderController {
      * @return 文件夹列表
      */
     @GetMapping("/list")
-    @RequirePermission("sys:mail:message:list")
     public Result<List<MailFolderVO>> list(@RequestParam(required = false) Long accountId,
                                            HttpServletRequest request) {
         Long userId = UserContext.requireUserId(request);
@@ -58,7 +56,6 @@ public class MailFolderController {
      * @return 对齐结果统计
      */
     @PostMapping("/refresh")
-    @RequirePermission("sys:mail:sync")
     public Result<MailFolderSyncVO> refresh(@RequestParam(required = false) Long accountId,
                                             HttpServletRequest request) {
         Long userId = UserContext.requireUserId(request);

@@ -1,6 +1,5 @@
 package com.bluewhale.pay.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.pay.converter.PayOrderConverter;
@@ -50,7 +49,6 @@ public class PayRefundController {
      * @return 分页结果
      */
     @GetMapping("/refund/page")
-    @RequirePermission("sys:pay:list")
     public Result<PageResult<PayRefundVO>> page(@RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "1") long current,
             @RequestParam(defaultValue = "10") long size) {
@@ -64,7 +62,6 @@ public class PayRefundController {
      * @return 退款单
      */
     @GetMapping("/refund/{id}")
-    @RequirePermission("sys:pay:list")
     public Result<PayRefundVO> detail(@PathVariable Long id) {
         return Result.ok(payRefundService.detail(id));
     }
@@ -79,7 +76,6 @@ public class PayRefundController {
      * @return 分页结果
      */
     @GetMapping("/notify/page")
-    @RequirePermission("sys:pay:list")
     public Result<PageResult<PayNotifyTaskVO>> notifyPage(@RequestParam(required = false) String status,
             @RequestParam(required = false) String bizType,
             @RequestParam(defaultValue = "1") long current,
@@ -98,7 +94,6 @@ public class PayRefundController {
      * @return 任务详情
      */
     @GetMapping("/notify/{id}")
-    @RequirePermission("sys:pay:list")
     public Result<PayNotifyTaskVO> notifyDetail(@PathVariable Long id) {
         return Result.ok(PayOrderConverter.INSTANCE.toNotifyTaskVo(payNotifyService.getTask(id)));
     }
@@ -110,7 +105,6 @@ public class PayRefundController {
      * @return 三态结果：投递成功 / 正在投递 / 已安排下次重试
      */
     @PostMapping("/notify/{id}/retry")
-    @RequirePermission("sys:pay:notify:retry")
     public Result<PayNotifyRetryResultVO> retry(@PathVariable Long id) {
         return Result.ok(payNotifyService.retryManually(id));
     }
@@ -122,7 +116,6 @@ public class PayRefundController {
      * @return 逐项结果
      */
     @PostMapping("/notify/retry-batch")
-    @RequirePermission("sys:pay:notify:retry")
     public Result<List<PayNotifyRetryBatchItemVO>> retryBatch(
             @Valid @RequestBody PayNotifyRetryBatchRequest request) {
         return Result.ok(payNotifyService.retryBatch(request.getIds()));

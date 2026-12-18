@@ -1,6 +1,5 @@
 package com.bluewhale.mail.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -43,7 +42,6 @@ public class MailMessageController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:mail:message:list")
     public Result<PageResult<MailMessageVO>> page(MailMessageQueryRequest query, HttpServletRequest request) {
         return Result.ok(messageService.page(query, UserContext.requireUserId(request)));
     }
@@ -55,7 +53,6 @@ public class MailMessageController {
      * @return 未读数
      */
     @GetMapping("/unread")
-    @RequirePermission("sys:mail:message:list")
     public Result<MailUnreadVO> unread(HttpServletRequest request) {
         return Result.ok(messageService.unread(UserContext.requireUserId(request)));
     }
@@ -68,7 +65,6 @@ public class MailMessageController {
      * @return 邮件详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:mail:message:list")
     public Result<MailMessageVO> detail(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(messageService.detail(id, UserContext.requireUserId(request)));
     }
@@ -82,7 +78,6 @@ public class MailMessageController {
      * @return 空结果
      */
     @PutMapping("/{id}/seen")
-    @RequirePermission("sys:mail:message:edit")
     public Result<Void> markSeen(@PathVariable Long id,
                                  @RequestParam(defaultValue = "1") Integer seen,
                                  HttpServletRequest request) {
@@ -99,7 +94,6 @@ public class MailMessageController {
      * @return 空结果
      */
     @PutMapping("/{id}/flagged")
-    @RequirePermission("sys:mail:message:edit")
     public Result<Void> markFlagged(@PathVariable Long id,
                                     @RequestParam(defaultValue = "1") Integer flagged,
                                     HttpServletRequest request) {
@@ -115,7 +109,6 @@ public class MailMessageController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:mail:message:remove")
     @AuditLog(operation = "删除邮件（移入回收站）", type = OperateType.DELETE, targetType = TARGET_TYPE)
     public Result<Void> remove(@PathVariable Long id, HttpServletRequest request) {
         messageService.moveToTrash(id, UserContext.requireUserId(request));

@@ -1,6 +1,5 @@
 package com.bluewhale.pay.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.pay.channel.PayChannelGateway;
 import com.bluewhale.pay.enums.PayChannelFeature;
@@ -34,7 +33,6 @@ public class PayChannelController {
      * @return 每个可用渠道及其能力
      */
     @GetMapping("/capabilities")
-    @RequirePermission("sys:pay:list")
     public Result<List<PayChannelCapabilityVO>> capabilities() {
         List<PayChannelCapabilityVO> result = payChannelGateway.capabilities().entrySet().stream()
                 .map(entry -> PayChannelCapabilityVO.of(entry.getKey(), codesOf(entry.getValue())))

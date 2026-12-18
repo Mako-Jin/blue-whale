@@ -1,6 +1,5 @@
 package com.bluewhale.form.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.web.WebHeaders;
@@ -40,8 +39,8 @@ import java.util.List;
  * 表单数据管理接口。
  *
  * <p>服务内路径前缀 {@code /form/data}；经网关按 {@code Path=/form/**} 规则转发，
- * 外部路径与本文档一致。全部接口受 {@code @RequirePermission("sys:form:data:*")} 保护
- * （AUTH-06：由网关权限码头 {@code X-Permission-Codes} + starter {@code RequirePermissionInterceptor} 判定）。
+ * 外部路径与本文档一致。全部接口受资源清单绑定保护（权限码 {@code sys:form:data:*}）
+ * （由网关权限码头 {@code X-Permission-Codes} + starter 拦截器按资源清单判定）。
  * 租户ID 由网关注入的请求头 {@code X-Tenant-Id} 解析，缺失或非法一律拒绝（{@code FormTenantConfig} 统一守卫）。</p>
  *
  * @author BlueWhale
@@ -61,7 +60,6 @@ public class FormDataController {
      * @return 表单数据视图对象（含结构化字段）
      */
     @PostMapping
-    @RequirePermission("sys:form:data:submit")
     public Result<FormDataVO> submit(@Valid @RequestBody FormDataSubmitRequest request,
                                      HttpServletRequest httpRequest) {
         return Result.ok(formDataService.submit(request, WebHeaders.username(httpRequest),
@@ -77,7 +75,6 @@ public class FormDataController {
      * @return 表单数据视图对象（含结构化字段）
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:form:data:edit")
     public Result<FormDataVO> update(@PathVariable Long id,
                                      @Valid @RequestBody FormDataUpdateRequest request,
                                      HttpServletRequest httpRequest) {
@@ -92,7 +89,6 @@ public class FormDataController {
      * @return 表单数据视图对象（含结构化字段）
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:form:data:list")
     public Result<FormDataVO> detail(@PathVariable Long id, HttpServletRequest httpRequest) {
         return Result.ok(formDataService.getDetail(id, TenantResolver.resolve(httpRequest)));
     }
@@ -105,7 +101,6 @@ public class FormDataController {
      * @return 附件引用列表
      */
     @GetMapping("/attachment-refs")
-    @RequirePermission("sys:form:data:list")
     public Result<List<FormAttachmentRefVO>> attachmentRefs(@RequestParam String attachmentId,
                                                             HttpServletRequest httpRequest) {
         return Result.ok(formDataService.listAttachmentRefs(attachmentId,
@@ -120,7 +115,6 @@ public class FormDataController {
      * @return 变更历史列表
      */
     @GetMapping("/{id}/history")
-    @RequirePermission("sys:form:data:list")
     public Result<List<FormDataHistoryVO>> history(@PathVariable Long id,
                                                    HttpServletRequest httpRequest) {
         return Result.ok(formDataService.listHistory(id, TenantResolver.resolve(httpRequest)));
@@ -135,7 +129,6 @@ public class FormDataController {
      * @return 表单数据视图对象
      */
     @PostMapping("/{id}/approval")
-    @RequirePermission("sys:form:data:edit")
     public Result<FormDataVO> startApproval(@PathVariable Long id,
                                             @Valid @RequestBody FormDataApprovalStartRequest request,
                                             HttpServletRequest httpRequest) {
@@ -149,7 +142,6 @@ public class FormDataController {
      * @return 模板 CSV 文件
      */
     @GetMapping("/import/template")
-    @RequirePermission("sys:form:data:import")
     public ResponseEntity<byte[]> importTemplate(@RequestParam String definitionCode) {
         byte[] content = formDataService.importTemplate(definitionCode);
         String filename = URLEncoder.encode("form-import-" + definitionCode + ".csv",
@@ -171,7 +163,6 @@ public class FormDataController {
      * @throws IOException 读取上传文件失败
      */
     @PostMapping("/import")
-    @RequirePermission("sys:form:data:import")
     public Result<FormDataImportResultVO> importData(@RequestParam("file") MultipartFile file,
                                                      @RequestParam String definitionCode,
                                                      @RequestParam(defaultValue = "true") boolean partial,
@@ -188,7 +179,6 @@ public class FormDataController {
      * @return 表单数据分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:form:data:list")
     public Result<PageResult<FormDataVO>> page(@Valid FormDataQueryRequest request,
                                                HttpServletRequest httpRequest) {
         return Result.ok(formDataService.page(request, TenantResolver.resolve(httpRequest)));
@@ -202,7 +192,6 @@ public class FormDataController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:form:data:delete")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest httpRequest) {
         formDataService.delete(id, TenantResolver.resolve(httpRequest));
         return Result.ok();
@@ -217,7 +206,6 @@ public class FormDataController {
      * @return 带 {@code Content-Disposition} 的文件响应
      */
     @GetMapping("/export")
-    @RequirePermission("sys:form:data:export")
     public ResponseEntity<byte[]> export(FormDataQueryRequest request,
                                          @RequestParam(defaultValue = "csv") String format,
                                          HttpServletRequest httpRequest) {

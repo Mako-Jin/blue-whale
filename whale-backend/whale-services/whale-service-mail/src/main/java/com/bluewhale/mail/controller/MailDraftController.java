@@ -1,6 +1,5 @@
 package com.bluewhale.mail.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.web.UserContext;
@@ -40,7 +39,6 @@ public class MailDraftController {
      * @return 草稿视图
      */
     @PostMapping
-    @RequirePermission("sys:mail:message:send")
     public Result<MailDraftVO> create(@Valid @RequestBody MailDraftSaveRequest body,
                                       HttpServletRequest request) {
         return Result.ok(draftService.save(null, body, UserContext.requireUserId(request)));
@@ -55,7 +53,6 @@ public class MailDraftController {
      * @return 草稿视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:mail:message:send")
     public Result<MailDraftVO> update(@PathVariable Long id,
                                       @Valid @RequestBody MailDraftSaveRequest body,
                                       HttpServletRequest request) {
@@ -72,7 +69,6 @@ public class MailDraftController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:mail:message:list")
     public Result<PageResult<MailDraftVO>> page(@RequestParam(defaultValue = "1") long current,
                                                 @RequestParam(defaultValue = "10") long size,
                                                 @RequestParam(required = false) Long accountId,
@@ -88,7 +84,6 @@ public class MailDraftController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:mail:message:send")
     public Result<Void> remove(@PathVariable Long id, HttpServletRequest request) {
         draftService.remove(id, UserContext.requireUserId(request));
         return Result.ok();

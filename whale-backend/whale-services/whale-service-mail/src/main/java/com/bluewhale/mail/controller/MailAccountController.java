@@ -1,6 +1,5 @@
 package com.bluewhale.mail.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -47,7 +46,6 @@ public class MailAccountController {
      * @return 账号视图；未绑定时 {@code data} 为 {@code null}
      */
     @GetMapping("/current")
-    @RequirePermission("sys:mail:account:list")
     public Result<MailAccountVO> current(HttpServletRequest request) {
         return Result.ok(accountService.current(UserContext.requireUserId(request)));
     }
@@ -59,7 +57,6 @@ public class MailAccountController {
      * @return 账号列表
      */
     @GetMapping("/list")
-    @RequirePermission("sys:mail:account:list")
     public Result<List<MailAccountVO>> list(HttpServletRequest request) {
         return Result.ok(accountService.listByUser(UserContext.requireUserId(request)));
     }
@@ -72,7 +69,6 @@ public class MailAccountController {
      * @return 创建后的账号
      */
     @PostMapping
-    @RequirePermission("sys:mail:account:add")
     @AuditLog(operation = "绑定邮箱账号", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<MailAccountVO> create(@Valid @RequestBody MailAccountSaveRequest body,
                                         HttpServletRequest request) {
@@ -88,7 +84,6 @@ public class MailAccountController {
      * @return 更新后的账号
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:mail:account:edit")
     @AuditLog(operation = "更新邮箱账号", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<MailAccountVO> update(@PathVariable Long id,
                                         @Valid @RequestBody MailAccountSaveRequest body,
@@ -104,7 +99,6 @@ public class MailAccountController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:mail:account:remove")
     @AuditLog(operation = "解绑邮箱账号", type = OperateType.DELETE, targetType = TARGET_TYPE)
     public Result<Void> remove(@PathVariable Long id, HttpServletRequest request) {
         accountService.remove(id, UserContext.requireUserId(request));

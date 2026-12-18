@@ -1,6 +1,5 @@
 package com.bluewhale.map.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.map.common.MapErrorCode;
@@ -50,7 +49,6 @@ public class MapGeoController {
      * @return 解析结果
      */
     @PostMapping("/geocode")
-    @RequirePermission("sys:map:geo:query")
     public Result<GeocodeVO> geocode(@Valid @RequestBody GeocodeRequest request) {
         return Result.ok(geoService.geocode(request));
     }
@@ -62,7 +60,6 @@ public class MapGeoController {
      * @return 逆地理结果
      */
     @PostMapping("/regeo")
-    @RequirePermission("sys:map:geo:query")
     public Result<RegeoVO> regeo(@Valid @RequestBody RegeoRequest request) {
         return Result.ok(geoService.regeo(request));
     }
@@ -77,7 +74,6 @@ public class MapGeoController {
      * @return 分页结果
      */
     @GetMapping("/poi/search")
-    @RequirePermission("sys:map:geo:query")
     public Result<PoiPageVO> searchPoi(@RequestParam String keyword,
                                        @RequestParam(required = false) String city,
                                        @RequestParam(required = false) Integer page,
@@ -99,7 +95,6 @@ public class MapGeoController {
      * @return 路径结果
      */
     @PostMapping("/route")
-    @RequirePermission("sys:map:geo:query")
     public Result<RouteVO> route(@Valid @RequestBody RouteRequest request) {
         return Result.ok(geoService.route(request));
     }
@@ -111,7 +106,6 @@ public class MapGeoController {
      * @return 按下标对齐的距离列表
      */
     @PostMapping("/distance")
-    @RequirePermission("sys:map:geo:query")
     public Result<List<DistanceVO>> distance(@Valid @RequestBody DistanceRequest request) {
         return Result.ok(geoService.distance(request));
     }
@@ -122,7 +116,6 @@ public class MapGeoController {
      * @return 供应商列表
      */
     @GetMapping("/provider/health")
-    @RequirePermission("sys:map:provider:view")
     public Result<List<ProviderHealthVO>> health() {
         return Result.ok(geoService.health());
     }

@@ -1,6 +1,5 @@
 package com.bluewhale.mail.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.web.UserContext;
@@ -38,7 +37,6 @@ public class MailDeliveryReportController {
      * @return 分页结果
      */
     @GetMapping("/report/page")
-    @RequirePermission("sys:mail:message:list")
     public Result<PageResult<MailDeliveryReportVO>> page(@RequestParam(required = false) Long accountId,
                                                          @RequestParam(defaultValue = "1") long current,
                                                          @RequestParam(defaultValue = "20") long size,

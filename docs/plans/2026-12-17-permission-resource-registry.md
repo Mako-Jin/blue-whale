@@ -3,7 +3,7 @@
 | 项 | 内容 |
 |---|---|
 | 日期 | 2026-12-17（v2，已记录 P0 决策） |
-| 状态 | B0/B1/B2 已完成：全部 36 个业务服务已接入资源清单与资源驱动开关，OpenAPI 聚合接口与页面已上线；ABAC-M1–M3 在 CRM 客户档案单点试点；P0 前置收口完成（auth 资源驱动默认开启、资源清单支持注解退场后种子继承）；P1 观测接线与运行期实采、P2 试点 `whale-ops-audit` 退场、P4 注解 `@Deprecated` 与退场门禁（存量只减不增）已落地，**注解退场尚未全面推广（`whale-ops-audit`、`whale-service-file`、`whale-monitor`、`whale-farm`、`whale-config`、`whale-service-im`、`whale-scene`、`whale-service-message`、`whale-ops-alert` 已退场；`whale-service-auth` 作为鉴权域排最后批次）**，2026-12-18 又退场 `whale-archive`、`whale-assistant`、`whale-iot`、`whale-service-job`（批次 5） |
+| 状态 | B0/B1/B2 已完成：全部 36 个业务服务已接入资源清单与资源驱动开关，OpenAPI 聚合接口与页面已上线；ABAC-M1–M3 在 CRM 客户档案单点试点；P0 前置收口完成（auth 资源驱动默认开启、资源清单支持注解退场后种子继承）；P1 观测接线与运行期实采、P2 试点 `whale-ops-audit` 退场、P4 注解 `@Deprecated` 与退场门禁（存量只减不增）已落地，**注解退场尚未全面推广（`whale-ops-audit`、`whale-service-file`、`whale-monitor`、`whale-farm`、`whale-config`、`whale-service-im`、`whale-scene`、`whale-service-message`、`whale-ops-alert` 已退场；`whale-service-auth` 作为鉴权域排最后批次）**，2026-12-18 又退场 `whale-archive`、`whale-assistant`、`whale-iot`、`whale-service-job`（批次 5）；批次 6 退场 `whale-service-map`、`whale-service-pay`、`whale-service-workflow`、`whale-service-mail`、`whale-contract`、`whale-service-form` |
 | 关联 | `RequirePermissionInterceptor`、`PermissionHeaderGlobalFilter`、`sys_gateway_whitelist`、`sys_permission`、`whale-service-auth`、`scripts/security/gen-perm-seeds.py` |
 | 触发 | 评审「注解硬编码权限码 → 接口资源表 + 资源注解 + 启动期自动注册」 |
 
@@ -448,3 +448,12 @@ CREATE TABLE sys_abac_policy (            -- ABAC-M2 用，先规划
 - **门禁**：受注解保护端点 2177 → 2096（恰好 -81）；`check-resource-coverage.py` 通过（资源 2504 / 接口 2502 / 运行期首条命中 2502）；`gen-perm-seeds.py --check` 通过（1024 码）；`check-internal-boundary.py`、`check-frontend-perm-mapping.py`、`check-internal-token-clients.py` 通过；退场基线收缩为 349 文件 / 2090 处。
 - **单测/构建**：`whale-archive` 92、`whale-assistant` 29、`whale-iot` 92、`whale-service-job` 162 单测全绿（共 375），checkstyle 0 违规。
 - **未做**：其余 24 个服务（含 `whale-service-auth` 与 `whale-agent`，后者需先改 `EndpointFactCollector` 从资源清单读取）尚未退场。
+
+### 2026-12-18（P3 退场批次 6：whale-service-map / pay / workflow / mail / form / whale-contract）
+
+- **注解退场**：29 个控制器共 156 处及导入——`map` 4 控制器 20 处（`MapFenceController` 6 / `MapGeoController` 6 / `MapLocationController` 4 / `MapSettingsController` 4）、`pay` 4 控制器 20 处（`PayChannelController` 1 / `PayOrderController` 9 / `PayReconcileController` 4 / `PayRefundController` 6）、`workflow` 4 控制器 25 处（`ProcessInstanceController` 4 / `ProcessModelController` 4 / `ProcessTaskController` 9 / `WorkflowController` 8）、`mail` 10 控制器 28 处（`MailAccountController` 5 / `MailAttachmentController` 1 / `MailDeliveryReportController` 1 / `MailDraftController` 4 / `MailFolderController` 2 / `MailMessageController` 6 / `MailRuleController` 5 / `MailSearchController` 2 / `MailSendController` 1 / `MailSyncController` 1）、`whale-contract` 3 控制器 29 处（`ContractController` 12 / `ContractSealController` 9 / `ContractSignController` 8）、`form` 4 控制器 34 处（`FormController` 10 / `FormDataController` 11 / `FormReconcileController` 3 / `FormTableDefinitionController` 10）。全部为方法级字面量注解，无类级注解/常量引用。
+- **注释与测试适配**：`PayOrderController`、`ProcessInstanceController`、`ProcessModelController`、`ProcessTaskController`、`WorkflowController`、`FormController`、`FormDataController`、`FormReconcileController`、`FormTableDefinitionController` 类注释改为资源清单绑定说明；`MailInternalController` 注释改为「不绑定用户权限码，资源清单登记为 INTERNAL」；`ContractSealControllerDownloadTest` 删除已废弃的 `@RequirePermission` 反射断言（保留 `@AuditLog` 断言并更名 `downloadWritesAuditLog`，移除无用导入）。
+- **种子继承自证**：6 服务资源清单退场前后 197 条逐字段 0 差异（PERMISSION 156 / INTERNAL 39 / WHITELIST 2），退场后全部 `classifiedBy=manifest-inherited`。
+- **门禁**：受注解保护端点 2096 → 1940（恰好 -156）；`check-resource-coverage.py` 通过（资源 2504 / 接口 2502 / 运行期首条命中 2502）；`gen-perm-seeds.py --check` 通过（1024 码）；`check-internal-boundary.py`、`check-frontend-perm-mapping.py`、`check-internal-token-clients.py` 通过；退场基线收缩为 320 文件 / 1934 处。
+- **单测/构建**：`whale-service-map` 111、`whale-service-pay` 144（5 项 skipped：Docker 不可用的集成测试）、`whale-service-workflow` 259、`whale-service-mail` 97、`whale-contract` 120、`whale-service-form` 267，共 998 全绿，checkstyle 0 违规。
+- **未做**：其余 17 个已接入服务（含 `whale-service-auth` 与 `whale-agent`，后者需先改 `EndpointFactCollector` 从资源清单读取）及 `whale-i18n-sdk` 5 处尚未退场。

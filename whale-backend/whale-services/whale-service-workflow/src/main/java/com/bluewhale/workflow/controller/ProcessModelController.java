@@ -1,6 +1,5 @@
 package com.bluewhale.workflow.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.workflow.request.BpmnImportRequest;
 import com.bluewhale.workflow.request.DefinitionSimulateRequest;
@@ -24,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 流程模型接口：定义校验 / BPMN 导入 / BPMN 导出。
  *
  * <p>服务内路径前缀 {@code /workflow/v1/model}；经网关按 {@code Path=/workflow/**} 规则转发，外部路径与本文档一致。
- * 校验与导入受 {@code @RequirePermission("sys:workflow:definition:*")} 保护，导出复用
+ * 校验与导入受资源清单绑定保护（权限码 {@code sys:workflow:definition:*}），导出复用
  * {@code sys:workflow:list}（先例：whale-form 5.30 导出复用 {@code sys:form:data:list}）。</p>
  *
  * @author BlueWhale
@@ -43,7 +42,6 @@ public class ProcessModelController {
      * @return 校验视图对象
      */
     @PostMapping("/definition/validate")
-    @RequirePermission("sys:workflow:definition:validate")
     public Result<ProcessDefinitionValidateVO> validate(@Valid @RequestBody DefinitionValidateRequest request) {
         return Result.ok(processModelService.validate(request));
     }
@@ -55,7 +53,6 @@ public class ProcessModelController {
      * @return 模拟结果视图对象
      */
     @PostMapping("/definition/simulate")
-    @RequirePermission("sys:workflow:definition:validate")
     public Result<ProcessDefinitionSimulateVO> simulate(@Valid @RequestBody DefinitionSimulateRequest request) {
         return Result.ok(processModelService.simulate(request));
     }
@@ -67,7 +64,6 @@ public class ProcessModelController {
      * @return 流程定义视图对象
      */
     @PostMapping("/definition/bpmn")
-    @RequirePermission("sys:workflow:definition:bpmnimport")
     public Result<ProcessDefinitionVO> importBpmn(@Valid @RequestBody BpmnImportRequest request) {
         return Result.ok(processModelService.importBpmn(request));
     }
@@ -79,7 +75,6 @@ public class ProcessModelController {
      * @return BPMN XML 字节响应
      */
     @GetMapping("/definition/{id}/bpmn")
-    @RequirePermission("sys:workflow:list")
     public ResponseEntity<byte[]> exportBpmn(@PathVariable Long id) {
         byte[] content = processModelService.exportBpmn(id);
         return ResponseEntity.ok()

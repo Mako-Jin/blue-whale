@@ -1,6 +1,5 @@
 package com.bluewhale.workflow.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.workflow.request.ApprovalRequest;
@@ -26,8 +25,8 @@ import org.springframework.web.bind.annotation.RestController;
  * 待办任务管理接口。
  *
  * <p>服务内路径前缀 {@code /workflow/v1/task}；经网关按 {@code Path=/workflow/**} 规则转发，
- * 外部路径与本文档一致。全部接口受 {@code @RequirePermission("sys:workflow:task:*")} 保护
- * （AUTH-06：由网关权限码头 {@code X-Permission-Codes} + starter {@code RequirePermissionInterceptor} 判定）。</p>
+ * 外部路径与本文档一致。全部接口受资源清单绑定保护（权限码 {@code sys:workflow:task:*}）
+ * （由网关权限码头 {@code X-Permission-Codes} + starter 拦截器按资源清单判定）。</p>
  *
  * @author BlueWhale
  */
@@ -45,7 +44,6 @@ public class ProcessTaskController {
      * @return 待办任务分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:workflow:task:list")
     public Result<PageResult<ProcessTaskVO>> page(ProcessTaskQueryRequest request) {
         return Result.ok(processTaskService.page(request));
     }
@@ -58,7 +56,6 @@ public class ProcessTaskController {
      * @return 空结果
      */
     @PostMapping("/{id}/approve")
-    @RequirePermission("sys:workflow:task:approve")
     public Result<Void> approve(@PathVariable Long id, @RequestBody(required = false) ApprovalRequest request) {
         processTaskService.approve(id, request);
         return Result.ok();
@@ -72,7 +69,6 @@ public class ProcessTaskController {
      * @return 空结果
      */
     @PostMapping("/{id}/reject")
-    @RequirePermission("sys:workflow:task:approve")
     public Result<Void> reject(@PathVariable Long id, @Valid @RequestBody TaskRejectRequest request) {
         processTaskService.returnTask(id, request);
         return Result.ok();
@@ -85,7 +81,6 @@ public class ProcessTaskController {
      * @return 驳回选项
      */
     @GetMapping("/{id}/reject-options")
-    @RequirePermission("sys:workflow:task:approve")
     public Result<TaskRejectOptionsVO> rejectOptions(@PathVariable Long id) {
         return Result.ok(processTaskService.rejectOptions(id));
     }
@@ -98,7 +93,6 @@ public class ProcessTaskController {
      * @return 空结果
      */
     @PutMapping("/{id}/transfer")
-    @RequirePermission("sys:workflow:task:transfer")
     public Result<Void> transfer(@PathVariable Long id, @Valid @RequestBody TaskTransferRequest request) {
         processTaskService.transfer(id, request.getTargetUser());
         return Result.ok();
@@ -112,7 +106,6 @@ public class ProcessTaskController {
      * @return 空结果
      */
     @PutMapping("/{id}/delegate")
-    @RequirePermission("sys:workflow:task:delegate")
     public Result<Void> delegate(@PathVariable Long id, @Valid @RequestBody TaskTransferRequest request) {
         processTaskService.delegate(id, request.getTargetUser());
         return Result.ok();
@@ -126,7 +119,6 @@ public class ProcessTaskController {
      * @return 空结果
      */
     @PutMapping("/{id}/resolve")
-    @RequirePermission("sys:workflow:task:delegate")
     public Result<Void> resolve(@PathVariable Long id, @RequestBody(required = false) ApprovalRequest request) {
         processTaskService.resolve(id, request == null ? null : request.getComment());
         return Result.ok();
@@ -140,7 +132,6 @@ public class ProcessTaskController {
      * @return 空结果
      */
     @PostMapping("/{id}/rollback")
-    @RequirePermission("sys:workflow:task:rollback")
     public Result<Void> rollback(@PathVariable Long id, @Valid @RequestBody TaskRollbackRequest request) {
         processTaskService.rollback(id, request.getTargetNodeKey());
         return Result.ok();
@@ -154,7 +145,6 @@ public class ProcessTaskController {
      * @return 空结果
      */
     @PostMapping("/{id}/add-sign")
-    @RequirePermission("sys:workflow:task:addsign")
     public Result<Void> addSign(@PathVariable Long id, @Valid @RequestBody TaskAddSignRequest request) {
         processTaskService.addSign(id, request.getAssignees());
         return Result.ok();

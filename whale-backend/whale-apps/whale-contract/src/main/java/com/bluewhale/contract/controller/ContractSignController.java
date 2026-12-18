@@ -1,6 +1,5 @@
 package com.bluewhale.contract.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -52,7 +51,6 @@ public class ContractSignController {
      * @return 签署任务列表
      */
     @PostMapping("/{id}/sign/start")
-    @RequirePermission("sys:contract:sign:start")
     @AuditLog(operation = "发起合同签署", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<List<SignTaskVO>> start(@PathVariable Long id,
                                           @RequestBody(required = false) SignStartRequest request,
@@ -67,7 +65,6 @@ public class ContractSignController {
      * @return 任务列表
      */
     @GetMapping("/{id}/sign/tasks")
-    @RequirePermission("sys:contract:list")
     public Result<List<SignTaskVO>> tasks(@PathVariable Long id) {
         return Result.ok(signService.tasks(id));
     }
@@ -79,7 +76,6 @@ public class ContractSignController {
      * @return 待签任务列表
      */
     @GetMapping("/sign/pending")
-    @RequirePermission("sys:contract:sign:execute")
     public Result<List<SignTaskVO>> pending(HttpServletRequest httpRequest) {
         return Result.ok(signService.pending(operator(httpRequest)));
     }
@@ -93,7 +89,6 @@ public class ContractSignController {
      * @return 签署结果
      */
     @PostMapping("/sign-task/{id}/sign")
-    @RequirePermission("sys:contract:sign:execute")
     @AuditLog(operation = "合同本地签署", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<SignResultVO> sign(@PathVariable Long id, @Valid @RequestBody SignExecuteRequest request,
                                      HttpServletRequest httpRequest) {
@@ -109,7 +104,6 @@ public class ContractSignController {
      * @return 空结果
      */
     @PostMapping("/sign-task/{id}/refuse")
-    @RequirePermission("sys:contract:sign:execute")
     @AuditLog(operation = "合同签署拒签", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> refuse(@PathVariable Long id, @Valid @RequestBody SignRefuseRequest request,
                                HttpServletRequest httpRequest) {
@@ -124,7 +118,6 @@ public class ContractSignController {
      * @return 证据链视图
      */
     @GetMapping("/{id}/evidence")
-    @RequirePermission("sys:contract:evidence:read")
     public Result<EvidenceVO> evidence(@PathVariable Long id) {
         return Result.ok(signService.evidence(id));
     }
@@ -136,7 +129,6 @@ public class ContractSignController {
      * @return 验签结果
      */
     @PostMapping("/{id}/verify")
-    @RequirePermission("sys:contract:evidence:read")
     @AuditLog(operation = "合同验签", type = OperateType.QUERY, targetType = TARGET_TYPE, targetId = "#id")
     public Result<VerifyResultVO> verify(@PathVariable Long id) {
         return Result.ok(signService.verify(id));
@@ -149,7 +141,6 @@ public class ContractSignController {
      * @return 空结果
      */
     @PostMapping("/{id}/void")
-    @RequirePermission("sys:contract:sign:void")
     @AuditLog(operation = "作废合同", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> voidContract(@PathVariable Long id) {
         signService.voidContract(id);

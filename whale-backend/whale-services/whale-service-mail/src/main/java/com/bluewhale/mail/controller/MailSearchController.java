@@ -1,6 +1,5 @@
 package com.bluewhale.mail.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.web.UserContext;
 import com.bluewhale.mail.config.MailProperties;
@@ -40,7 +39,6 @@ public class MailSearchController {
      * @return 引擎状态
      */
     @GetMapping("/status")
-    @RequirePermission("sys:mail:message:list")
     public Result<MailSearchStatusVO> status() {
         MailSearchStatusVO vo = new MailSearchStatusVO();
         vo.setEngine(searchService.engine());
@@ -61,7 +59,6 @@ public class MailSearchController {
      * @return 重建的文档数
      */
     @PostMapping("/reindex")
-    @RequirePermission("sys:mail:sync")
     public Result<Integer> reindex(@RequestParam(required = false) Long accountId,
                                    HttpServletRequest request) {
         Long userId = UserContext.requireUserId(request);

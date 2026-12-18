@@ -1,6 +1,5 @@
 package com.bluewhale.contract.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -61,7 +60,6 @@ public class ContractSealController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:contract:seal:list")
     public Result<PageResult<SealVO>> page(@RequestParam(defaultValue = "1") long current,
                                            @RequestParam(defaultValue = "20") long size,
                                            @RequestParam(required = false) String keyword,
@@ -76,7 +74,6 @@ public class ContractSealController {
      * @return 印章视图
      */
     @PostMapping
-    @RequirePermission("sys:contract:seal:add")
     @AuditLog(operation = "新建印章", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<SealVO> create(@Valid @RequestBody SealSaveRequest request) {
         return Result.ok(sealService.create(request));
@@ -90,7 +87,6 @@ public class ContractSealController {
      * @return 印章视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:contract:seal:edit")
     @AuditLog(operation = "更新印章", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<SealVO> update(@PathVariable Long id, @Valid @RequestBody SealSaveRequest request) {
         return Result.ok(sealService.update(id, request));
@@ -103,7 +99,6 @@ public class ContractSealController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:contract:seal:delete")
     @AuditLog(operation = "删除印章", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         sealService.delete(id);
@@ -119,7 +114,6 @@ public class ContractSealController {
      * @return 授权视图
      */
     @PostMapping("/{id}/grant")
-    @RequirePermission("sys:contract:seal:grant")
     @AuditLog(operation = "用章授权", type = OperateType.GRANT, targetType = TARGET_TYPE, targetId = "#id")
     public Result<SealGrantVO> grant(@PathVariable Long id, @Valid @RequestBody SealGrantRequest request,
                                      HttpServletRequest httpRequest) {
@@ -133,7 +127,6 @@ public class ContractSealController {
      * @return 授权列表
      */
     @GetMapping("/{id}/grants")
-    @RequirePermission("sys:contract:seal:list")
     public Result<List<SealGrantVO>> grants(@PathVariable Long id) {
         return Result.ok(sealService.grants(id));
     }
@@ -148,7 +141,6 @@ public class ContractSealController {
      * @return PNG 图片
      */
     @GetMapping(value = "/{id}/preview", produces = MediaType.IMAGE_PNG_VALUE)
-    @RequirePermission("sys:contract:seal:list")
     public ResponseEntity<byte[]> preview(@PathVariable Long id) {
         byte[] image = sealService.previewImage(id);
         return ResponseEntity.ok()
@@ -169,7 +161,6 @@ public class ContractSealController {
      * @return 原图文件
      */
     @GetMapping("/{id}/download")
-    @RequirePermission("sys:contract:seal:download")
     @AuditLog(operation = "下载印章原图", type = OperateType.EXPORT,
             targetType = TARGET_TYPE, targetId = "#id")
     public ResponseEntity<byte[]> download(@PathVariable Long id) {
@@ -191,7 +182,6 @@ public class ContractSealController {
      * @throws IOException 读取异常
      */
     @PostMapping("/upload-image")
-    @RequirePermission("sys:contract:seal:add")
     @AuditLog(operation = "上传印章图片", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<String> uploadImage(@RequestParam("file") MultipartFile file) throws IOException {
         Long fileId = sealService.uploadImage(file.getOriginalFilename(), file.getContentType(), file.getBytes());

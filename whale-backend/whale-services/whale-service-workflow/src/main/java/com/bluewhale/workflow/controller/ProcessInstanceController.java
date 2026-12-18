@@ -1,6 +1,5 @@
 package com.bluewhale.workflow.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.web.WebHeaders;
@@ -22,8 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
  * 流程实例管理接口。
  *
  * <p>服务内路径前缀 {@code /workflow/v1/instance}；经网关按 {@code Path=/workflow/**} 规则转发，
- * 外部路径与本文档一致。全部接口受 {@code @RequirePermission("sys:workflow:instance:*")} 保护
- * （AUTH-06：由网关权限码头 {@code X-Permission-Codes} + starter {@code RequirePermissionInterceptor} 判定）。</p>
+ * 外部路径与本文档一致。全部接口受资源清单绑定保护（权限码 {@code sys:workflow:instance:*}）
+ * （由网关权限码头 {@code X-Permission-Codes} + starter 拦截器按资源清单判定）。</p>
  *
  * @author BlueWhale
  */
@@ -42,7 +41,6 @@ public class ProcessInstanceController {
      * @return 流程实例视图对象
      */
     @PostMapping
-    @RequirePermission("sys:workflow:instance:start")
     public Result<ProcessInstanceVO> start(@Valid @RequestBody ProcessInstanceStartRequest request,
                                            HttpServletRequest httpRequest) {
         return Result.ok(processInstanceService.start(request, WebHeaders.username(httpRequest)));
@@ -55,7 +53,6 @@ public class ProcessInstanceController {
      * @return 流程实例视图对象
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:workflow:instance:list")
     public Result<ProcessInstanceVO> detail(@PathVariable Long id) {
         return Result.ok(processInstanceService.getDetail(id));
     }
@@ -67,7 +64,6 @@ public class ProcessInstanceController {
      * @return 流程实例分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:workflow:instance:list")
     public Result<PageResult<ProcessInstanceVO>> page(ProcessInstanceQueryRequest request) {
         return Result.ok(processInstanceService.page(request));
     }
@@ -80,7 +76,6 @@ public class ProcessInstanceController {
      * @return 空结果
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission("sys:workflow:instance:cancel")
     public Result<Void> cancel(@PathVariable Long id, HttpServletRequest httpRequest) {
         processInstanceService.cancel(id, WebHeaders.username(httpRequest));
         return Result.ok();

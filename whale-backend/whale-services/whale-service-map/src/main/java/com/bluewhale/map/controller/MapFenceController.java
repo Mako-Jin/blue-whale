@@ -1,6 +1,5 @@
 package com.bluewhale.map.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.map.dto.FenceCheckRequest;
@@ -44,7 +43,6 @@ public class MapFenceController {
      * @return 保存后的围栏
      */
     @PostMapping
-    @RequirePermission("sys:map:fence:manage")
     public Result<FenceVO> save(@Valid @RequestBody FenceSaveRequest request) {
         return Result.ok(fenceService.save(request));
     }
@@ -56,7 +54,6 @@ public class MapFenceController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:map:fence:query")
     public Result<PageResult<FenceVO>> page(@Valid FenceQuery query) {
         return Result.ok(fenceService.page(query));
     }
@@ -68,7 +65,6 @@ public class MapFenceController {
      * @return 围栏
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:map:fence:query")
     public Result<FenceVO> detail(@PathVariable Long id) {
         return Result.ok(fenceService.detail(id));
     }
@@ -80,7 +76,6 @@ public class MapFenceController {
      * @return 空结果
      */
     @PostMapping("/{id}/remove")
-    @RequirePermission("sys:map:fence:manage")
     public Result<Void> remove(@PathVariable Long id) {
         fenceService.remove(id);
         return Result.ok();
@@ -94,7 +89,6 @@ public class MapFenceController {
      * @return 判定结果
      */
     @PostMapping("/{id}/contains")
-    @RequirePermission("sys:map:fence:query")
     public Result<FenceHitVO> contains(@PathVariable Long id,
                                        @Valid @RequestBody FenceCheckRequest request) {
         return Result.ok(fenceService.contains(id, request));
@@ -107,7 +101,6 @@ public class MapFenceController {
      * @return 命中的围栏
      */
     @PostMapping("/match")
-    @RequirePermission("sys:map:fence:query")
     public Result<List<FenceHitVO>> match(@Valid @RequestBody FenceCheckRequest request) {
         return Result.ok(fenceService.match(request));
     }

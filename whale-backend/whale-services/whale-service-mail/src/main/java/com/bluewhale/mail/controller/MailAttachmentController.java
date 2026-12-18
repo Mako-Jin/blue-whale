@@ -1,6 +1,5 @@
 package com.bluewhale.mail.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.web.UserContext;
 import com.bluewhale.mail.service.MailAttachmentService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -44,7 +43,6 @@ public class MailAttachmentController {
      * @return 附件字节流
      */
     @GetMapping("/{id}/download")
-    @RequirePermission("sys:mail:message:list")
     public ResponseEntity<Resource> download(@PathVariable Long id, HttpServletRequest request) {
         Long userId = UserContext.requireUserId(request);
         MailAttachmentService.AttachmentContent content = attachmentService.download(id, userId);

@@ -1,6 +1,5 @@
 package com.bluewhale.map.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.web.UserContext;
 import com.bluewhale.map.dto.MapAccessSettingSaveRequest;
@@ -46,7 +45,6 @@ public class MapSettingsController {
      * @return 配置列表
      */
     @GetMapping("/provider/settings")
-    @RequirePermission("sys:map:provider:view")
     public Result<List<MapProviderSettingVO>> providerSettings() {
         return Result.ok(providerSettingsService.list());
     }
@@ -60,7 +58,6 @@ public class MapSettingsController {
      * @return 保存后的配置
      */
     @PutMapping("/provider/settings/{provider}")
-    @RequirePermission("sys:map:provider:manage")
     public Result<MapProviderSettingVO> saveProviderSettings(@PathVariable String provider,
                                                              @Valid @RequestBody MapProviderSettingSaveRequest request,
                                                              HttpServletRequest httpRequest) {
@@ -74,7 +71,6 @@ public class MapSettingsController {
      * @return 白名单配置
      */
     @GetMapping("/access/settings")
-    @RequirePermission("sys:map:provider:view")
     public Result<MapAccessSettingVO> accessSettings() {
         return Result.ok(accessSettingsService.get());
     }
@@ -87,7 +83,6 @@ public class MapSettingsController {
      * @return 保存后的白名单配置
      */
     @PutMapping("/access/settings")
-    @RequirePermission("sys:map:provider:manage")
     public Result<MapAccessSettingVO> saveAccessSettings(@Valid @RequestBody MapAccessSettingSaveRequest request,
                                                          HttpServletRequest httpRequest) {
         Long operatorId = UserContext.findUserId(httpRequest);

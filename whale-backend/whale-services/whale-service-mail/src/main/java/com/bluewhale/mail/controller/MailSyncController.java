@@ -1,6 +1,5 @@
 package com.bluewhale.mail.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -36,7 +35,6 @@ public class MailSyncController {
      * @return 本次新增邮件数
      */
     @PostMapping("/{accountId}")
-    @RequirePermission("sys:mail:sync")
     @AuditLog(operation = "手动同步邮箱", type = OperateType.UPDATE, targetType = "mail_account")
     public Result<Integer> sync(@PathVariable Long accountId, HttpServletRequest request) {
         return Result.ok(syncService.syncAccount(accountId, UserContext.requireUserId(request)));

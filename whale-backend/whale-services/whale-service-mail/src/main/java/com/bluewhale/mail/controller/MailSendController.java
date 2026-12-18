@@ -1,6 +1,5 @@
 package com.bluewhale.mail.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -38,7 +37,6 @@ public class MailSendController {
      * @return 空结果
      */
     @PostMapping
-    @RequirePermission("sys:mail:message:send")
     @AuditLog(operation = "发送邮件", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<Void> send(@Valid @RequestBody MailSendRequest body, HttpServletRequest request) {
         sendService.send(body, UserContext.requireUserId(request));

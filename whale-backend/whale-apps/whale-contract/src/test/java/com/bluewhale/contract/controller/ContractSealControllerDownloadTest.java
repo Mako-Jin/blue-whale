@@ -1,6 +1,5 @@
 package com.bluewhale.contract.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.contract.service.SealService;
 import org.junit.jupiter.api.BeforeEach;
@@ -11,7 +10,6 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.lang.reflect.Method;
 
 import static org.hamcrest.Matchers.containsString;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -21,7 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 印章原图导出接口：独立权限码、附件下载与禁止缓存响应头。
+ * 印章原图导出接口：审计日志、附件下载与禁止缓存响应头（权限码由资源清单绑定守护）。
  *
  * @author BlueWhale
  */
@@ -45,17 +43,14 @@ class ContractSealControllerDownloadTest {
     }
 
     /**
-     * 导出接口必须声明独立下载权限，并写审计日志。
+     * 导出接口必须写审计日志。
      *
      * @throws Exception 反射异常
      */
     @Test
-    void downloadRequiresDedicatedPermissionAndAudit() throws Exception {
+    void downloadWritesAuditLog() throws Exception {
         Method method = ContractSealController.class.getMethod("download", Long.class);
 
-        RequirePermission permission = method.getAnnotation(RequirePermission.class);
-        assertNotNull(permission);
-        assertEquals("sys:contract:seal:download", permission.value());
         assertNotNull(method.getAnnotation(AuditLog.class));
     }
 

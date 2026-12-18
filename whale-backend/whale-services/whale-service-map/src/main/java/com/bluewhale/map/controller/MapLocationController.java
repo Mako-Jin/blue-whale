@@ -1,6 +1,5 @@
 package com.bluewhale.map.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.map.dto.LocationSaveRequest;
 import com.bluewhale.map.service.MapLocationService;
@@ -43,7 +42,6 @@ public class MapLocationController {
      * @return 打点结果
      */
     @PutMapping("/{bizType}/{bizId}")
-    @RequirePermission("sys:map:location:manage")
     public Result<MapLocationVO> save(@PathVariable String bizType,
                                       @PathVariable String bizId,
                                       @Valid @RequestBody LocationSaveRequest request) {
@@ -58,7 +56,6 @@ public class MapLocationController {
      * @return 打点结果（未打点返回 {@code null}）
      */
     @GetMapping("/{bizType}/{bizId}")
-    @RequirePermission("sys:map:location:query")
     public Result<MapLocationVO> get(@PathVariable String bizType, @PathVariable String bizId) {
         return Result.ok(locationService.get(bizType, bizId));
     }
@@ -71,7 +68,6 @@ public class MapLocationController {
      * @return 空结果
      */
     @PostMapping("/{bizType}/{bizId}/remove")
-    @RequirePermission("sys:map:location:manage")
     public Result<Void> remove(@PathVariable String bizType, @PathVariable String bizId) {
         locationService.remove(bizType, bizId);
         return Result.ok();
@@ -89,7 +85,6 @@ public class MapLocationController {
      * @return 按距离升序的点位
      */
     @GetMapping("/nearby")
-    @RequirePermission("sys:map:location:query")
     public Result<List<MapLocationVO>> nearby(@RequestParam(required = false) String bizType,
                                               @RequestParam Double lng,
                                               @RequestParam Double lat,

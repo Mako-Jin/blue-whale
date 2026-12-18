@@ -1,6 +1,5 @@
 package com.bluewhale.form.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.form.model.request.FormReconcileDiffQueryRequest;
@@ -21,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 表单主从数据对账接口。
  *
  * <p>服务内路径前缀 {@code /form/data/reconcile}；提供手动触发对账、分页查看差异与人工修复差异
- * 三类能力，全部受 {@code @RequirePermission("sys:form:data:reconcile")} 保护。
+ * 三类能力，全部受资源清单绑定保护（权限码 {@code sys:form:data:reconcile}）。
  * 租户ID 由网关注入的请求头 {@code X-Tenant-Id} 解析，缺失或非法一律拒绝（{@code FormTenantConfig} 统一守卫）。</p>
  *
  * @author BlueWhale
@@ -40,7 +39,6 @@ public class FormReconcileController {
      * @return 对账执行摘要
      */
     @PostMapping("/run")
-    @RequirePermission("sys:form:data:reconcile")
     public Result<FormReconcileSummaryVO> run(HttpServletRequest httpRequest) {
         FormReconcileService.ReconcileSummary summary =
                 formReconcileService.reconcile(TenantResolver.resolve(httpRequest));
@@ -55,7 +53,6 @@ public class FormReconcileController {
      * @return 差异记录分页结果
      */
     @GetMapping("/diffs")
-    @RequirePermission("sys:form:data:reconcile")
     public Result<PageResult<FormReconcileDiffVO>> diffs(@Valid FormReconcileDiffQueryRequest request,
                                                          HttpServletRequest httpRequest) {
         return Result.ok(formReconcileService.page(request, TenantResolver.resolve(httpRequest)));
@@ -69,7 +66,6 @@ public class FormReconcileController {
      * @return 空结果
      */
     @PostMapping("/diffs/{id}/repair")
-    @RequirePermission("sys:form:data:reconcile")
     public Result<Void> repair(@PathVariable Long id, HttpServletRequest httpRequest) {
         formReconcileService.repair(id, TenantResolver.resolve(httpRequest));
         return Result.ok();

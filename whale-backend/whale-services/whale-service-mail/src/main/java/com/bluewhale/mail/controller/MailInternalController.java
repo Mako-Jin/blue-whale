@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
  * <p>只供 {@code whale-auth} 建用户后置动作与运维补开使用。网关对
  * {@code /mail/v1/internal/**} 一律 403，外部无法直接调用；服务间走内网直连。</p>
  *
- * <p>刻意<b>不加</b> {@code @RequirePermission}：调用方是服务不是用户，没有用户权限码；
+ * <p>刻意<b>不绑定</b>用户权限码：调用方是服务不是用户，资源清单登记为 INTERNAL；
  * 访问控制由网络边界（内网 + 网关拒绝）承担。</p>
  *
  * @author BlueWhale

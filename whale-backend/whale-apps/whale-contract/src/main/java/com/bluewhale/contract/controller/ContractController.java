@@ -1,6 +1,5 @@
 package com.bluewhale.contract.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -55,7 +54,6 @@ public class ContractController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:contract:list")
     public Result<PageResult<ContractVO>> page(ContractQueryRequest request) {
         return Result.ok(contractService.page(request));
     }
@@ -67,7 +65,6 @@ public class ContractController {
      * @return 合同详情（含相对方、版本、流程记录）
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:contract:list")
     public Result<ContractVO> detail(@PathVariable Long id) {
         return Result.ok(contractService.getDetail(id));
     }
@@ -80,7 +77,6 @@ public class ContractController {
      * @return 新增后的合同
      */
     @PostMapping
-    @RequirePermission("sys:contract:add")
     @AuditLog(operation = "新建合同", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<ContractVO> create(@Valid @RequestBody ContractSaveRequest request,
                                      HttpServletRequest httpRequest) {
@@ -95,7 +91,6 @@ public class ContractController {
      * @return 更新后的合同
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:contract:edit")
     @AuditLog(operation = "更新合同", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<ContractVO> update(@PathVariable Long id, @Valid @RequestBody ContractSaveRequest request) {
         return Result.ok(contractService.update(id, request));
@@ -108,7 +103,6 @@ public class ContractController {
      * @return 空响应体
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:contract:delete")
     @AuditLog(operation = "删除合同", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         contractService.delete(id);
@@ -123,7 +117,6 @@ public class ContractController {
      * @return 提交后的合同
      */
     @PostMapping("/{id}/submit")
-    @RequirePermission("sys:contract:submit")
     @AuditLog(operation = "提交合同审批", type = OperateType.OTHER, targetType = TARGET_TYPE, targetId = "#id")
     public Result<ContractVO> submit(@PathVariable Long id, HttpServletRequest httpRequest) {
         return Result.ok(contractService.submit(id, operator(httpRequest)));
@@ -137,7 +130,6 @@ public class ContractController {
      * @return 撤回后的合同
      */
     @PostMapping("/{id}/withdraw")
-    @RequirePermission("sys:contract:withdraw")
     @AuditLog(operation = "撤回合同审批", type = OperateType.OTHER, targetType = TARGET_TYPE, targetId = "#id")
     public Result<ContractVO> withdraw(@PathVariable Long id, HttpServletRequest httpRequest) {
         return Result.ok(contractService.withdraw(id, operator(httpRequest)));
@@ -150,7 +142,6 @@ public class ContractController {
      * @return 终止后的合同
      */
     @PostMapping("/{id}/terminate")
-    @RequirePermission("sys:contract:terminate")
     @AuditLog(operation = "终止合同", type = OperateType.OTHER, targetType = TARGET_TYPE, targetId = "#id")
     public Result<ContractVO> terminate(@PathVariable Long id) {
         return Result.ok(contractService.terminate(id));
@@ -163,7 +154,6 @@ public class ContractController {
      * @return 生效后的合同
      */
     @PostMapping("/{id}/effective")
-    @RequirePermission("sys:contract:effective")
     @AuditLog(operation = "合同生效", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<ContractVO> effective(@PathVariable Long id) {
         return Result.ok(contractService.effective(id));
@@ -176,7 +166,6 @@ public class ContractController {
      * @return 归档后的合同
      */
     @PostMapping("/{id}/archive")
-    @RequirePermission("sys:contract:archive")
     @AuditLog(operation = "归档合同", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<ContractVO> archive(@PathVariable Long id) {
         return Result.ok(contractService.archive(id));
@@ -189,7 +178,6 @@ public class ContractController {
      * @return 版本列表
      */
     @GetMapping("/{id}/versions")
-    @RequirePermission("sys:contract:list")
     public Result<List<ContractVersionVO>> versions(@PathVariable Long id) {
         return Result.ok(contractService.listVersions(id));
     }
@@ -202,7 +190,6 @@ public class ContractController {
      * @return 新版本
      */
     @PostMapping("/{id}/versions")
-    @RequirePermission("sys:contract:edit")
     @AuditLog(operation = "发起合同修订", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<ContractVersionVO> createVersion(@PathVariable Long id,
                                                    @Valid @RequestBody ContractVersionSaveRequest request) {

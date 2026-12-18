@@ -1,6 +1,5 @@
 package com.bluewhale.mail.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.web.UserContext;
 import com.bluewhale.mail.dto.MailRuleSaveRequest;
@@ -39,7 +38,6 @@ public class MailRuleController {
      * @return 规则列表
      */
     @GetMapping("/list")
-    @RequirePermission("sys:mail:message:list")
     public Result<List<MailRuleVO>> list(@RequestParam(required = false) Long accountId,
                                          HttpServletRequest request) {
         Long userId = UserContext.requireUserId(request);
@@ -54,7 +52,6 @@ public class MailRuleController {
      * @return 保存后的规则
      */
     @PostMapping("/save")
-    @RequirePermission("sys:mail:rule:manage")
     public Result<MailRuleVO> save(@Valid @RequestBody MailRuleSaveRequest body, HttpServletRequest request) {
         Long userId = UserContext.requireUserId(request);
         return Result.ok(ruleService.save(body, userId));
@@ -69,7 +66,6 @@ public class MailRuleController {
      * @return 空结果
      */
     @PostMapping("/enabled")
-    @RequirePermission("sys:mail:rule:manage")
     public Result<Void> setEnabled(@RequestParam Long id,
                                    @RequestParam Boolean enabled,
                                    HttpServletRequest request) {
@@ -86,7 +82,6 @@ public class MailRuleController {
      * @return 空结果
      */
     @PostMapping("/remove")
-    @RequirePermission("sys:mail:rule:manage")
     public Result<Void> remove(@RequestParam Long id, HttpServletRequest request) {
         Long userId = UserContext.requireUserId(request);
         ruleService.remove(id, userId);
@@ -101,7 +96,6 @@ public class MailRuleController {
      * @return 执行结果
      */
     @PostMapping("/apply")
-    @RequirePermission("sys:mail:rule:manage")
     public Result<MailRuleApplyVO> apply(@RequestParam(required = false) Long accountId,
                                          HttpServletRequest request) {
         Long userId = UserContext.requireUserId(request);

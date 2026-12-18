@@ -1,6 +1,5 @@
 package com.bluewhale.pay.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -53,7 +52,6 @@ public class PayReconcileController {
      * @return 分页结果
      */
     @GetMapping("/batch/page")
-    @RequirePermission("sys:pay:reconcile")
     public Result<PageResult<PayReconcileBatchVO>> pageBatches(PayReconcileBatchQueryRequest request) {
         return Result.ok(payReconcileService.pageBatches(request));
     }
@@ -65,7 +63,6 @@ public class PayReconcileController {
      * @return 分页结果
      */
     @GetMapping("/diff/page")
-    @RequirePermission("sys:pay:reconcile")
     public Result<PageResult<PayReconcileDiffVO>> pageDiffs(PayReconcileDiffQueryRequest request) {
         return Result.ok(payReconcileService.pageDiffs(request));
     }
@@ -79,7 +76,6 @@ public class PayReconcileController {
      * @return 处置后的差异
      */
     @PostMapping("/diff/{id:\\d+}/handle")
-    @RequirePermission("sys:pay:reconcile:handle")
     @AuditLog(operation = "处置对账差异", type = OperateType.UPDATE, targetType = TARGET_DIFF, targetId = "#id")
     public Result<PayReconcileDiffVO> handle(@PathVariable Long id,
                                              @Valid @RequestBody PayReconcileHandleRequest request,
@@ -95,7 +91,6 @@ public class PayReconcileController {
      * @return 本次涉及的对账批次
      */
     @PostMapping("/batch")
-    @RequirePermission("sys:pay:reconcile:run")
     @AuditLog(operation = "手动触发批量对账", type = OperateType.CREATE, targetType = TARGET_BATCH)
     public Result<List<PayReconcileBatchVO>> run(
             @RequestBody(required = false) PayReconcileRunRequest request) {
