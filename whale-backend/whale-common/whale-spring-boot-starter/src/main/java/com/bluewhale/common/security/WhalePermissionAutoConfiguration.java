@@ -3,7 +3,6 @@ package com.bluewhale.common.security;
 import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.security.resource.ResourceSnapshotHolder;
 import io.micrometer.core.instrument.MeterRegistry;
-import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -51,17 +50,18 @@ public class WhalePermissionAutoConfiguration {
      *
      * @param properties 资源驱动配置
      * @param environment 环境
-     * @param redissonProvider Redisson 客户端（可选）
-     * @param objectMapper Jackson 序列化器
+     * @param broadcastProvider 广播订阅实现（可选，未引入 Redisson 时为空）
+     * @param objectMapperProvider Jackson 序列化器（延迟解析）
      * @return 资源快照持有者
      */
     @Bean(name = SNAPSHOT_HOLDER_BEAN_NAME)
     @ConditionalOnMissingBean(name = SNAPSHOT_HOLDER_BEAN_NAME)
     @ConditionalOnProperty(prefix = "whale.permission.resource-driven", name = "enabled", havingValue = "true")
     public ResourceSnapshotHolder resourceSnapshotHolder(ResourceDrivenProperties properties, Environment environment,
-                                                         ObjectProvider<RedissonClient> redissonProvider,
-                                                         ObjectMapper objectMapper) {
-        return new ResourceSnapshotHolder(properties, environment, redissonProvider, objectMapper);
+                                                         ObjectProvider<SnapshotBroadcast> broadcastProvider,
+                                                         ObjectProvider<ObjectMapper> objectMapperProvider) {
+        return new ResourceSnapshotHolder(properties, environment, broadcastProvider.getIfAvailable(),
+                objectMapperProvider);
     }
 
     /**

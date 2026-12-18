@@ -362,3 +362,21 @@ CREATE TABLE sys_abac_policy (            -- ABAC-M2 用，先规划
 - **采集脚本**：新增 `scripts/security/collect-permission-resource-metrics.py`，抓取各服务 `/actuator/prometheus` 输出 allow/deny/missing/mismatch/ungoverned 表，漂移即非 0 退出（`--require-all` 可把不可达也判失败）；已自测指标解析与 36 服务端口发现。
 - 验证：`check-resource-coverage.py` 通过（2512 端点 / 2504 资源 / 2502 接口运行期首条命中）；`check-resource-observability.py` 通过；`gen-perm-seeds.py --check` 通过（1022 码）；三份 Prometheus/告警 YAML 与 CI 工作流语法解析通过。
 - **未做**：本机未拉起完整栈（MySQL/Redis/Nacos 与服务均未运行），**未做线上/运行期 36 服务指标实采与核心链路冒烟**；待栈启动后执行 `python3 scripts/security/collect-permission-resource-metrics.py` 采集基线。仍未删除任何 `@RequirePermission`。
+
+### 2026-12-18（P1 运行期实采：auth + CRM 核心链路冒烟与观测基线）
+
+- 本地栈：Docker 起 MySQL 8.4 / Redis 7 / Nacos 3.2.4 / Prometheus 2.54（`bw-*`），宿主起 gateway(8080)、auth(8081)、CRM(9007)；空库 Flyway 迁移至 V82。
+- **指标实采**（`collect-permission-resource-metrics.py --service whale-service-auth --service whale-crm`）：
+  - `whale_permission_resource_total`：auth allow 34 / deny 0；CRM allow 5 / deny 1；missing / mismatch / ungoverned 全为 0（无漂移）。
+  - ABAC 指标：`whale_abac_decision_total`（allow 1、super-admin 4）、`whale_abac_field_total`（default-mask 1、super-admin 3）、`whale_abac_row_total`（restricted 3、super-admin 8）。
+  - Prometheus：39 个抓取目标中已起 3 服务全部 up；`bluewhale-permission-resource` 规则组（PermissionResourceDrift / PermissionResourceDenySpike）加载成功；`whale_permission_resource_total` 可查询。
+- **链路冒烟**：QA 超管经网关登录 → CRM `/crm/v1/customer/page` 返回 2 条，`taxNo` 脱敏为 `9131****A001` / `9131****B002`；`crm_sales` 角色用户分页仅返回本人负责的 1 条（ABAC-M3 行级过滤生效），`taxNo` 默认脱敏为 `***`（ABAC-M2 生效）；无权限用户 CRM 分页 403（CRM `deny` 计数 +1）；auth `/auth/v1/me` 200。
+- **运行期发现并修复的启动/观测阻塞（本次提交）**：
+  1. auth `DiscoveryOpenApiDocFetcher` 多构造器缺 `@Autowired` → Spring 报 `No default constructor found`（auth 无法启动）。
+  2. starter `AbacSnapshotHolder` / `ResourceSnapshotHolder` 硬引用 optional 的 `RedissonClient` → 未引入 Redisson 的 CRM 启动 `TypeNotPresentException`；抽出 `SnapshotBroadcast`（接口 + Redisson 实现 + `@ConditionalOnClass(name=...)` 自动配置 `SnapshotBroadcastConfiguration`），无 Redisson 时退化为定时刷新。
+  3. `AbacSnapshotHolder` 直接注入 `ObjectMapper`，与 `abacFieldMaskingCustomizer → AbacDecider` 形成循环依赖（Spring 6 默认禁止）→ 改为延迟 `ObjectProvider<ObjectMapper>`。
+  4. auth `SysResourcePo.lastSeenVersion` 未映射表列 `last_seen_ver` → 资源/ABAC 快照接口 500 `Unknown column 'last_seen_version'`；补 `@TableField("last_seen_ver")`。
+  5. auth `application.yml` 的 `whale.permission.resource-driven` 段缺 `auth-url: ${WHALE_SERVICE_AUTH_URL:http://whale-service-auth}`（与 CRM 不一致），auth 自身快照只能打默认主机名；补齐映射。
+- **本地环境备注（未改仓库迁移）**：空库 Flyway 全量迁移在 V69（`sys_permission.method` 拼接多方法 19 字符 > VARCHAR(16)）与 V74/V79（`sys_resource_permission.id` 无自增且 INSERT 未带 id）失败，本地手工扩列/补自增后迁移至 V82；空库全量迁移缺陷待后续单独立项修复（改历史迁移有 checksum 风险）。
+- 验证：starter 全量 272 单测全绿；auth 874 单测全绿；`check-resource-observability.py` 通过；运行期采集脚本通过（无漂移）。
+- **未做**：其余 33 个服务的运行期实采（需完整栈，`--require-all` 全量 36 服务采集待后续）；仍未删除任何 `@RequirePermission`、未推广。

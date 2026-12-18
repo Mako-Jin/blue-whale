@@ -5,6 +5,7 @@ import com.bluewhale.auth.infrastructure.config.ApiDocAggregateProperties;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.cloud.client.discovery.DiscoveryClient;
@@ -51,6 +52,7 @@ public class DiscoveryOpenApiDocFetcher implements OpenApiDocFetcher {
      * @param localServiceName 本服务名
      * @param localServerPort 本服务端口
      */
+    @Autowired
     public DiscoveryOpenApiDocFetcher(DiscoveryClient discoveryClient, ApiDocAggregateProperties properties,
                                       @Value("${spring.application.name:whale-service-auth}") String localServiceName,
                                       @Value("${server.port:8081}") String localServerPort) {

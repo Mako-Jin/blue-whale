@@ -16,7 +16,7 @@ import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.method.HandlerMethod;
-import org.redisson.api.RedissonClient;
+import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.OutputStream;
@@ -84,15 +84,22 @@ class RequirePermissionInterceptorResourceDrivenTest {
         resourceDrivenProperties.setAuthUrl("http://127.0.0.1:" + port);
         resourceDrivenProperties.setTimeoutMillis(1000);
         @SuppressWarnings("unchecked")
-        ObjectProvider<RedissonClient> provider = mock(ObjectProvider.class);
+        ObjectProvider<SnapshotBroadcast> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(null);
         holder = new ResourceSnapshotHolder(resourceDrivenProperties,
-                new MockEnvironment().withProperty("spring.application.name", "whale-test"), provider,
-                JsonMapper.builder().build());
+                new MockEnvironment().withProperty("spring.application.name", "whale-test"),
+                provider.getIfAvailable(), mapperProvider());
         assertThat(holder.reload()).isTrue();
         meterRegistry = new SimpleMeterRegistry();
         interceptor = new RequirePermissionInterceptor(new PermissionHeaderProperties(),
                 resourceDrivenProperties, holder, meterRegistry);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ObjectProvider<ObjectMapper> mapperProvider() {
+        ObjectProvider<ObjectMapper> provider = mock(ObjectProvider.class);
+        when(provider.getObject()).thenReturn(JsonMapper.builder().build());
+        return provider;
     }
 
     private static String rule(String method, String path, String mode, String codes) {
@@ -173,11 +180,11 @@ class RequirePermissionInterceptorResourceDrivenTest {
         props.setEnabled(true);
         props.setServiceName("whale-test");
         @SuppressWarnings("unchecked")
-        ObjectProvider<RedissonClient> provider = mock(ObjectProvider.class);
+        ObjectProvider<SnapshotBroadcast> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(null);
         ResourceSnapshotHolder notLoaded = new ResourceSnapshotHolder(props,
-                new MockEnvironment().withProperty("spring.application.name", "whale-test"), provider,
-                JsonMapper.builder().build());
+                new MockEnvironment().withProperty("spring.application.name", "whale-test"),
+                provider.getIfAvailable(), mapperProvider());
         RequirePermissionInterceptor fallback = new RequirePermissionInterceptor(new PermissionHeaderProperties(),
                 props, notLoaded, null);
 

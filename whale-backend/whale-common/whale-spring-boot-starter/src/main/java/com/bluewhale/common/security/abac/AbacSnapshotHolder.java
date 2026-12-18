@@ -1,11 +1,10 @@
 package com.bluewhale.common.security.abac;
 
 import com.bluewhale.common.internaltoken.InternalTokenSupport;
+import com.bluewhale.common.security.SnapshotBroadcast;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
-import org.redisson.api.RTopic;
-import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -25,6 +24,7 @@ import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 /**
  * 本地数据策略快照（ABAC-M1 对象级判权）。
@@ -53,9 +53,9 @@ public class AbacSnapshotHolder {
 
     private final AbacProperties properties;
     private final Environment environment;
-    private final RedissonClient redissonClient;
+    private final SnapshotBroadcast broadcast;
     private final RestClient restClient;
-    private final ObjectMapper objectMapper;
+    private final Supplier<ObjectMapper> objectMapperSupplier;
 
     private final String instanceId = UUID.randomUUID().toString().replace("-", "");
 
@@ -68,8 +68,7 @@ public class AbacSnapshotHolder {
     /** 上次拉取尝试时间（毫秒时间戳） */
     private volatile long lastAttemptAt;
 
-    private RTopic topic;
-    private Integer listenerId;
+    private SnapshotBroadcast.Handle subscription;
     private ScheduledExecutorService scheduler;
 
     /**
@@ -77,30 +76,45 @@ public class AbacSnapshotHolder {
      *
      * @param properties 数据策略配置
      * @param environment 环境（缺省服务名取 spring.application.name）
-     * @param redissonProvider Redisson 客户端（可选）
-     * @param objectMapper Jackson 序列化器
+     * @param broadcast 广播订阅实现（可空，未引入 Redisson 时为 null）
+     * @param objectMapperProvider Jackson 序列化器（延迟解析，避免与 JsonMapper 定制器循环依赖）
      */
     public AbacSnapshotHolder(AbacProperties properties, Environment environment,
-                              ObjectProvider<RedissonClient> redissonProvider, ObjectMapper objectMapper) {
-        this(properties, environment, redissonProvider.getIfAvailable(), buildRestClient(properties), objectMapper);
+                              SnapshotBroadcast broadcast, ObjectProvider<ObjectMapper> objectMapperProvider) {
+        this(properties, environment, broadcast, buildRestClient(properties),
+                () -> objectMapperProvider.getObject());
     }
 
     /**
-     * 构造快照持有者（可注入 RedissonClient 与 RestClient，供单测替换）
+     * 构造快照持有者（可注入广播实现与 RestClient，供单测替换）
      *
      * @param properties 数据策略配置
      * @param environment 环境
-     * @param redissonClient Redisson 客户端（可空）
+     * @param broadcast 广播订阅实现（可空）
      * @param restClient 出站客户端
      * @param objectMapper Jackson 序列化器
      */
-    AbacSnapshotHolder(AbacProperties properties, Environment environment, RedissonClient redissonClient,
+    AbacSnapshotHolder(AbacProperties properties, Environment environment, SnapshotBroadcast broadcast,
                        RestClient restClient, ObjectMapper objectMapper) {
+        this(properties, environment, broadcast, restClient, () -> objectMapper);
+    }
+
+    /**
+     * 构造快照持有者（序列化器供应器）
+     *
+     * @param properties 数据策略配置
+     * @param environment 环境
+     * @param broadcast 广播订阅实现（可空）
+     * @param restClient 出站客户端
+     * @param objectMapperSupplier Jackson 序列化器供应器
+     */
+    private AbacSnapshotHolder(AbacProperties properties, Environment environment, SnapshotBroadcast broadcast,
+                               RestClient restClient, Supplier<ObjectMapper> objectMapperSupplier) {
         this.properties = properties;
         this.environment = environment;
-        this.redissonClient = redissonClient;
+        this.broadcast = broadcast;
         this.restClient = restClient;
-        this.objectMapper = objectMapper;
+        this.objectMapperSupplier = objectMapperSupplier;
     }
 
     /**
@@ -128,14 +142,12 @@ public class AbacSnapshotHolder {
         if (!properties.isEnabled()) {
             return;
         }
-        if (redissonClient == null || !properties.isBroadcastEnabled()) {
+        if (broadcast == null || !properties.isBroadcastEnabled()) {
             log.info("[AbacSnapshot] 跨实例广播未启用（Redisson 不可用或开关关闭），仅依赖启动加载与定时刷新");
             return;
         }
         try {
-            RTopic rt = redissonClient.getTopic(TOPIC_NAME);
-            listenerId = rt.addListener(String.class, (channel, message) -> handleMessage(message));
-            topic = rt;
+            subscription = broadcast.subscribe(TOPIC_NAME, this::handleMessage);
         } catch (RuntimeException e) {
             log.warn("[AbacSnapshot] 跨实例广播订阅失败，降级为定时刷新: {}", e.getMessage());
         }
@@ -201,7 +213,7 @@ public class AbacSnapshotHolder {
         }
         JsonNode root;
         try {
-            root = objectMapper.readTree(body);
+            root = objectMapperSupplier.get().readTree(body);
         } catch (RuntimeException e) {
             log.warn("[AbacSnapshot] 快照响应 JSON 解析失败: {}", e.getMessage());
             return null;
@@ -291,15 +303,14 @@ public class AbacSnapshotHolder {
             scheduler.shutdownNow();
             scheduler = null;
         }
-        RTopic current = topic;
-        if (current != null && listenerId != null) {
+        SnapshotBroadcast.Handle current = subscription;
+        if (current != null) {
             try {
-                current.removeListener(listenerId);
+                current.unsubscribe();
             } catch (RuntimeException e) {
                 log.debug("[AbacSnapshot] 广播取消订阅失败: {}", e.getMessage());
             }
-            topic = null;
-            listenerId = null;
+            subscription = null;
         }
     }
 

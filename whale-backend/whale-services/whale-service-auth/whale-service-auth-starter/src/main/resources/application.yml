@@ -111,6 +111,7 @@ whale:
     resource-driven:
       enabled: ${WHALE_RESOURCE_DRIVEN_ENABLED:true}
       service-name: ${spring.application.name}
+      auth-url: ${WHALE_SERVICE_AUTH_URL:http://whale-service-auth}
       refresh-interval-seconds: ${WHALE_RESOURCE_DRIVEN_REFRESH_SECONDS:60}
       broadcast-enabled: ${WHALE_RESOURCE_DRIVEN_BROADCAST_ENABLED:true}
   # 启动资源清单上报（P3）：默认关闭，按服务灰度开启；异步尽力而为，失败只 WARN。

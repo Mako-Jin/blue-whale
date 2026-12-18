@@ -1,5 +1,6 @@
 package com.bluewhale.auth.infrastructure.persistence.po;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
@@ -42,7 +43,8 @@ public class SysResourcePo implements Serializable {
     private Integer status;
     /** 最近上报时间 */
     private LocalDateTime lastSeenAt;
-    /** 最近上报应用版本 */
+    /** 最近上报应用版本（列名与字段名不一致，显式映射） */
+    @TableField("last_seen_ver")
     private String lastSeenVersion;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
