@@ -412,3 +412,12 @@ CREATE TABLE sys_abac_policy (            -- ABAC-M2 用，先规划
 - **门禁**：`check-resource-coverage.py` 通过（受注解保护端点 2254 → 2219，恰好减少 35；资源 2504 / 接口 2502 / 运行期首条命中 2502）；`gen-perm-seeds.py --check` 通过（1022 码）；退场门禁基线 `--update` 收缩为 378 文件 / 2226 处并通过。
 - **单测/构建**：`mvn -o -B -ntp -pl whale-services/whale-service-file/whale-service-file-web,whale-services/whale-service-file/whale-service-file-interfaces,whale-services/whale-service-file/whale-service-file-architecture-test test` 全绿（web 107 单测），checkstyle 0 违规。
 - **未做**：其余 34 个服务尚未退场；下一步继续按服务逐批删除注解并收缩基线。
+
+### 2026-12-18（P3 退场批次 2：whale-monitor / whale-farm / whale-config）
+
+- **注解退场**：`MonitorServiceController` 删 2 处、`FarmAdminController` 删 5 处、`ConfigItemController` 删 7 处 `@RequirePermission` 及导入（共 14 处）；`MonitorServiceController` / `ConfigItemController` 类注释改为资源清单绑定说明，`HubOverviewController` 注释由「不设 `@RequirePermission`」改为「不绑定权限码（AUTHENTICATED，仅要求登录）」。
+- **种子继承自证**：3 服务资源清单退场后 27 条全部 `classifiedBy=manifest-inherited`（farm PERMISSION 5 / AUTHENTICATED 11；monitor PERMISSION 2 / AUTHENTICATED 2；config PERMISSION 7），权限绑定保持不变。
+- **门禁**：受注解保护端点 2219 → 2205（恰好 -14）；资源覆盖 / 权限种子门禁通过；退场基线收缩为 375 文件 / 2212 处。
+- **单测/构建**：`whale-monitor`、`whale-farm`、`whale-config` 三模块 `mvn test` 全绿（config 24 单测），checkstyle 0 违规。
+- **既有隐患记录（待处理）**：全仓存在类级 `@RequirePermission`（`whale-service-im` 3 个控制器、`whale-agent` 4 个控制器）；`perm_scan` 只扫描方法级注解，导致这些服务的资源种子把类级受保护端点标为 `AUTHENTICATED`，资源驱动下会触发 `mismatch` fail-closed。退场这两服务前需先修扫描口径并补资源迁移。
+- **未做**：其余 31 个服务尚未退场。

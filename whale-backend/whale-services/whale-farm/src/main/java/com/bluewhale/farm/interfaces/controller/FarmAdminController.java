@@ -1,6 +1,5 @@
 package com.bluewhale.farm.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -41,7 +40,6 @@ public class FarmAdminController {
      * @return 作物列表
      */
     @GetMapping
-    @RequirePermission("sys:farm:crop:view")
     public Result<List<CropView>> list() {
         return Result.ok(farmAppService.adminCrops());
     }
@@ -53,7 +51,6 @@ public class FarmAdminController {
      * @return 新建的作物
      */
     @PostMapping
-    @RequirePermission("sys:farm:crop:manage")
     @AuditLog(operation = "新增农庄作物", type = OperateType.CREATE, targetType = "fm_crop")
     public Result<CropView> create(@Valid @RequestBody CropSaveCommand command) {
         return Result.ok(farmAppService.createCrop(command));
@@ -67,7 +64,6 @@ public class FarmAdminController {
      * @return 更新后的作物
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:farm:crop:manage")
     @AuditLog(operation = "编辑农庄作物", type = OperateType.UPDATE, targetType = "fm_crop", targetId = "#id")
     public Result<CropView> update(@PathVariable Long id, @Valid @RequestBody CropSaveCommand command) {
         return Result.ok(farmAppService.updateCrop(id, command));
@@ -81,7 +77,6 @@ public class FarmAdminController {
      * @return 更新后的作物
      */
     @PostMapping("/{id}/enabled")
-    @RequirePermission("sys:farm:crop:manage")
     @AuditLog(operation = "农庄作物上下架", type = OperateType.UPDATE, targetType = "fm_crop", targetId = "#id")
     public Result<CropView> changeEnabled(@PathVariable Long id,
                                           @Valid @RequestBody CropEnabledCommand command) {
@@ -95,7 +90,6 @@ public class FarmAdminController {
      * @return 成功响应
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:farm:crop:manage")
     @AuditLog(operation = "删除农庄作物", type = OperateType.DELETE, targetType = "fm_crop", targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         farmAppService.deleteCrop(id);

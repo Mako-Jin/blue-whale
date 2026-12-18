@@ -1,6 +1,5 @@
 package com.bluewhale.monitor.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.monitor.service.MonitorService;
 import com.bluewhale.monitor.vo.ServiceInstanceVO;
@@ -17,9 +16,10 @@ import java.util.List;
  * 服务监控查询接口
  *
  * <p>服务内路径 {@code /monitor/service/**}；经网关按 {@code Path=/monitor/**} 规则转发，
- * 外部路径与本文档一致。全部接口返回统一响应体 {@link Result}，受
- * {@code @RequirePermission("sys:monitor:list")} 保护（由网关权限码头 {@code X-Permission-Codes}
- * + starter {@code RequirePermissionInterceptor} 判定）。数据来源为 Nacos 注册中心
+ * 外部路径与本文档一致。全部接口返回统一响应体 {@link Result}，权限码
+ * {@code sys:monitor:list} 由资源清单绑定，运行期由资源驱动快照
+ * （网关权限码头 {@code X-Permission-Codes} + starter {@code RequirePermissionInterceptor}）判定。
+ * 数据来源为 Nacos 注册中心
  * {@code DiscoveryClient}，本服务无数据库。</p>
  *
  * @author BlueWhale
@@ -37,7 +37,6 @@ public class MonitorServiceController {
      * @return 服务概览列表
      */
     @GetMapping("/list")
-    @RequirePermission("sys:monitor:list")
     public Result<List<ServiceSummaryVO>> list() {
         return Result.ok(monitorService.listServices());
     }
@@ -49,7 +48,6 @@ public class MonitorServiceController {
      * @return 实例列表；服务未注册时抛 {@code NOT_FOUND}
      */
     @GetMapping("/{serviceName}/instances")
-    @RequirePermission("sys:monitor:list")
     public Result<List<ServiceInstanceVO>> instances(@PathVariable String serviceName) {
         return Result.ok(monitorService.listInstances(serviceName));
     }

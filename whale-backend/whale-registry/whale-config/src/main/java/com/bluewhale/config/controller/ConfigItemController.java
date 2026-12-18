@@ -1,6 +1,5 @@
 package com.bluewhale.config.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -31,9 +30,9 @@ import java.util.List;
  * 业务配置项管理接口
  *
  * <p>服务内路径 {@code /config/item/**}；经网关按 {@code Path=/config/**} 规则转发，
- * 外部路径与本文档一致。全部接口返回统一响应体 {@link Result}，受
- * {@code @RequirePermission("sys:config:*")} 保护（由网关权限码头
- * {@code X-Permission-Codes} + starter {@code RequirePermissionInterceptor} 判定），
+ * 外部路径与本文档一致。全部接口返回统一响应体 {@link Result}，权限码
+ * {@code sys:config:*} 由资源清单绑定，运行期由资源驱动快照
+ * （网关权限码头 {@code X-Permission-Codes} + starter {@code RequirePermissionInterceptor}）判定，
  * 写操作均标注 {@link AuditLog} 留痕。</p>
  *
  * @author BlueWhale
@@ -61,7 +60,6 @@ public class ConfigItemController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:config:list")
     public Result<PageResult<ConfigItemVO>> page(ConfigItemQueryRequest request) {
         return Result.ok(configItemService.page(request));
     }
@@ -73,7 +71,6 @@ public class ConfigItemController {
      * @return 配置项视图对象
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:config:list")
     public Result<ConfigItemVO> detail(@PathVariable Long id) {
         return Result.ok(configItemService.getDetail(id));
     }
@@ -87,7 +84,6 @@ public class ConfigItemController {
      * @return 创建后的配置项视图对象
      */
     @PostMapping
-    @RequirePermission("sys:config:add")
     @AuditLog(operation = "创建配置项", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<ConfigItemVO> create(@Valid @RequestBody ConfigItemCreateRequest request,
                                        @RequestHeader(value = USER_ID_HEADER, required = false) String userId,
@@ -105,7 +101,6 @@ public class ConfigItemController {
      * @return 更新后的配置项视图对象
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:config:edit")
     @AuditLog(operation = "更新配置项", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<ConfigItemVO> update(@PathVariable Long id,
                                        @Valid @RequestBody ConfigItemUpdateRequest request,
@@ -123,7 +118,6 @@ public class ConfigItemController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:config:delete")
     @AuditLog(operation = "删除配置项", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id,
                                @RequestHeader(value = USER_ID_HEADER, required = false) String userId,
@@ -139,7 +133,6 @@ public class ConfigItemController {
      * @return 历史列表
      */
     @GetMapping("/{id}/history")
-    @RequirePermission("sys:config:list")
     public Result<List<ConfigItemHistoryVO>> history(@PathVariable Long id) {
         return Result.ok(configItemService.listHistory(id));
     }
@@ -154,7 +147,6 @@ public class ConfigItemController {
      * @return 回滚后的配置项视图对象
      */
     @PostMapping("/{id}/rollback")
-    @RequirePermission("sys:config:rollback")
     @AuditLog(operation = "回滚配置项", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<ConfigItemVO> rollback(@PathVariable Long id,
                                          @Valid @RequestBody ConfigItemRollbackRequest request,
