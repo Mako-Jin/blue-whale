@@ -49,10 +49,16 @@ public class UserProfileController implements UserProfileApi {
      */
     @Override
     @RequirePermission("sys:user:profile:save")
-    @AuditLog(operation = "保存用户身份档案", type = OperateType.UPDATE, targetType = "sys_user_profile",
-            targetId = "#userId")
-    public Result<UserProfileResponse> save(@PathVariable Long userId,
-                                            @Valid @RequestBody SaveUserProfileRequest request) {
+    @AuditLog(
+        operation = "保存用户身份档案",
+        type = OperateType.UPDATE,
+        targetType = "sys_user_profile",
+        targetId = "#userId"
+    )
+    public Result<UserProfileResponse> save(
+        @PathVariable Long userId,
+        @Valid @RequestBody SaveUserProfileRequest request
+    ) {
         SaveUserProfileCommand command = userProfileAssembler.toCommand(userId, request);
         return Result.ok(userProfileAssembler.toResponse(userProfileAppService.save(command)));
     }
@@ -65,8 +71,12 @@ public class UserProfileController implements UserProfileApi {
      */
     @Override
     @RequirePermission("sys:user:profile:delete")
-    @AuditLog(operation = "删除用户身份档案", type = OperateType.DELETE, targetType = "sys_user_profile",
-            targetId = "#userId")
+    @AuditLog(
+        operation = "删除用户身份档案",
+        type = OperateType.DELETE,
+        targetType = "sys_user_profile",
+        targetId = "#userId"
+    )
     public Result<Void> delete(@PathVariable Long userId) {
         userProfileAppService.deleteByUserId(userId);
         return Result.ok();
@@ -81,8 +91,13 @@ public class UserProfileController implements UserProfileApi {
      */
     @Override
     @RequirePermission("sys:user:profile:credential-view")
-    @AuditLog(operation = "查看证件号明文", type = OperateType.QUERY, targetType = "sys_user_profile",
-            targetId = "#userId", recordResult = false)
+    @AuditLog(
+        operation = "查看证件号明文",
+        type = OperateType.QUERY,
+        targetType = "sys_user_profile",
+        targetId = "#userId",
+        recordResult = false
+    )
     public Result<String> viewCredential(@PathVariable Long userId, @PathVariable Long credentialId) {
         return Result.ok(userProfileAppService.getCredentialPlain(userId, credentialId));
     }

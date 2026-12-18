@@ -1,5 +1,6 @@
 package com.bluewhale.auth.starter.controller;
 
+import com.bluewhale.auth.application.model.vo.UserDirectoryVO;
 import com.bluewhale.auth.application.service.UserDataScopeAppService;
 import com.bluewhale.auth.application.service.UserDirectoryAppService;
 import com.bluewhale.auth.interfaces.api.UserInternalApi;
@@ -60,9 +61,10 @@ public class UserInternalController implements UserInternalApi {
             @RequestParam(defaultValue = "false") boolean includeChildren,
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "1") long current,
-            @RequestParam(defaultValue = "20") long size) {
-        return Result.ok(userAssembler.toDirectoryPage(
-                userDirectoryAppService.directory(deptId, includeChildren, keyword, current, size)));
+            @RequestParam(defaultValue = "20") long size
+    ) {
+        PageResult<UserDirectoryVO> userDirectoryVOPageResult = userDirectoryAppService.directory(deptId, includeChildren, keyword, current, size);
+        return Result.ok(userAssembler.toDirectoryPage(userDirectoryVOPageResult));
     }
 
     /**
@@ -73,8 +75,8 @@ public class UserInternalController implements UserInternalApi {
      */
     @Override
     public Result<List<UserDirectoryResponse>> byRole(@RequestParam String roleCode) {
-        return Result.ok(userAssembler.toDirectoryResponses(
-                userDirectoryAppService.byRole(roleCode)));
+        List<UserDirectoryVO> userDirectoryVOList = userDirectoryAppService.byRole(roleCode);
+        return Result.ok(userAssembler.toDirectoryResponses(userDirectoryVOList));
     }
 
     /**

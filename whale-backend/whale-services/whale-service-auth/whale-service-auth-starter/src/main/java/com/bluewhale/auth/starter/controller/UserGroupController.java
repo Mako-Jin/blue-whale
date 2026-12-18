@@ -45,11 +45,15 @@ public class UserGroupController implements UserGroupApi {
      */
     @Override
     @RequirePermission("sys:user:group:list")
-    public Result<PageResult<UserGroupResponse>> page(PageQuery pageQuery,
-                                                      @RequestParam(required = false) String keyword,
-                                                      @RequestParam(required = false) String category) {
-        return Result.ok(userGroupAssembler.toPage(userGroupAppService.page(new UserGroupPageQuery(
-                pageQuery.getCurrent(), pageQuery.getSize(), keyword, category))));
+    public Result<PageResult<UserGroupResponse>> page(
+        PageQuery pageQuery,
+        @RequestParam(required = false) String keyword,
+        @RequestParam(required = false) String category
+    ) {
+        UserGroupPageQuery query = new UserGroupPageQuery(
+            pageQuery.getCurrent(), pageQuery.getSize(), keyword, category
+        );
+        return Result.ok(userGroupAssembler.toPage(userGroupAppService.page(query)));
     }
 
     /**
@@ -75,10 +79,16 @@ public class UserGroupController implements UserGroupApi {
      */
     @Override
     @RequirePermission("sys:user:group:edit")
-    @AuditLog(operation = "编辑用户组", type = OperateType.UPDATE, targetType = "sys_user_group",
-            targetId = "#id")
-    public Result<UserGroupResponse> update(@PathVariable Long id,
-                                            @Valid @RequestBody UserGroupSaveRequest request) {
+    @AuditLog(
+        operation = "编辑用户组",
+        type = OperateType.UPDATE,
+        targetType = "sys_user_group",
+        targetId = "#id"
+    )
+    public Result<UserGroupResponse> update(
+        @PathVariable Long id,
+        @Valid @RequestBody UserGroupSaveRequest request
+    ) {
         SaveUserGroupCommand command = userGroupAssembler.toCommand(request);
         return Result.ok(userGroupAssembler.toResponse(userGroupAppService.update(id, command)));
     }
@@ -91,8 +101,12 @@ public class UserGroupController implements UserGroupApi {
      */
     @Override
     @RequirePermission("sys:user:group:delete")
-    @AuditLog(operation = "删除用户组", type = OperateType.DELETE, targetType = "sys_user_group",
-            targetId = "#id")
+    @AuditLog(
+        operation = "删除用户组",
+        type = OperateType.DELETE,
+        targetType = "sys_user_group",
+        targetId = "#id"
+    )
     public Result<Void> delete(@PathVariable Long id) {
         userGroupAppService.delete(id);
         return Result.ok();
@@ -119,10 +133,16 @@ public class UserGroupController implements UserGroupApi {
      */
     @Override
     @RequirePermission("sys:user:group:member")
-    @AuditLog(operation = "替换用户组成员", type = OperateType.UPDATE, targetType = "sys_user_group",
-            targetId = "#id")
-    public Result<Void> replaceMembers(@PathVariable Long id,
-                                       @Valid @RequestBody UserGroupMembersSaveRequest request) {
+    @AuditLog(
+        operation = "替换用户组成员",
+        type = OperateType.UPDATE,
+        targetType = "sys_user_group",
+        targetId = "#id"
+    )
+    public Result<Void> replaceMembers(
+        @PathVariable Long id,
+        @Valid @RequestBody UserGroupMembersSaveRequest request
+    ) {
         userGroupAppService.replaceMembers(id, request.getMemberUserIds());
         return Result.ok();
     }

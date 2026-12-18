@@ -1,5 +1,7 @@
 package com.bluewhale.auth.starter.controller;
 
+import com.bluewhale.auth.application.model.command.UserLifecycleCommand;
+import com.bluewhale.auth.application.model.vo.UserLifecycleVO;
 import com.bluewhale.auth.application.service.UserLifecycleAppService;
 import com.bluewhale.auth.interfaces.api.UserLifecycleInternalApi;
 import com.bluewhale.auth.interfaces.dto.request.UserLifecycleRequest;
@@ -31,7 +33,8 @@ public class UserLifecycleInternalController implements UserLifecycleInternalApi
      */
     @Override
     public Result<UserLifecycleResponse> apply(@RequestBody UserLifecycleRequest request) {
-        return Result.ok(userAssembler.toLifecycleResponse(
-                userLifecycleAppService.apply(userAssembler.toLifecycleCommand(request))));
+        UserLifecycleCommand command = userAssembler.toLifecycleCommand(request);
+        UserLifecycleVO userLifecycleVO = userLifecycleAppService.apply(command);
+        return Result.ok(userAssembler.toLifecycleResponse(userLifecycleVO));
     }
 }
