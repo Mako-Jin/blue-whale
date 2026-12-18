@@ -42,8 +42,9 @@ AUTH_MIGRATION = os.environ.get("WHALE_AUTH_MIGRATION_DIR") or os.path.join(
 
 VALID_MODES = {"PERMISSION", "AUTHENTICATED", "WHITELIST", "INTERNAL", "ABAC", "UNGOVERNED"}
 
-# 公共 SDK 模块（非独立部署服务，控制器装配在宿主服务中，路径常带占位符）：不计入待接入服务
-SDK_MODULES = {"whale-i18n-sdk", "whale-overview-sdk", "whale-spring-boot-starter"}
+# 公共 SDK 模块（非独立部署服务，控制器装配在宿主服务中，路径常带占位符）：不计入待接入服务；
+# 宿主显式开启功能开关时 perm_scan 已按宿主服务归属展开，其接口随宿主一并校验。
+SDK_MODULES = set(perm_scan.SDK_MODULES)
 
 # 资源种子解析统一收口到 perm_scan（清单生成器「种子继承」与门禁共用同一套口径，避免漂移）
 def scan_resource_seeds() -> Tuple[Dict[str, Dict[str, str]], Dict[str, Set[str]], List[str]]:

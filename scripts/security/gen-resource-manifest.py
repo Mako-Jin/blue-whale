@@ -132,8 +132,9 @@ INTERNAL_TOKEN_PATTERNS = ("/**/internal/**", "/audit/v1/log/ingest", "/audit/v1
 SELF_AUTH_WHITELIST_PATTERNS = ("/agent/mcp",)
 
 # 公共 SDK 模块（非独立部署服务）：其控制器装配在宿主服务里，路径常带 ${...} 占位符，
-# 资源清单按宿主服务登记；生成器不为 SDK 模块名产出资源，门禁也不把它们算作待接入服务。
-SDK_MODULES = ("whale-i18n-sdk", "whale-overview-sdk", "whale-spring-boot-starter")
+# 宿主显式开启功能开关时由 perm_scan 按宿主服务归属展开（资源清单登记到宿主）；
+# 未开启/无宿主绑定的 SDK 控制器仍以其模块名产出，门禁不把它们算作待接入服务。
+SDK_MODULES = perm_scan.SDK_MODULES
 
 
 def strip_version_segment(path: str) -> str:

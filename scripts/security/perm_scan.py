@@ -785,6 +785,110 @@ def _read_service_name(config_path: str) -> str:
     return ""
 
 
+# 公共 SDK 模块（非独立部署服务）：控制器装配在宿主服务里，路径常带 ${...} 占位符。
+# 宿主显式开启对应功能开关时，SDK 控制器接口按宿主服务归属登记资源（见 sdk_host_bindings）；
+# 未开启的 SDK 模块接口不计入已接入服务覆盖率。
+SDK_MODULES = ("whale-i18n-sdk", "whale-overview-sdk", "whale-spring-boot-starter")
+
+# SDK 模块可选装配功能 → (宿主开关属性, 路径属性, 缺省路径)
+# whale-i18n-sdk 的本地文案管理接口只在宿主 whale.i18n.admin.enabled=true 时装配，
+# 路径由 whale.i18n.admin.path 配置（默认 /i18n/local/message，auth 配为 /auth/i18n/message）。
+SDK_HOST_FEATURES = {
+    "whale-i18n-sdk": ("whale.i18n.admin.enabled", "whale.i18n.admin.path", "/i18n/local/message"),
+}
+PLACEHOLDER_RE = re.compile(r"\$\{([^}:]+)(?::([^}]*))?\}")
+
+
+def iter_main_configs(backend: Optional[str] = None) -> List[str]:
+    """列出各模块 `src/main/resources` 下的 application 配置文件（跳过 target/测试目录）。"""
+    root_dir = backend or backend_dir()
+    configs: List[str] = []
+    for root, dirs, files in os.walk(root_dir):
+        dirs[:] = [d for d in dirs if d not in ("target", ".git", "node_modules")]
+        norm = root.replace("\\", "/")
+        if not norm.endswith("/src/main/resources"):
+            continue
+        for name in ("application.yml", "application.yaml", "application.properties"):
+            if name in files:
+                configs.append(os.path.join(root, name))
+    return sorted(configs)
+
+
+def flatten_yaml_properties(text: str) -> Dict[str, str]:
+    """把 YAML 配置拍平为 `a.b.c` → 字符串（只读标量键，足够宿主开关/路径与占位符解析）。"""
+    props: Dict[str, str] = {}
+    stack: List[Tuple[int, str]] = []
+    for raw in text.splitlines():
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        indent = len(raw) - len(raw.lstrip())
+        stripped = raw.strip()
+        if stripped.startswith("-"):
+            continue
+        m = re.match(r"^([A-Za-z0-9_.\-]+)\s*:\s*(.*)$", stripped)
+        if not m:
+            continue
+        key, value = m.group(1), m.group(2).strip()
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        full = ".".join([k for _, k in stack] + [key])
+        if value and value[0] not in ("'", '"') and " #" in value:
+            value = value.split(" #", 1)[0].strip()
+        if not value or value.startswith("|") or value.startswith(">"):
+            stack.append((indent, key))
+            continue
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+            value = value[1:-1]
+        props[full] = value
+    return props
+
+
+def read_config_properties(path: str) -> Tuple[str, Dict[str, str]]:
+    """读取配置文件 → (spring.application.name, 拍平属性表)。"""
+    text = io.open(path, encoding="utf-8", errors="replace").read()
+    if path.endswith(".properties"):
+        props: Dict[str, str] = {}
+        for line in text.splitlines():
+            s = line.strip()
+            if not s or s.startswith("#") or "=" not in s:
+                continue
+            k, v = s.split("=", 1)
+            props[k.strip()] = v.strip()
+        return props.get("spring.application.name", ""), props
+    return _read_service_name(path), flatten_yaml_properties(text)
+
+
+def sdk_host_bindings(backend: Optional[str] = None) -> Dict[str, List[Tuple[str, Dict[str, str]]]]:
+    """解析「SDK 模块 → 宿主服务」装配绑定：只认显式开启宿主开关的服务配置。"""
+    bindings: Dict[str, List[Tuple[str, Dict[str, str]]]] = {}
+    seen: Dict[str, set] = {}
+    for cfg in iter_main_configs(backend):
+        service, props = read_config_properties(cfg)
+        if not service or service in SDK_MODULES:
+            continue
+        for module, (enabled_key, path_key, default_path) in SDK_HOST_FEATURES.items():
+            if props.get(enabled_key, "").strip().lower() != "true":
+                continue
+            if service in seen.setdefault(module, set()):
+                continue
+            seen[module].add(service)
+            path_value = (props.get(path_key, "") or "").strip() or default_path
+            bindings.setdefault(module, []).append((service, {path_key: path_value}))
+    return bindings
+
+
+def resolve_placeholders(path: str, props: Dict[str, str]) -> Optional[str]:
+    """按宿主配置展开 `${key:default}` 路径占位符；仍有未解析占位符返回 None。"""
+    def repl(match: "re.Match[str]") -> str:
+        key, default = match.group(1), match.group(2)
+        return props.get(key, default if default is not None else "")
+
+    resolved = PLACEHOLDER_RE.sub(repl, path)
+    if "${" in resolved:
+        return None
+    return re.sub(r"/{2,}", "/", resolved)
+
+
 @dataclass
 class Endpoint:
     """一个可调用的接口端点（HTTP 方法 + 路径）。"""
@@ -855,6 +959,7 @@ def scan_repository(backend: Optional[str] = None) -> ScanResult:
     endpoints: List[Endpoint] = []
     unresolved: List[Tuple[str, str, str]] = []
     service_cache: Dict[str, str] = {}
+    host_bindings = sdk_host_bindings(backend)
 
     for t in types:
         if t.kind != "class":
@@ -955,18 +1060,29 @@ def scan_repository(backend: Optional[str] = None) -> ScanResult:
                         rendered = render_path(base, class_version or m_version or "", mp)
                         if not rendered:
                             continue
-                        endpoints.append(Endpoint(
-                            service_name=service,
-                            class_name=t.name,
-                            method_name=method.name,
-                            http_method=verb,
-                            path=rendered,
-                            perm_codes=list(perm_codes),
-                            require_login=require_login,
-                            annotated=annotated,
-                            name=summary,
-                            file=os.path.relpath(t.path, ROOT).replace("\\", "/"),
-                        ))
+                        targets: List[Tuple[str, str]] = [(service, rendered)]
+                        if service in SDK_MODULES:
+                            # SDK 控制器由显式开启功能开关的宿主装配：路径按宿主配置展开、资源按宿主归属
+                            expanded: List[Tuple[str, str]] = []
+                            for host_service, host_props in host_bindings.get(service, []):
+                                host_path = resolve_placeholders(rendered, host_props)
+                                if host_path:
+                                    expanded.append((host_service, host_path))
+                            if expanded:
+                                targets = expanded
+                        for target_service, target_path in targets:
+                            endpoints.append(Endpoint(
+                                service_name=target_service,
+                                class_name=t.name,
+                                method_name=method.name,
+                                http_method=verb,
+                                path=target_path,
+                                perm_codes=list(perm_codes),
+                                require_login=require_login,
+                                annotated=annotated,
+                                name=summary,
+                                file=os.path.relpath(t.path, ROOT).replace("\\", "/"),
+                            ))
 
     # 数据资源声明（@DataResource 类级 + @DataField 字段 + @DataResource 方法级执行点）
     data_resources: List[DataResourceDecl] = []

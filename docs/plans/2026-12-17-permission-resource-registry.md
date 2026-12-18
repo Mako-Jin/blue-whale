@@ -3,7 +3,7 @@
 | 项 | 内容 |
 |---|---|
 | 日期 | 2026-12-17（v2，已记录 P0 决策） |
-| 状态 | B0/B1/B2 已完成：全部 36 个业务服务已接入资源清单与资源驱动开关，OpenAPI 聚合接口与页面已上线；ABAC-M1–M3 在 CRM 客户档案单点试点；P0 前置收口完成（auth 资源驱动默认开启、资源清单支持注解退场后种子继承）；P1 观测接线与运行期实采、P2/P3 注解退场（批次 1–7，**36 个已接入服务的 `@RequirePermission` 已全部退场，main 源码仅剩非服务 SDK 模块 `whale-i18n-sdk` 1 文件 5 处残留**）、P4 注解 `@Deprecated` 与退场门禁（基线 1 文件 / 5 处）已落地 |
+| 状态 | B0/B1/B2 已完成：全部 36 个业务服务已接入资源清单与资源驱动开关，OpenAPI 聚合接口与页面已上线；ABAC-M1–M3 在 CRM 客户档案单点试点；P0 前置收口完成（auth 资源驱动默认开启、资源清单支持注解退场后种子继承）；P1 观测接线与运行期实采、P2/P3 注解退场（批次 1–8，**main 源码 `@RequirePermission` 已全量清零：0 文件 / 0 处；`whale-i18n-sdk` 控制器按开启宿主归属资源清单**）、P4 注解 `@Deprecated` 与退场门禁（基线 0 文件 / 0 处）已落地 |
 | 关联 | `RequirePermissionInterceptor`、`PermissionHeaderGlobalFilter`、`sys_gateway_whitelist`、`sys_permission`、`whale-service-auth`、`scripts/security/gen-perm-seeds.py` |
 | 触发 | 评审「注解硬编码权限码 → 接口资源表 + 资源注解 + 启动期自动注册」 |
 
@@ -469,3 +469,14 @@ CREATE TABLE sys_abac_policy (            -- ABAC-M2 用，先规划
 - **单测/构建**：17 服务共 **5478 单测全绿**、checkstyle 0 违规——erp 1067 / oa 299 / crm 404 / mes 192 / pdm 240 / auth-starter 874 / party 167 / lms 251 / mall 306 / bi 150 / video 165 / doc 431 / music 212 / pm 147 / forum 181 / twin 228 / agent 164。
 - **残留（未做）**：`whale-i18n-sdk` 的 `I18nLocalMessageController` 5 处注解保留——该模块是 SDK 而非 36 个已接入服务之一，控制器仅在 `whale.i18n.admin.enabled=true` 时装配（全仓服务均未开启），且 `sys_resource` 无对应种子行、`sys:i18n:*` 归属服务未定；若删除注解，启用方将进入 `UNGOVERNED` fail-closed 403。基线保留该 1 文件 / 5 处防新增，建议单独立项决定「补资源清单归属登记」或「下线该本地管理接口」。
 - **未做**：本轮未起完整栈做 36 服务运行期指标实采与链路冒烟（上一轮 P1 实采基线为退场前状态）。
+
+### 2026-12-18（P3 退场批次 8：whale-i18n-sdk 归属收口，`@RequirePermission` 全量清零）
+
+- **归属核实**：`whale-i18n-sdk` 的 `I18nLocalMessageController` 并非未装配——auth starter `application.yml` 显式开启 `whale.i18n.admin.enabled=true`、`whale.i18n.admin.path=/auth/i18n/message`（批次 7「全仓服务均未开启」的记录有误）；5 个端点运行期挂载于 `whale-service-auth` 的 `/auth/i18n/message/**`。
+- **SDK 宿主归属机制**：`scripts/security/perm_scan.py` 新增 `SDK_MODULES` / `SDK_HOST_FEATURES` / `sdk_host_bindings` / `resolve_placeholders`——扫描各服务 `src/main/resources/application*.yml`，宿主显式开启功能开关时把 SDK 控制器接口按宿主 `spring.application.name` 归属、路径占位符按宿主配置展开；未开启/无宿主绑定的 SDK 控制器仍保留在 SDK 模块名下、不计入已接入服务覆盖率。`gen-resource-manifest.py` / `check-resource-coverage.py` 的 `SDK_MODULES` 统一引用共享库。
+- **资源种子 `V84__auth_i18n_local_message_resources.sql`**：登记 `whale-service-auth` 的 5 条 i18n 本地文案管理资源（GET/POST `/auth/i18n/message`、GET/PUT/DELETE `/auth/i18n/message/{id}`、GET `/auth/i18n/message/page`，PERMISSION / INTERNAL），并绑定 `sys:i18n:list`×2 / `sys:i18n:add` / `sys:i18n:edit` / `sys:i18n:delete`；执行期 `MAX(id)+ROW_NUMBER()` 取号，按 `resource_key` 幂等。
+- **注解退场**：`I18nLocalMessageController` 删除 5 处 `@RequirePermission` 及导入，类注释改为资源清单绑定说明；main 源码注解清零。
+- **验证**：auth 资源清单 167 条（含 5 条 i18n，全部 `classifiedBy=manifest-inherited`、PERMISSION、绑定权限码与注解一致）；`check-resource-coverage.py` 通过（端点 2512 / 资源 2509 / 已接入 36 服务 / 已校验接口 2507 / 运行期首条命中 2507；PERMISSION 2298 / AUTHENTICATED 51 / INTERNAL 138 / WHITELIST 20 / ABAC 2）；`gen-perm-seeds.py --check` 通过（1024 码）；退场门禁基线 `--update` 收缩为 **0 文件 / 0 处** 并通过；`check-resource-observability.py`、`check-frontend-perm-mapping.py`（1051 码 / 通过 1050 项 / FAIL 0）、`check-internal-boundary.py`（138 端点）、`check-internal-token-clients.py`、`check-discovery-service-names.py` 通过。
+- **负向验证**：临时迁移副本去掉 V84 后 `check-resource-coverage.py` rc=1（10 项：5 条接口缺失资源行 + 5 条运行期无资源行命中），证明宿主归属已纳入覆盖门禁。
+- **单测/构建**：`whale-i18n-sdk` 36、`whale-service-auth-starter` 874 全绿，checkstyle 0 违规。
+- **完成**：`@RequirePermission` 退场全量收口（main 源码 0 文件 / 0 处，基线 0）；注解类（`@Deprecated`）与拦截器注解兜底路径保留并继续由 `PermissionInterceptorTest` 验证，main 源码不再新增。

@@ -2,8 +2,6 @@
   "version": 1,
   "generatedAt": "2026-12-18",
   "note": "@RequirePermission 退场基线：存量只减不增，禁止新增；退场一批后运行 --update 收缩",
-  "total": 5,
-  "files": {
-    "whale-sdk/whale-i18n-sdk/src/main/java/com/bluewhale/i18n/admin/I18nLocalMessageController.java": 5
-  }
+  "total": 0,
+  "files": {}
 }
