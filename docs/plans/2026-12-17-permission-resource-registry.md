@@ -290,3 +290,10 @@ CREATE TABLE sys_abac_policy (            -- ABAC-M2 用，先规划
 - 四个服务 application.yml 开启 `resource-driven.enabled`、`resource.report.enabled`、`api-doc.filter.enabled`（均可环境变量覆盖）。
 - 验证：四模块单测全绿（workflow/form/pdm/oa 均 BUILD SUCCESS）；覆盖门禁通过（705 条资源，7 个服务）；权限种子门禁通过。
 - **待做**：B2-2 CRM / ERP / MES；B2-3 其余服务。
+
+### 2026-12-18（B2-2：CRM / ERP / MES）
+
+- V76 核心业务资源清单 703 条：whale-erp 364（PERMISSION 349 + INTERNAL 15）、whale-crm 193（179 + 14）、whale-mes 146（141 + 5）。
+- 三服务 application.yml 开启 `resource-driven.enabled`、`resource.report.enabled`、`api-doc.filter.enabled`（均可环境变量覆盖）。
+- 验证：CRM / ERP / MES 单测全绿（均 BUILD SUCCESS）；覆盖门禁通过（1408 条资源，10 个服务）。
+- **待做**：B2-3 其余服务分批接入。
