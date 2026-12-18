@@ -1,5 +1,6 @@
 package com.bluewhale.auth.starter.controller;
 
+import com.bluewhale.auth.application.model.vo.ConfigBatchItemVO;
 import com.bluewhale.auth.application.service.UserConfigAppService;
 import com.bluewhale.auth.application.service.UserConfigBatchService;
 import com.bluewhale.auth.application.service.UserLocaleResolver;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 用户配置内网接口实现（Web 适配层）：仅供服务间内网直连调用。
@@ -47,8 +49,8 @@ public class UserConfigInternalController implements UserConfigInternalApi {
      */
     @Override
     public Result<List<ConfigBatchItemResponse>> batchGet(@Valid @RequestBody ConfigBatchGetRequest body) {
-        return Result.ok(configAssembler.toBatchItemResponses(
-                userConfigBatchService.batchGet(body.tenantId(), body.userIds(), body.keys())));
+        List<ConfigBatchItemVO> configBatchItemVOList = userConfigBatchService.batchGet(body.tenantId(), body.userIds(), body.keys());
+        return Result.ok(configAssembler.toBatchItemResponses(configBatchItemVOList));
     }
 
     /**
@@ -63,13 +65,17 @@ public class UserConfigInternalController implements UserConfigInternalApi {
     public Result<Void> set(@Valid @RequestBody ConfigSetRequest body) {
         Long contextTenantId = TenantContext.requireId();
         if (!contextTenantId.equals(body.tenantId())) {
-            throw new BizException(ErrorCode.PARAM_ERROR, "auth.config.tenant-mismatch",
-                    "tenantId 与 X-Tenant-Id 不一致：" + body.tenantId() + " vs " + contextTenantId,
-                    body.tenantId(), contextTenantId);
+            throw new BizException(
+                ErrorCode.PARAM_ERROR,
+                "auth.config.tenant-mismatch",
+                "tenantId 与 X-Tenant-Id 不一致：" + body.tenantId() + " vs " + contextTenantId,
+                body.tenantId(),
+                contextTenantId
+            );
         }
         Long operatorId = body.operatorId() == null ? body.userId() : body.operatorId();
-        userConfigAppService.upsert(body.tenantId(), body.userId(),
-                new SaveUserConfigCommand(body.configKey(), body.configValue(), operatorId));
+        SaveUserConfigCommand command = new SaveUserConfigCommand(body.configKey(), body.configValue(), operatorId);
+        userConfigAppService.upsert(body.tenantId(), body.userId(), command);
         return Result.ok();
     }
 
@@ -81,14 +87,16 @@ public class UserConfigInternalController implements UserConfigInternalApi {
      */
     @Override
     public Result<List<LocaleResolveResponse>> batchResolveLocales(
-            @Valid @RequestBody LocaleBatchResolveRequest body) {
-        return Result.ok(userLocaleResolver.resolveBatch(body.tenantId(), body.userIds()).entrySet().stream()
-                .map(entry -> {
-                    LocaleResolveResponse response = new LocaleResolveResponse();
-                    response.setUserId(entry.getKey());
-                    response.setLocale(entry.getValue());
-                    return response;
-                })
-                .toList());
+            @Valid @RequestBody LocaleBatchResolveRequest body
+    ) {
+        Map<Long, String> userLocaleMap = userLocaleResolver.resolveBatch(body.tenantId(), body.userIds());
+        List<LocaleResolveResponse> localeResolveResponseList = userLocaleMap.entrySet().stream()
+            .map(entry -> {
+                LocaleResolveResponse response = new LocaleResolveResponse();
+                response.setUserId(entry.getKey());
+                response.setLocale(entry.getValue());
+                return response;
+            }).toList();
+        return Result.ok(localeResolveResponseList);
     }
 }

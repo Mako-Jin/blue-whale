@@ -1,5 +1,6 @@
 package com.bluewhale.auth.starter.controller;
 
+import com.bluewhale.auth.application.model.vo.UserConfigVO;
 import com.bluewhale.auth.application.service.UserConfigAppService;
 import com.bluewhale.auth.application.model.command.SaveUserConfigCommand;
 import com.bluewhale.auth.interfaces.api.UserConfigApi;
@@ -40,10 +41,16 @@ public class UserConfigController implements UserConfigApi {
      * @return 配置列表
      */
     @Override
-    public Result<List<UserConfigResponse>> list(HttpServletRequest request,
-                                                 @RequestParam(required = false) String prefix) {
-        return Result.ok(configAssembler.toResponses(userConfigAppService.list(
-                TenantContext.requireId(), UserContext.requireUserId(request), prefix)));
+    public Result<List<UserConfigResponse>> list(
+        HttpServletRequest request,
+        @RequestParam(required = false) String prefix
+    ) {
+        List<UserConfigVO> userConfigVOList = userConfigAppService.list(
+            TenantContext.requireId(),
+            UserContext.requireUserId(request),
+            prefix
+        );
+        return Result.ok(configAssembler.toResponses(userConfigVOList));
     }
 
     /**
@@ -54,11 +61,13 @@ public class UserConfigController implements UserConfigApi {
      * @return 成功
      */
     @Override
-    public Result<Void> upsert(HttpServletRequest request,
-                               @Valid @RequestBody SaveUserConfigRequest body) {
+    public Result<Void> upsert(
+        HttpServletRequest request,
+        @Valid @RequestBody SaveUserConfigRequest body
+    ) {
         Long userId = UserContext.requireUserId(request);
-        userConfigAppService.upsert(TenantContext.requireId(), userId,
-                new SaveUserConfigCommand(body.configKey(), body.configValue(), userId));
+        SaveUserConfigCommand command = new SaveUserConfigCommand(body.configKey(), body.configValue(), userId);
+        userConfigAppService.upsert(TenantContext.requireId(), userId, command);
         return Result.ok();
     }
 
@@ -71,8 +80,7 @@ public class UserConfigController implements UserConfigApi {
      */
     @Override
     public Result<Void> delete(HttpServletRequest request, @PathVariable String configKey) {
-        userConfigAppService.delete(TenantContext.requireId(),
-                UserContext.requireUserId(request), configKey);
+        userConfigAppService.delete(TenantContext.requireId(), UserContext.requireUserId(request), configKey);
         return Result.ok();
     }
 }

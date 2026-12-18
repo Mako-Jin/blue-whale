@@ -79,10 +79,12 @@ public class UserController implements UserApi {
      * @return 用户分页结果
      */
     @Override
-    public Result<PageResult<UserResponse>> page(PageQuery pageQuery,
-                                                 @RequestParam(required = false) String keyword) {
-        return Result.ok(userAssembler.toPage(userAppService.page(
-                new UserPageQuery(pageQuery.getCurrent(), pageQuery.getSize(), keyword))));
+    public Result<PageResult<UserResponse>> page(
+        PageQuery pageQuery,
+        @RequestParam(required = false) String keyword
+    ) {
+        UserPageQuery userPageQuery = new UserPageQuery(pageQuery.getCurrent(), pageQuery.getSize(), keyword);
+        return Result.ok(userAssembler.toPage(userAppService.page(userPageQuery)));
     }
 
     /**
@@ -106,9 +108,17 @@ public class UserController implements UserApi {
     @AuditLog(operation = "创建用户", type = OperateType.CREATE, targetType = "sys_user")
     @Idempotent(biz = "auth:user:create", key = "#request.username")
     public Result<UserResponse> create(@Valid @RequestBody UserCreateRequest request) {
-        return Result.ok(userAssembler.toResponse(userAppService.create(new CreateUserCommand(
-                request.getUsername(), request.getPassword(), request.getNickname(), request.getPhone(),
-                request.getEmail(), request.getAvatar(), request.getDeptId(), request.getStatus()))));
+        CreateUserCommand command = new CreateUserCommand(
+            request.getUsername(),
+            request.getPassword(),
+            request.getNickname(),
+            request.getPhone(),
+            request.getEmail(),
+            request.getAvatar(),
+            request.getDeptId(),
+            request.getStatus()
+        );
+        return Result.ok(userAssembler.toResponse(userAppService.create(command)));
     }
 
     /**
@@ -120,11 +130,20 @@ public class UserController implements UserApi {
      */
     @Override
     @AuditLog(operation = "更新用户", type = OperateType.UPDATE, targetType = "sys_user", targetId = "#id")
-    public Result<UserResponse> update(@PathVariable Long id,
-                                       @Valid @RequestBody UserUpdateRequest request) {
-        return Result.ok(userAssembler.toResponse(userAppService.update(id, new UpdateUserCommand(
-                request.getPassword(), request.getNickname(), request.getPhone(), request.getEmail(),
-                request.getAvatar(), request.getDeptId(), request.getStatus()))));
+    public Result<UserResponse> update(
+        @PathVariable Long id,
+        @Valid @RequestBody UserUpdateRequest request
+    ) {
+        UpdateUserCommand command = new UpdateUserCommand(
+            request.getPassword(),
+            request.getNickname(),
+            request.getPhone(),
+            request.getEmail(),
+            request.getAvatar(),
+            request.getDeptId(),
+            request.getStatus()
+        );
+        return Result.ok(userAssembler.toResponse(userAppService.update(id, command)));
     }
 
     /**
@@ -149,8 +168,13 @@ public class UserController implements UserApi {
      */
     @Override
     @RequireReauth
-    @AuditLog(operation = "重置用户密码", type = OperateType.UPDATE, targetType = "sys_user",
-            targetId = "#id", recordParams = false)
+    @AuditLog(
+        operation = "重置用户密码",
+        type = OperateType.UPDATE,
+        targetType = "sys_user",
+        targetId = "#id",
+        recordParams = false
+    )
     public Result<ResetPasswordResponse> resetPassword(@PathVariable Long id) {
         return Result.ok(userAssembler.toResetPasswordResponse(userAppService.resetPassword(id)));
     }
@@ -165,8 +189,10 @@ public class UserController implements UserApi {
     @Override
     @RequireReauth
     @AuditLog(operation = "启停用户", type = OperateType.UPDATE, targetType = "sys_user", targetId = "#id")
-    public Result<Void> changeStatus(@PathVariable Long id,
-                                     @Valid @RequestBody UserStatusRequest request) {
+    public Result<Void> changeStatus(
+        @PathVariable Long id,
+        @Valid @RequestBody UserStatusRequest request
+    ) {
         userAppService.changeStatus(id, new ChangeUserStatusCommand(request.getStatus()));
         return Result.ok();
     }
@@ -180,8 +206,10 @@ public class UserController implements UserApi {
      */
     @Override
     @AuditLog(operation = "提交用户启用申请", type = OperateType.UPDATE, targetType = "sys_user", targetId = "#id")
-    public Result<Long> requestEnable(@PathVariable Long id,
-                                      @Valid @RequestBody(required = false) UserEnableRequestCreateRequest request) {
+    public Result<Long> requestEnable(
+        @PathVariable Long id,
+        @Valid @RequestBody(required = false) UserEnableRequestCreateRequest request
+    ) {
         String reason = request == null ? null : request.getReason();
         return Result.ok(userEnableRequestAppService.requestEnable(id, reason));
     }
@@ -195,9 +223,12 @@ public class UserController implements UserApi {
      */
     @Override
     public Result<PageResult<UserEnableRequestResponse>> enableRequestPage(
-            PageQuery pageQuery, @RequestParam(required = false) String status) {
+            PageQuery pageQuery,
+            @RequestParam(required = false) String status
+    ) {
         PageResult<UserEnableRequestVO> page = userEnableRequestAppService.page(
-                pageQuery.getCurrent(), pageQuery.getSize(), status);
+                pageQuery.getCurrent(), pageQuery.getSize(), status
+        );
         List<UserEnableRequestResponse> records = page.getRecords().stream()
                 .map(this::toEnableRequestResponse).toList();
         return Result.ok(PageResult.of(records, page.getTotal(), page.getCurrent(), page.getSize()));
@@ -211,11 +242,17 @@ public class UserController implements UserApi {
      * @return 操作结果
      */
     @Override
-    @AuditLog(operation = "批准用户启用申请", type = OperateType.UPDATE,
-            targetType = "sys_user_enable_request", targetId = "#requestId")
-    public Result<Void> approveEnableRequest(@PathVariable Long requestId,
-                                             @Valid @RequestBody(required = false)
-                                             UserEnableRequestDecisionRequest request) {
+    @AuditLog(
+        operation = "批准用户启用申请",
+        type = OperateType.UPDATE,
+        targetType = "sys_user_enable_request",
+        targetId = "#requestId"
+    )
+    public Result<Void> approveEnableRequest(
+        @PathVariable Long requestId,
+        @Valid @RequestBody(required = false)
+        UserEnableRequestDecisionRequest request
+    ) {
         userEnableRequestAppService.approve(requestId, request == null ? null : request.getRemark());
         return Result.ok();
     }
@@ -228,11 +265,17 @@ public class UserController implements UserApi {
      * @return 操作结果
      */
     @Override
-    @AuditLog(operation = "驳回用户启用申请", type = OperateType.UPDATE,
-            targetType = "sys_user_enable_request", targetId = "#requestId")
-    public Result<Void> rejectEnableRequest(@PathVariable Long requestId,
-                                            @Valid @RequestBody(required = false)
-                                            UserEnableRequestDecisionRequest request) {
+    @AuditLog(
+        operation = "驳回用户启用申请",
+        type = OperateType.UPDATE,
+        targetType = "sys_user_enable_request",
+        targetId = "#requestId"
+    )
+    public Result<Void> rejectEnableRequest(
+        @PathVariable Long requestId,
+        @Valid @RequestBody(required = false)
+        UserEnableRequestDecisionRequest request
+    ) {
         userEnableRequestAppService.reject(requestId, request == null ? null : request.getRemark());
         return Result.ok();
     }
@@ -266,8 +309,10 @@ public class UserController implements UserApi {
      */
     @Override
     @AuditLog(operation = "分配用户角色", type = OperateType.GRANT, targetType = "sys_user", targetId = "#id")
-    public Result<Void> assignRoles(@PathVariable Long id,
-                                    @Valid @RequestBody AssignRolesRequest request) {
+    public Result<Void> assignRoles(
+        @PathVariable Long id,
+        @Valid @RequestBody AssignRolesRequest request
+    ) {
         userAppService.assignRoles(id, new AssignUserRolesCommand(request.getRoleIds()));
         return Result.ok();
     }
@@ -303,12 +348,18 @@ public class UserController implements UserApi {
      */
     @Override
     @AuditLog(operation = "更新用户属性", type = OperateType.UPDATE, targetType = "sys_user", targetId = "#id")
-    public Result<Void> updateAttrs(@PathVariable Long id,
-                                    @Valid @RequestBody UpdateAttrsRequest request) {
+    public Result<Void> updateAttrs(
+        @PathVariable Long id,
+        @Valid @RequestBody UpdateAttrsRequest request
+    ) {
         List<ReplaceUserAttrsCommand.UserAttrCommand> attrs = request.getAttrs().stream()
-                .map(item -> new ReplaceUserAttrsCommand.UserAttrCommand(
-                        item.getPermissionId(), item.getAttrKey(), item.getAttrValue()))
-                .toList();
+                .map(item ->
+                    new ReplaceUserAttrsCommand.UserAttrCommand(
+                        item.getPermissionId(),
+                        item.getAttrKey(),
+                        item.getAttrValue()
+                    )
+                ).toList();
         userPermissionAppService.replaceUserAttrs(id, new ReplaceUserAttrsCommand(attrs));
         return Result.ok();
     }
@@ -322,8 +373,10 @@ public class UserController implements UserApi {
      */
     @Override
     @AuditLog(operation = "绑定用户租户", type = OperateType.GRANT, targetType = "sys_user", targetId = "#id")
-    public Result<Void> bindTenant(@PathVariable Long id,
-                                   @Valid @RequestBody BindUserTenantRequest request) {
+    public Result<Void> bindTenant(
+        @PathVariable Long id,
+        @Valid @RequestBody BindUserTenantRequest request
+    ) {
         tenantMembershipAppService.bindTenant(id, request.getTenantId());
         return Result.ok();
     }
@@ -367,8 +420,13 @@ public class UserController implements UserApi {
         ImportPreviewResult result = userImportExportAppService.preview(toInputStream(file));
         List<ImportPreviewResponse.RowError> errors = result.errors().stream()
                 .map(this::toRowError).toList();
-        return Result.ok(new ImportPreviewResponse(result.batchId(), result.totalRows(),
-                result.validCount(), errors));
+        ImportPreviewResponse importPreviewResponse = new ImportPreviewResponse(
+            result.batchId(),
+            result.totalRows(),
+            result.validCount(),
+            errors
+        );
+        return Result.ok(importPreviewResponse);
     }
 
     /**
@@ -381,8 +439,14 @@ public class UserController implements UserApi {
     @AuditLog(operation = "导入用户提交", type = OperateType.IMPORT, recordParams = false)
     public Result<ImportCommitResponse> importCommit(@RequestParam String batchId) {
         ImportCommitResult result = userImportExportAppService.commit(batchId);
-        return Result.ok(new ImportCommitResponse(result.totalRows(), result.successCount(),
-                result.skippedCount(), result.failedCount(), result.tempPassword()));
+        ImportCommitResponse importCommitResponse = new ImportCommitResponse(
+            result.totalRows(),
+            result.successCount(),
+            result.skippedCount(),
+            result.failedCount(),
+            result.tempPassword()
+        );
+        return Result.ok(importCommitResponse);
     }
 
     /**
@@ -418,8 +482,12 @@ public class UserController implements UserApi {
         try {
             return file.getInputStream();
         } catch (IOException e) {
-            throw new BizException(ErrorCode.PARAM_ERROR.getCode(), "auth.import.read-failed",
-                    "读取上传文件失败: " + e.getMessage(), e.getMessage());
+            throw new BizException(
+                ErrorCode.PARAM_ERROR.getCode(),
+                "auth.import.read-failed",
+                "读取上传文件失败: " + e.getMessage(),
+                e.getMessage()
+            );
         }
     }
 

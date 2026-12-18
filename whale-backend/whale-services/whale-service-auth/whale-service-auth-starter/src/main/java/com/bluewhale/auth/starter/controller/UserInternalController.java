@@ -63,7 +63,9 @@ public class UserInternalController implements UserInternalApi {
             @RequestParam(defaultValue = "1") long current,
             @RequestParam(defaultValue = "20") long size
     ) {
-        PageResult<UserDirectoryVO> userDirectoryVOPageResult = userDirectoryAppService.directory(deptId, includeChildren, keyword, current, size);
+        PageResult<UserDirectoryVO> userDirectoryVOPageResult = userDirectoryAppService.directory(
+            deptId, includeChildren, keyword, current, size
+        );
         return Result.ok(userAssembler.toDirectoryPage(userDirectoryVOPageResult));
     }
 
