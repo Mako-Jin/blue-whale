@@ -1,11 +1,13 @@
 package com.bluewhale.auth.starter.controller;
 
 import com.bluewhale.auth.application.model.command.ResourceReportCommand;
+import com.bluewhale.auth.application.model.vo.ApiDocSettingVO;
 import com.bluewhale.auth.application.model.vo.ResourceReportVO;
 import com.bluewhale.auth.application.model.vo.ResourceSnapshotVO;
 import com.bluewhale.auth.application.service.ResourceAppService;
 import com.bluewhale.auth.interfaces.api.ResourceInternalApi;
 import com.bluewhale.auth.interfaces.dto.request.ResourceReportRequest;
+import com.bluewhale.auth.interfaces.dto.response.ApiDocSettingResponse;
 import com.bluewhale.auth.interfaces.dto.response.ResourceReportResponse;
 import com.bluewhale.auth.interfaces.dto.response.ResourceSnapshotResponse;
 import com.bluewhale.auth.starter.assemble.ResourceAssembler;
@@ -91,5 +93,16 @@ public class ResourceInternalController implements ResourceInternalApi {
     public Result<List<ResourceSnapshotResponse>> snapshot(@RequestParam String serviceName) {
         List<ResourceSnapshotVO> vos = resourceAppService.snapshot(serviceName);
         return Result.ok(resourceAssembler.toSnapshotResponses(vos));
+    }
+
+    /**
+     * 查询接口文档两态设置
+     *
+     * @return 文档设置（配置模式 + 生效模式）
+     */
+    @Override
+    public Result<ApiDocSettingResponse> docSetting() {
+        ApiDocSettingVO vo = resourceAppService.getDocSetting();
+        return Result.ok(new ApiDocSettingResponse(vo.docMode(), vo.effectiveMode()));
     }
 }

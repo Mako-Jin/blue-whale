@@ -1,6 +1,7 @@
 package com.bluewhale.auth.interfaces.api;
 
 import com.bluewhale.auth.interfaces.dto.request.ResourceReportRequest;
+import com.bluewhale.auth.interfaces.dto.response.ApiDocSettingResponse;
 import com.bluewhale.auth.interfaces.dto.response.ResourceReportResponse;
 import com.bluewhale.auth.interfaces.dto.response.ResourceSnapshotResponse;
 import com.bluewhale.common.core.result.Result;
@@ -41,4 +42,12 @@ public interface ResourceInternalApi {
      */
     @GetMapping("/snapshot")
     Result<List<ResourceSnapshotResponse>> snapshot(@RequestParam String serviceName);
+
+    /**
+     * 查询接口文档两态设置（供各服务裁剪本服务 {@code /v3/api-docs} 时读取生效模式）
+     *
+     * @return 文档设置（配置模式 + 生效模式）
+     */
+    @GetMapping("/doc-setting")
+    Result<ApiDocSettingResponse> docSetting();
 }

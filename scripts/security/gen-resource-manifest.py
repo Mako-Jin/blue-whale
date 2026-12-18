@@ -87,15 +87,36 @@ def load_whitelist_patterns() -> List[Tuple[str, str]]:
     return patterns
 
 
+# 内网令牌默认保护路径（与 InternalTokenProperties.pathPatterns 缺省值对齐）：
+# 这类接口不经 @RequirePermission，由 InternalTokenFilter 校验 X-Internal-Token，治理状态应为 INTERNAL。
+INTERNAL_TOKEN_PATTERNS = ("/**/internal/**", "/audit/v1/log/ingest", "/audit/v1/log/ingest/**")
+
+
+def strip_version_segment(path: str) -> str:
+    """去掉路径中的 API 版本段：/audit/v1/log/x -> /audit/log/x。
+
+    部分历史白名单种子（如 V13）按未版本化路径登记，随后由 V38 等迁移 UPDATE 追加 /v1；
+    扫描器只解析 INSERT 种子，因此匹配时同时尝试去掉版本段的形态。
+    """
+    m = re.match(r"^(/[^/]+)/v\d+(/.*)$", path)
+    return m.group(1) + m.group(2) if m else path
+
+
 def matches_whitelist(patterns: List[Tuple[str, str]], path: str, verb: str) -> bool:
+    candidates = [path, strip_version_segment(path)]
     for pattern, method in patterns:
         if method not in ("*", verb):
             continue
         if "{version}" in pattern:
             pattern = pattern.replace("{version}", "*")
-        if ant_to_regex(pattern).match(path):
+        regex = ant_to_regex(pattern)
+        if any(regex.match(candidate) for candidate in candidates):
             return True
     return False
+
+
+def matches_internal_token(path: str) -> bool:
+    return any(ant_to_regex(pattern).match(path) for pattern in INTERNAL_TOKEN_PATTERNS)
 
 
 def classify(ep: perm_scan.Endpoint, whitelist: List[Tuple[str, str]]) -> Tuple[str, List[str], str]:
@@ -104,7 +125,7 @@ def classify(ep: perm_scan.Endpoint, whitelist: List[Tuple[str, str]]) -> Tuple[
         if ep.perm_codes:
             return "PERMISSION", sorted(ep.perm_codes), "annotation"
         return "AUTHENTICATED", [], "annotation-empty"
-    if "/internal/" in ep.path or ep.path.endswith("/internal"):
+    if "/internal/" in ep.path or ep.path.endswith("/internal") or matches_internal_token(ep.path):
         return "INTERNAL", [], "internal-path"
     if matches_whitelist(whitelist, ep.path, ep.http_method):
         return "WHITELIST", [], "gateway-whitelist"

@@ -3,7 +3,7 @@
 | 项 | 内容 |
 |---|---|
 | 日期 | 2026-12-17（v2，已记录 P0 决策） |
-| 状态 | 决策已定，待按批次实施 |
+| 状态 | B0 已完成；B1 试点服务（whale-ops-audit / whale-service-file）已接入，OpenAPI 聚合待做 |
 | 关联 | `RequirePermissionInterceptor`、`PermissionHeaderGlobalFilter`、`sys_gateway_whitelist`、`sys_permission`、`whale-service-auth`、`scripts/security/gen-perm-seeds.py` |
 | 触发 | 评审「注解硬编码权限码 → 接口资源表 + 资源注解 + 启动期自动注册」 |
 
@@ -254,3 +254,22 @@ CREATE TABLE sys_abac_policy (            -- ABAC-M2 用，先规划
 - `sys_permission.path/method` 是否删除：资源表稳定后再定（用户已明确）。
 - OpenAPI 聚合是否开放在线调试（Try it out）：B1 页面成型时定。
 - ABAC 行级拦截的接入范围与性能预算：M3 按域评审。
+
+---
+
+## 八、实施进度
+
+### 2026-12-17（B0 完成）
+
+- V68 建表 + 权限点/菜单种子、V69 收编手工 CRM 种子、V70 auth 资源清单（153 条）、V71 菜单。
+- 资源领域/仓储/内部上报/管理接口/管理页；扫描器语法级（`perm_scan.py`）、清单生成器与覆盖门禁；`ResourceReporter`；auth 资源驱动自证。
+- 接口文档两态：`doc_mode` 设置接口 + `ApiDocVisibilityCustomizer` 裁剪 auth `/v3/api-docs`。
+
+### 2026-12-18（B1 试点：whale-ops-audit / whale-service-file）
+
+- V72 试点资源清单 61 条（audit 13 + file 48）：audit 2 个日志上报接口归类 WHITELIST（匹配版本化白名单），`/audit/v1/log/ingest` 与 `/audit/internal/mq/**` 归类 INTERNAL；file 分享访问/下载为 AUTHENTICATED（需登录主体）。
+- 扫描器修正：白名单匹配兼容 `v{n}` 版本段；内网令牌默认保护路径纳入 INTERNAL 归类。
+- 公共 starter 资源驱动判权：`ResourceSnapshotHolder`（auth 内网快照拉取 + 定时/广播刷新 + 失败保留旧快照）、`RequirePermissionInterceptor` 资源驱动分支（PERMISSION/AUTHENTICATED/WHITELIST/INTERNAL/UNGOVERNED + 注解一致性 fail-closed）；快照从未加载成功时回落注解路径，避免 auth 不可用导致业务全量 403。
+- 试点服务开启 `whale.permission.resource-driven.enabled=true`、`whale.resource.report.enabled=true`、`whale.api-doc.filter.enabled=true`（均可由环境变量覆盖）。
+- 通用接口文档两态过滤：auth 新增内网 `GET /auth/v1/internal/resource/doc-setting`（V73 登记 INTERNAL 资源），starter `ApiDocVisibilityCustomizer` 按生效模式 + 快照 visibility 裁剪试点服务 `/v3/api-docs`。
+- **待做**：OpenAPI 聚合接口/页面（按服务聚合 `/v3/api-docs` 渲染资源详情、在线调试）；gateway 为 WebFlux 无 `@RequirePermission` 端点，不纳入资源清单；B2 其余服务分批接入。
