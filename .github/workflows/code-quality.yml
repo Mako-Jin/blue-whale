@@ -136,6 +136,25 @@ jobs:
       - name: Permission Seed Coverage Scan
         run: python3 scripts/security/gen-perm-seeds.py --check
 
+  resource-governance:
+    name: Backend · 权限资源化门禁
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 资源驱动判权下「缺资源 = fail-closed 403」：代码加了接口/改了权限码而 Flyway 资源种子没跟着改，
+      # 编译与单测全绿，线上才 403。此步核对「代码端点 == 资源清单 == 权限绑定」，并模拟运行期
+      # 首条命中防模板行遮蔽；注解退场后资源行仍是唯一真源。
+      - name: Resource Coverage Scan
+        run: python3 scripts/security/check-resource-coverage.py
+
+      # 漂移信号全靠指标 whale.permission.resource{result=missing|mismatch|ungoverned}，但指标接线
+      # （actuator 暴露 / prometheus 注册表 / 抓取作业与端口 / 开关默认 / 告警规则）断了不报任何错。
+      - name: Resource Observability Wiring Scan
+        run: python3 scripts/security/check-resource-observability.py
+
   role-coverage:
     name: Backend · 角色码覆盖
     runs-on: ubuntu-latest

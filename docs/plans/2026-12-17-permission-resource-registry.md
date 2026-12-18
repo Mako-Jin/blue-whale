@@ -349,3 +349,16 @@ CREATE TABLE sys_abac_policy (            -- ABAC-M2 用，先规划
 - **文档修正**：§3.4 兼容规则按实现对齐（快照未加载回落仅业务服务 starter；auth 无回落；缺资源行 fail-closed 403）。
 - 验证：auth starter 全量 874 单测全绿；`check-resource-coverage.py` 通过（2512 端点 / 2504 资源 / 已校验接口 2502 / 运行期首条命中 2502）；`gen-perm-seeds.py --check` 通过（1022 权限码）；生成器种子继承逻辑自测通过（继承 / 注解优先 / 未登记回落 / UNGOVERNED 不继承 / 无绑定不继承）。
 - **未做（按要求先不推广）**：未删除任何 `@RequirePermission`、未开始分服务退场、未扩大 ABAC 覆盖；下一步按 P1（指标观测）→ P2（单服务试点退场）推进，需另行确认。
+
+### 2026-12-18（P1 观测：指标接线补齐 + 观测门禁 + 告警，仍未开始推广）
+
+静态审计 36 个已接入服务的 `whale.permission.resource` 指标链路（actuator 暴露 / micrometer 注册表 / Prometheus 抓取作业与端口 / 开关默认 / 告警规则），发现并修复 3 类断链：
+
+- **actuator 暴露缺失**：`whale-service-mail` 未配 `management.endpoints.web.exposure.include`，`/actuator/prometheus` 恒 404（抓取作业存在但指标永远为空）；补 `health,info,prometheus` 与 `metrics.tags.application`。
+- **抓取作业缺失**：`deploy/monitoring/prometheus.yml` 缺 11 个服务作业（assistant/bi/contract/crm/farm/iot/lms/party/pm/scene/twin），`infrastructure/prometheus/prometheus-docker.yml` 缺 14 个（另含 doc/mall/mail/map）；均按各服务 `server.port` 默认值补齐，两份配置统一为 39 个作业（36 服务 + gateway + nacos + rabbitmq）。
+- **告警规则缺失**：`deploy/monitoring/prometheus-rules.yml` 新增 `bluewhale-permission-resource` 规则组：`PermissionResourceDrift`（missing/mismatch/ungoverned 15 分钟内 >0，critical）与 `PermissionResourceDenySpike`（deny 占比 >50% 持续 10 分钟，warning）。
+- **观测门禁**：新增 `scripts/security/check-resource-observability.py`，对 36 个服务逐项校验上述 5 项接线（含端口与 `server.port` 一致、指标埋点在业务 starter 与 auth 拦截器均存在、告警规则引用指标）；负向验证（删 mail exposure / 删 crm 抓取作业）可准确拦截，恢复后通过。
+- **CI 接入**：`.github/workflows/code-quality.yml` 新增 `resource-governance` 作业，同时运行 `check-resource-coverage.py`（此前未接入 CI）与 `check-resource-observability.py`。
+- **采集脚本**：新增 `scripts/security/collect-permission-resource-metrics.py`，抓取各服务 `/actuator/prometheus` 输出 allow/deny/missing/mismatch/ungoverned 表，漂移即非 0 退出（`--require-all` 可把不可达也判失败）；已自测指标解析与 36 服务端口发现。
+- 验证：`check-resource-coverage.py` 通过（2512 端点 / 2504 资源 / 2502 接口运行期首条命中）；`check-resource-observability.py` 通过；`gen-perm-seeds.py --check` 通过（1022 码）；三份 Prometheus/告警 YAML 与 CI 工作流语法解析通过。
+- **未做**：本机未拉起完整栈（MySQL/Redis/Nacos 与服务均未运行），**未做线上/运行期 36 服务指标实采与核心链路冒烟**；待栈启动后执行 `python3 scripts/security/collect-permission-resource-metrics.py` 采集基线。仍未删除任何 `@RequirePermission`。

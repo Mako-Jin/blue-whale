@@ -231,3 +231,32 @@ groups:
         annotations:
           summary: '审计转发失败率过高：{{ $labels.application }}'
           description: '{{ $labels.application }} 近 10 分钟审计转发回退占比 {{ $value | humanizePercentage }}，持续 10 分钟。集中审计正在大面积缺记录，属合规风险，请立即排查审计服务与内网令牌。'
+
+  # 权限资源化（P1 观测）：资源驱动判权指标 whale_permission_resource_total{result=...}
+  # result=missing|mismatch|ungoverned 任意增长都说明「代码/清单/注解」出现漂移或未治理接口被访问，
+  # 此时运行期按 fail-closed 返回 403（或回落注解），必须阻断式排查，不能等用户报障。
+  - name: bluewhale-permission-resource
+    rules:
+      - alert: PermissionResourceDrift
+        expr: sum by (application, result) (increase(whale_permission_resource_total{result=~"missing|mismatch|ungoverned"}[15m])) > 0
+        for: 1m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: '权限资源漂移：{{ $labels.application }} result={{ $labels.result }}'
+          description: '近 15 分钟 {{ $labels.application }} 出现 {{ $value | printf "%.0f" }} 次资源驱动判权异常（result={{ $labels.result }}）。missing=快照里找不到资源行（缺清单）；mismatch=注解权限码与清单绑定不一致；ungoverned=访问到未治理资源。运行期已 fail-closed 403，请核对 check-resource-coverage.py 门禁并重新生成清单迁移。'
+
+      - alert: PermissionResourceDenySpike
+        expr: |
+          sum by (application) (rate(whale_permission_resource_total{result="deny"}[10m]))
+          /
+          clamp_min(sum by (application) (rate(whale_permission_resource_total[10m])), 1e-9)
+          > 0.5
+        for: 10m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: '资源驱动拒绝占比过高：{{ $labels.application }}'
+          description: '{{ $labels.application }} 近 10 分钟资源驱动判权拒绝占比 {{ $value | humanizePercentage }}（持续 10 分钟）。若刚切换资源驱动开关，可能是权限码未授权或快照未刷新；否则排查越权访问或角色授权缺失。'

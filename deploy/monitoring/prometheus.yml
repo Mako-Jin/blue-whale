@@ -133,6 +133,51 @@ scrape_configs:
     metrics_path: /actuator/prometheus
     static_configs:
       - targets: ['127.0.0.1:9201']
+  # 权限资源化 P1 观测补齐：此前漏配抓取作业的服务（资源驱动指标 whale.permission.resource 抓不到）
+  - job_name: whale-assistant
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['127.0.0.1:8087']
+  - job_name: whale-iot
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['127.0.0.1:8088']
+  - job_name: whale-twin
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['127.0.0.1:8089']
+  - job_name: whale-scene
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['127.0.0.1:8097']
+  - job_name: whale-pm
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['127.0.0.1:9005']
+  - job_name: whale-contract
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['127.0.0.1:9006']
+  - job_name: whale-crm
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['127.0.0.1:9007']
+  - job_name: whale-lms
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['127.0.0.1:9008']
+  - job_name: whale-party
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['127.0.0.1:9009']
+  - job_name: whale-farm
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['127.0.0.1:9012']
+  - job_name: whale-bi
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['127.0.0.1:9013']
   # Nacos 2.x 自带 Prometheus 指标端点；仅用于 up 健康探活与基础监控
   - job_name: nacos
     metrics_path: /nacos/metrics

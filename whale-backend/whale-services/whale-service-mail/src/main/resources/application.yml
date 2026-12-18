@@ -149,3 +149,14 @@ whale:
       # 探测失败是否阻止启动：生产强依赖代开时设为 true；默认 false，不拖垮读信与搜索
       fail-fast: ${WHALE_MAIL_MAILCOW_FAIL_FAST:false}
       verify-timeout-millis: ${WHALE_MAIL_MAILCOW_VERIFY_TIMEOUT_MS:3000}
+
+# 指标暴露：deploy/monitoring/prometheus.yml 已配置 whale-service-mail 抓取作业，
+# 缺这段时 actuator 默认只开 health，/actuator/prometheus 恒 404（抓不到不报错，指标静默为空）。
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}

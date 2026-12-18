@@ -116,6 +116,63 @@ scrape_configs:
     metrics_path: /actuator/prometheus
     static_configs:
       - targets: ['host.docker.internal:9011']
+  # 权限资源化 P1 观测补齐：与 deploy/monitoring/prometheus.yml 同一 job 集合（此前两边都漏配的服务）
+  - job_name: whale-assistant
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['host.docker.internal:8087']
+  - job_name: whale-iot
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['host.docker.internal:8088']
+  - job_name: whale-twin
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['host.docker.internal:8089']
+  - job_name: whale-doc
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['host.docker.internal:8095']
+  - job_name: whale-scene
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['host.docker.internal:8097']
+  - job_name: whale-service-mail
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['host.docker.internal:8099']
+  - job_name: whale-service-map
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['host.docker.internal:8100']
+  - job_name: whale-pm
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['host.docker.internal:9005']
+  - job_name: whale-crm
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['host.docker.internal:9007']
+  - job_name: whale-lms
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['host.docker.internal:9008']
+  - job_name: whale-party
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['host.docker.internal:9009']
+  - job_name: whale-mall
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['host.docker.internal:9010']
+  - job_name: whale-farm
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['host.docker.internal:9012']
+  - job_name: whale-bi
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['host.docker.internal:9013']
   # Nacos 2.x 自带 Prometheus 指标端点
   - job_name: nacos
     metrics_path: /nacos/metrics
