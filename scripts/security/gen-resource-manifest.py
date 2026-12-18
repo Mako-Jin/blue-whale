@@ -129,6 +129,10 @@ INTERNAL_TOKEN_PATTERNS = ("/**/internal/**", "/audit/v1/log/ingest", "/audit/v1
 # /agent/mcp 由 McpController 校验 X-MCP-Token，IDE 直连 8090，无 X-User-Id。
 SELF_AUTH_WHITELIST_PATTERNS = ("/agent/mcp",)
 
+# 公共 SDK 模块（非独立部署服务）：其控制器装配在宿主服务里，路径常带 ${...} 占位符，
+# 资源清单按宿主服务登记；生成器不为 SDK 模块名产出资源，门禁也不把它们算作待接入服务。
+SDK_MODULES = ("whale-i18n-sdk", "whale-overview-sdk", "whale-spring-boot-starter")
+
 
 def strip_version_segment(path: str) -> str:
     """去掉路径中的 API 版本段：/audit/v1/log/x -> /audit/log/x。
@@ -180,6 +184,8 @@ def build_resources(scan: perm_scan.ScanResult, services: Optional[List[str]],
         if services and ep.service_name not in services:
             continue
         if not ep.service_name or not ep.http_method:
+            continue
+        if ep.service_name in SDK_MODULES:
             continue
         key = ep.resource_key
         if key in seen:

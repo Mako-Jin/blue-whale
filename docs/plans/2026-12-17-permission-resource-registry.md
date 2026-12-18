@@ -3,7 +3,7 @@
 | 项 | 内容 |
 |---|---|
 | 日期 | 2026-12-17（v2，已记录 P0 决策） |
-| 状态 | B0 已完成；B1 试点服务（whale-ops-audit / whale-service-file）已接入，OpenAPI 聚合接口与页面已上线 |
+| 状态 | B0/B1/B2 已完成：全部 36 个业务服务已接入资源清单与资源驱动开关，OpenAPI 聚合接口与页面已上线 |
 | 关联 | `RequirePermissionInterceptor`、`PermissionHeaderGlobalFilter`、`sys_gateway_whitelist`、`sys_permission`、`whale-service-auth`、`scripts/security/gen-perm-seeds.py` |
 | 触发 | 评审「注解硬编码权限码 → 接口资源表 + 资源注解 + 启动期自动注册」 |
 
@@ -305,3 +305,11 @@ CREATE TABLE sys_abac_policy (            -- ABAC-M2 用，先规划
 - 八服务 application.yml 开启 `resource-driven.enabled`、`resource.report.enabled`、`api-doc.filter.enabled`（均可环境变量覆盖）。
 - 验证：八模块单测全绿（均 BUILD SUCCESS）；覆盖门禁通过（2054 条资源，18 个服务）。
 - **待做**：B2-4 其余 18 个服务（forum/twin/contract/mail/iot/job/map/pay/message/assistant/im/agent/farm/scene/archive/ops-alert/monitor/config）。
+
+### 2026-12-18（B2-4：平台与剩余 18 个服务）
+
+- V78 资源清单 442 条：forum 56、twin 42、contract 35、iot 31、im 30、agent 30、mail 29、pay 26、job 24、archive 22、assistant 20、map 20、message 19、farm 16、scene 16、ops-alert 15、config 7、monitor 4。
+- 十八服务 application.yml 开启 `resource-driven.enabled`、`resource.report.enabled`、`api-doc.filter.enabled`（均可环境变量覆盖）。
+- 门禁修复：`unescape_sql` 还原 MySQL 字符串字面量的 `\\` 转义（支付接口 `{id:\d+}` 正则路径键此前误报缺失）；公共 SDK 模块（i18n/overview/starter）不再计入待接入服务。
+- 验证：十八模块单测全绿（均 BUILD SUCCESS）；覆盖门禁通过（2496 条资源，36 个服务，无待接入）；权限种子门禁通过；auth 迁移脚本测试通过。
+- **B2 收尾**：全部 36 个可部署业务服务已接入资源清单与资源驱动开关；后续可选：auth 资源驱动默认开灰度、注解退场、ABAC-M1。

@@ -42,6 +42,9 @@ AUTH_MIGRATION = os.environ.get("WHALE_AUTH_MIGRATION_DIR") or os.path.join(
 
 VALID_MODES = {"PERMISSION", "AUTHENTICATED", "WHITELIST", "INTERNAL", "UNGOVERNED"}
 
+# 公共 SDK 模块（非独立部署服务，控制器装配在宿主服务中，路径常带占位符）：不计入待接入服务
+SDK_MODULES = {"whale-i18n-sdk", "whale-overview-sdk", "whale-spring-boot-starter"}
+
 RESOURCE_ROW_RE = re.compile(
     r"SELECT\s+'((?:[^']|'')*)'\s+AS\s+resource_key,\s*"
     r"'((?:[^']|'')*)'\s+AS\s+resource_type,\s*"
@@ -61,7 +64,8 @@ PERM_ROW_RE = re.compile(
 
 
 def unescape_sql(value: str) -> str:
-    return value.replace("''", "'")
+    # 生成器 sql_escape：反斜杠 → \\、单引号 → ''；解析时按 MySQL 字符串字面量口径还原
+    return value.replace("''", "'").replace("\\\\", "\\")
 
 
 def split_sql_statements(text: str) -> List[str]:
@@ -191,7 +195,8 @@ def main() -> int:
 
     # 3) 未接入服务只报告
     pending = Counter(e.service_name for e in scan.endpoints
-                      if e.annotated and e.service_name not in onboarded)
+                      if e.annotated and e.service_name not in onboarded
+                      and e.service_name not in SDK_MODULES)
     print("扫描端点 {0} 个（受 @RequirePermission 保护 {1} 个）；资源种子 {2} 条（{3}）；已接入服务 {4} 个；"
           "已校验受保护接口 {5} 个".format(
               len(scan.endpoints), sum(1 for e in scan.endpoints if e.annotated),

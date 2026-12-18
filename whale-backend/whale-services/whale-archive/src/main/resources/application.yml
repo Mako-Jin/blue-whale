@@ -63,6 +63,22 @@ whale:
   permission:
     header:
       enabled: true
+    # B2 资源驱动判权：启动后从 auth 拉取本服务资源快照 + PathPattern 判定；
+    # 快照未加载成功时回落注解路径，避免 auth 抖动导致业务接口全量 403。
+    resource-driven:
+      enabled: ${WHALE_RESOURCE_DRIVEN_ENABLED:true}
+      service-name: ${spring.application.name}
+      auth-url: ${WHALE_SERVICE_AUTH_URL:http://whale-service-auth}
+      refresh-interval-seconds: ${WHALE_RESOURCE_DRIVEN_REFRESH_SECONDS:60}
+  # B2 启动资源清单上报：异步尽力而为，失败只 WARN，不阻塞启动。
+  resource:
+    report:
+      enabled: ${WHALE_RESOURCE_REPORT_ENABLED:true}
+      url: ${WHALE_SERVICE_AUTH_URL:http://whale-service-auth}
+  # B2 接口文档两态过滤：按 auth 文档模式 + 本服务资源 visibility 裁剪 /v3/api-docs。
+  api-doc:
+    filter:
+      enabled: ${WHALE_API_DOC_FILTER_ENABLED:true}
   # P2 国际化：BizException 文案键按请求 Locale 解析；启动时幂等创建 sys_i18n_message，
   # 属性文件回退源为 classpath:i18n/archive/messages*。
   i18n:
