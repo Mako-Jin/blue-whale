@@ -11,17 +11,19 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 数据策略（ABAC-M1）自动配置。
+ * 数据策略（ABAC-M1 对象级 / M2 字段级）自动配置。
  *
  * <p>仅在 Servlet Web 应用且 {@code whale.abac.enabled=true}（默认 {@code false}）时装配：
  * {@link AbacSnapshotHolder}（启动加载 + 定时/广播刷新 auth 下发的策略快照）、
- * {@link AbacDecider}（DENY 优先、默认拒绝的对象级判定）、{@link DataResourceAspect}
- * （拦截 {@link DataResource} 标注的服务方法）。</p>
+ * {@link AbacDecider}（DENY 优先、默认拒绝的对象级判定；敏感字段默认脱敏的字段级判定）、
+ * {@link DataResourceAspect}（拦截 {@link DataResource} 标注的服务方法）与
+ * {@link AbacFieldMaskingModule}（注册到 Spring MVC 的 JsonMapper，按 {@code @DataField} 做序列化脱敏）。</p>
  *
  * @author BlueWhale
  */
@@ -38,6 +40,8 @@ public class AbacAutoConfiguration {
     private static final String DECIDER_BEAN_NAME = "abacDecider";
     /** 切面 Bean 名 */
     private static final String ASPECT_BEAN_NAME = "dataResourceAspect";
+    /** 字段脱敏 Jackson 定制器 Bean 名 */
+    private static final String FIELD_CUSTOMIZER_BEAN_NAME = "abacFieldMaskingCustomizer";
 
     /**
      * 本地数据策略快照
@@ -80,5 +84,17 @@ public class AbacAutoConfiguration {
     @ConditionalOnMissingBean(name = ASPECT_BEAN_NAME)
     public DataResourceAspect dataResourceAspect(AbacDecider decider) {
         return new DataResourceAspect(decider);
+    }
+
+    /**
+     * 字段级脱敏 Jackson 定制器：向 Spring MVC 的 JsonMapper 注册 {@link AbacFieldMaskingModule}
+     *
+     * @param decider 数据策略判定器
+     * @return Jackson 构建定制器
+     */
+    @Bean(name = FIELD_CUSTOMIZER_BEAN_NAME)
+    @ConditionalOnMissingBean(name = FIELD_CUSTOMIZER_BEAN_NAME)
+    public JsonMapperBuilderCustomizer abacFieldMaskingCustomizer(AbacDecider decider) {
+        return builder -> builder.addModule(new AbacFieldMaskingModule(decider));
     }
 }

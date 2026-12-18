@@ -324,3 +324,11 @@ CREATE TABLE sys_abac_policy (            -- ABAC-M2 用，先规划
 - 管理端：新增 `src/api/abacPolicy.ts`、`system/abac-policy` 数据策略页（分页/关键字/主体类型/效果筛选 + 新增/编辑/删除，权限码 `sys:auth:abac:list/edit`），`dynamicRoutes.tsx` 注册 `system/abac-policy`；资源页治理状态增加 `ABAC`（数据策略）标签与筛选项；中英文案模块 `abacPolicy.ts` 聚合进 `messages/index.ts`。
 - 验证：starter 单测 248 全绿（新增 ABAC 4 个测试类 16 项）、auth starter 874 全绿、CRM 404 全绿；checkstyle 0 违规；`check-resource-coverage.py` 通过（2512 端点 / 2504 资源 / DATA_OBJECT 1 / FIELD 1 / 执行点 4）、`gen-perm-seeds.py --check` 通过（1022 权限码）；admin lint/test(75)/build 全绿。
 - **待做**：ABAC-M2 字段级脱敏/裁剪消费 `@DataField` 元数据；M3 行级策略；按域扩大 `@DataResource` 覆盖；auth 资源驱动默认开关灰度与注解退场。
+
+### 2026-12-18（ABAC-M2：字段级脱敏执行点 + 字段白名单策略）
+
+- 公共 starter：新增 `AbacRequestContext`（对象级切面与字段级脱敏共用同一套请求主体解析口径）；`AbacDecider` 新增 `decideField(fieldResourceKey, sensitive, user)`（无 HTTP 上下文原样 → `super_admin` 原样 → 快照未加载时敏感字段脱敏/非敏感原样 → DENY 脱敏 → ALLOW 原样 → 无策略时敏感字段默认脱敏、非敏感原样），字段级指标 `whale.abac.field`（tag result 记判定分支）。
+- 序列化执行点：新增 `AbacFieldMaskingModule` / `AbacFieldSerializerModifier`（Jackson 3 `ValueSerializerModifier#changeProperties`，仅对「类上 `@DataResource` + 属性上 `@DataField`」的属性替换为 `MaskingBeanPropertyWriter`，命中脱敏时输出 `@DataField.mask()` 字符串，空值/空白串保持原样；策略判定按每次序列化实时计算，快照热刷新即时生效）；`AbacAutoConfiguration` 注册 `JsonMapperBuilderCustomizer` 把模块挂到 Spring MVC 的 JsonMapper。
+- auth：新增 `V81__abac_field_policies.sql`，为 `data:crm:customer:taxNo` 增加 4 条字段级 READ ALLOW 白名单策略（tenant_admin / crm_admin / crm_sales_manager / crm_analyst，与 V79 对象级 READ 角色集合一致）；业务层 `sys:crm:sensitive:view` 脱敏仍为兜底，ABAC 字段层只做进一步收紧（DENY/默认脱敏）或按白名单放行。
+- 验证：starter 全量单测 255 全绿（新增 `AbacDeciderTest` 字段级 2 项、`AbacFieldMaskingModuleTest` 5 项）、checkstyle 0 违规；auth starter 全量 874 全绿（含 Flyway 迁移脚本测试 7 项）；`check-resource-coverage.py` 通过（2512 端点 / 2504 资源 / DATA_OBJECT 1 / FIELD 1 / 执行点 4）；`gen-perm-seeds.py --check` 通过（1022 权限码）。
+- **待做**：ABAC-M3 行级策略（`conditionJson` 行过滤 + MyBatis 拦截器，逐域评审开启）；字段级裁剪（隐藏字段）；按域扩大 `@DataResource` 覆盖；auth 资源驱动默认开关灰度与注解退场。

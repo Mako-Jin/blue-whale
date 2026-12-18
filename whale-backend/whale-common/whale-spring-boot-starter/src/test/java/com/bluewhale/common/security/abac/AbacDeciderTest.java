@@ -35,7 +35,13 @@ class AbacDeciderTest {
             + "\"effect\":\"ALLOW\",\"priority\":10},"
             + "{\"policyCode\":\"crm_customer_deny_sales_read\",\"resourcePattern\":\"data:crm:customer\","
             + "\"action\":\"READ\",\"subjectType\":\"ROLE\",\"subjectValue\":\"crm_sales\","
-            + "\"effect\":\"DENY\",\"priority\":20}"
+            + "\"effect\":\"DENY\",\"priority\":20},"
+            + "{\"policyCode\":\"crm_customer_taxno_allow_tenant_admin\","
+            + "\"resourcePattern\":\"data:crm:customer:taxNo\",\"action\":\"READ\","
+            + "\"subjectType\":\"ROLE\",\"subjectValue\":\"tenant_admin\",\"effect\":\"ALLOW\",\"priority\":10},"
+            + "{\"policyCode\":\"crm_customer_taxno_deny_crm_sales\","
+            + "\"resourcePattern\":\"data:crm:customer:taxNo\",\"action\":\"READ\","
+            + "\"subjectType\":\"ROLE\",\"subjectValue\":\"crm_sales\",\"effect\":\"DENY\",\"priority\":20}"
             + "]}";
 
     private HttpServer server;
@@ -154,5 +160,65 @@ class AbacDeciderTest {
 
         assertThat(decision.allowed()).isTrue();
         assertThat(decision.reason()).isEqualTo("allow");
+    }
+
+    @Test
+    @DisplayName("字段级：命中 ALLOW 原样，命中 DENY 脱敏，无策略时敏感字段默认脱敏、非敏感原样")
+    void shouldDecideFieldByPolicy() throws Exception {
+        AbacSnapshotHolder holder = holder(new AtomicReference<>(SNAPSHOT_BODY));
+        assertThat(holder.reload()).isTrue();
+        AbacDecider decider = new AbacDecider(holder, meterRegistry);
+        String taxNo = "data:crm:customer:taxNo";
+
+        AbacDecider.FieldDecision allow = decider.decideField(taxNo, true, user("u1", "tenant_admin"));
+        assertThat(allow.masked()).isFalse();
+        assertThat(allow.reason()).isEqualTo("allow");
+        assertThat(allow.policyCode()).isEqualTo("crm_customer_taxno_allow_tenant_admin");
+
+        AbacDecider.FieldDecision deny = decider.decideField(taxNo, true, user("u2", "crm_sales"));
+        assertThat(deny.masked()).isTrue();
+        assertThat(deny.reason()).isEqualTo("deny");
+        assertThat(deny.policyCode()).isEqualTo("crm_customer_taxno_deny_crm_sales");
+
+        AbacDecider.FieldDecision defaultMask = decider.decideField(taxNo, true, user("u3", "crm_analyst"));
+        assertThat(defaultMask.masked()).isTrue();
+        assertThat(defaultMask.reason()).isEqualTo("default-mask");
+
+        AbacDecider.FieldDecision defaultKeep = decider.decideField(taxNo, false, user("u3", "crm_analyst"));
+        assertThat(defaultKeep.masked()).isFalse();
+        assertThat(defaultKeep.reason()).isEqualTo("default-keep");
+
+        assertThat(meterRegistry.counter("whale.abac.field", "result", "allow").count()).isEqualTo(1.0);
+        assertThat(meterRegistry.counter("whale.abac.field", "result", "deny").count()).isEqualTo(1.0);
+        assertThat(meterRegistry.counter("whale.abac.field", "result", "default-mask").count()).isEqualTo(1.0);
+        assertThat(meterRegistry.counter("whale.abac.field", "result", "default-keep").count()).isEqualTo(1.0);
+    }
+
+    @Test
+    @DisplayName("字段级：super_admin 原样，非 HTTP 上下文原样，快照未加载时敏感字段脱敏")
+    void shouldDecideFieldWithoutSnapshotAndForSuperAdmin() throws Exception {
+        AbacSnapshotHolder notLoaded = holder(new AtomicReference<>("not-json"));
+        AbacDecider decider = new AbacDecider(notLoaded, meterRegistry);
+        String taxNo = "data:crm:customer:taxNo";
+
+        AbacDecider.FieldDecision superAdmin = decider.decideField(taxNo, true, user("u1", "super_admin"));
+        assertThat(superAdmin.masked()).isFalse();
+        assertThat(superAdmin.reason()).isEqualTo("super-admin");
+
+        AbacDecider.FieldDecision noContext = decider.decideField(taxNo, true, null);
+        assertThat(noContext.masked()).isFalse();
+        assertThat(noContext.reason()).isEqualTo("no-context");
+
+        AbacDecider.FieldDecision noSnapshotSensitive = decider.decideField(taxNo, true, user("u2", "tenant_admin"));
+        assertThat(noSnapshotSensitive.masked()).isTrue();
+        assertThat(noSnapshotSensitive.reason()).isEqualTo("no-snapshot");
+
+        AbacDecider.FieldDecision noSnapshotPlain = decider.decideField(taxNo, false, user("u2", "tenant_admin"));
+        assertThat(noSnapshotPlain.masked()).isFalse();
+        assertThat(noSnapshotPlain.reason()).isEqualTo("no-snapshot");
+
+        assertThat(meterRegistry.counter("whale.abac.field", "result", "no-snapshot").count()).isEqualTo(2.0);
+        assertThat(meterRegistry.counter("whale.abac.field", "result", "super-admin").count()).isEqualTo(1.0);
+        assertThat(meterRegistry.counter("whale.abac.field", "result", "no-context").count()).isEqualTo(1.0);
     }
 }
