@@ -1,6 +1,5 @@
 package com.bluewhale.music.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.tenant.TenantContext;
@@ -47,7 +46,6 @@ public class PlayController {
      * @return 票据与播放元数据
      */
     @PostMapping("/play/ticket")
-    @RequirePermission("sys:music:browse")
     public Result<PlayTicketView> ticket(@Valid @RequestBody PlayTicketCommand command,
                                          HttpServletRequest request) {
         return Result.ok(playAppService.issueTicket(command.getSongId(),
@@ -62,7 +60,6 @@ public class PlayController {
      * @return 空结果
      */
     @PostMapping("/play/progress")
-    @RequirePermission("sys:music:browse")
     public Result<Void> progress(@Valid @RequestBody PlayProgressCommand command,
                                  HttpServletRequest request) {
         playAppService.reportProgress(command, UserContext.requireUserId(request));
@@ -78,7 +75,6 @@ public class PlayController {
      * @return 播放历史分页
      */
     @GetMapping("/play/history")
-    @RequirePermission("sys:music:browse")
     public Result<PageResult<PlayHistoryView>> history(
             @RequestParam(value = "current", defaultValue = "1") long current,
             @RequestParam(value = "size", defaultValue = "20") long size,
@@ -94,7 +90,6 @@ public class PlayController {
      * @return 空结果
      */
     @PostMapping("/song/{id}/like")
-    @RequirePermission("sys:music:like")
     public Result<Void> like(@PathVariable Long id, HttpServletRequest request) {
         playAppService.like(id, UserContext.requireUserId(request));
         return Result.ok();
@@ -108,7 +103,6 @@ public class PlayController {
      * @return 空结果
      */
     @DeleteMapping("/song/{id}/like")
-    @RequirePermission("sys:music:like")
     public Result<Void> unlike(@PathVariable Long id, HttpServletRequest request) {
         playAppService.unlike(id, UserContext.requireUserId(request));
         return Result.ok();
@@ -123,7 +117,6 @@ public class PlayController {
      * @return 用户侧歌曲分页
      */
     @GetMapping("/my/likes")
-    @RequirePermission("sys:music:like")
     public Result<PageResult<PublicSongView>> myLikes(
             @RequestParam(value = "current", defaultValue = "1") long current,
             @RequestParam(value = "size", defaultValue = "20") long size,

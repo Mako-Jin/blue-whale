@@ -1,6 +1,5 @@
 package com.bluewhale.doc.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -48,7 +47,6 @@ public class DocTransferController {
      * @return 文件响应
      */
     @GetMapping("/export")
-    @RequirePermission("sys:doc:export")
     @AuditLog(operation = "导出文档页面", type = OperateType.EXPORT, targetType = TARGET_TYPE, targetId = "#id")
     public ResponseEntity<byte[]> export(@PathVariable Long id,
                                          @RequestParam(required = false, defaultValue = "md") String format,
@@ -72,7 +70,6 @@ public class DocTransferController {
      * @return 导入结果
      */
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @RequirePermission("sys:doc:import")
     @AuditLog(operation = "导入文档页面", type = OperateType.IMPORT, targetType = TARGET_TYPE, targetId = "#id",
             recordParams = false)
     public Result<DocImportResultVO> importContent(@PathVariable Long id,

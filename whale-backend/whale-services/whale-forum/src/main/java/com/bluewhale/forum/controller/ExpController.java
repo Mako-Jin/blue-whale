@@ -1,9 +1,7 @@
 package com.bluewhale.forum.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.forum.common.ForumActor;
-import com.bluewhale.forum.common.ForumPermissions;
 import com.bluewhale.forum.dto.ExpSummaryVO;
 import com.bluewhale.forum.service.ExpService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -34,7 +32,6 @@ public class ExpController {
      * @return 汇总
      */
     @GetMapping("/me")
-    @RequirePermission(ForumPermissions.BROWSE)
     public Result<ExpSummaryVO> me(HttpServletRequest request) {
         return Result.ok(expService.myExp(ForumActor.from(request)));
     }

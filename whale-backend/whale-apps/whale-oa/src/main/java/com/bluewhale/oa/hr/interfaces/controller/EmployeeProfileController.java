@@ -1,6 +1,5 @@
 package com.bluewhale.oa.hr.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -43,7 +42,6 @@ public class EmployeeProfileController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:oa:hr:profile:list")
     public Result<PageResult<EmployeeProfileView>> page(EmployeeProfileQuery query) {
         return Result.ok(employeeProfileAppService.page(query));
     }
@@ -55,7 +53,6 @@ public class EmployeeProfileController {
      * @return 档案详情
      */
     @GetMapping("/{userId}")
-    @RequirePermission("sys:oa:hr:profile:list")
     public Result<EmployeeProfileView> detail(@PathVariable Long userId) {
         return Result.ok(employeeProfileAppService.findByUserId(userId));
     }
@@ -67,7 +64,6 @@ public class EmployeeProfileController {
      * @return 保存后的档案
      */
     @PostMapping
-    @RequirePermission("sys:oa:hr:profile:edit")
     @AuditLog(operation = "保存员工档案", type = OperateType.UPDATE, targetType = TARGET_TYPE,
             targetId = "#command.userId")
     public Result<EmployeeProfileView> save(@Valid @RequestBody EmployeeProfileSaveCommand command) {
@@ -81,7 +77,6 @@ public class EmployeeProfileController {
      * @return 空响应体
      */
     @DeleteMapping("/{userId}")
-    @RequirePermission("sys:oa:hr:profile:edit")
     @AuditLog(operation = "删除员工档案", type = OperateType.DELETE, targetType = TARGET_TYPE,
             targetId = "#userId")
     public Result<Void> delete(@PathVariable Long userId) {

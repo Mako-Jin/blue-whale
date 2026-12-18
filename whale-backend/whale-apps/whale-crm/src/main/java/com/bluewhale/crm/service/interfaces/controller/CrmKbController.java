@@ -1,11 +1,9 @@
 package com.bluewhale.crm.service.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.interfaces.support.CrmActorContext;
 import com.bluewhale.crm.interfaces.support.PageParams;
 import com.bluewhale.crm.service.application.command.KbRefCommand;
@@ -54,7 +52,6 @@ public class CrmKbController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(CrmPermissions.KB_LIST)
     public Result<PageResult<KbRefView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "category", required = false) String category,
@@ -83,7 +80,6 @@ public class CrmKbController {
      * @return 视图列表
      */
     @GetMapping("/search")
-    @RequirePermission(CrmPermissions.KB_LIST)
     public Result<List<KbRefView>> search(@RequestParam(value = "keyword", required = false) String keyword,
                                           HttpServletRequest request) {
         return Result.ok(kbAppService.search(keyword, CrmActorContext.from(request)));
@@ -97,7 +93,6 @@ public class CrmKbController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(CrmPermissions.KB_LIST)
     public Result<KbRefView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(kbAppService.detail(id, CrmActorContext.from(request)));
     }
@@ -110,7 +105,6 @@ public class CrmKbController {
      * @return 视图
      */
     @PostMapping
-    @RequirePermission(CrmPermissions.KB_MANAGE)
     @AuditLog(operation = "新建知识引用", type = OperateType.CREATE, targetType = "crm_kb_ref")
     public Result<KbRefView> create(@Valid @RequestBody KbRefCommand command, HttpServletRequest request) {
         return Result.ok(kbAppService.create(command, CrmActorContext.from(request)));
@@ -125,7 +119,6 @@ public class CrmKbController {
      * @return 视图
      */
     @PutMapping("/{id}")
-    @RequirePermission(CrmPermissions.KB_MANAGE)
     @AuditLog(operation = "更新知识引用", type = OperateType.UPDATE, targetType = "crm_kb_ref", targetId = "#id")
     public Result<KbRefView> update(@PathVariable("id") Long id,
                                     @Valid @RequestBody KbRefCommand command,
@@ -141,7 +134,6 @@ public class CrmKbController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission(CrmPermissions.KB_MANAGE)
     @AuditLog(operation = "删除知识引用", type = OperateType.DELETE, targetType = "crm_kb_ref", targetId = "#id")
     public Result<Void> delete(@PathVariable("id") Long id, HttpServletRequest request) {
         kbAppService.delete(id, CrmActorContext.from(request));
@@ -156,7 +148,6 @@ public class CrmKbController {
      * @return 命中后的视图
      */
     @PostMapping("/{id}/hit")
-    @RequirePermission(CrmPermissions.KB_MANAGE)
     @AuditLog(operation = "记录知识引用命中", type = OperateType.UPDATE, targetType = "crm_kb_ref", targetId = "#id")
     public Result<KbRefView> hit(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(kbAppService.hit(id, CrmActorContext.from(request)));

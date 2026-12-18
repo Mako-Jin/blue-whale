@@ -1,11 +1,9 @@
 package com.bluewhale.mall.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.mall.common.MallPermissions;
 import com.bluewhale.mall.interfaces.support.MallActorContext;
 import com.bluewhale.mall.interfaces.support.PageParams;
 import com.bluewhale.mall.pricing.application.command.FreightTemplateSaveCommand;
@@ -56,7 +54,6 @@ public class MallFreightTemplateController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(MallPermissions.FREIGHT_LIST)
     public Result<PageResult<FreightTemplateView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "chargeType", required = false) String chargeType,
@@ -84,7 +81,6 @@ public class MallFreightTemplateController {
      * @return 模板视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(MallPermissions.FREIGHT_LIST)
     public Result<FreightTemplateView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(freightTemplateAppService.detail(id, MallActorContext.from(request)));
     }
@@ -97,7 +93,6 @@ public class MallFreightTemplateController {
      * @return 模板视图
      */
     @PostMapping
-    @RequirePermission(MallPermissions.FREIGHT_MANAGE)
     @AuditLog(operation = "新建运费模板", type = OperateType.CREATE, targetType = "mall_freight_template")
     public Result<FreightTemplateView> create(@Valid @RequestBody FreightTemplateSaveCommand command,
                                               HttpServletRequest request) {
@@ -113,7 +108,6 @@ public class MallFreightTemplateController {
      * @return 模板视图
      */
     @PutMapping("/{id}")
-    @RequirePermission(MallPermissions.FREIGHT_MANAGE)
     @AuditLog(operation = "编辑运费模板", type = OperateType.UPDATE, targetType = "mall_freight_template")
     public Result<FreightTemplateView> update(@PathVariable("id") Long id,
                                               @Valid @RequestBody FreightTemplateSaveCommand command,
@@ -130,7 +124,6 @@ public class MallFreightTemplateController {
      * @return 空结果
      */
     @PostMapping("/{id}/status")
-    @RequirePermission(MallPermissions.FREIGHT_MANAGE)
     @AuditLog(operation = "启停运费模板", type = OperateType.UPDATE, targetType = "mall_freight_template")
     public Result<Void> changeStatus(@PathVariable("id") Long id,
                                      @RequestParam("status") String status,

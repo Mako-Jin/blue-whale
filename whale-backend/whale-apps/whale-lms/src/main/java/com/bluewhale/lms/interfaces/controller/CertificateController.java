@@ -1,6 +1,5 @@
 package com.bluewhale.lms.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -12,7 +11,6 @@ import com.bluewhale.lms.cert.application.service.CertificateAppService;
 import com.bluewhale.lms.cert.application.view.CertificateView;
 import com.bluewhale.lms.cert.domain.model.CertificateQuery;
 import com.bluewhale.lms.common.LmsActor;
-import com.bluewhale.lms.common.LmsPermissions;
 import com.bluewhale.lms.interfaces.support.LmsActorContext;
 import com.bluewhale.lms.interfaces.support.PageParams;
 import jakarta.servlet.http.HttpServletRequest;
@@ -58,7 +56,6 @@ public class CertificateController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(LmsPermissions.CERT_LIST)
     public Result<PageResult<CertificateView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "templateId", required = false) Long templateId,
@@ -93,7 +90,6 @@ public class CertificateController {
      * @return 分页结果
      */
     @GetMapping("/mine")
-    @RequirePermission(LmsPermissions.CERT_MINE)
     public Result<PageResult<CertificateView>> mine(
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "current", required = false) Long current,
@@ -116,7 +112,6 @@ public class CertificateController {
      * @return 详情
      */
     @GetMapping("/{id}")
-    @RequirePermission(LmsPermissions.CERT_LIST)
     public Result<CertificateView> detail(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(certificateAppService.detail(id, actor(request)));
     }
@@ -129,7 +124,6 @@ public class CertificateController {
      * @return 证书 ID
      */
     @PostMapping("/issue")
-    @RequirePermission(LmsPermissions.CERT_ISSUE)
     @AuditLog(operation = "发放证书", type = OperateType.CREATE, targetType = "lr_certificate")
     public Result<Long> issue(@Valid @RequestBody CertificateIssueCommand command,
                               HttpServletRequest request) {
@@ -145,7 +139,6 @@ public class CertificateController {
      * @return 空
      */
     @PutMapping("/{id}/revoke")
-    @RequirePermission(LmsPermissions.CERT_REVOKE)
     @AuditLog(operation = "撤销证书", type = OperateType.UPDATE, targetType = "lr_certificate")
     public Result<Void> revoke(@PathVariable Long id,
                                @Valid @RequestBody CertificateRevokeCommand command,
@@ -163,7 +156,6 @@ public class CertificateController {
      * @return 新证书 ID
      */
     @PostMapping("/{id}/renew")
-    @RequirePermission(LmsPermissions.CERT_REVOKE)
     @AuditLog(operation = "换发证书", type = OperateType.CREATE, targetType = "lr_certificate")
     public Result<Long> renew(@PathVariable Long id,
                               @Valid @RequestBody CertificateRenewCommand command,

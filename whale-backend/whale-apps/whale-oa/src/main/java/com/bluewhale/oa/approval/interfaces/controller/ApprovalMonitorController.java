@@ -1,6 +1,5 @@
 package com.bluewhale.oa.approval.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.oa.approval.application.command.ApprovalCenterQuery;
@@ -34,7 +33,6 @@ public class ApprovalMonitorController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:oa:approval:monitor")
     public Result<PageResult<ApprovalInstanceRowView>> page(ApprovalCenterQuery query) {
         return Result.ok(approvalCenterAppService.pageMonitor(query));
     }
@@ -46,7 +44,6 @@ public class ApprovalMonitorController {
      * @return 详情
      */
     @GetMapping("/instance/{workflowInstanceId}")
-    @RequirePermission("sys:oa:approval:monitor")
     public Result<ApprovalDetailView> detail(@PathVariable Long workflowInstanceId) {
         return Result.ok(approvalCenterAppService.monitorDetail(workflowInstanceId));
     }

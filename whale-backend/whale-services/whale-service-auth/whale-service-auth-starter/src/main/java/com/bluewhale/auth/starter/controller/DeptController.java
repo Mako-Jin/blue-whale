@@ -5,7 +5,6 @@ import com.bluewhale.auth.application.model.command.SaveDeptCommand;
 import com.bluewhale.auth.interfaces.api.DeptApi;
 import com.bluewhale.auth.interfaces.dto.request.DeptRequest;
 import com.bluewhale.auth.interfaces.dto.response.DeptResponse;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.starter.assemble.DeptAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
@@ -37,7 +36,6 @@ public class DeptController implements DeptApi {
      * @return 部门树节点列表
      */
     @Override
-    @RequirePermission("sys:dept:list")
     public Result<List<DeptResponse>> tree() {
         return Result.ok(deptAssembler.toResponses(deptAppService.tree()));
     }
@@ -49,7 +47,6 @@ public class DeptController implements DeptApi {
      * @return 部门响应
      */
     @Override
-    @RequirePermission("sys:dept:list")
     public Result<DeptResponse> detail(@PathVariable Long id) {
         return Result.ok(deptAssembler.toResponse(deptAppService.getDetail(id)));
     }
@@ -61,7 +58,6 @@ public class DeptController implements DeptApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:dept:add")
     @AuditLog(operation = "创建部门", type = OperateType.CREATE, targetType = "sys_dept")
     public Result<Void> create(@Valid @RequestBody DeptRequest request) {
         deptAppService.create(toCommand(request));
@@ -76,7 +72,6 @@ public class DeptController implements DeptApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:dept:edit")
     @AuditLog(operation = "更新部门", type = OperateType.UPDATE, targetType = "sys_dept", targetId = "#id")
     public Result<Void> update(@PathVariable Long id, @Valid @RequestBody DeptRequest request) {
         deptAppService.update(id, toCommand(request));
@@ -90,7 +85,6 @@ public class DeptController implements DeptApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:dept:delete")
     @AuditLog(operation = "删除部门", type = OperateType.DELETE, targetType = "sys_dept", targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         deptAppService.delete(id);

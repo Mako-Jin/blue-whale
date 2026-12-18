@@ -1,6 +1,5 @@
 package com.bluewhale.pdm.collab.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -48,7 +47,6 @@ public class PdmClbDeliverableController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:pdm:collab:deliverable:list")
     public Result<PageResult<PdmClbDeliverableVO>> page(PdmClbDeliverableQueryRequest request) {
         return Result.ok(deliverableService.page(request));
     }
@@ -61,7 +59,6 @@ public class PdmClbDeliverableController {
      * @return 交付物视图
      */
     @PostMapping
-    @RequirePermission("sys:pdm:collab:deliverable:add")
     @AuditLog(module = MODULE, type = OperateType.CREATE, operation = "归档项目交付物", targetType = TARGET_TYPE)
     public Result<PdmClbDeliverableVO> archive(@Valid @RequestBody PdmClbDeliverableSaveRequest request,
                                               HttpServletRequest servletRequest) {
@@ -76,7 +73,6 @@ public class PdmClbDeliverableController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:pdm:collab:deliverable:delete")
     @AuditLog(module = MODULE, type = OperateType.DELETE, operation = "取消交付物归档", targetType = TARGET_TYPE)
     public Result<Void> delete(@PathVariable Long id) {
         deliverableService.delete(id);

@@ -1,6 +1,5 @@
 package com.bluewhale.twin.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -34,7 +33,6 @@ public class TwinSnapshotController {
      * @return 快照视图列表
      */
     @GetMapping
-    @RequirePermission("sys:twin:scene")
     public Result<List<SnapshotVO>> list(@PathVariable("sceneId") Long sceneId) {
         return Result.ok(snapshotService.list(sceneId));
     }
@@ -47,7 +45,6 @@ public class TwinSnapshotController {
      * @return 视图对象
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:twin:scene")
     public Result<SnapshotVO> get(@PathVariable("sceneId") Long sceneId,
                                   @PathVariable("id") Long id) {
         return Result.ok(snapshotService.get(sceneId, id));
@@ -61,7 +58,6 @@ public class TwinSnapshotController {
      * @return 被回滚到的快照视图对象
      */
     @PostMapping("/{id}/rollback")
-    @RequirePermission("sys:twin:scene")
     @AuditLog(operation = "孪生场景回滚快照", type = OperateType.UPDATE, targetType = "twin_snapshot")
     public Result<SnapshotVO> rollback(@PathVariable("sceneId") Long sceneId,
                                        @PathVariable("id") Long id) {

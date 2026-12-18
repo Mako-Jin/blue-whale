@@ -1,6 +1,5 @@
 package com.bluewhale.pdm.collab.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -60,7 +59,6 @@ public class PdmDocPreviewController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:pdm:collab:preview:list")
     public Result<PageResult<PdmDocPreviewJobVO>> page(@RequestParam(required = false) Long documentId,
                                                        @RequestParam(required = false) Long versionId,
                                                        @RequestParam(defaultValue = "1") long current,
@@ -78,7 +76,6 @@ public class PdmDocPreviewController {
      * @return 预览任务视图
      */
     @PostMapping("/{documentId}/versions/{versionId}")
-    @RequirePermission("sys:pdm:collab:preview:create")
     @AuditLog(module = MODULE, type = OperateType.CREATE, operation = "创建在线预览", targetType = TARGET_TYPE)
     public Result<PdmDocPreviewJobVO> create(@PathVariable Long documentId,
                                              @PathVariable Long versionId,
@@ -96,7 +93,6 @@ public class PdmDocPreviewController {
      * @return 预览任务视图
      */
     @PostMapping("/{jobId}/retry")
-    @RequirePermission("sys:pdm:collab:preview:retry")
     @AuditLog(module = MODULE, type = OperateType.UPDATE, operation = "重试在线预览", targetType = TARGET_TYPE)
     public Result<PdmDocPreviewJobVO> retry(@PathVariable Long jobId,
                                             HttpServletRequest servletRequest) {
@@ -111,7 +107,6 @@ public class PdmDocPreviewController {
      * @return 预览内容
      */
     @GetMapping("/{jobId}/content")
-    @RequirePermission("sys:pdm:collab:preview:list")
     @AuditLog(module = MODULE, type = OperateType.QUERY, operation = "读取在线预览内容", targetType = TARGET_TYPE)
     public ResponseEntity<byte[]> content(@PathVariable Long jobId, HttpServletRequest servletRequest) {
         PdmDocDownload download = previewService.content(jobId, PdmDocViewer.of(servletRequest));

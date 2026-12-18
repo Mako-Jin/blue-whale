@@ -12,7 +12,6 @@ import com.bluewhale.auth.application.service.PasswordAppService;
 import com.bluewhale.auth.application.model.vo.MenuVO;
 import com.bluewhale.auth.interfaces.dto.request.ChangeOwnPasswordRequest;
 import com.bluewhale.auth.interfaces.dto.request.LoginRequest;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.starter.assemble.AuthAssembler;
 import com.bluewhale.auth.interfaces.web.AuthCookieManager;
 import com.bluewhale.common.audit.annotation.AuditLog;
@@ -55,8 +54,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p>覆盖：登录 / 刷新 / 切换租户 / 登出四个端点的 Cookie 行为（refresh 令牌只进
  * HttpOnly Cookie、CSRF 双提交 403 拦截、登出清除 Cookie）、响应体不含 refreshToken、
- * 请求体校验失败（统一参数错误体 {@code code=400}）、{@code /auth/v1/me} 的
- * {@code @RequirePermission} 与凭据端点 {@code @AuditLog} 契约反射校验。</p>
+ * 请求体校验失败（统一参数错误体 {@code code=400}）、{@code /auth/v1/me} 正常返回当前用户、
+ * 凭据端点 {@code @AuditLog} 契约反射校验。</p>
  *
  * @author BlueWhale
  */
@@ -312,14 +311,8 @@ class AuthControllerTest {
     }
 
     @Test
-    @DisplayName("/auth/v1/me 权限契约：声明 @RequirePermission（仅需登录，无具体权限点）并正常返回当前用户")
-    void meShouldDeclareRequirePermission() throws Exception {
-        RequirePermission annotation = AuthController.class.getMethod("me").getAnnotation(RequirePermission.class);
-
-        assertThat(annotation).as("/auth/v1/me 缺少 @RequirePermission").isNotNull();
-        assertThat(annotation.value()).isEmpty();
-        assertThat(annotation.requireLogin()).isTrue();
-
+    @DisplayName("/auth/v1/me：返回当前登录用户")
+    void meShouldReturnCurrentUser() throws Exception {
         when(sessionAppService.me(any())).thenReturn(currentUserResult());
         mockMvc.perform(get("/auth/v1/me"))
                 .andExpect(status().isOk())

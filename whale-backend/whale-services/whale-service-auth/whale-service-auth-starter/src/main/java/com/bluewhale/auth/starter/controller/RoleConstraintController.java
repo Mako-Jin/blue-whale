@@ -7,7 +7,6 @@ import com.bluewhale.auth.application.service.RoleConstraintAppService;
 import com.bluewhale.auth.interfaces.api.RoleConstraintApi;
 import com.bluewhale.auth.interfaces.dto.request.RoleConstraintSaveRequest;
 import com.bluewhale.auth.interfaces.dto.response.RoleConstraintResponse;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.starter.assemble.RoleConstraintAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
@@ -42,7 +41,6 @@ public class RoleConstraintController implements RoleConstraintApi {
      * @return 约束分页结果
      */
     @Override
-    @RequirePermission("sys:role:constraint:list")
     public Result<PageResult<RoleConstraintResponse>> page(
         PageQuery pageQuery,
         @RequestParam(required = false) String keyword,
@@ -62,7 +60,6 @@ public class RoleConstraintController implements RoleConstraintApi {
      * @return 新建约束
      */
     @Override
-    @RequirePermission("sys:role:constraint:add")
     @AuditLog(operation = "新增角色约束", type = OperateType.CREATE, targetType = "sys_role_constraint")
     public Result<RoleConstraintResponse> create(@Valid @RequestBody RoleConstraintSaveRequest request) {
         SaveRoleConstraintCommand command = roleConstraintAssembler.toCommand(request);
@@ -77,7 +74,6 @@ public class RoleConstraintController implements RoleConstraintApi {
      * @return 更新后的约束
      */
     @Override
-    @RequirePermission("sys:role:constraint:edit")
     @AuditLog(
         operation = "编辑角色约束",
         type = OperateType.UPDATE,
@@ -99,7 +95,6 @@ public class RoleConstraintController implements RoleConstraintApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:role:constraint:delete")
     @AuditLog(
         operation = "删除角色约束",
         type = OperateType.DELETE,

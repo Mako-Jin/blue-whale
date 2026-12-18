@@ -1,6 +1,5 @@
 package com.bluewhale.erp.scm.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.erp.interfaces.support.PageParams;
@@ -39,7 +38,6 @@ public class StockBatchController {
      * @return 批次分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:stock:batch:list")
     public Result<PageResult<StockBatchView>> page(
             @ModelAttribute ScmQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -58,7 +56,6 @@ public class StockBatchController {
      * @return 追溯结果
      */
     @GetMapping("/{id}/trace")
-    @RequirePermission("sys:erp:stock:batch:trace")
     public Result<BatchTraceView> trace(@PathVariable("id") Long id) {
         return Result.ok(batchAppService.trace(id));
     }

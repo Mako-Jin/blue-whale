@@ -1,11 +1,9 @@
 package com.bluewhale.forum.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.forum.common.ForumActor;
-import com.bluewhale.forum.common.ForumPermissions;
 import com.bluewhale.forum.dto.ReportCreateRequest;
 import com.bluewhale.forum.service.ReportService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -38,7 +36,6 @@ public class ReportController {
      * @return 工单ID（重复举报返回既有工单）
      */
     @PostMapping
-    @RequirePermission(ForumPermissions.BROWSE)
     @AuditLog(operation = "提交论坛举报", type = OperateType.CREATE, targetType = "fm_report")
     public Result<Long> submit(@Valid @RequestBody ReportCreateRequest body, HttpServletRequest request) {
         return Result.ok(reportService.submit(body, ForumActor.from(request)));

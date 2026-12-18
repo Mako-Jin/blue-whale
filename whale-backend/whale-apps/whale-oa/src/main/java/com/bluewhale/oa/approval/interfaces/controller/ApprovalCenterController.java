@@ -1,6 +1,5 @@
 package com.bluewhale.oa.approval.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.context.RequestContextHolder;
@@ -57,7 +56,6 @@ public class ApprovalCenterController {
      * @return 分页结果
      */
     @GetMapping("/initiated/page")
-    @RequirePermission("sys:oa:approval:list")
     public Result<PageResult<ApprovalInstanceRowView>> pageInitiated(ApprovalCenterQuery query) {
         return Result.ok(approvalCenterAppService.pageInitiated(currentActor(), query));
     }
@@ -69,7 +67,6 @@ public class ApprovalCenterController {
      * @return 分页结果
      */
     @GetMapping("/pending/page")
-    @RequirePermission("sys:oa:approval:list")
     public Result<PageResult<ApprovalTaskView>> pagePending(ApprovalCenterQuery query) {
         return Result.ok(approvalCenterAppService.pagePending(currentActor(), query));
     }
@@ -81,7 +78,6 @@ public class ApprovalCenterController {
      * @return 分页结果
      */
     @GetMapping("/approved/page")
-    @RequirePermission("sys:oa:approval:list")
     public Result<PageResult<ApprovalTaskView>> pageApproved(ApprovalCenterQuery query) {
         return Result.ok(approvalCenterAppService.pageApproved(currentActor(), query));
     }
@@ -93,7 +89,6 @@ public class ApprovalCenterController {
      * @return 分页结果
      */
     @GetMapping("/cc/page")
-    @RequirePermission("sys:oa:approval:list")
     public Result<PageResult<ApprovalCcView>> pageCc(ApprovalCenterQuery query) {
         return Result.ok(approvalCenterAppService.pageCc(currentActor(), query));
     }
@@ -105,7 +100,6 @@ public class ApprovalCenterController {
      * @return 详情
      */
     @GetMapping("/instance/{workflowInstanceId}")
-    @RequirePermission("sys:oa:approval:view")
     public Result<ApprovalDetailView> detail(@PathVariable Long workflowInstanceId) {
         return Result.ok(approvalCenterAppService.detail(workflowInstanceId, currentActor()));
     }
@@ -119,7 +113,6 @@ public class ApprovalCenterController {
      * @return 空结果
      */
     @PostMapping("/instance/{workflowInstanceId}/task/{taskId}/approve")
-    @RequirePermission("sys:oa:approval:action")
     @AuditLog(operation = "同意审批任务", type = OperateType.UPDATE, targetType = TASK_TARGET, targetId = "#taskId")
     public Result<Void> approve(@PathVariable Long workflowInstanceId, @PathVariable Long taskId,
                                 @Valid @RequestBody ApprovalActionCommand command) {
@@ -136,7 +129,6 @@ public class ApprovalCenterController {
      * @return 空结果
      */
     @PostMapping("/instance/{workflowInstanceId}/task/{taskId}/reject")
-    @RequirePermission("sys:oa:approval:action")
     @AuditLog(operation = "驳回审批任务", type = OperateType.UPDATE, targetType = TASK_TARGET, targetId = "#taskId")
     public Result<Void> reject(@PathVariable Long workflowInstanceId, @PathVariable Long taskId,
                                @Valid @RequestBody ApprovalActionCommand command) {
@@ -153,7 +145,6 @@ public class ApprovalCenterController {
      * @return 空结果
      */
     @PostMapping("/instance/{workflowInstanceId}/task/{taskId}/transfer")
-    @RequirePermission("sys:oa:approval:action")
     @AuditLog(operation = "转办审批任务", type = OperateType.UPDATE, targetType = TASK_TARGET, targetId = "#taskId")
     public Result<Void> transfer(@PathVariable Long workflowInstanceId, @PathVariable Long taskId,
                                  @Valid @RequestBody ApprovalTransferCommand command) {
@@ -170,7 +161,6 @@ public class ApprovalCenterController {
      * @return 空结果
      */
     @PostMapping("/instance/{workflowInstanceId}/task/{taskId}/add-sign")
-    @RequirePermission("sys:oa:approval:action")
     @AuditLog(operation = "审批加签", type = OperateType.UPDATE, targetType = TASK_TARGET, targetId = "#taskId")
     public Result<Void> addSign(@PathVariable Long workflowInstanceId, @PathVariable Long taskId,
                                 @Valid @RequestBody ApprovalAddSignCommand command) {
@@ -187,7 +177,6 @@ public class ApprovalCenterController {
      * @return 空结果
      */
     @PostMapping("/instance/{workflowInstanceId}/task/{taskId}/rollback")
-    @RequirePermission("sys:oa:approval:action")
     @AuditLog(operation = "退回审批任务", type = OperateType.UPDATE, targetType = TASK_TARGET, targetId = "#taskId")
     public Result<Void> rollback(@PathVariable Long workflowInstanceId, @PathVariable Long taskId,
                                  @Valid @RequestBody ApprovalRollbackCommand command) {
@@ -203,7 +192,6 @@ public class ApprovalCenterController {
      * @return 空结果
      */
     @PostMapping("/instance/{workflowInstanceId}/urge")
-    @RequirePermission("sys:oa:approval:urge")
     @AuditLog(operation = "催办审批实例", type = OperateType.UPDATE, targetType = INSTANCE_TARGET,
             targetId = "#workflowInstanceId")
     public Result<Void> urge(@PathVariable Long workflowInstanceId, @Valid @RequestBody ApprovalUrgeCommand command) {
@@ -218,7 +206,6 @@ public class ApprovalCenterController {
      * @return 空结果
      */
     @PostMapping("/instance/{workflowInstanceId}/cancel")
-    @RequirePermission("sys:oa:approval:cancel")
     @AuditLog(operation = "撤销审批实例", type = OperateType.UPDATE, targetType = INSTANCE_TARGET,
             targetId = "#workflowInstanceId")
     public Result<Void> cancel(@PathVariable Long workflowInstanceId) {
@@ -233,7 +220,6 @@ public class ApprovalCenterController {
      * @return 空结果
      */
     @PostMapping("/cc/{ccId}/read")
-    @RequirePermission("sys:oa:approval:list")
     @AuditLog(operation = "标记抄送已读", type = OperateType.UPDATE, targetType = CC_TARGET, targetId = "#ccId")
     public Result<Void> markCcRead(@PathVariable Long ccId) {
         approvalCenterAppService.markCcRead(ccId, currentActor());

@@ -1,12 +1,10 @@
 package com.bluewhale.party.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.party.common.PartyActor;
-import com.bluewhale.party.common.PartyPermissions;
 import com.bluewhale.party.interfaces.support.PageParams;
 import com.bluewhale.party.interfaces.support.PartyActorContext;
 import com.bluewhale.party.union.application.command.UnionMemberSaveCommand;
@@ -54,7 +52,6 @@ public class PartyUnionMemberController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(PartyPermissions.UNION_MEMBER_LIST)
     public Result<PageResult<UnionMemberView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "status", required = false) String status,
@@ -80,7 +77,6 @@ public class PartyUnionMemberController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(PartyPermissions.UNION_MEMBER_LIST)
     public Result<UnionMemberView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(unionMemberAppService.detail(id, actor(request)));
     }
@@ -93,7 +89,6 @@ public class PartyUnionMemberController {
      * @return 视图
      */
     @PostMapping
-    @RequirePermission(PartyPermissions.UNION_MEMBER_MANAGE)
     @AuditLog(operation = "办理工会会员入会", type = OperateType.CREATE, targetType = "pty_union_member")
     public Result<UnionMemberView> create(@Valid @RequestBody UnionMemberSaveCommand command,
                                           HttpServletRequest request) {
@@ -109,7 +104,6 @@ public class PartyUnionMemberController {
      * @return 视图
      */
     @PutMapping("/{id}")
-    @RequirePermission(PartyPermissions.UNION_MEMBER_MANAGE)
     @AuditLog(operation = "编辑工会会员", type = OperateType.UPDATE, targetType = "pty_union_member")
     public Result<UnionMemberView> update(@PathVariable("id") Long id,
                                           @Valid @RequestBody UnionMemberSaveCommand command,
@@ -126,7 +120,6 @@ public class PartyUnionMemberController {
      * @return 视图
      */
     @PostMapping("/{id}/withdraw")
-    @RequirePermission(PartyPermissions.UNION_MEMBER_MANAGE)
     @AuditLog(operation = "办理工会会员退会", type = OperateType.UPDATE, targetType = "pty_union_member")
     public Result<UnionMemberView> withdraw(@PathVariable("id") Long id,
                                            @RequestBody(required = false) UnionMemberWithdrawCommand command,

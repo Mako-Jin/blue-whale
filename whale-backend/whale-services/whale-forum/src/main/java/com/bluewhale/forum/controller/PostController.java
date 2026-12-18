@@ -1,12 +1,10 @@
 package com.bluewhale.forum.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.forum.common.ForumActor;
-import com.bluewhale.forum.common.ForumPermissions;
 import com.bluewhale.forum.dto.PostCreateRequest;
 import com.bluewhale.forum.dto.PostVO;
 import com.bluewhale.forum.service.PostService;
@@ -42,7 +40,6 @@ public class PostController {
      * @return 新楼层
      */
     @PostMapping
-    @RequirePermission(ForumPermissions.POST_ADD)
     @AuditLog(operation = "论坛回帖", type = OperateType.CREATE, targetType = "fm_post")
     public Result<PostVO> create(@PathVariable("threadId") Long threadId,
                                  @Valid @RequestBody PostCreateRequest body,
@@ -61,7 +58,6 @@ public class PostController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(ForumPermissions.BROWSE)
     public Result<PageResult<PostVO>> page(@PathVariable("threadId") Long threadId,
                                            @RequestParam(value = "current", defaultValue = "1") Long current,
                                            @RequestParam(value = "size", defaultValue = "20") Long size,

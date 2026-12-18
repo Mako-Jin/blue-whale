@@ -1,6 +1,5 @@
 package com.bluewhale.oa.administrative.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.context.RequestContextHolder;
@@ -48,7 +47,6 @@ public class SealUseController {
      * @return 用章申请分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:oa:seal:list")
     public Result<PageResult<AdministrativeViews.SealUseView>> page(AdministrativeQuery query) {
         return Result.ok(sealUseAppService.page(query));
     }
@@ -60,7 +58,6 @@ public class SealUseController {
      * @return 用章申请详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:oa:seal:list")
     public Result<AdministrativeViews.SealUseView> detail(@PathVariable Long id) {
         return Result.ok(sealUseAppService.detail(id));
     }
@@ -72,7 +69,6 @@ public class SealUseController {
      * @return 创建后的用章申请
      */
     @PostMapping
-    @RequirePermission("sys:oa:seal:add")
     @AuditLog(operation = "新建用章申请", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<AdministrativeViews.SealUseView> create(
             @Valid @RequestBody AdministrativeCommands.SealUseSaveCommand command) {
@@ -87,7 +83,6 @@ public class SealUseController {
      * @return 更新后的用章申请
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:oa:seal:edit")
     @AuditLog(operation = "更新用章申请", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<AdministrativeViews.SealUseView> update(
             @PathVariable Long id, @Valid @RequestBody AdministrativeCommands.SealUseSaveCommand command) {
@@ -100,7 +95,6 @@ public class SealUseController {
      * @param id 用章申请 ID
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:oa:seal:delete")
     @AuditLog(operation = "删除用章申请", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         sealUseAppService.delete(id);
@@ -114,7 +108,6 @@ public class SealUseController {
      * @param command 状态变更命令
      */
     @PutMapping("/{id}/status")
-    @RequirePermission("sys:oa:seal:edit")
     @AuditLog(operation = "变更用章状态", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> updateStatus(
             @PathVariable Long id, @Valid @RequestBody AdministrativeCommands.SealUseStatusCommand command) {
@@ -129,7 +122,6 @@ public class SealUseController {
      * @return 登记后的用章申请
      */
     @PostMapping("/{id}/register")
-    @RequirePermission("sys:oa:seal:register")
     @AuditLog(operation = "用印登记", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<AdministrativeViews.SealUseView> register(@PathVariable Long id) {
         return Result.ok(sealUseAppService.register(id, RequestContextHolder.getUserId()));
@@ -142,7 +134,6 @@ public class SealUseController {
      * @return 可用印章列表
      */
     @GetMapping("/available-seals")
-    @RequirePermission("sys:oa:seal:list")
     public Result<List<ContractSealGateway.SealInfo>> availableSeals(
             @RequestParam(required = false) Long userId) {
         Long target = userId == null ? RequestContextHolder.getUserId() : userId;

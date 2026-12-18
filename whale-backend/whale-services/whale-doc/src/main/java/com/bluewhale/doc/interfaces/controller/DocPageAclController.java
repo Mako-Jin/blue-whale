@@ -1,6 +1,5 @@
 package com.bluewhale.doc.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -38,7 +37,6 @@ public class DocPageAclController {
      * @return 页面授权
      */
     @GetMapping("/page/{id}/acl")
-    @RequirePermission("sys:doc:page:acl")
     public Result<DocPageAclVO> get(@PathVariable Long id, HttpServletRequest httpRequest) {
         return Result.ok(aclService.get(id, UserContext.requireUserId(httpRequest)));
     }
@@ -52,7 +50,6 @@ public class DocPageAclController {
      * @return 更新后的授权
      */
     @PutMapping("/page/{id}/acl")
-    @RequirePermission("sys:doc:page:acl")
     @AuditLog(operation = "更新页面级权限", type = OperateType.UPDATE, targetType = "doc_page", targetId = "#id")
     public Result<DocPageAclVO> update(@PathVariable Long id,
                                        @Valid @RequestBody DocPageAclUpdateRequest request,

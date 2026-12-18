@@ -1,6 +1,5 @@
 package com.bluewhale.bi.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.bi.application.command.ChartSaveCommand;
 import com.bluewhale.bi.application.service.BiChartService;
 import com.bluewhale.bi.application.view.ChartDataView;
@@ -46,7 +45,6 @@ public class BiChartController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:bi:chart:list")
     public Result<PageResult<ChartView>> page(@RequestParam(defaultValue = "1") int current,
                                               @RequestParam(defaultValue = "20") int size,
                                               @RequestParam(required = false) String keyword,
@@ -61,7 +59,6 @@ public class BiChartController {
      * @return 图表视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:bi:chart:list")
     public Result<ChartView> detail(@PathVariable Long id) {
         return Result.ok(chartService.detail(id));
     }
@@ -73,7 +70,6 @@ public class BiChartController {
      * @return 新建的图表
      */
     @PostMapping
-    @RequirePermission("sys:bi:chart:manage")
     @AuditLog(operation = "新增 BI 图表", type = OperateType.CREATE, targetType = "bi_chart")
     public Result<ChartView> create(@Valid @RequestBody ChartSaveCommand command) {
         return Result.ok(chartService.create(command));
@@ -87,7 +83,6 @@ public class BiChartController {
      * @return 更新后的图表
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:bi:chart:manage")
     @AuditLog(operation = "编辑 BI 图表", type = OperateType.UPDATE,
             targetType = "bi_chart", targetId = "#id")
     public Result<ChartView> update(@PathVariable Long id,
@@ -102,7 +97,6 @@ public class BiChartController {
      * @return 成功响应
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:bi:chart:manage")
     @AuditLog(operation = "删除 BI 图表", type = OperateType.DELETE,
             targetType = "bi_chart", targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
@@ -117,7 +111,6 @@ public class BiChartController {
      * @return 图表数据
      */
     @PostMapping("/{id}/preview-data")
-    @RequirePermission("sys:bi:chart:manage")
     public Result<ChartDataView> previewData(@PathVariable Long id) {
         return Result.ok(chartService.previewData(id));
     }

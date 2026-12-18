@@ -1,6 +1,5 @@
 package com.bluewhale.mes.trace.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -46,7 +45,6 @@ public class MesLineSideController {
      * @return 分页结果
      */
     @GetMapping("/stock/page")
-    @RequirePermission("sys:mes:trace:line-side")
     public Result<PageResult<MesLineSideStockVO>> pageStock(MesLineSideStockQueryRequest request) {
         return Result.ok(lineSideService.pageStock(request));
     }
@@ -58,7 +56,6 @@ public class MesLineSideController {
      * @return 流水号
      */
     @PostMapping("/stock/inbound")
-    @RequirePermission("sys:mes:trace:line-side")
     @AuditLog(operation = "MES 线边入库", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<String> inbound(@Valid @RequestBody MesLineSideOperationRequest request) {
         return Result.ok(lineSideService.inbound(request));
@@ -71,7 +68,6 @@ public class MesLineSideController {
      * @return 流水号
      */
     @PostMapping("/stock/issue")
-    @RequirePermission("sys:mes:trace:line-side")
     @AuditLog(operation = "MES 线边领用", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<String> issue(@Valid @RequestBody MesLineSideOperationRequest request) {
         return Result.ok(lineSideService.issue(request));
@@ -84,7 +80,6 @@ public class MesLineSideController {
      * @return 分页结果
      */
     @GetMapping("/movement/page")
-    @RequirePermission("sys:mes:trace:line-side")
     public Result<PageResult<MesLineSideMovementVO>> pageMovements(MesLineSideMovementQueryRequest request) {
         return Result.ok(lineSideService.pageMovements(request));
     }
@@ -96,7 +91,6 @@ public class MesLineSideController {
      * @return 补货请求视图
      */
     @PostMapping("/replenish")
-    @RequirePermission("sys:mes:trace:replenish")
     @AuditLog(operation = "MES 线边叫料", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<MesReplenishmentVO> replenish(@Valid @RequestBody MesReplenishmentRequest request) {
         return Result.ok(lineSideService.replenish(request));
@@ -109,7 +103,6 @@ public class MesLineSideController {
      * @return 分页结果
      */
     @GetMapping("/replenish/page")
-    @RequirePermission("sys:mes:trace:replenish")
     public Result<PageResult<MesReplenishmentVO>> pageReplenishments(MesReplenishmentQueryRequest request) {
         return Result.ok(lineSideService.pageReplenishments(request));
     }

@@ -1,6 +1,5 @@
 package com.bluewhale.pdm.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -45,7 +44,6 @@ public class PdmProductController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:pdm:product:list")
     public Result<PageResult<PdmProductVO>> page(PdmProductQueryRequest request) {
         return Result.ok(pdmProductService.page(request));
     }
@@ -57,7 +55,6 @@ public class PdmProductController {
      * @return 产品详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:pdm:product:list")
     public Result<PdmProductVO> detail(@PathVariable Long id) {
         return Result.ok(pdmProductService.getDetail(id));
     }
@@ -69,7 +66,6 @@ public class PdmProductController {
      * @return 新增后的产品
      */
     @PostMapping
-    @RequirePermission("sys:pdm:product:add")
     @AuditLog(operation = "新增产品", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<PdmProductVO> create(@Valid @RequestBody PdmProductSaveRequest request) {
         return Result.ok(pdmProductService.create(request));
@@ -83,7 +79,6 @@ public class PdmProductController {
      * @return 更新后的产品
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:pdm:product:edit")
     @AuditLog(operation = "更新产品", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmProductVO> update(@PathVariable Long id, @Valid @RequestBody PdmProductSaveRequest request) {
         return Result.ok(pdmProductService.update(id, request));
@@ -96,7 +91,6 @@ public class PdmProductController {
      * @return 空响应体
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:pdm:product:delete")
     @AuditLog(operation = "删除产品", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         pdmProductService.delete(id);

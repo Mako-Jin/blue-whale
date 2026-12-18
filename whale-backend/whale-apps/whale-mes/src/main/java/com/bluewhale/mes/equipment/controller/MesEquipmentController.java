@@ -1,6 +1,5 @@
 package com.bluewhale.mes.equipment.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -68,7 +67,6 @@ public class MesEquipmentController {
      * @return 设备视图
      */
     @PostMapping
-    @RequirePermission("sys:mes:equipment:manage")
     @AuditLog(operation = "MES 设备台账保存", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<MesEquipmentVO> save(@Valid @RequestBody MesEquipmentSaveRequest request) {
         return Result.ok(equipmentService.saveEquipment(request));
@@ -81,7 +79,6 @@ public class MesEquipmentController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:mes:equipment:list")
     public Result<PageResult<MesEquipmentVO>> page(MesEquipmentQueryRequest request) {
         return Result.ok(equipmentService.pageEquipments(request));
     }
@@ -93,7 +90,6 @@ public class MesEquipmentController {
      * @return 设备视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:mes:equipment:list")
     public Result<MesEquipmentVO> detail(@PathVariable Long id) {
         return Result.ok(equipmentService.getEquipment(id));
     }
@@ -105,7 +101,6 @@ public class MesEquipmentController {
      * @return 门禁结果
      */
     @GetMapping("/gate")
-    @RequirePermission("sys:mes:equipment:list")
     public Result<MesEquipmentGateVO> gate(@RequestParam String equipmentCode) {
         return Result.ok(equipmentService.gate(equipmentCode));
     }
@@ -118,7 +113,6 @@ public class MesEquipmentController {
      * @return 状态事件视图
      */
     @PostMapping("/{id}/status")
-    @RequirePermission("sys:mes:equipment:status")
     @AuditLog(operation = "MES 设备状态变更", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesEquipmentStatusEventVO> changeStatus(@PathVariable Long id,
                                                           @Valid @RequestBody
@@ -135,7 +129,6 @@ public class MesEquipmentController {
      * @return 分页结果
      */
     @GetMapping("/status-event/page")
-    @RequirePermission("sys:mes:equipment:list")
     public Result<PageResult<MesEquipmentStatusEventVO>> pageStatusEvents(@RequestParam(required = false)
                                                                          Long equipmentId,
                                                                          @RequestParam(required = false)
@@ -153,7 +146,6 @@ public class MesEquipmentController {
      * @return 分页结果
      */
     @GetMapping("/downtime/page")
-    @RequirePermission("sys:mes:equipment:list")
     public Result<PageResult<MesEquipmentDowntimeVO>> pageDowntimes(@RequestParam(required = false) Long equipmentId,
                                                                     @RequestParam(required = false) Long current,
                                                                     @RequestParam(required = false) Long size) {
@@ -167,7 +159,6 @@ public class MesEquipmentController {
      * @return 计划视图
      */
     @PostMapping("/maintenance/plan")
-    @RequirePermission("sys:mes:equipment:maintenance")
     @AuditLog(operation = "MES 保养计划保存", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<MesMaintenancePlanVO> savePlan(@Valid @RequestBody MesMaintenancePlanSaveRequest request) {
         return Result.ok(equipmentService.saveMaintenancePlan(request));
@@ -180,7 +171,6 @@ public class MesEquipmentController {
      * @return 分页结果
      */
     @GetMapping("/maintenance/plan/page")
-    @RequirePermission("sys:mes:equipment:list")
     public Result<PageResult<MesMaintenancePlanVO>> pagePlans(MesMaintenanceQueryRequest request) {
         return Result.ok(equipmentService.pageMaintenancePlans(request));
     }
@@ -192,7 +182,6 @@ public class MesEquipmentController {
      * @return 保养工单视图
      */
     @PostMapping("/maintenance/order")
-    @RequirePermission("sys:mes:equipment:maintenance")
     @AuditLog(operation = "MES 保养工单创建", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<MesMaintenanceOrderVO> createOrder(@Valid @RequestBody MesMaintenanceOrderCreateRequest request) {
         return Result.ok(equipmentService.createMaintenanceOrder(request));
@@ -205,7 +194,6 @@ public class MesEquipmentController {
      * @return 分页结果
      */
     @GetMapping("/maintenance/order/page")
-    @RequirePermission("sys:mes:equipment:list")
     public Result<PageResult<MesMaintenanceOrderVO>> pageOrders(MesMaintenanceQueryRequest request) {
         return Result.ok(equipmentService.pageMaintenanceOrders(request));
     }
@@ -218,7 +206,6 @@ public class MesEquipmentController {
      * @return 保养工单视图
      */
     @PostMapping("/maintenance/order/{id}/start")
-    @RequirePermission("sys:mes:equipment:maintenance")
     @AuditLog(operation = "MES 保养开始", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesMaintenanceOrderVO> startOrder(@PathVariable Long id,
                                                     @RequestParam(required = false) String assignee) {
@@ -233,7 +220,6 @@ public class MesEquipmentController {
      * @return 保养工单视图
      */
     @PostMapping("/maintenance/order/{id}/complete")
-    @RequirePermission("sys:mes:equipment:maintenance")
     @AuditLog(operation = "MES 保养完工", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesMaintenanceOrderVO> completeOrder(@PathVariable Long id,
                                                        @Valid @RequestBody
@@ -249,7 +235,6 @@ public class MesEquipmentController {
      * @return 保养工单视图
      */
     @PostMapping("/maintenance/order/{id}/accept")
-    @RequirePermission("sys:mes:equipment:maintenance")
     @AuditLog(operation = "MES 保养验收", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesMaintenanceOrderVO> acceptOrder(@PathVariable Long id,
                                                      @Valid @RequestBody
@@ -264,7 +249,6 @@ public class MesEquipmentController {
      * @return 维修工单视图
      */
     @PostMapping("/repair")
-    @RequirePermission("sys:mes:equipment:repair")
     @AuditLog(operation = "MES 维修报修", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<MesRepairOrderVO> createRepair(@Valid @RequestBody MesRepairCreateRequest request) {
         return Result.ok(equipmentService.createRepair(request));
@@ -277,7 +261,6 @@ public class MesEquipmentController {
      * @return 分页结果
      */
     @GetMapping("/repair/page")
-    @RequirePermission("sys:mes:equipment:list")
     public Result<PageResult<MesRepairOrderVO>> pageRepairs(MesRepairQueryRequest request) {
         return Result.ok(equipmentService.pageRepairs(request));
     }
@@ -290,7 +273,6 @@ public class MesEquipmentController {
      * @return 维修工单视图
      */
     @PostMapping("/repair/{id}/assign")
-    @RequirePermission("sys:mes:equipment:repair")
     @AuditLog(operation = "MES 维修派工", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesRepairOrderVO> assignRepair(@PathVariable Long id,
                                                  @Valid @RequestBody MesRepairActionRequest request) {
@@ -305,7 +287,6 @@ public class MesEquipmentController {
      * @return 维修工单视图
      */
     @PostMapping("/repair/{id}/start")
-    @RequirePermission("sys:mes:equipment:repair")
     @AuditLog(operation = "MES 维修开始", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesRepairOrderVO> startRepair(@PathVariable Long id,
                                                 @Valid @RequestBody MesRepairActionRequest request) {
@@ -320,7 +301,6 @@ public class MesEquipmentController {
      * @return 维修工单视图
      */
     @PostMapping("/repair/{id}/verify")
-    @RequirePermission("sys:mes:equipment:repair")
     @AuditLog(operation = "MES 维修验证", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesRepairOrderVO> verifyRepair(@PathVariable Long id,
                                                  @Valid @RequestBody MesRepairActionRequest request) {
@@ -335,7 +315,6 @@ public class MesEquipmentController {
      * @return 维修工单视图
      */
     @PostMapping("/repair/{id}/close")
-    @RequirePermission("sys:mes:equipment:repair")
     @AuditLog(operation = "MES 维修关闭", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesRepairOrderVO> closeRepair(@PathVariable Long id,
                                                 @Valid @RequestBody MesRepairActionRequest request) {
@@ -349,7 +328,6 @@ public class MesEquipmentController {
      * @return 备件视图
      */
     @PostMapping("/spare-part")
-    @RequirePermission("sys:mes:equipment:spare-part")
     @AuditLog(operation = "MES 备件保存", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<MesSparePartVO> saveSparePart(@Valid @RequestBody MesSparePartSaveRequest request) {
         return Result.ok(equipmentService.saveSparePart(request));
@@ -362,7 +340,6 @@ public class MesEquipmentController {
      * @return 分页结果
      */
     @GetMapping("/spare-part/page")
-    @RequirePermission("sys:mes:equipment:list")
     public Result<PageResult<MesSparePartVO>> pageSpareParts(MesSparePartQueryRequest request) {
         return Result.ok(equipmentService.pageSpareParts(request));
     }
@@ -374,7 +351,6 @@ public class MesEquipmentController {
      * @return 分页结果
      */
     @GetMapping("/spare-part/stock/page")
-    @RequirePermission("sys:mes:equipment:list")
     public Result<PageResult<MesSparePartStockVO>> pageSparePartStocks(MesSparePartQueryRequest request) {
         return Result.ok(equipmentService.pageSparePartStocks(request));
     }
@@ -386,7 +362,6 @@ public class MesEquipmentController {
      * @return 分页结果
      */
     @GetMapping("/spare-part/movement/page")
-    @RequirePermission("sys:mes:equipment:list")
     public Result<PageResult<MesSparePartMovementVO>> pageSparePartMovements(MesSparePartQueryRequest request) {
         return Result.ok(equipmentService.pageSparePartMovements(request));
     }
@@ -398,7 +373,6 @@ public class MesEquipmentController {
      * @return 流水视图
      */
     @PostMapping("/spare-part/stock/in")
-    @RequirePermission("sys:mes:equipment:spare-part")
     @AuditLog(operation = "MES 备件入库", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<MesSparePartMovementVO> stockIn(@Valid @RequestBody MesSparePartStockRequest request) {
         return Result.ok(equipmentService.stockIn(request));
@@ -411,7 +385,6 @@ public class MesEquipmentController {
      * @return 流水视图
      */
     @PostMapping("/spare-part/stock/out")
-    @RequirePermission("sys:mes:equipment:spare-part")
     @AuditLog(operation = "MES 备件领用", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<MesSparePartMovementVO> stockOut(@Valid @RequestBody MesSparePartStockRequest request) {
         return Result.ok(equipmentService.stockOut(request));
@@ -424,7 +397,6 @@ public class MesEquipmentController {
      * @return 快照视图
      */
     @PostMapping("/oee/snapshot")
-    @RequirePermission("sys:mes:equipment:oee")
     @AuditLog(operation = "MES OEE 快照计算", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<MesOeeSnapshotVO> computeOee(@Valid @RequestBody MesOeeSnapshotRequest request) {
         return Result.ok(equipmentService.computeOee(request));
@@ -437,7 +409,6 @@ public class MesEquipmentController {
      * @return 分页结果
      */
     @GetMapping("/oee/page")
-    @RequirePermission("sys:mes:equipment:list")
     public Result<PageResult<MesOeeSnapshotVO>> pageOee(MesOeeQueryRequest request) {
         return Result.ok(equipmentService.pageOee(request));
     }

@@ -1,11 +1,9 @@
 package com.bluewhale.party.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.party.common.PartyPermissions;
 import com.bluewhale.party.integration.application.service.NotifyAppService;
 import com.bluewhale.party.integration.application.view.NoticeScanResultView;
 import com.bluewhale.party.integration.application.view.NotifyLogView;
@@ -45,7 +43,6 @@ public class PartyNoticeController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(PartyPermissions.NOTICE_LIST)
     public Result<PageResult<NotifyLogView>> page(NotifyLogQuery query,
                                                   @RequestParam(value = "pageNum", required = false) Long pageNum,
                                                   @RequestParam(value = "pageSize", required = false) Long pageSize,
@@ -62,7 +59,6 @@ public class PartyNoticeController {
      * @return 扫描结果
      */
     @PostMapping("/scan")
-    @RequirePermission(PartyPermissions.METRIC_MANAGE)
     @AuditLog(operation = "扫描并发送党务提醒", type = OperateType.CREATE, targetType = "pty_notify_log")
     public Result<NoticeScanResultView> scan() {
         return Result.ok(notifyAppService.scanParty());

@@ -1,6 +1,5 @@
 package com.bluewhale.mall.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -8,7 +7,6 @@ import com.bluewhale.mall.catalog.application.command.CategorySaveCommand;
 import com.bluewhale.mall.catalog.application.service.CategoryAppService;
 import com.bluewhale.mall.catalog.application.view.CategoryTreeView;
 import com.bluewhale.mall.catalog.domain.model.CategoryQuery;
-import com.bluewhale.mall.common.MallPermissions;
 import com.bluewhale.mall.interfaces.support.MallActorContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -46,7 +44,6 @@ public class MallCategoryController {
      * @return 树根列表
      */
     @GetMapping("/tree")
-    @RequirePermission(MallPermissions.CATEGORY_LIST)
     public Result<List<CategoryTreeView>> tree(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "status", required = false) String status,
@@ -65,7 +62,6 @@ public class MallCategoryController {
      * @return 新建的类目节点
      */
     @PostMapping
-    @RequirePermission(MallPermissions.CATEGORY_MANAGE)
     @AuditLog(operation = "新建商城类目", type = OperateType.CREATE, targetType = "mall_category")
     public Result<CategoryTreeView> create(@Valid @RequestBody CategorySaveCommand command,
                                            HttpServletRequest request) {
@@ -81,7 +77,6 @@ public class MallCategoryController {
      * @return 编辑后的类目节点
      */
     @PutMapping("/{id}")
-    @RequirePermission(MallPermissions.CATEGORY_MANAGE)
     @AuditLog(operation = "编辑商城类目", type = OperateType.UPDATE, targetType = "mall_category")
     public Result<CategoryTreeView> update(@PathVariable("id") Long id,
                                            @Valid @RequestBody CategorySaveCommand command,
@@ -97,7 +92,6 @@ public class MallCategoryController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission(MallPermissions.CATEGORY_MANAGE)
     @AuditLog(operation = "删除商城类目", type = OperateType.DELETE, targetType = "mall_category")
     public Result<Void> remove(@PathVariable("id") Long id, HttpServletRequest request) {
         categoryAppService.remove(id, MallActorContext.from(request));

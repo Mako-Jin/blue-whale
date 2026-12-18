@@ -1,6 +1,5 @@
 package com.bluewhale.music.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -47,7 +46,6 @@ public class OfficialPlaylistController {
      * @return 歌单视图
      */
     @PostMapping
-    @RequirePermission("sys:music:playlist:manage")
     @AuditLog(operation = "创建官方歌单", type = OperateType.CREATE, targetType = "mu_playlist")
     public Result<PlaylistView> create(@Valid @RequestBody PlaylistSaveCommand command) {
         return Result.ok(playlistAppService.createOfficial(command));
@@ -61,7 +59,6 @@ public class OfficialPlaylistController {
      * @return 歌单视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:music:playlist:manage")
     @AuditLog(operation = "修改官方歌单", type = OperateType.UPDATE, targetType = "mu_playlist", targetId = "#id")
     public Result<PlaylistView> update(@PathVariable Long id, @Valid @RequestBody PlaylistSaveCommand command) {
         return Result.ok(playlistAppService.updateOfficial(id, command));
@@ -74,7 +71,6 @@ public class OfficialPlaylistController {
      * @return 空响应
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:music:playlist:manage")
     @AuditLog(operation = "删除官方歌单", type = OperateType.DELETE, targetType = "mu_playlist", targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         playlistAppService.deleteOfficial(id);
@@ -88,7 +84,6 @@ public class OfficialPlaylistController {
      * @return 歌单分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:music:playlist:manage")
     public Result<PageResult<PlaylistView>> page(@ModelAttribute PlaylistQueryCommand command) {
         return Result.ok(playlistAppService.officialPage(command));
     }
@@ -102,7 +97,6 @@ public class OfficialPlaylistController {
      * @return 歌单详情
      */
     @PostMapping("/{id}/song")
-    @RequirePermission("sys:music:playlist:manage")
     @AuditLog(operation = "官方歌单加歌", type = OperateType.UPDATE, targetType = "mu_playlist", targetId = "#id")
     public Result<PlaylistView> addSong(@PathVariable Long id,
                                         @Valid @RequestBody AddPlaylistSongCommand command,
@@ -119,7 +113,6 @@ public class OfficialPlaylistController {
      * @return 空响应
      */
     @DeleteMapping("/{id}/song/{songId}")
-    @RequirePermission("sys:music:playlist:manage")
     @AuditLog(operation = "官方歌单移除歌曲", type = OperateType.UPDATE, targetType = "mu_playlist", targetId = "#id")
     public Result<Void> removeSong(@PathVariable Long id, @PathVariable Long songId,
                                    HttpServletRequest request) {
@@ -136,7 +129,6 @@ public class OfficialPlaylistController {
      * @return 歌单详情
      */
     @PutMapping("/{id}/sort")
-    @RequirePermission("sys:music:playlist:manage")
     @AuditLog(operation = "官方歌单重排", type = OperateType.UPDATE, targetType = "mu_playlist", targetId = "#id")
     public Result<PlaylistView> reorder(@PathVariable Long id,
                                         @Valid @RequestBody ReorderPlaylistCommand command,

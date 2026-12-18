@@ -1,6 +1,5 @@
 package com.bluewhale.crm.analytics.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -8,7 +7,6 @@ import com.bluewhale.crm.analytics.application.command.AnalyticsExportCreateComm
 import com.bluewhale.crm.analytics.application.service.AnalyticsExportAppService;
 import com.bluewhale.crm.analytics.domain.model.AnalyticsExport;
 import com.bluewhale.crm.analytics.domain.model.ExportType;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.interfaces.support.CrmActorContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -44,7 +42,6 @@ public class CrmAnalyticsExportController {
      * @return 导出任务
      */
     @PostMapping
-    @RequirePermission(CrmPermissions.ANALYTICS_EXPORT)
     @AuditLog(operation = "创建分析导出", type = OperateType.EXPORT, targetType = "crm_analytics_export")
     public Result<AnalyticsExport> create(@Valid @RequestBody AnalyticsExportCreateCommand command,
                                           HttpServletRequest request) {
@@ -63,7 +60,6 @@ public class CrmAnalyticsExportController {
      * @return 导出任务（含文件引用）
      */
     @GetMapping("/{id}/content")
-    @RequirePermission(CrmPermissions.ANALYTICS_EXPORT)
     public Result<AnalyticsExport> content(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(analyticsExportAppService.content(id, CrmActorContext.from(request)));
     }
@@ -76,7 +72,6 @@ public class CrmAnalyticsExportController {
      * @return CSV 文件流
      */
     @GetMapping("/{id}/download")
-    @RequirePermission(CrmPermissions.ANALYTICS_EXPORT)
     public ResponseEntity<byte[]> download(@PathVariable("id") Long id, HttpServletRequest request) {
         AnalyticsExportAppService.ExportDownload payload =
                 analyticsExportAppService.download(id, CrmActorContext.from(request));

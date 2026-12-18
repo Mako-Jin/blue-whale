@@ -1,6 +1,5 @@
 package com.bluewhale.video.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -42,7 +41,6 @@ public class VideoCommentAuditController {
      * @return 评论审核分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:video:comment:audit")
     public Result<PageResult<CommentAuditView>> page(
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "current", required = false) Long current,
@@ -60,7 +58,6 @@ public class VideoCommentAuditController {
      * @return 评论审核视图
      */
     @PostMapping("/{id}/approve")
-    @RequirePermission("sys:video:comment:audit")
     @AuditLog(operation = "评论审核通过", type = OperateType.UPDATE, targetType = "vd_comment", targetId = "#id")
     public Result<CommentAuditView> approve(@PathVariable Long id) {
         return Result.ok(commentAppService.audit(id, true));
@@ -73,7 +70,6 @@ public class VideoCommentAuditController {
      * @return 评论审核视图
      */
     @PostMapping("/{id}/hide")
-    @RequirePermission("sys:video:comment:audit")
     @AuditLog(operation = "评论隐藏", type = OperateType.UPDATE, targetType = "vd_comment", targetId = "#id")
     public Result<CommentAuditView> hide(@PathVariable Long id) {
         return Result.ok(commentAppService.audit(id, false));

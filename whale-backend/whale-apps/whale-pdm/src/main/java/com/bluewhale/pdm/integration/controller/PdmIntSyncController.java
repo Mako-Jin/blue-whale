@@ -1,6 +1,5 @@
 package com.bluewhale.pdm.integration.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -39,7 +38,6 @@ public class PdmIntSyncController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:pdm:int:sync:list")
     public Result<PageResult<PdmIntSyncLogVO>> page(PdmIntSyncQueryRequest request) {
         return Result.ok(syncService.page(request));
     }
@@ -52,7 +50,6 @@ public class PdmIntSyncController {
      * @return 同步日志视图
      */
     @PostMapping("/{id}/retry")
-    @RequirePermission("sys:pdm:int:sync:retry")
     @AuditLog(module = MODULE, type = OperateType.UPDATE, operation = "重试集成同步",
             targetType = "pdm_int_sync_log")
     public Result<PdmIntSyncLogVO> retry(@PathVariable Long id, HttpServletRequest servletRequest) {

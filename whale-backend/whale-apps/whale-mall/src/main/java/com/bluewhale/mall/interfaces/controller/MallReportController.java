@@ -1,8 +1,6 @@
 package com.bluewhale.mall.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.mall.common.MallPermissions;
 import com.bluewhale.mall.interfaces.support.MallActorContext;
 import com.bluewhale.mall.order.application.service.MallReportAppService;
 import com.bluewhale.mall.order.application.view.DailyReportView;
@@ -41,7 +39,6 @@ public class MallReportController {
      * @return 按日统计列表
      */
     @GetMapping("/daily")
-    @RequirePermission(MallPermissions.ORDER_LIST)
     public Result<List<DailyReportView>> daily(
             @RequestParam(value = "from", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,

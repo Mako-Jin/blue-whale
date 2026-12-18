@@ -1,6 +1,5 @@
 package com.bluewhale.erp.analytics.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -37,7 +36,6 @@ public class AnalyticsCockpitController {
      * @return 驾驶舱
      */
     @GetMapping
-    @RequirePermission("sys:erp:bi:cockpit:list")
     public Result<CockpitView> cockpit(
             @RequestParam(value = "periodCode", required = false) String periodCode) {
         return Result.ok(analyticsAppService.getCockpit(periodCode));
@@ -50,7 +48,6 @@ public class AnalyticsCockpitController {
      * @return 月度趋势
      */
     @GetMapping("/trend")
-    @RequirePermission("sys:erp:bi:cockpit:list")
     public Result<List<CockpitTrendView>> trend(
             @RequestParam(value = "months", required = false) Integer months) {
         return Result.ok(analyticsAppService.cockpitTrend(months));
@@ -63,7 +60,6 @@ public class AnalyticsCockpitController {
      * @return 驾驶舱
      */
     @PostMapping("/refresh")
-    @RequirePermission("sys:erp:bi:cockpit:refresh")
     @AuditLog(operation = "刷新经营驾驶舱", targetType = "erp_bi_cockpit_snapshot", type = OperateType.UPDATE)
     public Result<CockpitView> refresh(@RequestBody CockpitRefreshCommand command) {
         return Result.ok(analyticsAppService.refreshCockpit(command));
@@ -76,7 +72,6 @@ public class AnalyticsCockpitController {
      * @return 空
      */
     @PostMapping("/invalidate")
-    @RequirePermission("sys:erp:bi:cockpit:refresh")
     @AuditLog(operation = "失效驾驶舱快照", targetType = "erp_bi_cockpit_snapshot", type = OperateType.UPDATE)
     public Result<Void> invalidate(@RequestParam String periodCode) {
         analyticsAppService.invalidateCockpit(periodCode);

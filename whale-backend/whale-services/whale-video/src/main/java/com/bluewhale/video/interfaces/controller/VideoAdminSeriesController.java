@@ -1,6 +1,5 @@
 package com.bluewhale.video.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -51,7 +50,6 @@ public class VideoAdminSeriesController {
      * @return 系列分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:video:series:manage")
     public Result<PageResult<SeriesView>> page(
             @ModelAttribute SeriesQueryCommand command,
             @RequestParam(value = "current", required = false) Long current,
@@ -71,7 +69,6 @@ public class VideoAdminSeriesController {
      * @return 系列视图
      */
     @PostMapping
-    @RequirePermission("sys:video:series:manage")
     @AuditLog(operation = "新增视频系列", type = OperateType.CREATE, targetType = "vd_series")
     public Result<SeriesView> create(@Valid @RequestBody SeriesSaveCommand command, HttpServletRequest request) {
         return Result.ok(seriesAppService.create(command, UserContext.requireUserId(request)));
@@ -85,7 +82,6 @@ public class VideoAdminSeriesController {
      * @return 系列视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:video:series:manage")
     @AuditLog(operation = "编辑视频系列", type = OperateType.UPDATE, targetType = "vd_series", targetId = "#id")
     public Result<SeriesView> update(@PathVariable Long id, @Valid @RequestBody SeriesSaveCommand command) {
         return Result.ok(seriesAppService.update(id, command));
@@ -98,7 +94,6 @@ public class VideoAdminSeriesController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:video:series:manage")
     @AuditLog(operation = "删除视频系列", type = OperateType.DELETE, targetType = "vd_series", targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         seriesAppService.delete(id);
@@ -112,7 +107,6 @@ public class VideoAdminSeriesController {
      * @return 系列视图
      */
     @PostMapping("/{id}/publish")
-    @RequirePermission("sys:video:series:manage")
     @AuditLog(operation = "上架视频系列", type = OperateType.UPDATE, targetType = "vd_series", targetId = "#id")
     public Result<SeriesView> publish(@PathVariable Long id) {
         return Result.ok(seriesAppService.publish(id));
@@ -125,7 +119,6 @@ public class VideoAdminSeriesController {
      * @return 系列视图
      */
     @PostMapping("/{id}/offline")
-    @RequirePermission("sys:video:series:manage")
     @AuditLog(operation = "下架视频系列", type = OperateType.UPDATE, targetType = "vd_series", targetId = "#id")
     public Result<SeriesView> offline(@PathVariable Long id) {
         return Result.ok(seriesAppService.offline(id));

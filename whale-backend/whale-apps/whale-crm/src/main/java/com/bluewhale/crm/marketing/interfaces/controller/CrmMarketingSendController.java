@@ -1,11 +1,9 @@
 package com.bluewhale.crm.marketing.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.interfaces.support.CrmActorContext;
 import com.bluewhale.crm.interfaces.support.PageParams;
 import com.bluewhale.crm.marketing.application.command.MarketingSendCreateCommand;
@@ -50,7 +48,6 @@ public class CrmMarketingSendController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(CrmPermissions.CAMPAIGN_LIST)
     public Result<PageResult<MarketingSendView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "campaignId", required = false) Long campaignId,
@@ -79,7 +76,6 @@ public class CrmMarketingSendController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(CrmPermissions.CAMPAIGN_LIST)
     public Result<MarketingSendView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(marketingSendAppService.detail(id, CrmActorContext.from(request)));
     }
@@ -92,7 +88,6 @@ public class CrmMarketingSendController {
      * @return 视图
      */
     @PostMapping
-    @RequirePermission(CrmPermissions.MARKETING_SEND)
     @AuditLog(operation = "创建批量触达任务", type = OperateType.CREATE, targetType = "crm_marketing_send")
     public Result<MarketingSendView> create(@Valid @RequestBody MarketingSendCreateCommand command,
                                             HttpServletRequest request) {
@@ -107,7 +102,6 @@ public class CrmMarketingSendController {
      * @return 视图
      */
     @PostMapping("/{id}/execute")
-    @RequirePermission(CrmPermissions.MARKETING_SEND)
     @AuditLog(operation = "执行批量触达任务", type = OperateType.UPDATE, targetType = "crm_marketing_send", targetId = "#id")
     public Result<MarketingSendView> execute(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(marketingSendAppService.execute(id, CrmActorContext.from(request)));

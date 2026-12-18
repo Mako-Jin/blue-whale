@@ -1,6 +1,5 @@
 package com.bluewhale.bi.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.bi.application.service.BiQueryLogService;
 import com.bluewhale.bi.application.view.QueryLogSummaryView;
 import com.bluewhale.bi.application.view.QueryLogView;
@@ -40,7 +39,6 @@ public class BiQueryLogController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:bi:querylog:list")
     public Result<PageResult<QueryLogView>> page(@RequestParam(defaultValue = "1") int current,
                                                  @RequestParam(defaultValue = "20") int size,
                                                  @RequestParam(required = false) String channel,
@@ -57,7 +55,6 @@ public class BiQueryLogController {
      * @return 审计日志
      */
     @GetMapping("/slow")
-    @RequirePermission("sys:bi:querylog:list")
     public Result<List<QueryLogView>> slow(@RequestParam(defaultValue = "20") int limit) {
         return Result.ok(queryLogService.slowest(limit));
     }
@@ -69,7 +66,6 @@ public class BiQueryLogController {
      * @return 汇总视图
      */
     @GetMapping("/summary")
-    @RequirePermission("sys:bi:querylog:list")
     public Result<QueryLogSummaryView> summary(@RequestParam(defaultValue = "24") int hours) {
         return Result.ok(queryLogService.summary(hours));
     }

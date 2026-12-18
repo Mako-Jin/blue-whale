@@ -1,6 +1,5 @@
 package com.bluewhale.pm.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -39,7 +38,6 @@ public class ProjectMemberController {
      * @return 变更后的成员
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:pm:member:edit")
     @AuditLog(operation = "变更项目成员角色", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<ProjectMemberVO> updateRole(@PathVariable Long id,
             @Valid @RequestBody ProjectMemberUpdateRequest request) {
@@ -53,7 +51,6 @@ public class ProjectMemberController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:pm:member:delete")
     @AuditLog(operation = "移除项目成员", type = OperateType.DELETE, targetType = TARGET_TYPE)
     public Result<Void> remove(@PathVariable Long id) {
         memberAppService.remove(id);

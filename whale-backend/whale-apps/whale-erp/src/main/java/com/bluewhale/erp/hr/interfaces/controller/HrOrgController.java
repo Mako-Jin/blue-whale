@@ -1,6 +1,5 @@
 package com.bluewhale.erp.hr.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -42,7 +41,6 @@ public class HrOrgController {
      * @return 组织列表
      */
     @GetMapping
-    @RequirePermission("sys:erp:hr:org:list")
     public Result<List<OrgUnitView>> list(@ModelAttribute HrQuery query) {
         return Result.ok(orgAppService.list(query));
     }
@@ -54,7 +52,6 @@ public class HrOrgController {
      * @return 组织
      */
     @PostMapping
-    @RequirePermission("sys:erp:hr:org:add")
     @AuditLog(operation = "新增组织单元", targetType = "erp_hr_org_unit", type = OperateType.CREATE)
     public Result<OrgUnitView> create(@Valid @RequestBody OrgUnitSaveCommand command) {
         return Result.ok(orgAppService.create(command));
@@ -68,7 +65,6 @@ public class HrOrgController {
      * @return 组织
      */
     @PutMapping("/{code}")
-    @RequirePermission("sys:erp:hr:org:update")
     @AuditLog(operation = "编辑组织单元", targetType = "erp_hr_org_unit", type = OperateType.UPDATE)
     public Result<OrgUnitView> update(@PathVariable String code,
                                       @Valid @RequestBody OrgUnitSaveCommand command) {
@@ -83,7 +79,6 @@ public class HrOrgController {
      * @return 受影响的组织列表
      */
     @PostMapping("/{code}/status")
-    @RequirePermission("sys:erp:hr:org:update")
     @AuditLog(operation = "组织启停", targetType = "erp_hr_org_unit", type = OperateType.UPDATE)
     public Result<List<OrgUnitView>> changeStatus(@PathVariable String code,
                                                   @Valid @RequestBody OrgStatusCommand command) {
@@ -97,7 +92,6 @@ public class HrOrgController {
      * @return 历史记录
      */
     @GetMapping("/{code}/history")
-    @RequirePermission("sys:erp:hr:org:list")
     public Result<List<OrgHistoryView>> history(@PathVariable String code) {
         return Result.ok(orgAppService.history(code));
     }

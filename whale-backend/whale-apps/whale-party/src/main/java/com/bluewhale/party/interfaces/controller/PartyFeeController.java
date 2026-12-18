@@ -1,12 +1,10 @@
 package com.bluewhale.party.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.party.common.PartyActor;
-import com.bluewhale.party.common.PartyPermissions;
 import com.bluewhale.party.fee.application.command.FeePayCommand;
 import com.bluewhale.party.fee.application.command.FeeRuleSaveCommand;
 import com.bluewhale.party.fee.application.service.FeeAppService;
@@ -53,7 +51,6 @@ public class PartyFeeController {
      * @return 档位列表
      */
     @GetMapping("/rule")
-    @RequirePermission(PartyPermissions.FEE_LIST)
     public Result<List<FeeRuleView>> rules(HttpServletRequest request) {
         return Result.ok(feeAppService.rules(actor(request)));
     }
@@ -66,7 +63,6 @@ public class PartyFeeController {
      * @return 档位视图
      */
     @PostMapping("/rule")
-    @RequirePermission(PartyPermissions.FEE_MANAGE)
     @AuditLog(operation = "新建党费档位", type = OperateType.CREATE, targetType = "pty_fee_rule")
     public Result<FeeRuleView> createRule(@Valid @RequestBody FeeRuleSaveCommand command,
                                           HttpServletRequest request) {
@@ -82,7 +78,6 @@ public class PartyFeeController {
      * @return 档位视图
      */
     @PutMapping("/rule/{id}")
-    @RequirePermission(PartyPermissions.FEE_MANAGE)
     @AuditLog(operation = "编辑党费档位", type = OperateType.UPDATE, targetType = "pty_fee_rule")
     public Result<FeeRuleView> updateRule(@PathVariable("id") Long id,
                                           @Valid @RequestBody FeeRuleSaveCommand command,
@@ -97,7 +92,6 @@ public class PartyFeeController {
      * @return 档位列表
      */
     @PostMapping("/rule/init")
-    @RequirePermission(PartyPermissions.FEE_MANAGE)
     @AuditLog(operation = "初始化党费标准档位", type = OperateType.CREATE, targetType = "pty_fee_rule")
     public Result<List<FeeRuleView>> initRules(HttpServletRequest request) {
         return Result.ok(feeAppService.initDefaultRules(actor(request)));
@@ -119,7 +113,6 @@ public class PartyFeeController {
      * @return 分页结果
      */
     @GetMapping("/bill/page")
-    @RequirePermission(PartyPermissions.FEE_LIST)
     public Result<PageResult<FeeBillView>> bills(
             @RequestParam(value = "periodMonth", required = false) String periodMonth,
             @RequestParam(value = "branchId", required = false) Long branchId,
@@ -151,7 +144,6 @@ public class PartyFeeController {
      * @return 生成结果
      */
     @PostMapping("/bill/generate")
-    @RequirePermission(PartyPermissions.FEE_MANAGE)
     @AuditLog(operation = "生成党费账单", type = OperateType.CREATE, targetType = "pty_fee_bill")
     public Result<FeeGenerateResultView> generate(
             @RequestParam("periodMonth") String periodMonth,
@@ -169,7 +161,6 @@ public class PartyFeeController {
      * @return 账单视图
      */
     @PostMapping("/bill/{id}/pay")
-    @RequirePermission(PartyPermissions.FEE_MANAGE)
     @AuditLog(operation = "登记党费缴纳", type = OperateType.UPDATE, targetType = "pty_fee_bill")
     public Result<FeeBillView> pay(@PathVariable("id") Long id,
                                    @Valid @RequestBody FeePayCommand command,
@@ -186,7 +177,6 @@ public class PartyFeeController {
      * @return 账单视图
      */
     @PostMapping("/bill/{id}/waive")
-    @RequirePermission(PartyPermissions.FEE_MANAGE)
     @AuditLog(operation = "党费免缴", type = OperateType.UPDATE, targetType = "pty_fee_bill")
     public Result<FeeBillView> waive(@PathVariable("id") Long id,
                                      @RequestParam(value = "reason", required = false) String reason,

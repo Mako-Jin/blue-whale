@@ -1,9 +1,7 @@
 package com.bluewhale.mall.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.mall.catalog.domain.model.PriceType;
-import com.bluewhale.mall.common.MallPermissions;
 import com.bluewhale.mall.common.enums.CurrencyType;
 import com.bluewhale.mall.common.enums.MallMode;
 import com.bluewhale.mall.common.enums.SettlementType;
@@ -37,7 +35,6 @@ public class MallMetaController {
      * @return 门面信息
      */
     @GetMapping
-    @RequirePermission(MallPermissions.BROWSE)
     public Result<MallMetaView> meta() {
         MallMetaView view = new MallMetaView();
         view.setService("whale-mall");

@@ -1,6 +1,5 @@
 package com.bluewhale.erp.finance.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -54,7 +53,6 @@ public class AssetController {
      * @return 资产分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:asset:list")
     public Result<PageResult<FixedAssetView>> page(
             @ModelAttribute FixedAssetQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -73,7 +71,6 @@ public class AssetController {
      * @return 资产视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:erp:asset:list")
     public Result<FixedAssetView> detail(@PathVariable Long id) {
         return Result.ok(assetAppService.detail(id));
     }
@@ -86,7 +83,6 @@ public class AssetController {
      * @return 资产视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:asset:add")
     @AuditLog(operation = "新增固定资产", type = OperateType.CREATE, targetType = "erp_fin_asset")
     public Result<FixedAssetView> create(@Valid @RequestBody FixedAssetCreateCommand command,
                                          HttpServletRequest request) {
@@ -101,7 +97,6 @@ public class AssetController {
      * @return 资产视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:erp:asset:edit")
     @AuditLog(operation = "修改固定资产", type = OperateType.UPDATE, targetType = "erp_fin_asset", targetId = "#id")
     public Result<FixedAssetView> update(@PathVariable Long id,
                                          @RequestBody FixedAssetUpdateCommand command) {
@@ -116,7 +111,6 @@ public class AssetController {
      * @return 计提结果
      */
     @PostMapping("/depreciate")
-    @RequirePermission("sys:erp:asset:depreciate")
     @AuditLog(operation = "固定资产折旧计提", type = OperateType.UPDATE, targetType = "erp_fin_asset_depreciation")
     public Result<DepreciationRunView> depreciate(@Valid @RequestBody AssetDepreciationCommand command,
                                                   HttpServletRequest request) {
@@ -132,7 +126,6 @@ public class AssetController {
      * @return 资产视图
      */
     @PostMapping("/{id}/dispose")
-    @RequirePermission("sys:erp:asset:dispose")
     @AuditLog(operation = "固定资产处置", type = OperateType.UPDATE, targetType = "erp_fin_asset", targetId = "#id")
     public Result<FixedAssetView> dispose(@PathVariable Long id,
                                           @Valid @RequestBody AssetDisposalCommand command,
@@ -147,7 +140,6 @@ public class AssetController {
      * @return 折旧记录
      */
     @GetMapping("/{id}/depreciations")
-    @RequirePermission("sys:erp:asset:list")
     public Result<List<AssetDepreciationView>> depreciations(@PathVariable Long id) {
         return Result.ok(assetAppService.depreciations(id));
     }

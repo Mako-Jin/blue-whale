@@ -1,12 +1,10 @@
 package com.bluewhale.lms.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.lms.common.LmsActor;
-import com.bluewhale.lms.common.LmsPermissions;
 import com.bluewhale.lms.interfaces.support.LmsActorContext;
 import com.bluewhale.lms.interfaces.support.PageParams;
 import com.bluewhale.lms.training.application.command.AssignmentBatchCommand;
@@ -64,7 +62,6 @@ public class TrainingController {
      * @return 培训班分页
      */
     @GetMapping("/page")
-    @RequirePermission(LmsPermissions.TRAINING_LIST)
     public Result<PageResult<TrainingClassView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "mode", required = false) String mode,
@@ -91,7 +88,6 @@ public class TrainingController {
      * @return 详情
      */
     @GetMapping("/{id}")
-    @RequirePermission(LmsPermissions.TRAINING_LIST)
     public Result<TrainingClassDetailView> detail(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(trainingAppService.detail(id, actor(request)));
     }
@@ -104,7 +100,6 @@ public class TrainingController {
      * @return 培训班 ID
      */
     @PostMapping
-    @RequirePermission(LmsPermissions.TRAINING_CREATE)
     @AuditLog(operation = "新建培训班", type = OperateType.CREATE,
             targetType = "lr_training_class")
     public Result<Long> create(@Valid @RequestBody TrainingClassSaveCommand command, HttpServletRequest request) {
@@ -120,7 +115,6 @@ public class TrainingController {
      * @return 空
      */
     @PutMapping("/{id}")
-    @RequirePermission(LmsPermissions.TRAINING_UPDATE)
     @AuditLog(operation = "编辑培训班", type = OperateType.UPDATE,
             targetType = "lr_training_class")
     public Result<Void> update(@PathVariable Long id,
@@ -139,7 +133,6 @@ public class TrainingController {
      * @return 空
      */
     @PutMapping("/{id}/status")
-    @RequirePermission(LmsPermissions.TRAINING_STATUS)
     @AuditLog(operation = "变更培训班状态", type = OperateType.UPDATE,
             targetType = "lr_training_class")
     public Result<Void> changeStatus(@PathVariable Long id,
@@ -157,7 +150,6 @@ public class TrainingController {
      * @return 空
      */
     @DeleteMapping("/{id}")
-    @RequirePermission(LmsPermissions.TRAINING_DELETE)
     @AuditLog(operation = "删除培训班", type = OperateType.DELETE,
             targetType = "lr_training_class")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
@@ -174,7 +166,6 @@ public class TrainingController {
      * @return 场次 ID
      */
     @PostMapping("/{id}/session")
-    @RequirePermission(LmsPermissions.TRAINING_SESSION)
     @AuditLog(operation = "新增培训场次", type = OperateType.CREATE,
             targetType = "lr_class_session")
     public Result<Long> addSession(@PathVariable Long id,
@@ -191,7 +182,6 @@ public class TrainingController {
      * @return 空
      */
     @DeleteMapping("/session/{sessionId}")
-    @RequirePermission(LmsPermissions.TRAINING_SESSION)
     @AuditLog(operation = "删除培训场次", type = OperateType.DELETE,
             targetType = "lr_class_session")
     public Result<Void> removeSession(@PathVariable Long sessionId, HttpServletRequest request) {
@@ -208,7 +198,6 @@ public class TrainingController {
      * @return 执行结果
      */
     @PostMapping("/{id}/assign")
-    @RequirePermission(LmsPermissions.TRAINING_ASSIGN)
     @AuditLog(operation = "培训班必修分配", type = OperateType.CREATE,
             targetType = "lr_assignment")
     public Result<AssignmentResultView> assign(@PathVariable Long id,
@@ -225,7 +214,6 @@ public class TrainingController {
      * @return 讲师课时列表
      */
     @GetMapping("/{id}/hours")
-    @RequirePermission(LmsPermissions.TRAINING_HOURS)
     public Result<List<LecturerHoursView>> lecturerHours(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(trainingAppService.lecturerHours(id, actor(request)));
     }
@@ -238,7 +226,6 @@ public class TrainingController {
      * @return 认定结果
      */
     @GetMapping("/{id}/completion")
-    @RequirePermission(LmsPermissions.TRAINING_COMPLETION)
     public Result<TrainingCompletionView> completion(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(trainingAppService.completion(id, actor(request)));
     }

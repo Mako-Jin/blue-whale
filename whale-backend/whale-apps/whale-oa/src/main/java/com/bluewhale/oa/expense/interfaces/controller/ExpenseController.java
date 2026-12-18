@@ -1,6 +1,5 @@
 package com.bluewhale.oa.expense.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -45,7 +44,6 @@ public class ExpenseController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:oa:expense:list")
     public Result<PageResult<ExpenseViews.ExpenseView>> page(ExpenseQuery query) {
         return Result.ok(expenseAppService.page(query));
     }
@@ -57,7 +55,6 @@ public class ExpenseController {
      * @return 报销单详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:oa:expense:list")
     public Result<ExpenseViews.ExpenseView> detail(@PathVariable Long id) {
         return Result.ok(expenseAppService.detail(id));
     }
@@ -69,7 +66,6 @@ public class ExpenseController {
      * @return 报销单详情
      */
     @PostMapping
-    @RequirePermission("sys:oa:expense:add")
     @AuditLog(operation = "新建报销单", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<ExpenseViews.ExpenseView> create(
             @Valid @RequestBody ExpenseCommands.ExpenseSaveCommand command) {
@@ -84,7 +80,6 @@ public class ExpenseController {
      * @return 报销单详情
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:oa:expense:edit")
     @AuditLog(operation = "更新报销单", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<ExpenseViews.ExpenseView> update(@PathVariable Long id,
                                                    @Valid @RequestBody ExpenseCommands.ExpenseSaveCommand command) {
@@ -98,7 +93,6 @@ public class ExpenseController {
      * @return 空响应体
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:oa:expense:delete")
     @AuditLog(operation = "删除报销单", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         expenseAppService.delete(id);
@@ -112,7 +106,6 @@ public class ExpenseController {
      * @return 报销单详情
      */
     @PostMapping("/{id}/submit")
-    @RequirePermission("sys:oa:expense:submit")
     @AuditLog(operation = "提交报销单", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<ExpenseViews.ExpenseView> submit(@PathVariable Long id) {
         return Result.ok(expenseAppService.submit(id));
@@ -126,7 +119,6 @@ public class ExpenseController {
      * @return 空响应体
      */
     @PutMapping("/{id}/status")
-    @RequirePermission("sys:oa:expense:submit")
     @AuditLog(operation = "变更报销单状态", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> updateStatus(@PathVariable Long id,
                                      @Valid @RequestBody ExpenseCommands.ExpenseStatusCommand command) {
@@ -141,7 +133,6 @@ public class ExpenseController {
      * @return 报销单详情
      */
     @PostMapping("/{id}/push-retry")
-    @RequirePermission("sys:oa:expense:push")
     @AuditLog(operation = "重试推送报销应付", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<ExpenseViews.ExpenseView> retryPush(@PathVariable Long id) {
         return Result.ok(expenseAppService.retryPush(id));

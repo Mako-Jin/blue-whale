@@ -1,6 +1,5 @@
 package com.bluewhale.doc.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -62,7 +61,6 @@ public class DocPageController {
      * @return 页面树
      */
     @GetMapping("/space/{spaceId}/tree")
-    @RequirePermission("sys:doc:page:list")
     public Result<List<DocPageTreeVO>> tree(@PathVariable Long spaceId, HttpServletRequest httpRequest) {
         return Result.ok(pageService.tree(spaceId, UserContext.requireUserId(httpRequest)));
     }
@@ -75,7 +73,6 @@ public class DocPageController {
      * @return 页面详情
      */
     @GetMapping("/page/{id}")
-    @RequirePermission("sys:doc:page:read")
     public Result<DocPageVO> detail(@PathVariable Long id, HttpServletRequest httpRequest) {
         return Result.ok(pageService.detail(id, UserContext.requireUserId(httpRequest)));
     }
@@ -89,7 +86,6 @@ public class DocPageController {
      * @return 页面详情
      */
     @GetMapping("/page/by-slug")
-    @RequirePermission("sys:doc:page:read")
     public Result<DocPageVO> bySlug(@RequestParam Long spaceId, @RequestParam String slug,
                                     HttpServletRequest httpRequest) {
         return Result.ok(pageService.bySlug(spaceId, slug, UserContext.requireUserId(httpRequest)));
@@ -103,7 +99,6 @@ public class DocPageController {
      * @return 新建页面详情
      */
     @PostMapping("/page")
-    @RequirePermission("sys:doc:page:add")
     @AuditLog(operation = "新建文档页面", type = OperateType.CREATE, targetType = TARGET_TYPE,
             recordParams = false)
     public Result<DocPageVO> create(@Valid @RequestBody DocPageCreateRequest request,
@@ -120,7 +115,6 @@ public class DocPageController {
      * @return 保存结果
      */
     @PutMapping("/page/{id}")
-    @RequirePermission("sys:doc:page:edit")
     @AuditLog(operation = "保存文档页面", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id",
             recordParams = false)
     public Result<DocPageSaveVO> save(@PathVariable Long id,
@@ -138,7 +132,6 @@ public class DocPageController {
      * @return 保存结果
      */
     @PutMapping("/page/{id}/title")
-    @RequirePermission("sys:doc:page:edit")
     @AuditLog(operation = "更新文档页面标题", type = OperateType.UPDATE, targetType = TARGET_TYPE,
             targetId = "#id")
     public Result<DocPageSaveVO> updateTitle(@PathVariable Long id,
@@ -155,7 +148,6 @@ public class DocPageController {
      * @return 空响应体
      */
     @DeleteMapping("/page/{id}")
-    @RequirePermission("sys:doc:page:delete")
     @AuditLog(operation = "删除文档页面", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest httpRequest) {
         pageService.delete(id, UserContext.requireUserId(httpRequest));
@@ -171,7 +163,6 @@ public class DocPageController {
      * @return 空响应体
      */
     @PostMapping("/page/{id}/move")
-    @RequirePermission("sys:doc:page:move")
     @AuditLog(operation = "移动文档页面", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> move(@PathVariable Long id,
                              @Valid @RequestBody DocPageMoveRequest request,
@@ -188,7 +179,6 @@ public class DocPageController {
      * @return 保存结果
      */
     @PostMapping("/page/{id}/publish")
-    @RequirePermission("sys:doc:page:publish")
     @AuditLog(operation = "发布文档页面", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<DocPageSaveVO> publish(@PathVariable Long id, HttpServletRequest httpRequest) {
         return Result.ok(pageService.publish(id, UserContext.requireUserId(httpRequest)));
@@ -203,7 +193,6 @@ public class DocPageController {
      * @return 新页面详情
      */
     @PostMapping("/page/{id}/duplicate")
-    @RequirePermission("sys:doc:page:add")
     @AuditLog(operation = "复制文档页面", type = OperateType.CREATE, targetType = TARGET_TYPE, targetId = "#id",
             recordParams = false)
     public Result<DocPageVO> duplicate(@PathVariable Long id,
@@ -220,7 +209,6 @@ public class DocPageController {
      * @return 保存结果
      */
     @PostMapping("/page/{id}/submit-approval")
-    @RequirePermission("sys:doc:page:publish")
     @AuditLog(operation = "提交文档发布审批", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<DocPageSaveVO> submitApproval(@PathVariable Long id, HttpServletRequest httpRequest) {
         Long userId = UserContext.requireUserId(httpRequest);
@@ -235,7 +223,6 @@ public class DocPageController {
      * @return 审批状态
      */
     @GetMapping("/page/{id}/approval")
-    @RequirePermission("sys:doc:page:read")
     public Result<DocApprovalVO> approval(@PathVariable Long id, HttpServletRequest httpRequest) {
         return Result.ok(approvalService.status(id, UserContext.requireUserId(httpRequest)));
     }
@@ -248,7 +235,6 @@ public class DocPageController {
      * @return 保存结果
      */
     @PostMapping("/page/{id}/archive")
-    @RequirePermission("sys:doc:page:archive")
     @AuditLog(operation = "归档文档页面", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<DocPageSaveVO> archive(@PathVariable Long id, HttpServletRequest httpRequest) {
         return Result.ok(pageService.archive(id, UserContext.requireUserId(httpRequest)));
@@ -262,7 +248,6 @@ public class DocPageController {
      * @return 保存结果
      */
     @PostMapping("/page/{id}/restore")
-    @RequirePermission("sys:doc:page:archive")
     @AuditLog(operation = "恢复文档页面", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<DocPageSaveVO> restore(@PathVariable Long id, HttpServletRequest httpRequest) {
         return Result.ok(pageService.restore(id, UserContext.requireUserId(httpRequest)));

@@ -1,11 +1,9 @@
 package com.bluewhale.crm.customer.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.customer.application.command.CustomerImportCommand;
 import com.bluewhale.crm.customer.application.command.CustomerLevelCommand;
 import com.bluewhale.crm.customer.application.command.CustomerSaveCommand;
@@ -73,7 +71,6 @@ public class CustomerController {
      * @return 客户分页
      */
     @GetMapping("/page")
-    @RequirePermission(CrmPermissions.CUSTOMER_LIST)
     public Result<PageResult<CustomerView>> page(
             @ModelAttribute CustomerPageParams params,
             @RequestParam(value = "current", required = false) Long current,
@@ -100,7 +97,6 @@ public class CustomerController {
      * @return 查重候选
      */
     @GetMapping("/duplicate-check")
-    @RequirePermission(CrmPermissions.CUSTOMER_DUPLICATE)
     public Result<PageResult<DuplicateCandidateView>> duplicateCheck(
             @RequestParam(value = "name", required = false) String name,
             @RequestParam(value = "website", required = false) String website,
@@ -121,7 +117,6 @@ public class CustomerController {
      * @return 合并预览
      */
     @PostMapping("/merge/preview")
-    @RequirePermission(CrmPermissions.CUSTOMER_MERGE)
     public Result<CustomerMergePreview> mergePreview(@RequestBody CustomerMergeCommand command,
                                                       HttpServletRequest request) {
         return Result.ok(customerMergeAppService.preview(command, CrmActorContext.from(request)));
@@ -135,7 +130,6 @@ public class CustomerController {
      * @return 合并结果
      */
     @PostMapping("/merge")
-    @RequirePermission(CrmPermissions.CUSTOMER_MERGE)
     @AuditLog(operation = "合并客户", type = OperateType.UPDATE,
             targetType = "crm_customer", targetId = "#command.targetId")
     public Result<CustomerMergeResultView> merge(@RequestBody CustomerMergeCommand command,
@@ -151,7 +145,6 @@ public class CustomerController {
      * @return 预检结果
      */
     @PostMapping("/import/preview")
-    @RequirePermission(CrmPermissions.CUSTOMER_IMPORT)
     public Result<CustomerImportPreviewView> importPreview(@Valid @RequestBody CustomerImportCommand command,
                                                            HttpServletRequest request) {
         return Result.ok(customerImportExportAppService.preview(command.getContent(),
@@ -166,7 +159,6 @@ public class CustomerController {
      * @return 导入结果
      */
     @PostMapping("/import/execute")
-    @RequirePermission(CrmPermissions.CUSTOMER_IMPORT)
     @AuditLog(operation = "导入客户", type = OperateType.IMPORT,
             targetType = "crm_customer", recordParams = false)
     public Result<CustomerImportResultView> importExecute(@Valid @RequestBody CustomerImportCommand command,
@@ -183,7 +175,6 @@ public class CustomerController {
      * @return CSV 内容
      */
     @GetMapping("/export")
-    @RequirePermission(CrmPermissions.CUSTOMER_EXPORT)
     @AuditLog(operation = "导出客户", type = OperateType.EXPORT, targetType = "crm_customer")
     public Result<String> export(@ModelAttribute CustomerPageParams params, HttpServletRequest request) {
         return Result.ok(customerImportExportAppService.export(params.toQuery(),
@@ -198,7 +189,6 @@ public class CustomerController {
      * @return 客户详情
      */
     @GetMapping("/{id}")
-    @RequirePermission(CrmPermissions.CUSTOMER_LIST)
     public Result<CustomerDetailView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(customerAppService.detail(id, CrmActorContext.from(request)));
     }
@@ -211,7 +201,6 @@ public class CustomerController {
      * @return 360 视图
      */
     @GetMapping("/{id}/360")
-    @RequirePermission(CrmPermissions.CUSTOMER_LIST)
     public Result<Customer360View> customer360(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(customerAppService.customer360(id, CrmActorContext.from(request)));
     }
@@ -224,7 +213,6 @@ public class CustomerController {
      * @return 客户视图
      */
     @PostMapping
-    @RequirePermission(CrmPermissions.CUSTOMER_CREATE)
     @AuditLog(operation = "新建客户", type = OperateType.CREATE, targetType = "crm_customer")
     public Result<CustomerView> create(@Valid @RequestBody CustomerSaveCommand command,
                                        HttpServletRequest request) {
@@ -240,7 +228,6 @@ public class CustomerController {
      * @return 客户视图
      */
     @PutMapping("/{id}")
-    @RequirePermission(CrmPermissions.CUSTOMER_UPDATE)
     @AuditLog(operation = "编辑客户", type = OperateType.UPDATE,
             targetType = "crm_customer", targetId = "#id")
     public Result<CustomerView> update(@PathVariable("id") Long id,
@@ -258,7 +245,6 @@ public class CustomerController {
      * @return 客户视图
      */
     @PutMapping("/{id}/status")
-    @RequirePermission(CrmPermissions.CUSTOMER_STATUS)
     @AuditLog(operation = "变更客户状态", type = OperateType.UPDATE,
             targetType = "crm_customer", targetId = "#id")
     public Result<CustomerView> changeStatus(@PathVariable("id") Long id,
@@ -276,7 +262,6 @@ public class CustomerController {
      * @return 客户视图
      */
     @PutMapping("/{id}/level")
-    @RequirePermission(CrmPermissions.CUSTOMER_LEVEL)
     @AuditLog(operation = "变更客户等级", type = OperateType.UPDATE,
             targetType = "crm_customer", targetId = "#id")
     public Result<CustomerView> changeLevel(@PathVariable("id") Long id,
@@ -293,7 +278,6 @@ public class CustomerController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission(CrmPermissions.CUSTOMER_DELETE)
     @AuditLog(operation = "删除客户", type = OperateType.DELETE,
             targetType = "crm_customer", targetId = "#id")
     public Result<Void> delete(@PathVariable("id") Long id, HttpServletRequest request) {
@@ -309,7 +293,6 @@ public class CustomerController {
      * @return 画像视图
      */
     @GetMapping("/{id}/profile")
-    @RequirePermission(CrmPermissions.PROFILE_VIEW)
     public Result<CustomerProfileView> getProfile(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(customerAppService.getProfile(id, CrmActorContext.from(request)));
     }
@@ -323,7 +306,6 @@ public class CustomerController {
      * @return 画像视图
      */
     @PutMapping("/{id}/profile")
-    @RequirePermission(CrmPermissions.PROFILE_SAVE)
     @AuditLog(operation = "保存客户画像", type = OperateType.UPDATE,
             targetType = "crm_customer_profile", targetId = "#id", recordParams = false)
     public Result<CustomerProfileView> saveProfile(@PathVariable("id") Long id,

@@ -1,12 +1,10 @@
 package com.bluewhale.forum.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.forum.common.ForumActor;
-import com.bluewhale.forum.common.ForumPermissions;
 import com.bluewhale.forum.dto.AppealCreateRequest;
 import com.bluewhale.forum.dto.AppealHandleRequest;
 import com.bluewhale.forum.dto.AppealMaterialContent;
@@ -51,7 +49,6 @@ public class AppealController {
      * @return 工单
      */
     @PostMapping("/appeal")
-    @RequirePermission(ForumPermissions.BROWSE)
     @AuditLog(operation = "论坛提交申诉", type = OperateType.CREATE, targetType = "fm_appeal")
     public Result<AppealVO> submit(@Valid @RequestBody AppealCreateRequest body,
                                    HttpServletRequest request) {
@@ -67,7 +64,6 @@ public class AppealController {
      * @return 分页
      */
     @GetMapping("/my/appeals")
-    @RequirePermission(ForumPermissions.BROWSE)
     public Result<PageResult<AppealVO>> myAppeals(
             @RequestParam(value = "current", defaultValue = "1") long current,
             @RequestParam(value = "size", defaultValue = "20") long size,
@@ -84,7 +80,6 @@ public class AppealController {
      * @return 分页
      */
     @GetMapping("/admin/appeal/page")
-    @RequirePermission(ForumPermissions.MANAGE_DISPOSE)
     public Result<PageResult<AppealVO>> page(
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "current", defaultValue = "1") long current,
@@ -101,7 +96,6 @@ public class AppealController {
      * @return 更新后的工单
      */
     @PostMapping("/admin/appeal/{id}/handle")
-    @RequirePermission(ForumPermissions.MANAGE_DISPOSE)
     @AuditLog(operation = "论坛申诉复核", type = OperateType.UPDATE, targetType = "fm_appeal")
     public Result<AppealVO> handle(@PathVariable("id") Long id,
                                    @Valid @RequestBody AppealHandleRequest body,
@@ -121,7 +115,6 @@ public class AppealController {
      * @return 图片字节
      */
     @GetMapping("/appeal/material/{fileId}/preview")
-    @RequirePermission(ForumPermissions.BROWSE)
     public ResponseEntity<ByteArrayResource> previewMaterial(@PathVariable("fileId") Long fileId,
                                                              HttpServletRequest request) {
         AppealMaterialContent content = appealService.previewMaterial(fileId, ForumActor.from(request));

@@ -1,6 +1,5 @@
 package com.bluewhale.pm.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -54,7 +53,6 @@ public class BoardController {
      * @return 看板列表
      */
     @GetMapping
-    @RequirePermission("sys:pm:board:view")
     public Result<List<BoardVO>> list(@RequestParam Long projectId,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
         return Result.ok(boardAppService.list(projectId, operatorId(userHeader)));
@@ -68,7 +66,6 @@ public class BoardController {
      * @return 看板详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:pm:board:view")
     public Result<BoardVO> detail(@PathVariable Long id,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
         return Result.ok(boardAppService.getDetail(id, operatorId(userHeader)));
@@ -82,7 +79,6 @@ public class BoardController {
      * @return 执行视图
      */
     @GetMapping("/{id}/view")
-    @RequirePermission("sys:pm:board:view")
     public Result<BoardViewVO> view(@PathVariable Long id,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
         return Result.ok(boardAppService.view(id, operatorId(userHeader)));
@@ -96,7 +92,6 @@ public class BoardController {
      * @return 创建后的看板
      */
     @PostMapping
-    @RequirePermission("sys:pm:board:manage")
     @AuditLog(operation = "创建看板", type = OperateType.CREATE, targetType = TARGET_BOARD)
     public Result<BoardVO> create(@Valid @RequestBody BoardSaveRequest request,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
@@ -112,7 +107,6 @@ public class BoardController {
      * @return 更新后的看板
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:pm:board:manage")
     @AuditLog(operation = "更新看板", type = OperateType.UPDATE, targetType = TARGET_BOARD)
     public Result<BoardVO> update(@PathVariable Long id, @Valid @RequestBody BoardSaveRequest request,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
@@ -127,7 +121,6 @@ public class BoardController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:pm:board:manage")
     @AuditLog(operation = "删除看板", type = OperateType.DELETE, targetType = TARGET_BOARD)
     public Result<Void> delete(@PathVariable Long id,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
@@ -144,7 +137,6 @@ public class BoardController {
      * @return 新增后的列
      */
     @PostMapping("/{id}/column")
-    @RequirePermission("sys:pm:board:manage")
     @AuditLog(operation = "新增看板列", type = OperateType.CREATE, targetType = TARGET_COLUMN)
     public Result<BoardColumnVO> addColumn(@PathVariable Long id,
             @Valid @RequestBody BoardColumnSaveRequest request,
@@ -162,7 +154,6 @@ public class BoardController {
      * @return 更新后的列
      */
     @PutMapping("/{id}/column/{columnId}")
-    @RequirePermission("sys:pm:board:manage")
     @AuditLog(operation = "更新看板列", type = OperateType.UPDATE, targetType = TARGET_COLUMN)
     public Result<BoardColumnVO> updateColumn(@PathVariable Long id, @PathVariable Long columnId,
             @Valid @RequestBody BoardColumnSaveRequest request,
@@ -179,7 +170,6 @@ public class BoardController {
      * @return 空结果
      */
     @DeleteMapping("/{id}/column/{columnId}")
-    @RequirePermission("sys:pm:board:manage")
     @AuditLog(operation = "删除看板列", type = OperateType.DELETE, targetType = TARGET_COLUMN)
     public Result<Void> deleteColumn(@PathVariable Long id, @PathVariable Long columnId,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
@@ -196,7 +186,6 @@ public class BoardController {
      * @return 流转后的工作项
      */
     @PutMapping("/{id}/drag")
-    @RequirePermission("sys:pm:item:transition")
     @AuditLog(operation = "看板拖拽流转", type = OperateType.UPDATE, targetType = "pm_work_item")
     public Result<WorkItemVO> drag(@PathVariable Long id, @Valid @RequestBody BoardDragRequest request,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {

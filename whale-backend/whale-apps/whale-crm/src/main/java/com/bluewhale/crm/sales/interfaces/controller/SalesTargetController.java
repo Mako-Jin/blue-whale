@@ -1,11 +1,9 @@
 package com.bluewhale.crm.sales.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.interfaces.support.CrmActorContext;
 import com.bluewhale.crm.interfaces.support.PageParams;
 import com.bluewhale.crm.sales.application.command.SalesTargetSaveCommand;
@@ -58,7 +56,6 @@ public class SalesTargetController {
      * @return 目标分页
      */
     @GetMapping("/page")
-    @RequirePermission(CrmPermissions.TARGET_LIST)
     public Result<PageResult<SalesTargetView>> page(
             @RequestParam(value = "period", required = false) String period,
             @RequestParam(value = "periodType", required = false) String periodType,
@@ -89,7 +86,6 @@ public class SalesTargetController {
      * @return 目标详情
      */
     @GetMapping("/{id}")
-    @RequirePermission(CrmPermissions.TARGET_LIST)
     public Result<SalesTargetView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(salesTargetAppService.detail(id, CrmActorContext.from(request)));
     }
@@ -102,7 +98,6 @@ public class SalesTargetController {
      * @return 完成情况
      */
     @GetMapping("/{id}/completion")
-    @RequirePermission(CrmPermissions.TARGET_LIST)
     public Result<TargetCompletionView> completion(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(salesTargetAppService.completion(id, CrmActorContext.from(request)));
     }
@@ -115,7 +110,6 @@ public class SalesTargetController {
      * @return 调整记录
      */
     @GetMapping("/{id}/adjustments")
-    @RequirePermission(CrmPermissions.TARGET_LIST)
     public Result<List<SalesTargetAdjustmentView>> adjustments(@PathVariable("id") Long id,
                                                               HttpServletRequest request) {
         return Result.ok(salesTargetAppService.adjustments(id, CrmActorContext.from(request)));
@@ -129,7 +123,6 @@ public class SalesTargetController {
      * @return 目标详情
      */
     @PostMapping
-    @RequirePermission(CrmPermissions.TARGET_MANAGE)
     @AuditLog(operation = "新建销售目标", type = OperateType.CREATE, targetType = "crm_sales_target")
     public Result<SalesTargetView> create(@Valid @RequestBody SalesTargetSaveCommand command,
                                           HttpServletRequest request) {
@@ -145,7 +138,6 @@ public class SalesTargetController {
      * @return 目标详情
      */
     @PutMapping("/{id}")
-    @RequirePermission(CrmPermissions.TARGET_MANAGE)
     @AuditLog(operation = "调整销售目标", type = OperateType.UPDATE,
             targetType = "crm_sales_target", targetId = "#id")
     public Result<SalesTargetView> update(@PathVariable("id") Long id,
@@ -162,7 +154,6 @@ public class SalesTargetController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission(CrmPermissions.TARGET_DELETE)
     @AuditLog(operation = "删除销售目标", type = OperateType.DELETE,
             targetType = "crm_sales_target", targetId = "#id")
     public Result<Void> delete(@PathVariable("id") Long id, HttpServletRequest request) {

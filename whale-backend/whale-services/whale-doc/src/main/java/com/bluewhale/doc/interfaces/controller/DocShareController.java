@@ -1,6 +1,5 @@
 package com.bluewhale.doc.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -48,7 +47,6 @@ public class DocShareController {
      * @return 分享记录
      */
     @GetMapping("/page/{id}/share")
-    @RequirePermission("sys:doc:share:manage")
     public Result<List<DocPageShareVO>> list(@PathVariable Long id, HttpServletRequest httpRequest) {
         return Result.ok(shareService.list(id, UserContext.requireUserId(httpRequest)));
     }
@@ -62,7 +60,6 @@ public class DocShareController {
      * @return 分享记录
      */
     @PostMapping("/page/{id}/share")
-    @RequirePermission("sys:doc:share:manage")
     @AuditLog(operation = "创建文档分享链接", type = OperateType.CREATE, targetType = TARGET_TYPE,
             targetId = "#id")
     public Result<DocPageShareVO> create(@PathVariable Long id,
@@ -80,7 +77,6 @@ public class DocShareController {
      * @return 空响应体
      */
     @DeleteMapping("/page/{id}/share/{shareId}")
-    @RequirePermission("sys:doc:share:manage")
     @AuditLog(operation = "撤销文档分享链接", type = OperateType.DELETE, targetType = TARGET_TYPE,
             targetId = "#shareId")
     public Result<Void> revoke(@PathVariable Long id, @PathVariable Long shareId,

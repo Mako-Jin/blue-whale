@@ -1,6 +1,5 @@
 package com.bluewhale.pdm.integration.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.exception.BizException;
@@ -55,7 +54,6 @@ public class PdmIntCadController {
      * @return 版本视图
      */
     @PostMapping("/checkin")
-    @RequirePermission("sys:pdm:int:cad:checkin")
     @AuditLog(module = MODULE, type = OperateType.UPDATE, operation = "CAD 检入图纸",
             targetType = "pdm_doc_version")
     public Result<PdmDocVersionVO> checkin(@RequestParam Long documentId,
@@ -78,7 +76,6 @@ public class PdmIntCadController {
      * @return BOM 视图
      */
     @PostMapping("/ebom-import")
-    @RequirePermission("sys:pdm:int:cad:import")
     @AuditLog(module = MODULE, type = OperateType.CREATE, operation = "CAD 导入 EBOM",
             targetType = "pdm_bom")
     public Result<PdmBomVO> importEbom(@Valid @RequestBody PdmIntCadEbomImportRequest request,

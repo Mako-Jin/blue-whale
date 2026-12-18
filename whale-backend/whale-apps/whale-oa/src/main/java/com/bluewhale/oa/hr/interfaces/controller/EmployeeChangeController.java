@@ -1,6 +1,5 @@
 package com.bluewhale.oa.hr.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -48,7 +47,6 @@ public class EmployeeChangeController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:oa:hr:change:list")
     public Result<PageResult<EmployeeChangeViews.ListItem>> page(EmployeeChangeQuery query) {
         return Result.ok(employeeChangeAppService.page(query));
     }
@@ -60,7 +58,6 @@ public class EmployeeChangeController {
      * @return 详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:oa:hr:change:list")
     public Result<EmployeeChangeViews.Detail> detail(@PathVariable Long id) {
         return Result.ok(employeeChangeAppService.detail(id));
     }
@@ -73,7 +70,6 @@ public class EmployeeChangeController {
      * @return 详情
      */
     @PostMapping
-    @RequirePermission("sys:oa:hr:change:manage")
     @AuditLog(operation = "新建人员异动", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<EmployeeChangeViews.Detail> create(
             @Valid @RequestBody EmployeeChangeCommands.Save command, HttpServletRequest request) {
@@ -89,7 +85,6 @@ public class EmployeeChangeController {
      * @return 详情
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:oa:hr:change:manage")
     @AuditLog(operation = "编辑人员异动", type = OperateType.UPDATE, targetType = TARGET_TYPE,
             targetId = "#id")
     public Result<EmployeeChangeViews.Detail> update(
@@ -104,7 +99,6 @@ public class EmployeeChangeController {
      * @return 详情
      */
     @PostMapping("/{id}/submit")
-    @RequirePermission("sys:oa:hr:change:manage")
     @AuditLog(operation = "提交人员异动审批", type = OperateType.UPDATE, targetType = TARGET_TYPE,
             targetId = "#id")
     public Result<EmployeeChangeViews.Detail> submit(@PathVariable Long id) {
@@ -119,7 +113,6 @@ public class EmployeeChangeController {
      * @return 执行结果
      */
     @PostMapping("/{id}/execute")
-    @RequirePermission("sys:oa:hr:change:manage")
     @AuditLog(operation = "执行人员异动", type = OperateType.UPDATE, targetType = TARGET_TYPE,
             targetId = "#id")
     public Result<EmployeeChangeViews.ExecuteResult> execute(@PathVariable Long id,
@@ -137,7 +130,6 @@ public class EmployeeChangeController {
      * @return 空结果
      */
     @PutMapping("/{id}/tasks/{taskId}/done")
-    @RequirePermission("sys:oa:hr:change:manage")
     @AuditLog(operation = "完成人员异动任务", type = OperateType.UPDATE, targetType = TARGET_TYPE,
             targetId = "#id")
     public Result<Void> doneTask(@PathVariable Long id, @PathVariable Long taskId,

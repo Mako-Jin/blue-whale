@@ -1,6 +1,5 @@
 package com.bluewhale.erp.qc.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -46,7 +45,6 @@ public class QcSpcController {
      * @return 样本分页
      */
     @GetMapping("/sample/page")
-    @RequirePermission("sys:erp:qc:inspection:list")
     public Result<PageResult<SpcSampleView>> pageSamples(
             @ModelAttribute QcQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -65,7 +63,6 @@ public class QcSpcController {
      * @return 已入库样本
      */
     @PostMapping("/sample")
-    @RequirePermission("sys:erp:qc:inspection:add")
     @AuditLog(operation = "录入 SPC 样本", targetType = "erp_qc_spc_sample", type = OperateType.CREATE)
     public Result<List<SpcSampleView>> recordSamples(@Valid @RequestBody SpcSampleBatchCommand command) {
         return Result.ok(spcAppService.recordSamples(command));
@@ -78,7 +75,6 @@ public class QcSpcController {
      * @return 过程能力列表，Cpk 升序
      */
     @GetMapping("/capability")
-    @RequirePermission("sys:erp:qc:inspection:list")
     public Result<List<SpcCapabilityView>> capability(@ModelAttribute QcQuery query) {
         return Result.ok(spcAppService.capability(query));
     }

@@ -3,7 +3,6 @@ package com.bluewhale.auth.starter.controller;
 import com.bluewhale.auth.application.service.DeptAppService;
 import com.bluewhale.auth.application.model.command.SaveDeptCommand;
 import com.bluewhale.auth.interfaces.dto.request.DeptRequest;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.application.model.vo.DeptVO;
 import com.bluewhale.auth.starter.assemble.DeptAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
@@ -22,7 +21,6 @@ import org.springframework.web.accept.DefaultApiVersionStrategy;
 import org.springframework.web.accept.PathApiVersionResolver;
 import org.springframework.web.accept.SemanticApiVersionParser;
 
-import java.lang.reflect.Method;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -86,22 +84,6 @@ class DeptControllerTest {
         vo.setParentId(0L);
         vo.setDeptName("研发中心");
         return vo;
-    }
-
-    /**
-     * 断言控制器方法声明了预期的权限码
-     *
-     * @param methodName 方法名
-     * @param permValue 期望的权限码
-     * @param parameterTypes 方法参数类型
-     * @throws NoSuchMethodException 方法不存在时抛出
-     */
-    private static void assertPermission(String methodName, String permValue, Class<?>... parameterTypes)
-            throws NoSuchMethodException {
-        Method method = DeptController.class.getMethod(methodName, parameterTypes);
-        RequirePermission annotation = method.getAnnotation(RequirePermission.class);
-        assertThat(annotation).as("@RequirePermission 缺失: %s", methodName).isNotNull();
-        assertThat(annotation.value()).as("@RequirePermission value 不符: %s", methodName).isEqualTo(permValue);
     }
 
     /**
@@ -191,14 +173,8 @@ class DeptControllerTest {
     }
 
     @Test
-    @DisplayName("权限契约：各端点 @RequirePermission 与写操作 @AuditLog 均就位")
-    void endpointsShouldDeclarePermissionAndAuditContract() throws Exception {
-        assertPermission("tree", "sys:dept:list");
-        assertPermission("detail", "sys:dept:list", Long.class);
-        assertPermission("create", "sys:dept:add", DeptRequest.class);
-        assertPermission("update", "sys:dept:edit", Long.class, DeptRequest.class);
-        assertPermission("delete", "sys:dept:delete", Long.class);
-
+    @DisplayName("审计契约：写操作 @AuditLog 均就位")
+    void endpointsShouldDeclareAuditContract() throws Exception {
         assertAuditLog("create", DeptRequest.class);
         assertAuditLog("update", Long.class, DeptRequest.class);
         assertAuditLog("delete", Long.class);

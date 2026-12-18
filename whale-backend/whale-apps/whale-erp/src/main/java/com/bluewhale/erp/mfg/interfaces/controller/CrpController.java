@@ -1,6 +1,5 @@
 package com.bluewhale.erp.mfg.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.erp.mfg.application.service.CrpAppService;
 import com.bluewhale.erp.mfg.application.view.CrpView;
@@ -34,7 +33,6 @@ public class CrpController {
      * @return CRP 结果
      */
     @GetMapping("/load")
-    @RequirePermission("sys:erp:mfg:crp:view")
     public Result<CrpView> load(
             @RequestParam(value = "fromDate", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,

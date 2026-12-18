@@ -1,6 +1,5 @@
 package com.bluewhale.pdm.collab.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -50,7 +49,6 @@ public class PdmClbReviewController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:pdm:collab:review:list")
     public Result<PageResult<PdmClbReviewVO>> page(PdmClbReviewQueryRequest request) {
         return Result.ok(reviewService.page(request));
     }
@@ -62,7 +60,6 @@ public class PdmClbReviewController {
      * @return 评审视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:pdm:collab:review:list")
     public Result<PdmClbReviewVO> detail(@PathVariable Long id) {
         return Result.ok(reviewService.detail(id));
     }
@@ -75,7 +72,6 @@ public class PdmClbReviewController {
      * @return 评审视图
      */
     @PostMapping
-    @RequirePermission("sys:pdm:collab:review:add")
     @AuditLog(module = MODULE, type = OperateType.CREATE, operation = "新建研发评审", targetType = TARGET_TYPE)
     public Result<PdmClbReviewVO> create(@Valid @RequestBody PdmClbReviewSaveRequest request,
                                          HttpServletRequest servletRequest) {
@@ -91,7 +87,6 @@ public class PdmClbReviewController {
      * @return 评审视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:pdm:collab:review:edit")
     @AuditLog(module = MODULE, type = OperateType.UPDATE, operation = "更新研发评审", targetType = TARGET_TYPE)
     public Result<PdmClbReviewVO> update(@PathVariable Long id,
                                          @Valid @RequestBody PdmClbReviewSaveRequest request,
@@ -109,7 +104,6 @@ public class PdmClbReviewController {
      * @return 评审视图
      */
     @PostMapping("/{id}/close")
-    @RequirePermission("sys:pdm:collab:review:close")
     @AuditLog(module = MODULE, type = OperateType.UPDATE, operation = "关闭研发评审", targetType = TARGET_TYPE)
     public Result<PdmClbReviewVO> close(@PathVariable Long id,
                                         @Valid @RequestBody PdmClbReviewCloseRequest request,
@@ -125,7 +119,6 @@ public class PdmClbReviewController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:pdm:collab:review:edit")
     @AuditLog(module = MODULE, type = OperateType.DELETE, operation = "删除研发评审", targetType = TARGET_TYPE)
     public Result<Void> delete(@PathVariable Long id) {
         reviewService.delete(id);

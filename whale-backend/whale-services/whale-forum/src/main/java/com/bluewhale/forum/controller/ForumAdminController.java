@@ -1,6 +1,5 @@
 package com.bluewhale.forum.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -72,7 +71,6 @@ public class ForumAdminController {
      * @return 分页结果
      */
     @GetMapping("/audit/page")
-    @RequirePermission(ForumPermissions.MANAGE_AUDIT)
     public Result<PageResult<AuditItemVO>> auditPage(
             @RequestParam(value = "targetType", required = false) String targetType,
             @RequestParam(value = "current", required = false) Long current,
@@ -89,7 +87,6 @@ public class ForumAdminController {
      * @return 空结果
      */
     @PostMapping("/audit/pass")
-    @RequirePermission(ForumPermissions.MANAGE_AUDIT)
     @AuditLog(operation = "论坛审核通过", type = OperateType.UPDATE, targetType = "fm_thread")
     public Result<Void> pass(@Valid @RequestBody AuditActionRequest body, HttpServletRequest request) {
         auditService.pass(body.getTargetType(), body.getTargetId(), body.getRemark(), ForumActor.from(request));
@@ -104,7 +101,6 @@ public class ForumAdminController {
      * @return 空结果
      */
     @PostMapping("/audit/reject")
-    @RequirePermission(ForumPermissions.MANAGE_AUDIT)
     @AuditLog(operation = "论坛审核驳回", type = OperateType.UPDATE, targetType = "fm_thread")
     public Result<Void> reject(@Valid @RequestBody AuditActionRequest body, HttpServletRequest request) {
         auditService.reject(body.getTargetType(), body.getTargetId(), body.getRemark(), ForumActor.from(request));
@@ -121,7 +117,6 @@ public class ForumAdminController {
      * @return 分页结果
      */
     @GetMapping("/report/page")
-    @RequirePermission(ForumPermissions.MANAGE_DISPOSE)
     public Result<PageResult<ReportVO>> reportPage(
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "current", required = false) Long current,
@@ -139,7 +134,6 @@ public class ForumAdminController {
      * @return 空结果
      */
     @PostMapping("/report/{id}/handle")
-    @RequirePermission(ForumPermissions.MANAGE_DISPOSE)
     @AuditLog(operation = "处理论坛举报", type = OperateType.UPDATE, targetType = "fm_report")
     public Result<Void> handleReport(@PathVariable("id") Long id,
                                      @Valid @RequestBody ReportHandleRequest body,
@@ -157,7 +151,6 @@ public class ForumAdminController {
      * @return 空结果
      */
     @PostMapping("/thread/{id}/remove")
-    @RequirePermission(ForumPermissions.MANAGE_DISPOSE)
     @AuditLog(operation = "删除论坛帖子（治理）", type = OperateType.DELETE, targetType = "fm_thread")
     public Result<Void> removeThread(@PathVariable("id") Long id,
                                      @Valid @RequestBody ModerationRequest body,
@@ -175,7 +168,6 @@ public class ForumAdminController {
      * @return 空结果
      */
     @PostMapping("/post/{id}/remove")
-    @RequirePermission(ForumPermissions.MANAGE_DISPOSE)
     @AuditLog(operation = "删除论坛楼层（治理）", type = OperateType.DELETE, targetType = "fm_post")
     public Result<Void> removePost(@PathVariable("id") Long id,
                                    @Valid @RequestBody ModerationRequest body,
@@ -193,7 +185,6 @@ public class ForumAdminController {
      * @return 空结果
      */
     @PostMapping("/thread/{id}/essence")
-    @RequirePermission(ForumPermissions.MANAGE_DISPOSE)
     @AuditLog(operation = "论坛题金榜（加精）", type = OperateType.UPDATE, targetType = "fm_thread")
     public Result<Void> featureThread(@PathVariable("id") Long id,
                                       @Valid @RequestBody ModerationRequest body,
@@ -211,7 +202,6 @@ public class ForumAdminController {
      * @return 空结果
      */
     @PostMapping("/thread/{id}/unessence")
-    @RequirePermission(ForumPermissions.MANAGE_DISPOSE)
     @AuditLog(operation = "论坛撤销精华", type = OperateType.UPDATE, targetType = "fm_thread")
     public Result<Void> unfeatureThread(@PathVariable("id") Long id,
                                         @Valid @RequestBody ModerationRequest body,
@@ -229,7 +219,6 @@ public class ForumAdminController {
      * @return 空结果
      */
     @PostMapping("/user/{id}/ban")
-    @RequirePermission(ForumPermissions.MANAGE_DISPOSE)
     @AuditLog(operation = "论坛禁言/封号", type = OperateType.UPDATE, targetType = "fm_user_ban")
     public Result<Void> banUser(@PathVariable("id") Long id,
                                 @Valid @RequestBody ModerationRequest body,
@@ -248,7 +237,6 @@ public class ForumAdminController {
      * @return 解除条数
      */
     @PostMapping("/user/{id}/release")
-    @RequirePermission(ForumPermissions.MANAGE_DISPOSE)
     @AuditLog(operation = "解除论坛禁言", type = OperateType.UPDATE, targetType = "fm_user_ban")
     public Result<Integer> releaseUser(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(moderationService.release(id, ForumActor.from(request)));
@@ -261,7 +249,6 @@ public class ForumAdminController {
      * @return 生效记录；无则数据为 null
      */
     @GetMapping("/user/{id}/ban")
-    @RequirePermission(ForumPermissions.MANAGE_DISPOSE)
     public Result<Object> activeBan(@PathVariable("id") Long id) {
         return Result.ok(banService.activeBan(id));
     }
@@ -275,7 +262,6 @@ public class ForumAdminController {
      * @return 分页结果
      */
     @GetMapping("/sensitive/page")
-    @RequirePermission(ForumPermissions.MANAGE_BOARD)
     public Result<PageResult<SensitiveWordVO>> sensitivePage(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "current", required = false) Long current,
@@ -291,7 +277,6 @@ public class ForumAdminController {
      * @return 词条ID
      */
     @PostMapping("/sensitive")
-    @RequirePermission(ForumPermissions.MANAGE_BOARD)
     @AuditLog(operation = "维护论坛敏感词", type = OperateType.UPDATE, targetType = "fm_sensitive_word")
     public Result<Long> saveSensitive(@Valid @RequestBody SensitiveWordSaveRequest body,
                                       HttpServletRequest request) {
@@ -305,7 +290,6 @@ public class ForumAdminController {
      * @return 空结果
      */
     @DeleteMapping("/sensitive/{id}")
-    @RequirePermission(ForumPermissions.MANAGE_BOARD)
     @AuditLog(operation = "删除论坛敏感词", type = OperateType.DELETE, targetType = "fm_sensitive_word")
     public Result<Void> deleteSensitive(@PathVariable("id") Long id) {
         sensitiveWordService.remove(id);
@@ -318,7 +302,6 @@ public class ForumAdminController {
      * @return 加载到的词条数
      */
     @PostMapping("/sensitive/reload")
-    @RequirePermission(ForumPermissions.MANAGE_BOARD)
     public Result<Integer> reloadSensitive() {
         return Result.ok(sensitiveWordService.reload());
     }
@@ -330,7 +313,6 @@ public class ForumAdminController {
      * @return 成功条数
      */
     @PostMapping("/notify/flush")
-    @RequirePermission(ForumPermissions.MANAGE_BOARD)
     public Result<Integer> flushNotify(@RequestParam(value = "limit", required = false) Integer limit) {
         return Result.ok(notifyService.flushPending(limit == null ? 100 : limit));
     }
@@ -348,7 +330,6 @@ public class ForumAdminController {
      * @return 对账结果
      */
     @PostMapping("/count/reconcile")
-    @RequirePermission(ForumPermissions.MANAGE_OPS)
     @AuditLog(operation = "论坛计数对账", type = OperateType.UPDATE, targetType = "fm_thread")
     public Result<ReconcileReportVO> reconcileCounts(
             @RequestParam(value = "fix", required = false) Boolean fix,

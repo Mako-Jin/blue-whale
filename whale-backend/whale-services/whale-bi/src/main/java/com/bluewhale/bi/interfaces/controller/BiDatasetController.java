@@ -1,6 +1,5 @@
 package com.bluewhale.bi.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.bi.application.command.DatasetSaveCommand;
 import com.bluewhale.bi.application.command.DatasetValidateCommand;
 import com.bluewhale.bi.application.service.BiDatasetService;
@@ -48,7 +47,6 @@ public class BiDatasetController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:bi:dataset:list")
     public Result<PageResult<DatasetView>> page(@RequestParam(defaultValue = "1") int current,
                                                 @RequestParam(defaultValue = "20") int size,
                                                 @RequestParam(required = false) String keyword,
@@ -63,7 +61,6 @@ public class BiDatasetController {
      * @return 数据集视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:bi:dataset:list")
     public Result<DatasetView> detail(@PathVariable Long id) {
         return Result.ok(datasetService.detail(id));
     }
@@ -75,7 +72,6 @@ public class BiDatasetController {
      * @return 新建的数据集
      */
     @PostMapping
-    @RequirePermission("sys:bi:dataset:manage")
     @AuditLog(operation = "新增 BI 数据集", type = OperateType.CREATE, targetType = "bi_dataset")
     public Result<DatasetView> create(@Valid @RequestBody DatasetSaveCommand command) {
         return Result.ok(datasetService.create(command));
@@ -89,7 +85,6 @@ public class BiDatasetController {
      * @return 更新后的数据集
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:bi:dataset:manage")
     @AuditLog(operation = "编辑 BI 数据集", type = OperateType.UPDATE,
             targetType = "bi_dataset", targetId = "#id")
     public Result<DatasetView> update(@PathVariable Long id,
@@ -104,7 +99,6 @@ public class BiDatasetController {
      * @return 成功响应
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:bi:dataset:manage")
     @AuditLog(operation = "删除 BI 数据集", type = OperateType.DELETE,
             targetType = "bi_dataset", targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
@@ -119,7 +113,6 @@ public class BiDatasetController {
      * @return 校验结果
      */
     @PostMapping("/validate")
-    @RequirePermission("sys:bi:dataset:manage")
     public Result<DatasetValidateView> validate(@Valid @RequestBody DatasetValidateCommand command) {
         return Result.ok(datasetService.validate(command));
     }
@@ -131,7 +124,6 @@ public class BiDatasetController {
      * @return 字段发现结果
      */
     @PostMapping("/{id}/fields")
-    @RequirePermission("sys:bi:dataset:manage")
     public Result<DatasetValidateView> refreshFields(@PathVariable Long id) {
         return Result.ok(datasetService.refreshFields(id));
     }
@@ -143,7 +135,6 @@ public class BiDatasetController {
      * @return 预览结果
      */
     @PostMapping("/{id}/preview")
-    @RequirePermission("sys:bi:dataset:manage")
     public Result<PreviewView> preview(@PathVariable Long id) {
         return Result.ok(datasetService.preview(id));
     }

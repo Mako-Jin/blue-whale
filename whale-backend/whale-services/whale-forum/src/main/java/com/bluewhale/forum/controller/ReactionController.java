@@ -1,12 +1,10 @@
 package com.bluewhale.forum.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.forum.common.ForumActor;
-import com.bluewhale.forum.common.ForumPermissions;
 import com.bluewhale.forum.dto.ReactionStateVO;
 import com.bluewhale.forum.dto.ThreadListItemVO;
 import com.bluewhale.forum.service.ReactionService;
@@ -47,7 +45,6 @@ public class ReactionController {
      * @return 操作后的选中态与计数
      */
     @PutMapping("/reaction/thread/{id}")
-    @RequirePermission(ForumPermissions.REACTION_USE)
     @AuditLog(operation = "论坛投花/收藏", type = OperateType.UPDATE, targetType = "fm_reaction")
     public Result<ReactionStateVO> add(@PathVariable("id") Long id,
                                        @RequestParam(value = "type", defaultValue = "LIKE") String type,
@@ -64,7 +61,6 @@ public class ReactionController {
      * @return 操作后的选中态与计数
      */
     @DeleteMapping("/reaction/thread/{id}")
-    @RequirePermission(ForumPermissions.REACTION_USE)
     @AuditLog(operation = "论坛取消投花/收藏", type = OperateType.UPDATE, targetType = "fm_reaction")
     public Result<ReactionStateVO> cancel(@PathVariable("id") Long id,
                                           @RequestParam(value = "type", defaultValue = "LIKE") String type,
@@ -80,7 +76,6 @@ public class ReactionController {
      * @return 互动状态
      */
     @GetMapping("/thread/{id}/reactions/my")
-    @RequirePermission(ForumPermissions.BROWSE)
     public Result<ReactionStateVO> my(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(reactionService.state(id, ForumActor.from(request)));
     }
@@ -94,7 +89,6 @@ public class ReactionController {
      * @return 帖子分页
      */
     @GetMapping("/my/collections")
-    @RequirePermission(ForumPermissions.BROWSE)
     public Result<PageResult<ThreadListItemVO>> collections(
             @RequestParam(value = "current", defaultValue = "1") long current,
             @RequestParam(value = "size", defaultValue = "20") long size,

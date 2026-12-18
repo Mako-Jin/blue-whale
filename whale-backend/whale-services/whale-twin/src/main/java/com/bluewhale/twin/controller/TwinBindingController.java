@@ -1,6 +1,5 @@
 package com.bluewhale.twin.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.twin.dto.BindingSaveRequest;
 import com.bluewhale.twin.dto.BindingStateVO;
@@ -41,7 +40,6 @@ public class TwinBindingController {
      * @return 绑定视图列表
      */
     @GetMapping
-    @RequirePermission("sys:twin:scene")
     public Result<List<BindingVO>> list(@PathVariable("sceneId") Long sceneId) {
         return Result.ok(bindingService.list(sceneId));
     }
@@ -54,7 +52,6 @@ public class TwinBindingController {
      * @return 视图对象
      */
     @PostMapping
-    @RequirePermission("sys:twin:scene")
     public Result<BindingVO> create(@PathVariable("sceneId") Long sceneId,
                                     @Valid @RequestBody BindingSaveRequest request) {
         return Result.ok(bindingService.create(sceneId, request));
@@ -69,7 +66,6 @@ public class TwinBindingController {
      * @return 视图对象
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:twin:scene")
     public Result<BindingVO> update(@PathVariable("sceneId") Long sceneId,
                                     @PathVariable("id") Long id,
                                     @Valid @RequestBody BindingSaveRequest request) {
@@ -84,7 +80,6 @@ public class TwinBindingController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:twin:scene")
     public Result<Void> delete(@PathVariable("sceneId") Long sceneId,
                                @PathVariable("id") Long id) {
         bindingService.delete(sceneId, id);
@@ -99,7 +94,6 @@ public class TwinBindingController {
      * @return 视图对象
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:twin:scene")
     public Result<BindingVO> get(@PathVariable("sceneId") Long sceneId,
                                  @PathVariable("id") Long id) {
         return Result.ok(bindingService.get(sceneId, id));
@@ -112,7 +106,6 @@ public class TwinBindingController {
      * @return 实时态列表
      */
     @GetMapping("/state")
-    @RequirePermission("sys:twin:scene")
     public Result<List<BindingStateVO>> state(@PathVariable("sceneId") Long sceneId) {
         return Result.ok(runtimeService.currentStates(sceneId));
     }

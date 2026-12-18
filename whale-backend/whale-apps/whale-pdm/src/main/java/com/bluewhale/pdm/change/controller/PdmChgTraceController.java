@@ -1,6 +1,5 @@
 package com.bluewhale.pdm.change.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.pdm.change.dto.PdmChgTraceQueryRequest;
@@ -35,7 +34,6 @@ public class PdmChgTraceController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:pdm:change:trace:list")
     public Result<PageResult<PdmChgTraceVO>> page(PdmChgTraceQueryRequest request) {
         return Result.ok(traceService.page(request));
     }
@@ -48,7 +46,6 @@ public class PdmChgTraceController {
      * @return 时间线
      */
     @GetMapping("/timeline")
-    @RequirePermission("sys:pdm:change:trace:list")
     public Result<List<PdmChgTraceVO>> timeline(@RequestParam String objectType,
                                                 @RequestParam Long objectId) {
         return Result.ok(traceService.timeline(objectType, objectId));

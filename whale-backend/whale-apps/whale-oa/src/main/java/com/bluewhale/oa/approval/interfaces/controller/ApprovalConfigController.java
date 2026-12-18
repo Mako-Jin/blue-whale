@@ -1,6 +1,5 @@
 package com.bluewhale.oa.approval.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -44,7 +43,6 @@ public class ApprovalConfigController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:oa:approval:config:list")
     public Result<PageResult<ApprovalConfigView>> page(ApprovalConfigQuery query) {
         return Result.ok(approvalConfigAppService.page(query));
     }
@@ -56,7 +54,6 @@ public class ApprovalConfigController {
      * @return 配置详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:oa:approval:config:list")
     public Result<ApprovalConfigView> detail(@PathVariable Long id) {
         return Result.ok(approvalConfigAppService.detail(id));
     }
@@ -68,7 +65,6 @@ public class ApprovalConfigController {
      * @return 新增后的配置
      */
     @PostMapping
-    @RequirePermission("sys:oa:approval:config:edit")
     @AuditLog(operation = "新增审批配置", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<ApprovalConfigView> create(@Valid @RequestBody ApprovalConfigSaveCommand command) {
         return Result.ok(approvalConfigAppService.create(command));
@@ -82,7 +78,6 @@ public class ApprovalConfigController {
      * @return 更新后的配置
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:oa:approval:config:edit")
     @AuditLog(operation = "更新审批配置", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<ApprovalConfigView> update(@PathVariable Long id,
                                              @Valid @RequestBody ApprovalConfigSaveCommand command) {
@@ -97,7 +92,6 @@ public class ApprovalConfigController {
      * @return 更新后的配置
      */
     @PutMapping("/{id}/enabled")
-    @RequirePermission("sys:oa:approval:config:edit")
     @AuditLog(operation = "启停审批配置", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<ApprovalConfigView> changeEnabled(@PathVariable Long id, @RequestParam boolean enabled) {
         return Result.ok(approvalConfigAppService.changeEnabled(id, enabled));

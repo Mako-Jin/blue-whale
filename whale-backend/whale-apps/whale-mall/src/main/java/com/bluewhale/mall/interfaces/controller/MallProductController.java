@@ -1,6 +1,5 @@
 package com.bluewhale.mall.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -10,7 +9,6 @@ import com.bluewhale.mall.catalog.application.service.ProductAppService;
 import com.bluewhale.mall.catalog.application.view.SpuDetailView;
 import com.bluewhale.mall.catalog.application.view.SpuView;
 import com.bluewhale.mall.catalog.domain.model.SpuQuery;
-import com.bluewhale.mall.common.MallPermissions;
 import com.bluewhale.mall.interfaces.support.MallActorContext;
 import com.bluewhale.mall.interfaces.support.PageParams;
 import jakarta.servlet.http.HttpServletRequest;
@@ -55,7 +53,6 @@ public class MallProductController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(MallPermissions.PRODUCT_LIST)
     public Result<PageResult<SpuView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "categoryId", required = false) Long categoryId,
@@ -82,7 +79,6 @@ public class MallProductController {
      * @return 详情
      */
     @GetMapping("/{id}")
-    @RequirePermission(MallPermissions.PRODUCT_LIST)
     public Result<SpuDetailView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(productAppService.detail(id, MallActorContext.from(request)));
     }
@@ -95,7 +91,6 @@ public class MallProductController {
      * @return 商品 ID
      */
     @PostMapping
-    @RequirePermission(MallPermissions.PRODUCT_MANAGE)
     @AuditLog(operation = "新建商城商品", type = OperateType.CREATE, targetType = "mall_spu")
     public Result<Long> create(@Valid @RequestBody SpuSaveCommand command, HttpServletRequest request) {
         return Result.ok(productAppService.create(command, MallActorContext.from(request)));
@@ -110,7 +105,6 @@ public class MallProductController {
      * @return 空结果
      */
     @PutMapping("/{id}")
-    @RequirePermission(MallPermissions.PRODUCT_MANAGE)
     @AuditLog(operation = "编辑商城商品", type = OperateType.UPDATE, targetType = "mall_spu")
     public Result<Void> update(@PathVariable("id") Long id,
                                @Valid @RequestBody SpuSaveCommand command,
@@ -128,7 +122,6 @@ public class MallProductController {
      * @return 空结果
      */
     @PutMapping("/{id}/status")
-    @RequirePermission(MallPermissions.PRODUCT_PUBLISH)
     @AuditLog(operation = "商城商品上下架", type = OperateType.UPDATE, targetType = "mall_spu")
     public Result<Void> changeStatus(@PathVariable("id") Long id,
                                      @RequestParam("status") String status,
@@ -145,7 +138,6 @@ public class MallProductController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission(MallPermissions.PRODUCT_MANAGE)
     @AuditLog(operation = "删除商城商品", type = OperateType.DELETE, targetType = "mall_spu")
     public Result<Void> remove(@PathVariable("id") Long id, HttpServletRequest request) {
         productAppService.remove(id, MallActorContext.from(request));

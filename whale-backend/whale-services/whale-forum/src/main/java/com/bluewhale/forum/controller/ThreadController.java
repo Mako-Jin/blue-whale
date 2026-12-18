@@ -1,12 +1,10 @@
 package com.bluewhale.forum.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.forum.common.ForumActor;
-import com.bluewhale.forum.common.ForumPermissions;
 import com.bluewhale.forum.dto.ThreadCreateRequest;
 import com.bluewhale.forum.dto.ThreadDetailVO;
 import com.bluewhale.forum.dto.ThreadListItemVO;
@@ -45,7 +43,6 @@ public class ThreadController {
      * @return 新帖详情（审核版块返回 PENDING）
      */
     @PostMapping
-    @RequirePermission(ForumPermissions.THREAD_ADD)
     @AuditLog(operation = "发布论坛帖子", type = OperateType.CREATE, targetType = "fm_thread")
     public Result<ThreadDetailVO> create(@Valid @RequestBody ThreadCreateRequest body,
                                          HttpServletRequest request) {
@@ -60,7 +57,6 @@ public class ThreadController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(ForumPermissions.BROWSE)
     public Result<PageResult<ThreadListItemVO>> page(ThreadQuery query, HttpServletRequest request) {
         return Result.ok(threadService.page(query, ForumActor.from(request)));
     }
@@ -73,7 +69,6 @@ public class ThreadController {
      * @return 帖子详情
      */
     @GetMapping("/{id}")
-    @RequirePermission(ForumPermissions.BROWSE)
     public Result<ThreadDetailVO> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(threadService.detail(id, ForumActor.from(request)));
     }
@@ -87,7 +82,6 @@ public class ThreadController {
      * @return 编辑后的详情
      */
     @PutMapping("/{id}")
-    @RequirePermission(ForumPermissions.THREAD_EDIT)
     @AuditLog(operation = "编辑论坛帖子", type = OperateType.UPDATE, targetType = "fm_thread")
     public Result<ThreadDetailVO> update(@PathVariable("id") Long id,
                                          @RequestBody ThreadUpdateRequest body,
@@ -103,7 +97,6 @@ public class ThreadController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission(ForumPermissions.THREAD_REMOVE)
     @AuditLog(operation = "删除论坛帖子", type = OperateType.DELETE, targetType = "fm_thread")
     public Result<Void> delete(@PathVariable("id") Long id, HttpServletRequest request) {
         threadService.delete(id, ForumActor.from(request));

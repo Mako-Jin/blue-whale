@@ -1,12 +1,10 @@
 package com.bluewhale.crm.sales.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.core.query.PageQuery;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.interfaces.support.CrmActorContext;
 import com.bluewhale.crm.interfaces.support.PageParams;
 import com.bluewhale.crm.sales.application.command.LeadActivityCreateCommand;
@@ -63,7 +61,6 @@ public class LeadController {
      * @return 线索分页
      */
     @GetMapping("/page")
-    @RequirePermission(CrmPermissions.LEAD_LIST)
     public Result<PageResult<LeadView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "status", required = false) String status,
@@ -92,7 +89,6 @@ public class LeadController {
      * @return 疑似重复线索
      */
     @GetMapping("/duplicate-check")
-    @RequirePermission(CrmPermissions.LEAD_CREATE)
     public Result<List<LeadView>> duplicateCheck(
             @RequestParam(value = "phone", required = false) String phone,
             @RequestParam(value = "email", required = false) String email) {
@@ -107,7 +103,6 @@ public class LeadController {
      * @return 线索视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(CrmPermissions.LEAD_LIST)
     public Result<LeadView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(leadAppService.detail(id, CrmActorContext.from(request)));
     }
@@ -120,7 +115,6 @@ public class LeadController {
      * @return 线索视图
      */
     @PostMapping
-    @RequirePermission(CrmPermissions.LEAD_CREATE)
     @AuditLog(operation = "新建线索", type = OperateType.CREATE, targetType = "crm_lead", recordParams = false)
     public Result<LeadView> create(@Valid @RequestBody LeadSaveCommand command, HttpServletRequest request) {
         return Result.ok(leadAppService.create(command, CrmActorContext.from(request)));
@@ -135,7 +129,6 @@ public class LeadController {
      * @return 线索视图
      */
     @PutMapping("/{id}")
-    @RequirePermission(CrmPermissions.LEAD_UPDATE)
     @AuditLog(operation = "编辑线索", type = OperateType.UPDATE, targetType = "crm_lead",
             targetId = "#id", recordParams = false)
     public Result<LeadView> update(@PathVariable("id") Long id, @Valid @RequestBody LeadSaveCommand command,
@@ -152,7 +145,6 @@ public class LeadController {
      * @return 线索视图
      */
     @PutMapping("/{id}/status")
-    @RequirePermission(CrmPermissions.LEAD_UPDATE)
     @AuditLog(operation = "推进线索状态", type = OperateType.UPDATE, targetType = "crm_lead", targetId = "#id")
     public Result<LeadView> advance(@PathVariable("id") Long id, @Valid @RequestBody LeadStatusCommand command,
                                     HttpServletRequest request) {
@@ -168,7 +160,6 @@ public class LeadController {
      * @return 线索视图
      */
     @PostMapping("/{id}/assign")
-    @RequirePermission(CrmPermissions.LEAD_ASSIGN)
     @AuditLog(operation = "分配线索", type = OperateType.UPDATE, targetType = "crm_lead", targetId = "#id")
     public Result<LeadView> assign(@PathVariable("id") Long id, @Valid @RequestBody LeadAssignCommand command,
                                    HttpServletRequest request) {
@@ -184,7 +175,6 @@ public class LeadController {
      * @return 线索视图
      */
     @PostMapping("/{id}/invalid")
-    @RequirePermission(CrmPermissions.LEAD_INVALID)
     @AuditLog(operation = "标记线索无效", type = OperateType.UPDATE, targetType = "crm_lead", targetId = "#id")
     public Result<LeadView> invalidate(@PathVariable("id") Long id, @Valid @RequestBody LeadInvalidCommand command,
                                        HttpServletRequest request) {
@@ -200,7 +190,6 @@ public class LeadController {
      * @return 转化结果
      */
     @PostMapping("/{id}/convert")
-    @RequirePermission(CrmPermissions.LEAD_CONVERT)
     @AuditLog(operation = "线索转化", type = OperateType.UPDATE, targetType = "crm_lead",
             targetId = "#id", recordParams = false)
     public Result<LeadConvertResultView> convert(@PathVariable("id") Long id,
@@ -222,7 +211,6 @@ public class LeadController {
      * @return 活动分页
      */
     @GetMapping("/{id}/activity")
-    @RequirePermission(CrmPermissions.LEAD_LIST)
     public Result<PageResult<LeadActivityView>> activityPage(
             @PathVariable("id") Long id,
             @RequestParam(value = "current", required = false) Long current,
@@ -245,7 +233,6 @@ public class LeadController {
      * @return 活动视图
      */
     @PostMapping("/{id}/activity")
-    @RequirePermission(CrmPermissions.LEAD_UPDATE)
     @AuditLog(operation = "追加线索活动", type = OperateType.CREATE, targetType = "crm_lead",
             targetId = "#id", recordParams = false)
     public Result<LeadActivityView> addActivity(@PathVariable("id") Long id,

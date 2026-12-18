@@ -1,9 +1,7 @@
 package com.bluewhale.forum.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.forum.common.ForumActor;
-import com.bluewhale.forum.common.ForumPermissions;
 import com.bluewhale.forum.dto.ProfileVO;
 import com.bluewhale.forum.service.ProfileService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -32,7 +30,6 @@ public class ProfileController {
      * @return 主页视图
      */
     @GetMapping("/me")
-    @RequirePermission(ForumPermissions.BROWSE)
     public Result<ProfileVO> me(HttpServletRequest request) {
         return Result.ok(profileService.profile(ForumActor.from(request).userId()));
     }
@@ -44,7 +41,6 @@ public class ProfileController {
      * @return 主页视图
      */
     @GetMapping("/{userId}")
-    @RequirePermission(ForumPermissions.BROWSE)
     public Result<ProfileVO> profile(@PathVariable("userId") Long userId) {
         return Result.ok(profileService.profile(userId));
     }

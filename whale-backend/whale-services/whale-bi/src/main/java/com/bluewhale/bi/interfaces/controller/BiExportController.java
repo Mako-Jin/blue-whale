@@ -1,6 +1,5 @@
 package com.bluewhale.bi.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.bi.application.command.ExportCommand;
 import com.bluewhale.bi.application.service.BiExportService;
 import com.bluewhale.bi.application.view.ExportFileView;
@@ -58,7 +57,6 @@ public class BiExportController {
      * @return 分页结果
      */
     @GetMapping
-    @RequirePermission("sys:bi:data:export")
     public Result<PageResult<ExportTaskView>> page(@RequestParam(defaultValue = "1") int current,
                                                    @RequestParam(defaultValue = "20") int size,
                                                    @RequestParam(required = false) String status) {
@@ -73,7 +71,6 @@ public class BiExportController {
      * @return 任务（初始为 PENDING）
      */
     @PostMapping
-    @RequirePermission("sys:bi:data:export")
     @AuditLog(operation = "BI导出数据", type = OperateType.OTHER, targetType = "bi_export")
     public Result<ExportTaskView> submit(@Valid @RequestBody ExportCommand command,
                                          HttpServletRequest request) {
@@ -87,7 +84,6 @@ public class BiExportController {
      * @return 任务视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:bi:data:export")
     public Result<ExportTaskView> detail(@PathVariable Long id) {
         return Result.ok(exportService.detail(id));
     }
@@ -102,7 +98,6 @@ public class BiExportController {
      * @return CSV / XLSX 附件
      */
     @GetMapping("/{id}/download")
-    @RequirePermission("sys:bi:data:export")
     public ResponseEntity<byte[]> download(@PathVariable Long id) {
         ExportFileView file = exportService.download(id);
         HttpHeaders headers = new HttpHeaders();

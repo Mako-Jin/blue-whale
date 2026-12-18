@@ -5,7 +5,6 @@ import com.bluewhale.auth.application.model.command.SaveMenuCommand;
 import com.bluewhale.auth.interfaces.api.MenuApi;
 import com.bluewhale.auth.interfaces.dto.request.MenuRequest;
 import com.bluewhale.auth.interfaces.dto.response.MenuResponse;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.starter.assemble.MenuAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
@@ -37,7 +36,6 @@ public class MenuController implements MenuApi {
      * @return 菜单树节点列表
      */
     @Override
-    @RequirePermission("sys:menu:list")
     public Result<List<MenuResponse>> tree() {
         return Result.ok(menuAssembler.toResponses(menuAppService.tree()));
     }
@@ -49,7 +47,6 @@ public class MenuController implements MenuApi {
      * @return 菜单响应
      */
     @Override
-    @RequirePermission("sys:menu:list")
     public Result<MenuResponse> detail(@PathVariable Long id) {
         return Result.ok(menuAssembler.toResponse(menuAppService.getDetail(id)));
     }
@@ -61,7 +58,6 @@ public class MenuController implements MenuApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:menu:add")
     @AuditLog(operation = "创建菜单", type = OperateType.CREATE, targetType = "sys_menu")
     public Result<Void> create(@Valid @RequestBody MenuRequest request) {
         menuAppService.create(toCommand(request));
@@ -76,7 +72,6 @@ public class MenuController implements MenuApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:menu:edit")
     @AuditLog(operation = "更新菜单", type = OperateType.UPDATE, targetType = "sys_menu", targetId = "#id")
     public Result<Void> update(@PathVariable Long id, @Valid @RequestBody MenuRequest request) {
         menuAppService.update(id, toCommand(request));
@@ -90,7 +85,6 @@ public class MenuController implements MenuApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:menu:delete")
     @AuditLog(operation = "删除菜单", type = OperateType.DELETE, targetType = "sys_menu", targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         menuAppService.delete(id);

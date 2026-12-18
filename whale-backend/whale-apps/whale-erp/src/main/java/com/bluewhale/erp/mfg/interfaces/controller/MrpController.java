@@ -1,6 +1,5 @@
 package com.bluewhale.erp.mfg.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -43,7 +42,6 @@ public class MrpController {
      * @return 运行记录详情
      */
     @PostMapping("/runs")
-    @RequirePermission("sys:erp:mrp:run")
     @AuditLog(operation = "执行MRP运算", targetType = "erp_mfg_mrp_run", type = OperateType.CREATE)
     public Result<MrpRunView> run(@Valid @RequestBody MrpRunCommand command) {
         return Result.ok(mrpAppService.run(command));
@@ -56,7 +54,6 @@ public class MrpController {
      * @return 新运行记录详情
      */
     @PostMapping("/runs/{id}/rerun")
-    @RequirePermission("sys:erp:mrp:run")
     @AuditLog(operation = "重跑MRP运算", targetType = "erp_mfg_mrp_run", type = OperateType.UPDATE)
     public Result<MrpRunView> rerun(@PathVariable Long id) {
         return Result.ok(mrpAppService.rerun(id));
@@ -73,7 +70,6 @@ public class MrpController {
      * @return 运行记录分页
      */
     @GetMapping("/runs/page")
-    @RequirePermission("sys:erp:mrp:run:list")
     public Result<PageResult<MrpRunView>> pageRuns(
             @ModelAttribute MrpQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -92,7 +88,6 @@ public class MrpController {
      * @return 运行记录详情
      */
     @GetMapping("/runs/{id}")
-    @RequirePermission("sys:erp:mrp:run:list")
     public Result<MrpRunView> detailRun(@PathVariable Long id) {
         return Result.ok(mrpAppService.detailRun(id));
     }
@@ -108,7 +103,6 @@ public class MrpController {
      * @return 计划订单分页
      */
     @GetMapping("/orders/page")
-    @RequirePermission("sys:erp:mrp:order:list")
     public Result<PageResult<MrpPlannedOrderView>> pageOrders(
             @ModelAttribute MrpQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -127,7 +121,6 @@ public class MrpController {
      * @return 计划订单详情
      */
     @GetMapping("/orders/{id}")
-    @RequirePermission("sys:erp:mrp:order:list")
     public Result<MrpPlannedOrderView> detailOrder(@PathVariable Long id) {
         return Result.ok(mrpAppService.detailOrder(id));
     }
@@ -140,7 +133,6 @@ public class MrpController {
      * @return 转单后的计划订单
      */
     @PostMapping("/orders/{id}/convert/purchase")
-    @RequirePermission("sys:erp:mrp:order:convert")
     @AuditLog(operation = "MRP计划订单转采购申请", targetType = "erp_mfg_mrp_planned_order",
             type = OperateType.UPDATE)
     public Result<MrpPlannedOrderView> convertToPurchase(
@@ -157,7 +149,6 @@ public class MrpController {
      * @return 转单后的计划订单
      */
     @PostMapping("/orders/{id}/convert/production")
-    @RequirePermission("sys:erp:mrp:order:convert")
     @AuditLog(operation = "MRP计划订单转生产订单", targetType = "erp_mfg_mrp_planned_order",
             type = OperateType.UPDATE)
     public Result<MrpPlannedOrderView> convertToProduction(

@@ -1,6 +1,5 @@
 package com.bluewhale.erp.qc.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -45,7 +44,6 @@ public class QcFmeaController {
      * @return 条目分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:qc:inspection:list")
     public Result<PageResult<FmeaView>> pageFmea(
             @ModelAttribute QcQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -64,7 +62,6 @@ public class QcFmeaController {
      * @return 条目
      */
     @PostMapping
-    @RequirePermission("sys:erp:qc:inspection:add")
     @AuditLog(operation = "新增 FMEA 条目", targetType = "erp_qc_fmea", type = OperateType.CREATE)
     public Result<FmeaView> createFmea(@Valid @RequestBody FmeaSaveCommand command) {
         return Result.ok(fmeaAppService.createFmea(command));
@@ -78,7 +75,6 @@ public class QcFmeaController {
      * @return 条目
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:erp:qc:inspection:add")
     @AuditLog(operation = "编辑 FMEA 条目", targetType = "erp_qc_fmea", type = OperateType.UPDATE)
     public Result<FmeaView> updateFmea(@PathVariable Long id,
                                        @Valid @RequestBody FmeaSaveCommand command) {

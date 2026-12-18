@@ -7,7 +7,6 @@ import com.bluewhale.auth.application.model.query.PermissionPageQuery;
 import com.bluewhale.auth.interfaces.api.PermissionApi;
 import com.bluewhale.auth.interfaces.dto.request.PermissionRequest;
 import com.bluewhale.auth.interfaces.dto.response.PermissionResponse;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.starter.assemble.PermissionAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
@@ -43,7 +42,6 @@ public class PermissionController implements PermissionApi {
      * @return 权限点分页结果
      */
     @Override
-    @RequirePermission("sys:permission:list")
     public Result<PageResult<PermissionResponse>> page(
         PageQuery pageQuery,
         @RequestParam(required = false) String keyword,
@@ -60,7 +58,6 @@ public class PermissionController implements PermissionApi {
      * @return 权限点响应
      */
     @Override
-    @RequirePermission("sys:permission:list")
     public Result<PermissionResponse> detail(@PathVariable Long id) {
         PermissionVO permissionVO = permissionAppService.getDetail(id);
         return Result.ok(permissionAssembler.toResponse(permissionVO));
@@ -73,7 +70,6 @@ public class PermissionController implements PermissionApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:permission:add")
     @AuditLog(operation = "创建权限点", type = OperateType.CREATE, targetType = "sys_permission")
     public Result<Void> create(@Valid @RequestBody PermissionRequest request) {
         permissionAppService.create(toCommand(request));
@@ -88,7 +84,6 @@ public class PermissionController implements PermissionApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:permission:edit")
     @AuditLog(
         operation = "更新权限点",
         type = OperateType.UPDATE,
@@ -107,7 +102,6 @@ public class PermissionController implements PermissionApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:permission:delete")
     @AuditLog(
         operation = "删除权限点",
         type = OperateType.DELETE,

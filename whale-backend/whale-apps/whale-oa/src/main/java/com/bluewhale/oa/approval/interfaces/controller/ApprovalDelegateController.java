@@ -1,6 +1,5 @@
 package com.bluewhale.oa.approval.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.context.RequestContextHolder;
@@ -45,7 +44,6 @@ public class ApprovalDelegateController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:oa:approval:delegate")
     public Result<PageResult<ApprovalDelegateRuleView>> page(@RequestParam(defaultValue = "1") long current,
                                                              @RequestParam(defaultValue = "10") long size) {
         return Result.ok(approvalDelegateAppService.page(currentActor(), current, size));
@@ -58,7 +56,6 @@ public class ApprovalDelegateController {
      * @return 规则
      */
     @PostMapping
-    @RequirePermission("sys:oa:approval:delegate")
     @AuditLog(operation = "新建审批代理规则", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<ApprovalDelegateRuleView> create(@Valid @RequestBody ApprovalDelegateRuleCommand command) {
         return Result.ok(approvalDelegateAppService.create(command, currentActor()));
@@ -72,7 +69,6 @@ public class ApprovalDelegateController {
      * @return 规则
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:oa:approval:delegate")
     @AuditLog(operation = "修改审批代理规则", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<ApprovalDelegateRuleView> update(@PathVariable Long id,
                                                    @Valid @RequestBody ApprovalDelegateRuleCommand command) {
@@ -86,7 +82,6 @@ public class ApprovalDelegateController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:oa:approval:delegate")
     @AuditLog(operation = "删除审批代理规则", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         approvalDelegateAppService.delete(id, currentActor());

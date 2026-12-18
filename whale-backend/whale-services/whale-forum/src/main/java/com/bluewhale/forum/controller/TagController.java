@@ -1,9 +1,7 @@
 package com.bluewhale.forum.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.forum.common.ForumActor;
-import com.bluewhale.forum.common.ForumPermissions;
 import com.bluewhale.forum.dto.TagStatVO;
 import com.bluewhale.forum.service.TagService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -38,7 +36,6 @@ public class TagController {
      * @return 标签聚合列表
      */
     @GetMapping("/list")
-    @RequirePermission(ForumPermissions.BROWSE)
     public Result<List<TagStatVO>> list(@RequestParam(value = "limit", required = false) Integer limit,
                                         HttpServletRequest request) {
         return Result.ok(tagService.list(limit, ForumActor.from(request)));

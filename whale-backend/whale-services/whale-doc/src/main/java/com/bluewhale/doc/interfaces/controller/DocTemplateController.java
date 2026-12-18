@@ -1,6 +1,5 @@
 package com.bluewhale.doc.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -48,7 +47,6 @@ public class DocTemplateController {
      * @return 模板列表
      */
     @GetMapping
-    @RequirePermission("sys:doc:page:list")
     public Result<List<DocTemplateVO>> list(@RequestParam(required = false) Long spaceId,
                                             HttpServletRequest httpRequest) {
         return Result.ok(templateService.list(spaceId, UserContext.requireUserId(httpRequest)));
@@ -62,7 +60,6 @@ public class DocTemplateController {
      * @return 模板详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:doc:page:read")
     public Result<DocTemplateVO> detail(@PathVariable Long id, HttpServletRequest httpRequest) {
         return Result.ok(templateService.detail(id, UserContext.requireUserId(httpRequest)));
     }
@@ -75,7 +72,6 @@ public class DocTemplateController {
      * @return 模板详情
      */
     @PostMapping
-    @RequirePermission("sys:doc:template:manage")
     @AuditLog(operation = "新建文档模板", type = OperateType.CREATE, targetType = TARGET_TYPE, recordParams = false)
     public Result<DocTemplateVO> create(@Valid @RequestBody DocTemplateSaveRequest request,
                                         HttpServletRequest httpRequest) {
@@ -91,7 +87,6 @@ public class DocTemplateController {
      * @return 模板详情
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:doc:template:manage")
     @AuditLog(operation = "更新文档模板", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id",
             recordParams = false)
     public Result<DocTemplateVO> update(@PathVariable Long id,
@@ -108,7 +103,6 @@ public class DocTemplateController {
      * @return 空响应体
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:doc:template:manage")
     @AuditLog(operation = "删除文档模板", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest httpRequest) {
         templateService.delete(id, UserContext.requireUserId(httpRequest));
@@ -124,7 +118,6 @@ public class DocTemplateController {
      * @return 新建页面详情
      */
     @PostMapping("/{id}/apply")
-    @RequirePermission("sys:doc:page:add")
     @AuditLog(operation = "从模板创建文档页面", type = OperateType.CREATE, targetType = TARGET_TYPE,
             targetId = "#id")
     public Result<DocPageVO> apply(@PathVariable Long id,

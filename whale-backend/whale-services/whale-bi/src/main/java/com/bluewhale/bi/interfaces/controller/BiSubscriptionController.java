@@ -1,6 +1,5 @@
 package com.bluewhale.bi.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.bi.application.command.SubscriptionSaveCommand;
 import com.bluewhale.bi.application.service.BiSubscriptionService;
 import com.bluewhale.bi.application.view.SubscriptionView;
@@ -44,7 +43,6 @@ public class BiSubscriptionController {
      * @return 分页结果
      */
     @GetMapping
-    @RequirePermission("sys:bi:subscription:list")
     public Result<PageResult<SubscriptionView>> page(@RequestParam(defaultValue = "1") int current,
                                                      @RequestParam(defaultValue = "20") int size,
                                                      @RequestParam(required = false) Integer status) {
@@ -58,7 +56,6 @@ public class BiSubscriptionController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:bi:subscription:list")
     public Result<SubscriptionView> detail(@PathVariable Long id) {
         return Result.ok(subscriptionService.detail(id));
     }
@@ -70,7 +67,6 @@ public class BiSubscriptionController {
      * @return 新建结果
      */
     @PostMapping
-    @RequirePermission("sys:bi:subscription:manage")
     @AuditLog(operation = "新建BI订阅", type = OperateType.CREATE, targetType = "bi_subscription")
     public Result<SubscriptionView> create(@Valid @RequestBody SubscriptionSaveCommand command) {
         return Result.ok(subscriptionService.create(command));
@@ -84,7 +80,6 @@ public class BiSubscriptionController {
      * @return 更新后的视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:bi:subscription:manage")
     @AuditLog(operation = "编辑BI订阅", type = OperateType.UPDATE, targetType = "bi_subscription",
             targetId = "#id")
     public Result<SubscriptionView> update(@PathVariable Long id,
@@ -99,7 +94,6 @@ public class BiSubscriptionController {
      * @return 成功响应
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:bi:subscription:manage")
     @AuditLog(operation = "删除BI订阅", type = OperateType.DELETE, targetType = "bi_subscription",
             targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
@@ -114,7 +108,6 @@ public class BiSubscriptionController {
      * @return 推送后的视图（含最近结果）
      */
     @PostMapping("/{id}/send")
-    @RequirePermission("sys:bi:subscription:manage")
     @AuditLog(operation = "手动推送BI订阅", type = OperateType.OTHER, targetType = "bi_subscription",
             targetId = "#id")
     public Result<SubscriptionView> send(@PathVariable Long id) {

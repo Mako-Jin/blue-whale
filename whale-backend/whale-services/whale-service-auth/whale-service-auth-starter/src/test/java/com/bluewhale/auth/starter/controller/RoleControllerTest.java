@@ -8,13 +8,11 @@ import com.bluewhale.auth.application.model.query.RolePageQuery;
 import com.bluewhale.auth.interfaces.dto.request.AssignPermissionsRequest;
 import com.bluewhale.auth.interfaces.dto.request.RoleCreateRequest;
 import com.bluewhale.auth.interfaces.dto.request.RoleUpdateRequest;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.application.model.vo.RoleVO;
 import com.bluewhale.auth.starter.assemble.RoleAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.handler.GlobalExceptionHandler;
-import com.bluewhale.common.core.query.PageQuery;
 import com.bluewhale.common.core.result.PageResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -29,7 +27,6 @@ import org.springframework.web.accept.DefaultApiVersionStrategy;
 import org.springframework.web.accept.PathApiVersionResolver;
 import org.springframework.web.accept.SemanticApiVersionParser;
 
-import java.lang.reflect.Method;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -93,22 +90,6 @@ class RoleControllerTest {
         vo.setRoleCode("admin");
         vo.setRoleName("管理员");
         return vo;
-    }
-
-    /**
-     * 断言控制器方法声明了预期的权限码
-     *
-     * @param methodName 方法名
-     * @param permValue 期望的权限码
-     * @param parameterTypes 方法参数类型
-     * @throws NoSuchMethodException 方法不存在时抛出
-     */
-    private static void assertPermission(String methodName, String permValue, Class<?>... parameterTypes)
-            throws NoSuchMethodException {
-        Method method = RoleController.class.getMethod(methodName, parameterTypes);
-        RequirePermission annotation = method.getAnnotation(RequirePermission.class);
-        assertThat(annotation).as("@RequirePermission 缺失: %s", methodName).isNotNull();
-        assertThat(annotation.value()).as("@RequirePermission value 不符: %s", methodName).isEqualTo(permValue);
     }
 
     /**
@@ -232,16 +213,8 @@ class RoleControllerTest {
     }
 
     @Test
-    @DisplayName("权限契约：各端点 @RequirePermission 与写操作 @AuditLog 均就位")
-    void endpointsShouldDeclarePermissionAndAuditContract() throws Exception {
-        assertPermission("page", "sys:role:list", PageQuery.class, String.class);
-        assertPermission("detail", "sys:role:list", Long.class);
-        assertPermission("create", "sys:role:add", RoleCreateRequest.class);
-        assertPermission("update", "sys:role:edit", Long.class, RoleUpdateRequest.class);
-        assertPermission("delete", "sys:role:delete", Long.class);
-        assertPermission("assignPermissions", "sys:role:assign", Long.class, AssignPermissionsRequest.class);
-        assertPermission("permissionIds", "sys:role:list", Long.class);
-
+    @DisplayName("审计契约：写操作 @AuditLog 均就位")
+    void endpointsShouldDeclareAuditContract() throws Exception {
         assertAuditLog("create", RoleCreateRequest.class);
         assertAuditLog("update", Long.class, RoleUpdateRequest.class);
         assertAuditLog("delete", Long.class);

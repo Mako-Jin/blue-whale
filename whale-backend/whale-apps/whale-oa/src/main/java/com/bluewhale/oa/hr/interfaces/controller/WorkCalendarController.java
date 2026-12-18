@@ -1,6 +1,5 @@
 package com.bluewhale.oa.hr.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -44,7 +43,6 @@ public class WorkCalendarController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:oa:hr:calendar:list")
     public Result<PageResult<WorkCalendarView>> page(WorkCalendarQuery query) {
         return Result.ok(workCalendarAppService.page(query));
     }
@@ -57,7 +55,6 @@ public class WorkCalendarController {
      * @return 保存后的日历
      */
     @PutMapping("/{date}")
-    @RequirePermission("sys:oa:hr:calendar:edit")
     @AuditLog(operation = "保存工作日历", type = OperateType.UPDATE, targetType = TARGET_TYPE,
             targetId = "#date")
     public Result<WorkCalendarView> upsert(@PathVariable LocalDate date,

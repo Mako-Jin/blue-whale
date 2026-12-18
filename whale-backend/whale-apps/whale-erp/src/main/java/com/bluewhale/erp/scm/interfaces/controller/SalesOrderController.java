@@ -1,6 +1,5 @@
 package com.bluewhale.erp.scm.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -48,7 +47,6 @@ public class SalesOrderController {
      * @return 订单分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:sales:list")
     public Result<PageResult<SalesOrderView>> page(
             @ModelAttribute ScmQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -67,7 +65,6 @@ public class SalesOrderController {
      * @return 信用占用视图
      */
     @GetMapping("/credit-usage")
-    @RequirePermission("sys:erp:credit-usage:view")
     public Result<CreditUsageView> creditUsage(@RequestParam Long customerId) {
         return Result.ok(salesAppService.creditUsage(customerId));
     }
@@ -79,7 +76,6 @@ public class SalesOrderController {
      * @return 订单视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:erp:sales:list")
     public Result<SalesOrderView> detail(@PathVariable Long id) {
         return Result.ok(salesAppService.detail(id));
     }
@@ -91,7 +87,6 @@ public class SalesOrderController {
      * @return 订单视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:sales:add")
     @AuditLog(operation = "新增销售订单", targetType = "erp_scm_sales_order", type = OperateType.CREATE)
     public Result<SalesOrderView> create(@Valid @RequestBody SalesOrderCreateCommand command) {
         return Result.ok(salesAppService.create(command));
@@ -104,7 +99,6 @@ public class SalesOrderController {
      * @return 订单视图
      */
     @PostMapping("/{id}/approve")
-    @RequirePermission("sys:erp:sales:approve")
     @AuditLog(operation = "审核销售订单", targetType = "erp_scm_sales_order", type = OperateType.UPDATE)
     public Result<SalesOrderView> approve(@PathVariable Long id) {
         return Result.ok(salesAppService.approve(id));
@@ -119,7 +113,6 @@ public class SalesOrderController {
      * @return 订单视图
      */
     @PostMapping("/{id}/ship")
-    @RequirePermission("sys:erp:sales:ship")
     @AuditLog(operation = "销售发货", targetType = "erp_scm_sales_order", type = OperateType.UPDATE)
     public Result<SalesOrderView> ship(@PathVariable Long id, @Valid @RequestBody ShipCommand command,
                                        HttpServletRequest request) {
@@ -133,7 +126,6 @@ public class SalesOrderController {
      * @return 订单视图
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission("sys:erp:sales:cancel")
     @AuditLog(operation = "取消销售订单", targetType = "erp_scm_sales_order", type = OperateType.UPDATE)
     public Result<SalesOrderView> cancel(@PathVariable Long id) {
         return Result.ok(salesAppService.cancel(id));

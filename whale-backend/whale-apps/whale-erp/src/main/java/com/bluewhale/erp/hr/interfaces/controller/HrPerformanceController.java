@@ -1,6 +1,5 @@
 package com.bluewhale.erp.hr.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -49,7 +48,6 @@ public class HrPerformanceController {
      * @return 周期分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:hr:performance:list")
     public Result<PageResult<PerformanceCycleView>> page(
             @ModelAttribute HrQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -68,7 +66,6 @@ public class HrPerformanceController {
      * @return 周期视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:erp:hr:performance:list")
     public Result<PerformanceCycleView> detail(@PathVariable Long id) {
         return Result.ok(performanceAppService.detail(id));
     }
@@ -80,7 +77,6 @@ public class HrPerformanceController {
      * @return 周期视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:hr:performance:create")
     @AuditLog(operation = "新建绩效周期", targetType = "erp_hr_performance_cycle", type = OperateType.CREATE)
     public Result<PerformanceCycleView> create(@Valid @RequestBody PerformanceCycleCreateCommand command) {
         return Result.ok(performanceAppService.create(command));
@@ -94,7 +90,6 @@ public class HrPerformanceController {
      * @return 周期视图
      */
     @PostMapping("/{id}/kpi")
-    @RequirePermission("sys:erp:hr:performance:appraise")
     @AuditLog(operation = "新增绩效指标", targetType = "erp_hr_kpi", type = OperateType.CREATE)
     public Result<PerformanceCycleView> addKpi(@PathVariable Long id,
                                                @Valid @RequestBody KpiCreateCommand command) {
@@ -109,7 +104,6 @@ public class HrPerformanceController {
      * @return 周期视图
      */
     @PostMapping("/{id}/appraise")
-    @RequirePermission("sys:erp:hr:performance:appraise")
     @AuditLog(operation = "录入绩效考核", targetType = "erp_hr_appraisal", type = OperateType.UPDATE)
     public Result<PerformanceCycleView> appraise(@PathVariable Long id,
                                                  @Valid @RequestBody AppraisalSaveCommand command) {
@@ -124,7 +118,6 @@ public class HrPerformanceController {
      * @return 周期视图
      */
     @PostMapping("/{id}/rater-weights")
-    @RequirePermission("sys:erp:hr:performance:appraise")
     @AuditLog(operation = "配置绩效评估人权重", targetType = "erp_hr_performance_cycle",
             type = OperateType.UPDATE)
     public Result<PerformanceCycleView> configureWeights(@PathVariable Long id,
@@ -140,7 +133,6 @@ public class HrPerformanceController {
      * @return 周期视图（含绩效结果）
      */
     @PostMapping("/{id}/compute")
-    @RequirePermission("sys:erp:hr:performance:compute")
     @AuditLog(operation = "汇总绩效考核结果", targetType = "erp_hr_perf_result", type = OperateType.CREATE)
     public Result<PerformanceCycleView> computeResults(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(performanceAppService.computeResults(id, ErpUserContext.userId(request)));
@@ -153,7 +145,6 @@ public class HrPerformanceController {
      * @return 周期视图
      */
     @PostMapping("/{id}/close")
-    @RequirePermission("sys:erp:hr:performance:close")
     @AuditLog(operation = "关闭绩效周期", targetType = "erp_hr_performance_cycle", type = OperateType.UPDATE)
     public Result<PerformanceCycleView> close(@PathVariable Long id) {
         return Result.ok(performanceAppService.close(id));

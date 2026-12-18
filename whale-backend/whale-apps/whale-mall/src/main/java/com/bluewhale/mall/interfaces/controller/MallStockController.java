@@ -1,6 +1,5 @@
 package com.bluewhale.mall.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -8,7 +7,6 @@ import com.bluewhale.common.core.result.Result;
 import com.bluewhale.mall.catalog.application.command.StockAdjustCommand;
 import com.bluewhale.mall.catalog.application.service.StockAppService;
 import com.bluewhale.mall.catalog.application.view.StockView;
-import com.bluewhale.mall.common.MallPermissions;
 import com.bluewhale.mall.interfaces.support.MallActorContext;
 import com.bluewhale.mall.interfaces.support.PageParams;
 import jakarta.servlet.http.HttpServletRequest;
@@ -49,7 +47,6 @@ public class MallStockController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(MallPermissions.STOCK_LIST)
     public Result<PageResult<StockView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "current", required = false) Long current,
@@ -72,7 +69,6 @@ public class MallStockController {
      * @return 调整后的可售数量
      */
     @PutMapping("/{skuId}")
-    @RequirePermission(MallPermissions.STOCK_MANAGE)
     @AuditLog(operation = "调整商城库存", type = OperateType.UPDATE, targetType = "mall_sku_stock")
     public Result<Integer> adjust(@PathVariable("skuId") Long skuId,
                                   @Valid @RequestBody StockAdjustCommand command,

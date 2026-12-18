@@ -1,12 +1,10 @@
 package com.bluewhale.lms.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.lms.common.LmsActor;
-import com.bluewhale.lms.common.LmsPermissions;
 import com.bluewhale.lms.exam.application.command.PaperGenerateCommand;
 import com.bluewhale.lms.exam.application.command.PaperQuestionAddCommand;
 import com.bluewhale.lms.exam.application.command.PaperSaveCommand;
@@ -59,7 +57,6 @@ public class PaperController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(LmsPermissions.PAPER_LIST)
     public Result<PageResult<PaperView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "status", required = false) String status,
@@ -86,7 +83,6 @@ public class PaperController {
      * @return 详情
      */
     @GetMapping("/{id}")
-    @RequirePermission(LmsPermissions.PAPER_LIST)
     public Result<PaperDetailView> detail(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(paperAppService.detail(id, actor(request)));
     }
@@ -99,7 +95,6 @@ public class PaperController {
      * @return 试卷 ID
      */
     @PostMapping
-    @RequirePermission(LmsPermissions.PAPER_CREATE)
     @AuditLog(operation = "新建试卷", type = OperateType.CREATE, targetType = "lr_paper")
     public Result<Long> create(@Valid @RequestBody PaperSaveCommand command, HttpServletRequest request) {
         return Result.ok(paperAppService.create(command, actor(request)));
@@ -114,7 +109,6 @@ public class PaperController {
      * @return 空
      */
     @PutMapping("/{id}")
-    @RequirePermission(LmsPermissions.PAPER_UPDATE)
     @AuditLog(operation = "编辑试卷", type = OperateType.UPDATE, targetType = "lr_paper")
     public Result<Void> update(@PathVariable Long id,
                                @Valid @RequestBody PaperSaveCommand command,
@@ -131,7 +125,6 @@ public class PaperController {
      * @return 空
      */
     @DeleteMapping("/{id}")
-    @RequirePermission(LmsPermissions.PAPER_DELETE)
     @AuditLog(operation = "删除试卷", type = OperateType.DELETE, targetType = "lr_paper")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
         paperAppService.delete(id, actor(request));
@@ -147,7 +140,6 @@ public class PaperController {
      * @return 空
      */
     @PostMapping("/{id}/question")
-    @RequirePermission(LmsPermissions.PAPER_UPDATE)
     @AuditLog(operation = "试卷加题", type = OperateType.UPDATE, targetType = "lr_paper_question")
     public Result<Void> addQuestion(@PathVariable Long id,
                                     @Valid @RequestBody PaperQuestionAddCommand command,
@@ -165,7 +157,6 @@ public class PaperController {
      * @return 空
      */
     @DeleteMapping("/{id}/question/{questionId}")
-    @RequirePermission(LmsPermissions.PAPER_UPDATE)
     @AuditLog(operation = "试卷移出题目", type = OperateType.UPDATE, targetType = "lr_paper_question")
     public Result<Void> removeQuestion(@PathVariable Long id,
                                        @PathVariable Long questionId,
@@ -183,7 +174,6 @@ public class PaperController {
      * @return 抽题结果
      */
     @PostMapping("/{id}/generate")
-    @RequirePermission(LmsPermissions.PAPER_UPDATE)
     @AuditLog(operation = "试卷规则抽题", type = OperateType.UPDATE, targetType = "lr_paper_question")
     public Result<PaperGenerateResultView> generate(@PathVariable Long id,
                                                     @Valid @RequestBody PaperGenerateCommand command,
@@ -199,7 +189,6 @@ public class PaperController {
      * @return 空
      */
     @PutMapping("/{id}/publish")
-    @RequirePermission(LmsPermissions.PAPER_PUBLISH)
     @AuditLog(operation = "发布试卷", type = OperateType.UPDATE, targetType = "lr_paper")
     public Result<Void> publish(@PathVariable Long id, HttpServletRequest request) {
         paperAppService.publish(id, actor(request));
@@ -214,7 +203,6 @@ public class PaperController {
      * @return 空
      */
     @PutMapping("/{id}/archive")
-    @RequirePermission(LmsPermissions.PAPER_PUBLISH)
     @AuditLog(operation = "归档试卷", type = OperateType.UPDATE, targetType = "lr_paper")
     public Result<Void> archive(@PathVariable Long id, HttpServletRequest request) {
         paperAppService.archive(id, actor(request));

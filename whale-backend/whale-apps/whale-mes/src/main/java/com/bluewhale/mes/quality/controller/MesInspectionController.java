@@ -1,6 +1,5 @@
 package com.bluewhale.mes.quality.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -47,7 +46,6 @@ public class MesInspectionController {
      * @return 检验任务视图
      */
     @PostMapping("/task")
-    @RequirePermission("sys:mes:quality:inspection")
     @AuditLog(operation = "MES 检验任务创建", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<MesInspectionTaskVO> createTask(@Valid @RequestBody MesInspectionTaskCreateRequest request) {
         return Result.ok(inspectionService.createTask(request));
@@ -60,7 +58,6 @@ public class MesInspectionController {
      * @return 分页结果
      */
     @GetMapping("/task/page")
-    @RequirePermission("sys:mes:quality:list")
     public Result<PageResult<MesInspectionTaskVO>> pageTasks(MesInspectionTaskQueryRequest request) {
         return Result.ok(inspectionService.pageTasks(request));
     }
@@ -72,7 +69,6 @@ public class MesInspectionController {
      * @return 任务详情
      */
     @GetMapping("/task/{id}")
-    @RequirePermission("sys:mes:quality:list")
     public Result<MesInspectionTaskDetailVO> detail(@PathVariable Long id) {
         return Result.ok(inspectionService.getTask(id));
     }
@@ -85,7 +81,6 @@ public class MesInspectionController {
      * @return 任务详情
      */
     @PostMapping("/task/{id}/results")
-    @RequirePermission("sys:mes:quality:inspection")
     @AuditLog(operation = "MES 检验结果录入", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesInspectionTaskDetailVO> submitResults(@PathVariable Long id,
                                                           @Valid @RequestBody
@@ -101,7 +96,6 @@ public class MesInspectionController {
      * @return 检验任务视图
      */
     @PostMapping("/task/{id}/judge")
-    @RequirePermission("sys:mes:quality:inspection")
     @AuditLog(operation = "MES 检验判定", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesInspectionTaskVO> judge(@PathVariable Long id,
                                              @Valid @RequestBody MesInspectionJudgeRequest request) {
@@ -116,7 +110,6 @@ public class MesInspectionController {
      * @return 门禁结果
      */
     @GetMapping("/first-article/gate")
-    @RequirePermission("sys:mes:quality:list")
     public Result<MesFirstArticleGateVO> firstArticleGate(
             @RequestParam(required = false) Long workOrderId,
             @RequestParam(required = false) String operationCode) {

@@ -1,6 +1,5 @@
 package com.bluewhale.mall.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.mall.aftersale.application.command.AfterSaleApplyCommand;
@@ -8,7 +7,6 @@ import com.bluewhale.mall.aftersale.application.command.AfterSaleExchangeShipCom
 import com.bluewhale.mall.aftersale.application.command.AfterSaleReturnLogisticsCommand;
 import com.bluewhale.mall.aftersale.application.service.AfterSaleAppService;
 import com.bluewhale.mall.aftersale.application.view.AfterSaleView;
-import com.bluewhale.mall.common.MallPermissions;
 import com.bluewhale.mall.interfaces.support.MallActorContext;
 import com.bluewhale.mall.interfaces.support.PageParams;
 import com.bluewhale.mall.shipment.application.view.ShipmentView;
@@ -50,7 +48,6 @@ public class MallAfterSaleController {
      * @return 售后单 ID
      */
     @PostMapping
-    @RequirePermission(MallPermissions.AFTER_SALE_APPLY)
     public Result<Long> apply(@Valid @RequestBody AfterSaleApplyCommand command, HttpServletRequest request) {
         return Result.ok(afterSaleAppService.apply(command, MallActorContext.from(request)));
     }
@@ -68,7 +65,6 @@ public class MallAfterSaleController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(MallPermissions.AFTER_SALE_APPLY)
     public Result<PageResult<AfterSaleView>> pageMine(
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "keyword", required = false) String keyword,
@@ -96,7 +92,6 @@ public class MallAfterSaleController {
      * @return 分页结果
      */
     @GetMapping("/admin/page")
-    @RequirePermission(MallPermissions.AFTER_SALE_LIST)
     public Result<PageResult<AfterSaleView>> pageAll(
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "keyword", required = false) String keyword,
@@ -119,7 +114,6 @@ public class MallAfterSaleController {
      * @return 售后单视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(MallPermissions.AFTER_SALE_APPLY)
     public Result<AfterSaleView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(afterSaleAppService.detail(id, MallActorContext.from(request)));
     }
@@ -132,7 +126,6 @@ public class MallAfterSaleController {
      * @return 空结果
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission(MallPermissions.AFTER_SALE_APPLY)
     public Result<Void> cancel(@PathVariable("id") Long id, HttpServletRequest request) {
         afterSaleAppService.cancel(id, MallActorContext.from(request));
         return Result.ok();
@@ -147,7 +140,6 @@ public class MallAfterSaleController {
      * @return 空结果
      */
     @PostMapping("/{id}/return-logistics")
-    @RequirePermission(MallPermissions.AFTER_SALE_APPLY)
     public Result<Void> fillReturnLogistics(@PathVariable("id") Long id,
                                             @Valid @RequestBody AfterSaleReturnLogisticsCommand command,
                                             HttpServletRequest request) {
@@ -164,7 +156,6 @@ public class MallAfterSaleController {
      * @return 空结果
      */
     @PostMapping("/{id}/approve")
-    @RequirePermission(MallPermissions.AFTER_SALE_AUDIT)
     public Result<Void> approve(@PathVariable("id") Long id,
                                 @RequestParam(value = "remark", required = false) String remark,
                                 HttpServletRequest request) {
@@ -181,7 +172,6 @@ public class MallAfterSaleController {
      * @return 空结果
      */
     @PostMapping("/{id}/reject")
-    @RequirePermission(MallPermissions.AFTER_SALE_AUDIT)
     public Result<Void> reject(@PathVariable("id") Long id,
                                @RequestParam(value = "remark", required = false) String remark,
                                HttpServletRequest request) {
@@ -197,7 +187,6 @@ public class MallAfterSaleController {
      * @return 空结果
      */
     @PostMapping("/{id}/confirm-return")
-    @RequirePermission(MallPermissions.AFTER_SALE_AUDIT)
     public Result<Void> confirmReturn(@PathVariable("id") Long id, HttpServletRequest request) {
         afterSaleAppService.confirmReturn(id, MallActorContext.from(request));
         return Result.ok();
@@ -215,7 +204,6 @@ public class MallAfterSaleController {
      * @return 补发发货单视图
      */
     @PostMapping("/{id}/exchange-shipment")
-    @RequirePermission(MallPermissions.SHIPMENT_MANAGE)
     public Result<ShipmentView> createExchangeShipment(@PathVariable("id") Long id,
                                                        @Valid @RequestBody AfterSaleExchangeShipCommand command,
                                                        HttpServletRequest request) {

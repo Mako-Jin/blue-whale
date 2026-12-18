@@ -4,7 +4,6 @@ import com.bluewhale.agent.dto.DocReadToolRequest;
 import com.bluewhale.agent.dto.FactGetToolRequest;
 import com.bluewhale.agent.dto.KnowledgeSearchToolRequest;
 import com.bluewhale.agent.support.mcp.McpToolService;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -29,7 +28,6 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping(path = "/agent/v{version}/tools", version = "1")
-@RequirePermission("sys:agent:chat")
 @RequiredArgsConstructor
 public class AgentToolController {
 

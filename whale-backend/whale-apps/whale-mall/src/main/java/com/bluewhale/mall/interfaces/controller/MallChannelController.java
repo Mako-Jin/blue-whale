@@ -1,6 +1,5 @@
 package com.bluewhale.mall.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -9,7 +8,6 @@ import com.bluewhale.mall.channel.application.command.ChannelSaveCommand;
 import com.bluewhale.mall.channel.application.service.ChannelAppService;
 import com.bluewhale.mall.channel.application.view.ChannelView;
 import com.bluewhale.mall.channel.domain.model.ChannelQuery;
-import com.bluewhale.mall.common.MallPermissions;
 import com.bluewhale.mall.interfaces.support.MallActorContext;
 import com.bluewhale.mall.interfaces.support.PageParams;
 import jakarta.servlet.http.HttpServletRequest;
@@ -53,7 +51,6 @@ public class MallChannelController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(MallPermissions.CHANNEL_LIST)
     public Result<PageResult<ChannelView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "mode", required = false) String mode,
@@ -81,7 +78,6 @@ public class MallChannelController {
      * @return 渠道视图
      */
     @PostMapping
-    @RequirePermission(MallPermissions.CHANNEL_MANAGE)
     @AuditLog(operation = "新建商城渠道", type = OperateType.CREATE, targetType = "mall_channel")
     public Result<ChannelView> create(@Valid @RequestBody ChannelSaveCommand command,
                                       HttpServletRequest request) {
@@ -97,7 +93,6 @@ public class MallChannelController {
      * @return 渠道视图
      */
     @PutMapping("/{id}")
-    @RequirePermission(MallPermissions.CHANNEL_MANAGE)
     @AuditLog(operation = "编辑商城渠道", type = OperateType.UPDATE, targetType = "mall_channel")
     public Result<ChannelView> update(@PathVariable("id") Long id,
                                       @Valid @RequestBody ChannelSaveCommand command,
@@ -114,7 +109,6 @@ public class MallChannelController {
      * @return 空结果
      */
     @PutMapping("/{id}/status")
-    @RequirePermission(MallPermissions.CHANNEL_MANAGE)
     @AuditLog(operation = "商城渠道启停", type = OperateType.UPDATE, targetType = "mall_channel")
     public Result<Void> changeStatus(@PathVariable("id") Long id,
                                      @RequestParam("status") String status,

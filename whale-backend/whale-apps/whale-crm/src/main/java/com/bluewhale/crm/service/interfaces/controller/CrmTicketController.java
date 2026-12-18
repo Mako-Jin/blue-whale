@@ -1,11 +1,9 @@
 package com.bluewhale.crm.service.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.interfaces.support.CrmActorContext;
 import com.bluewhale.crm.interfaces.support.PageParams;
 import com.bluewhale.crm.service.application.command.TicketAssignCommand;
@@ -53,7 +51,6 @@ public class CrmTicketController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(CrmPermissions.TICKET_LIST)
     public Result<PageResult<TicketView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "status", required = false) String status,
@@ -84,7 +81,6 @@ public class CrmTicketController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(CrmPermissions.TICKET_LIST)
     public Result<TicketView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(ticketAppService.detail(id, CrmActorContext.from(request)));
     }
@@ -97,7 +93,6 @@ public class CrmTicketController {
      * @return 视图
      */
     @PostMapping
-    @RequirePermission(CrmPermissions.TICKET_CREATE)
     @AuditLog(operation = "新建售后工单", type = OperateType.CREATE, targetType = "crm_ticket")
     public Result<TicketView> create(@Valid @RequestBody TicketCreateCommand command,
                                      HttpServletRequest request) {
@@ -113,7 +108,6 @@ public class CrmTicketController {
      * @return 视图
      */
     @PostMapping("/{id}/assign")
-    @RequirePermission(CrmPermissions.TICKET_ASSIGN)
     @AuditLog(operation = "分派售后工单", type = OperateType.UPDATE, targetType = "crm_ticket", targetId = "#id")
     public Result<TicketView> assign(@PathVariable("id") Long id,
                                      @Valid @RequestBody TicketAssignCommand command,
@@ -130,7 +124,6 @@ public class CrmTicketController {
      * @return 视图
      */
     @PostMapping("/{id}/process")
-    @RequirePermission(CrmPermissions.TICKET_HANDLE)
     @AuditLog(operation = "处理售后工单", type = OperateType.UPDATE, targetType = "crm_ticket", targetId = "#id")
     public Result<TicketView> process(@PathVariable("id") Long id,
                                       @Valid @RequestBody TicketHandleCommand command,
@@ -147,7 +140,6 @@ public class CrmTicketController {
      * @return 视图
      */
     @PostMapping("/{id}/comment")
-    @RequirePermission(CrmPermissions.TICKET_HANDLE)
     @AuditLog(operation = "添加工单备注", type = OperateType.UPDATE, targetType = "crm_ticket", targetId = "#id")
     public Result<TicketView> comment(@PathVariable("id") Long id,
                                       @Valid @RequestBody TicketHandleCommand command,
@@ -164,7 +156,6 @@ public class CrmTicketController {
      * @return 视图
      */
     @PostMapping("/{id}/pause")
-    @RequirePermission(CrmPermissions.TICKET_HANDLE)
     @AuditLog(operation = "暂停售后工单", type = OperateType.UPDATE, targetType = "crm_ticket", targetId = "#id")
     public Result<TicketView> pause(@PathVariable("id") Long id,
                                     @Valid @RequestBody TicketHandleCommand command,
@@ -181,7 +172,6 @@ public class CrmTicketController {
      * @return 视图
      */
     @PostMapping("/{id}/resume")
-    @RequirePermission(CrmPermissions.TICKET_HANDLE)
     @AuditLog(operation = "恢复售后工单", type = OperateType.UPDATE, targetType = "crm_ticket", targetId = "#id")
     public Result<TicketView> resume(@PathVariable("id") Long id,
                                      @Valid @RequestBody TicketHandleCommand command,
@@ -198,7 +188,6 @@ public class CrmTicketController {
      * @return 视图
      */
     @PostMapping("/{id}/escalate")
-    @RequirePermission(CrmPermissions.TICKET_HANDLE)
     @AuditLog(operation = "升级售后工单", type = OperateType.UPDATE, targetType = "crm_ticket", targetId = "#id")
     public Result<TicketView> escalate(@PathVariable("id") Long id,
                                        @Valid @RequestBody TicketHandleCommand command,
@@ -215,7 +204,6 @@ public class CrmTicketController {
      * @return 视图
      */
     @PostMapping("/{id}/resolve")
-    @RequirePermission(CrmPermissions.TICKET_HANDLE)
     @AuditLog(operation = "解决售后工单", type = OperateType.UPDATE, targetType = "crm_ticket", targetId = "#id")
     public Result<TicketView> resolve(@PathVariable("id") Long id,
                                       @Valid @RequestBody TicketHandleCommand command,
@@ -232,7 +220,6 @@ public class CrmTicketController {
      * @return 视图
      */
     @PostMapping("/{id}/close")
-    @RequirePermission(CrmPermissions.TICKET_HANDLE)
     @AuditLog(operation = "关闭售后工单", type = OperateType.UPDATE, targetType = "crm_ticket", targetId = "#id")
     public Result<TicketView> close(@PathVariable("id") Long id,
                                     @Valid @RequestBody TicketHandleCommand command,
@@ -249,7 +236,6 @@ public class CrmTicketController {
      * @return 视图
      */
     @PostMapping("/{id}/reopen")
-    @RequirePermission(CrmPermissions.TICKET_HANDLE)
     @AuditLog(operation = "重开售后工单", type = OperateType.UPDATE, targetType = "crm_ticket", targetId = "#id")
     public Result<TicketView> reopen(@PathVariable("id") Long id,
                                      @Valid @RequestBody TicketHandleCommand command,
@@ -266,7 +252,6 @@ public class CrmTicketController {
      * @return 视图
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission(CrmPermissions.TICKET_HANDLE)
     @AuditLog(operation = "取消售后工单", type = OperateType.UPDATE, targetType = "crm_ticket", targetId = "#id")
     public Result<TicketView> cancel(@PathVariable("id") Long id,
                                      @Valid @RequestBody TicketHandleCommand command,

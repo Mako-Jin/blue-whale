@@ -1,11 +1,9 @@
 package com.bluewhale.mall.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.mall.common.MallPermissions;
 import com.bluewhale.mall.coupon.application.command.CouponSaveCommand;
 import com.bluewhale.mall.coupon.application.service.CouponAppService;
 import com.bluewhale.mall.coupon.application.view.CouponUserView;
@@ -60,7 +58,6 @@ public class MallCouponController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(MallPermissions.COUPON_LIST)
     public Result<PageResult<CouponView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "couponType", required = false) String couponType,
@@ -92,7 +89,6 @@ public class MallCouponController {
      * @return 分页结果
      */
     @GetMapping("/mine")
-    @RequirePermission(MallPermissions.COUPON_CLAIM)
     public Result<PageResult<CouponUserView>> mine(
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "current", required = false) Long current,
@@ -118,7 +114,6 @@ public class MallCouponController {
      * @return 券列表
      */
     @GetMapping("/available")
-    @RequirePermission(MallPermissions.COUPON_CLAIM)
     public Result<List<CouponUserView>> available(
             @RequestParam("channelId") Long channelId,
             @RequestParam(value = "amount", required = false) BigDecimal goodsAmount,
@@ -135,7 +130,6 @@ public class MallCouponController {
      * @return 模板视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(MallPermissions.COUPON_LIST)
     public Result<CouponView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(couponAppService.detail(id, MallActorContext.from(request)));
     }
@@ -148,7 +142,6 @@ public class MallCouponController {
      * @return 模板视图
      */
     @PostMapping
-    @RequirePermission(MallPermissions.COUPON_MANAGE)
     @AuditLog(operation = "新建优惠券", type = OperateType.CREATE, targetType = "mall_coupon")
     public Result<CouponView> create(@Valid @RequestBody CouponSaveCommand command, HttpServletRequest request) {
         return Result.ok(couponAppService.create(command, MallActorContext.from(request)));
@@ -163,7 +156,6 @@ public class MallCouponController {
      * @return 模板视图
      */
     @PutMapping("/{id}")
-    @RequirePermission(MallPermissions.COUPON_MANAGE)
     @AuditLog(operation = "编辑优惠券", type = OperateType.UPDATE, targetType = "mall_coupon")
     public Result<CouponView> update(@PathVariable("id") Long id,
                                      @Valid @RequestBody CouponSaveCommand command,
@@ -180,7 +172,6 @@ public class MallCouponController {
      * @return 空结果
      */
     @PostMapping("/{id}/status")
-    @RequirePermission(MallPermissions.COUPON_MANAGE)
     @AuditLog(operation = "启停优惠券", type = OperateType.UPDATE, targetType = "mall_coupon")
     public Result<Void> changeStatus(@PathVariable("id") Long id,
                                      @RequestParam("status") String status,
@@ -197,7 +188,6 @@ public class MallCouponController {
      * @return 领到的券
      */
     @PostMapping("/{id}/claim")
-    @RequirePermission(MallPermissions.COUPON_CLAIM)
     public Result<CouponUserView> claim(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(couponAppService.claim(id, MallActorContext.from(request)));
     }

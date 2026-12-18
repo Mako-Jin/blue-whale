@@ -1,6 +1,5 @@
 package com.bluewhale.oa.document.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -44,7 +43,6 @@ public class DocOutgoingController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:oa:document:list")
     public Result<PageResult<DocumentViews.Outgoing>> page(DocQuery query) {
         return Result.ok(outgoingAppService.page(query));
     }
@@ -56,7 +54,6 @@ public class DocOutgoingController {
      * @return 详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:oa:document:list")
     public Result<DocumentViews.Outgoing> detail(@PathVariable Long id) {
         return Result.ok(outgoingAppService.detail(id));
     }
@@ -69,7 +66,6 @@ public class DocOutgoingController {
      * @return 发文
      */
     @PostMapping
-    @RequirePermission("sys:oa:document:add")
     @AuditLog(operation = "公文拟稿", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<DocumentViews.Outgoing> create(
             @Valid @RequestBody DocumentCommands.OutgoingSave command, HttpServletRequest request) {
@@ -85,7 +81,6 @@ public class DocOutgoingController {
      * @return 发文
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:oa:document:edit")
     @AuditLog(operation = "编辑公文", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<DocumentViews.Outgoing> update(
             @PathVariable Long id, @Valid @RequestBody DocumentCommands.OutgoingSave command) {
@@ -99,7 +94,6 @@ public class DocOutgoingController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:oa:document:delete")
     @AuditLog(operation = "删除公文", type = OperateType.DELETE, targetType = TARGET_TYPE)
     public Result<Void> delete(@PathVariable Long id) {
         outgoingAppService.delete(id);
@@ -113,7 +107,6 @@ public class DocOutgoingController {
      * @return 发文
      */
     @PostMapping("/{id}/submit")
-    @RequirePermission("sys:oa:document:submit")
     @AuditLog(operation = "提交公文审核", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<DocumentViews.Outgoing> submit(@PathVariable Long id) {
         return Result.ok(outgoingAppService.submit(id));
@@ -127,7 +120,6 @@ public class DocOutgoingController {
      * @return 发文
      */
     @PostMapping("/{id}/audit")
-    @RequirePermission("sys:oa:document:audit")
     @AuditLog(operation = "审核公文", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<DocumentViews.Outgoing> audit(
             @PathVariable Long id, @Valid @RequestBody DocumentCommands.OutgoingAudit command) {
@@ -143,7 +135,6 @@ public class DocOutgoingController {
      * @return 发文
      */
     @PostMapping("/{id}/sign")
-    @RequirePermission("sys:oa:document:sign")
     @AuditLog(operation = "签发公文", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<DocumentViews.Outgoing> sign(
             @PathVariable Long id, @Valid @RequestBody DocumentCommands.OutgoingSign command,
@@ -161,7 +152,6 @@ public class DocOutgoingController {
      * @return 发文
      */
     @PostMapping("/{id}/issue")
-    @RequirePermission("sys:oa:document:sign")
     @AuditLog(operation = "下发公文", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<DocumentViews.Outgoing> issue(@PathVariable Long id) {
         return Result.ok(outgoingAppService.issue(id));
@@ -174,7 +164,6 @@ public class DocOutgoingController {
      * @return 发文
      */
     @PostMapping("/{id}/archive")
-    @RequirePermission("sys:oa:document:archive")
     @AuditLog(operation = "公文归档", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<DocumentViews.Outgoing> archive(@PathVariable Long id) {
         return Result.ok(outgoingAppService.archive(id));

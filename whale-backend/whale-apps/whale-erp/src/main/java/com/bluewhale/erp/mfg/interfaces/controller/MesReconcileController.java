@@ -1,6 +1,5 @@
 package com.bluewhale.erp.mfg.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -49,7 +48,6 @@ public class MesReconcileController {
      * @return 对账行分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:mes:reconcile:list")
     public Result<PageResult<MesReconcileView>> page(
             @ModelAttribute MesReconcileQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -68,7 +66,6 @@ public class MesReconcileController {
      * @return 详情
      */
     @GetMapping("/{orderId}")
-    @RequirePermission("sys:erp:mes:reconcile:list")
     public Result<MesReconcileDetailView> detail(@PathVariable Long orderId) {
         return Result.ok(mesIntegrationAppService.reconcileDetail(orderId));
     }
@@ -80,7 +77,6 @@ public class MesReconcileController {
      * @return 生产订单视图
      */
     @PostMapping("/{orderId}/push")
-    @RequirePermission("sys:erp:mes:push")
     @AuditLog(operation = "重推生产订单到 MES", targetType = "erp_mfg_production_order", type = OperateType.UPDATE)
     public Result<ProductionOrderView> push(@PathVariable Long orderId) {
         return Result.ok(mesIntegrationAppService.push(orderId));
@@ -93,7 +89,6 @@ public class MesReconcileController {
      * @return 进度快照
      */
     @PostMapping("/{orderId}/pull")
-    @RequirePermission("sys:erp:mes:pull")
     @AuditLog(operation = "拉取 MES 工单进度", targetType = "erp_mfg_production_order", type = OperateType.UPDATE)
     public Result<MesProgressSnapshot> pull(@PathVariable Long orderId) {
         return Result.ok(mesIntegrationAppService.pull(orderId));
@@ -108,7 +103,6 @@ public class MesReconcileController {
      * @return 生产订单视图
      */
     @PostMapping("/{orderId}/completion-apply")
-    @RequirePermission("sys:erp:mes:complete")
     @AuditLog(operation = "确认 MES 完工入库", targetType = "erp_mfg_production_order", type = OperateType.UPDATE)
     public Result<ProductionOrderView> applyCompletion(@PathVariable Long orderId,
                                                        @Valid @RequestBody MesCompletionApplyCommand command,

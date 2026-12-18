@@ -1,6 +1,5 @@
 package com.bluewhale.oa.workbench.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.web.UserContext;
 import com.bluewhale.common.web.WebHeaders;
@@ -35,7 +34,6 @@ public class WorkbenchController {
      * @return 汇总视图
      */
     @GetMapping("/summary")
-    @RequirePermission("sys:oa:workbench:view")
     public Result<WorkbenchViews.SummaryView> summary(HttpServletRequest request) {
         return Result.ok(workbenchAppService.summary(
                 UserContext.requireUserId(request), WebHeaders.username(request), LocalDate.now()));

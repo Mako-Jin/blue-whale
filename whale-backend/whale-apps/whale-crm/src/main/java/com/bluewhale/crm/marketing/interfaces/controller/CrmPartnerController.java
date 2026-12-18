@@ -1,11 +1,9 @@
 package com.bluewhale.crm.marketing.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.interfaces.support.CrmActorContext;
 import com.bluewhale.crm.interfaces.support.PageParams;
 import com.bluewhale.crm.marketing.application.command.PartnerCreateCommand;
@@ -56,7 +54,6 @@ public class CrmPartnerController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(CrmPermissions.PARTNER_MANAGE)
     public Result<PageResult<PartnerView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "partnerType", required = false) String partnerType,
@@ -85,7 +82,6 @@ public class CrmPartnerController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(CrmPermissions.PARTNER_MANAGE)
     public Result<PartnerView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(partnerAppService.partnerDetail(id, CrmActorContext.from(request)));
     }
@@ -98,7 +94,6 @@ public class CrmPartnerController {
      * @return 视图
      */
     @PostMapping
-    @RequirePermission(CrmPermissions.PARTNER_MANAGE)
     @AuditLog(operation = "新建渠道伙伴", type = OperateType.CREATE, targetType = "crm_partner")
     public Result<PartnerView> create(@Valid @RequestBody PartnerCreateCommand command,
                                       HttpServletRequest request) {
@@ -114,7 +109,6 @@ public class CrmPartnerController {
      * @return 视图
      */
     @PutMapping("/{id}")
-    @RequirePermission(CrmPermissions.PARTNER_MANAGE)
     @AuditLog(operation = "编辑渠道伙伴", type = OperateType.UPDATE, targetType = "crm_partner", targetId = "#id")
     public Result<PartnerView> update(@PathVariable("id") Long id,
                                       @Valid @RequestBody PartnerUpdateCommand command,
@@ -137,7 +131,6 @@ public class CrmPartnerController {
      * @return 分页结果
      */
     @GetMapping("/report/page")
-    @RequirePermission(CrmPermissions.PARTNER_REPORT)
     public Result<PageResult<PartnerReportView>> reportPage(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "partnerId", required = false) Long partnerId,
@@ -166,7 +159,6 @@ public class CrmPartnerController {
      * @return 视图
      */
     @GetMapping("/report/{id}")
-    @RequirePermission(CrmPermissions.PARTNER_REPORT)
     public Result<PartnerReportView> reportDetail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(partnerAppService.reportDetail(id, CrmActorContext.from(request)));
     }
@@ -179,7 +171,6 @@ public class CrmPartnerController {
      * @return 视图
      */
     @PostMapping("/report")
-    @RequirePermission(CrmPermissions.PARTNER_REPORT)
     @AuditLog(operation = "新建渠道报单", type = OperateType.CREATE, targetType = "crm_partner_report")
     public Result<PartnerReportView> createReport(@Valid @RequestBody PartnerReportCreateCommand command,
                                                   HttpServletRequest request) {
@@ -195,7 +186,6 @@ public class CrmPartnerController {
      * @return 视图
      */
     @PostMapping("/report/{id}/resolve")
-    @RequirePermission(CrmPermissions.PARTNER_REPORT)
     @AuditLog(operation = "裁决渠道报单", type = OperateType.UPDATE, targetType = "crm_partner_report", targetId = "#id")
     public Result<PartnerReportView> resolveReport(@PathVariable("id") Long id,
                                                    @Valid @RequestBody PartnerReportResolveCommand command,

@@ -17,7 +17,6 @@ import com.bluewhale.auth.interfaces.dto.request.SwitchTenantRequest;
 import com.bluewhale.auth.interfaces.dto.response.CurrentUserResponse;
 import com.bluewhale.auth.interfaces.dto.response.LoginResponse;
 import com.bluewhale.auth.interfaces.dto.response.TenantResponse;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.starter.assemble.AuthAssembler;
 import com.bluewhale.auth.interfaces.web.AuthCookieManager;
 import com.bluewhale.common.audit.annotation.AuditLog;
@@ -97,7 +96,6 @@ public class AuthController implements AuthApi {
      * @return 当前登录用户的角色、权限码与可见菜单树
      */
     @Override
-    @RequirePermission
     public Result<CurrentUserResponse> me() {
         CurrentUserResult currentUserResult = sessionAppService.me(new CurrentUserQuery());
         return Result.ok(authAssembler.toCurrentUserResponse(currentUserResult));
@@ -125,7 +123,6 @@ public class AuthController implements AuthApi {
      * @return 启用且当前可用的租户列表，当前令牌租户标记 {@code current=true}
      */
     @Override
-    @RequirePermission
     public Result<List<TenantResponse>> listTenants() {
         List<TenantResult> tenantResult = sessionAppService.listTenants(new TenantListQuery());
         return Result.ok(authAssembler.toTenantResponses(tenantResult));

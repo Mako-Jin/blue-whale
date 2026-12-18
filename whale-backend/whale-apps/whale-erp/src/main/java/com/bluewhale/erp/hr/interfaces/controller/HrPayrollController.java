@@ -1,6 +1,5 @@
 package com.bluewhale.erp.hr.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -77,7 +76,6 @@ public class HrPayrollController {
      * @return 批次分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:hr:payroll:list")
     public Result<PageResult<PayrollRunView>> page(
             @ModelAttribute HrQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -96,7 +94,6 @@ public class HrPayrollController {
      * @return 批次视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:erp:hr:payroll:list")
     public Result<PayrollRunView> detail(@PathVariable Long id) {
         return Result.ok(payrollAppService.detail(id));
     }
@@ -108,7 +105,6 @@ public class HrPayrollController {
      * @return 批次视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:hr:payroll:create")
     @AuditLog(operation = "新建薪资批次", targetType = "erp_hr_payroll_run", type = OperateType.CREATE)
     public Result<PayrollRunView> create(@Valid @RequestBody PayrollCreateCommand command) {
         return Result.ok(payrollAppService.create(command));
@@ -121,7 +117,6 @@ public class HrPayrollController {
      * @return 批次视图
      */
     @PostMapping("/{id}/calculate")
-    @RequirePermission("sys:erp:hr:payroll:calculate")
     @AuditLog(operation = "计算薪资", targetType = "erp_hr_payroll_run", type = OperateType.UPDATE)
     public Result<PayrollRunView> calculate(@PathVariable Long id) {
         return Result.ok(payrollAppService.calculate(id));
@@ -135,7 +130,6 @@ public class HrPayrollController {
      * @return 批次视图
      */
     @PostMapping("/{id}/approve")
-    @RequirePermission("sys:erp:hr:payroll:approve")
     @AuditLog(operation = "审批薪资", targetType = "erp_hr_payroll_run", type = OperateType.UPDATE)
     public Result<PayrollRunView> approve(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(payrollAppService.approve(id, ErpUserContext.userId(request)));
@@ -149,7 +143,6 @@ public class HrPayrollController {
      * @return 批次视图
      */
     @PostMapping("/{id}/pay")
-    @RequirePermission("sys:erp:hr:payroll:pay")
     @AuditLog(operation = "发放薪资", targetType = "erp_hr_payroll_run", type = OperateType.UPDATE)
     public Result<PayrollRunView> pay(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(payrollAppService.pay(id, ErpUserContext.userId(request)));
@@ -162,7 +155,6 @@ public class HrPayrollController {
      * @return 批次视图
      */
     @PostMapping("/{id}/close")
-    @RequirePermission("sys:erp:hr:payroll:approve")
     @AuditLog(operation = "薪资批次结账", targetType = "erp_hr_payroll_run", type = OperateType.UPDATE)
     public Result<PayrollRunView> close(@PathVariable Long id) {
         return Result.ok(payrollAppService.close(id));
@@ -175,7 +167,6 @@ public class HrPayrollController {
      * @return 批次视图
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission("sys:erp:hr:payroll:create")
     @AuditLog(operation = "取消薪资批次", targetType = "erp_hr_payroll_run", type = OperateType.UPDATE)
     public Result<PayrollRunView> cancel(@PathVariable Long id) {
         return Result.ok(payrollAppService.cancel(id));
@@ -188,7 +179,6 @@ public class HrPayrollController {
      * @return CSV 文本
      */
     @GetMapping("/{id}/bank-file")
-    @RequirePermission("sys:erp:hr:payroll:bank:export")
     @AuditLog(operation = "导出银行代发文件", targetType = "erp_hr_payroll_run", type = OperateType.EXPORT)
     public Result<String> exportBankFile(@PathVariable Long id) {
         return Result.ok(payrollAppService.exportBankFile(id));
@@ -205,7 +195,6 @@ public class HrPayrollController {
      * @return 扣除配置分页
      */
     @GetMapping("/deduction/page")
-    @RequirePermission("sys:erp:hr:payroll:deduction:list")
     public Result<PageResult<SpecialDeductionView>> pageDeductions(
             @ModelAttribute HrQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -224,7 +213,6 @@ public class HrPayrollController {
      * @return 扣除配置
      */
     @PostMapping("/deduction")
-    @RequirePermission("sys:erp:hr:payroll:deduction:edit")
     @AuditLog(operation = "专项附加扣除建档", targetType = "erp_hr_special_deduction", type = OperateType.CREATE)
     public Result<SpecialDeductionView> createDeduction(
             @Valid @RequestBody SpecialDeductionCreateCommand command) {
@@ -239,7 +227,6 @@ public class HrPayrollController {
      * @return 扣除配置
      */
     @PostMapping("/deduction/{id}/status")
-    @RequirePermission("sys:erp:hr:payroll:deduction:edit")
     @AuditLog(operation = "专项附加扣除启停", targetType = "erp_hr_special_deduction", type = OperateType.UPDATE)
     public Result<SpecialDeductionView> changeDeductionStatus(
             @PathVariable("id") Long id,
@@ -258,7 +245,6 @@ public class HrPayrollController {
      * @return 年终奖分页
      */
     @GetMapping("/bonus/page")
-    @RequirePermission("sys:erp:hr:bonus:list")
     public Result<PageResult<AnnualBonusView>> pageBonuses(
             @ModelAttribute HrQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -277,7 +263,6 @@ public class HrPayrollController {
      * @return 年终奖
      */
     @PostMapping("/bonus")
-    @RequirePermission("sys:erp:hr:bonus:edit")
     @AuditLog(operation = "年终奖建档", targetType = "erp_hr_annual_bonus", type = OperateType.CREATE)
     public Result<AnnualBonusView> createBonus(@Valid @RequestBody AnnualBonusCreateCommand command) {
         return Result.ok(annualBonusAppService.create(command));
@@ -291,7 +276,6 @@ public class HrPayrollController {
      * @return 年终奖
      */
     @PostMapping("/bonus/{id}/pay")
-    @RequirePermission("sys:erp:hr:bonus:edit")
     @AuditLog(operation = "年终奖发放", targetType = "erp_hr_annual_bonus", type = OperateType.UPDATE)
     public Result<AnnualBonusView> payBonus(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(annualBonusAppService.pay(id, ErpUserContext.userId(request)));
@@ -304,7 +288,6 @@ public class HrPayrollController {
      * @return 年终奖
      */
     @PostMapping("/bonus/{id}/cancel")
-    @RequirePermission("sys:erp:hr:bonus:edit")
     @AuditLog(operation = "年终奖取消", targetType = "erp_hr_annual_bonus", type = OperateType.UPDATE)
     public Result<AnnualBonusView> cancelBonus(@PathVariable("id") Long id) {
         return Result.ok(annualBonusAppService.cancel(id));
@@ -317,7 +300,6 @@ public class HrPayrollController {
      * @return 生成结果
      */
     @PostMapping("/bonus/generate-from-performance")
-    @RequirePermission("sys:erp:hr:bonus:edit")
     @AuditLog(operation = "按绩效生成年终奖", targetType = "erp_hr_annual_bonus", type = OperateType.CREATE)
     public Result<BonusGenerationView> generateBonuses(
             @Valid @RequestBody BonusFromPerformanceCommand command) {
@@ -335,7 +317,6 @@ public class HrPayrollController {
      * @return 年度汇算分页
      */
     @GetMapping("/annual-settlement/page")
-    @RequirePermission("sys:erp:hr:payroll:list")
     public Result<PageResult<AnnualSettlementView>> pageAnnualSettlements(
             @ModelAttribute HrQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -354,7 +335,6 @@ public class HrPayrollController {
      * @return 生成结果
      */
     @PostMapping("/annual-settlement/generate")
-    @RequirePermission("sys:erp:hr:payroll:calculate")
     @AuditLog(operation = "薪资年度汇算生成", targetType = "erp_hr_annual_settlement", type = OperateType.CREATE)
     public Result<AnnualSettlementGenerationView> generateAnnualSettlements(
             @Valid @RequestBody AnnualSettlementGenerateCommand command) {
@@ -368,7 +348,6 @@ public class HrPayrollController {
      * @return 年度汇算
      */
     @PostMapping("/annual-settlement/{id}/confirm")
-    @RequirePermission("sys:erp:hr:payroll:approve")
     @AuditLog(operation = "薪资年度汇算确认", targetType = "erp_hr_annual_settlement", type = OperateType.UPDATE)
     public Result<AnnualSettlementView> confirmAnnualSettlement(@PathVariable("id") Long id) {
         return Result.ok(annualSettlementAppService.confirm(id));
@@ -381,7 +360,6 @@ public class HrPayrollController {
      * @return 年度汇算
      */
     @PostMapping("/annual-settlement/{id}/cancel")
-    @RequirePermission("sys:erp:hr:payroll:create")
     @AuditLog(operation = "薪资年度汇算取消", targetType = "erp_hr_annual_settlement", type = OperateType.UPDATE)
     public Result<AnnualSettlementView> cancelAnnualSettlement(@PathVariable("id") Long id) {
         return Result.ok(annualSettlementAppService.cancel(id));
@@ -398,7 +376,6 @@ public class HrPayrollController {
      * @return 调薪建议分页
      */
     @GetMapping("/salary-adjust/page")
-    @RequirePermission("sys:erp:hr:employee:list")
     public Result<PageResult<SalaryAdjustmentView>> pageSalaryAdjustments(
             @ModelAttribute HrQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -417,7 +394,6 @@ public class HrPayrollController {
      * @return 生成结果
      */
     @PostMapping("/salary-adjust/generate-from-performance")
-    @RequirePermission("sys:erp:hr:employee:update")
     @AuditLog(operation = "按绩效生成调薪建议", targetType = "erp_hr_salary_adjustment", type = OperateType.CREATE)
     public Result<SalaryAdjustmentGenerationView> generateSalaryAdjustments(
             @Valid @RequestBody SalaryAdjustmentFromPerformanceCommand command) {
@@ -431,7 +407,6 @@ public class HrPayrollController {
      * @return 调薪建议
      */
     @PostMapping("/salary-adjust/{id}/effective")
-    @RequirePermission("sys:erp:hr:employee:update")
     @AuditLog(operation = "调薪建议生效", targetType = "erp_hr_salary_adjustment", type = OperateType.UPDATE)
     public Result<SalaryAdjustmentView> effectiveSalaryAdjustment(@PathVariable("id") Long id) {
         return Result.ok(salaryAdjustmentAppService.effective(id));
@@ -444,7 +419,6 @@ public class HrPayrollController {
      * @return 调薪建议
      */
     @PostMapping("/salary-adjust/{id}/cancel")
-    @RequirePermission("sys:erp:hr:employee:update")
     @AuditLog(operation = "调薪建议取消", targetType = "erp_hr_salary_adjustment", type = OperateType.UPDATE)
     public Result<SalaryAdjustmentView> cancelSalaryAdjustment(@PathVariable("id") Long id) {
         return Result.ok(salaryAdjustmentAppService.cancel(id));
@@ -461,7 +435,6 @@ public class HrPayrollController {
      * @return 薪资项分页
      */
     @GetMapping("/item/page")
-    @RequirePermission("sys:erp:hr:payroll:item:list")
     public Result<PageResult<PayrollItemView>> pagePayrollItems(
             @ModelAttribute HrQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -480,7 +453,6 @@ public class HrPayrollController {
      * @return 薪资项
      */
     @PostMapping("/item")
-    @RequirePermission("sys:erp:hr:payroll:item:edit")
     @AuditLog(operation = "薪资项建档", targetType = "erp_hr_payroll_item", type = OperateType.CREATE)
     public Result<PayrollItemView> createPayrollItem(
             @Valid @RequestBody PayrollItemCreateCommand command) {
@@ -495,7 +467,6 @@ public class HrPayrollController {
      * @return 薪资项
      */
     @PostMapping("/item/{id}/status")
-    @RequirePermission("sys:erp:hr:payroll:item:edit")
     @AuditLog(operation = "薪资项启停", targetType = "erp_hr_payroll_item", type = OperateType.UPDATE)
     public Result<PayrollItemView> changePayrollItemStatus(
             @PathVariable("id") Long id,
@@ -515,7 +486,6 @@ public class HrPayrollController {
      * @return 本人工资条分页
      */
     @GetMapping("/payslip/my")
-    @RequirePermission("sys:erp:hr:payslip:list")
     public Result<PageResult<PayrollRunView>> myPayslips(
             @ModelAttribute HrQuery query,
             @RequestParam(value = "current", required = false) Long current,

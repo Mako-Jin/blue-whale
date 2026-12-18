@@ -7,7 +7,6 @@ import com.bluewhale.agent.service.AgentIndexMetaService;
 import com.bluewhale.agent.service.EmbeddingService;
 import com.bluewhale.agent.service.KnowledgeIngestService;
 import com.bluewhale.agent.support.index.IndexStats;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -65,7 +64,6 @@ public class AgentIndexController {
      * @return {@code true} 已受理 / {@code false} 已有构建任务在执行
      */
     @PostMapping("/rebuild")
-    @RequirePermission("sys:agent:index:rebuild")
     public Result<Boolean> rebuild() {
         return Result.ok(ingestService.rebuildAsync());
     }

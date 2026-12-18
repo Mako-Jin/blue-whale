@@ -1,6 +1,5 @@
 package com.bluewhale.erp.scm.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -50,7 +49,6 @@ public class SafetyStockController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:safety-stock:list")
     public Result<PageResult<SafetyStockView>> page(
             @ModelAttribute SafetyStockQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -73,7 +71,6 @@ public class SafetyStockController {
      * @return 分页结果
      */
     @GetMapping("/shortage")
-    @RequirePermission("sys:erp:safety-stock:analysis")
     public Result<PageResult<ShortageView>> shortage(
             @ModelAttribute SafetyStockQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -97,7 +94,6 @@ public class SafetyStockController {
      * @return 分页结果
      */
     @GetMapping("/idle")
-    @RequirePermission("sys:erp:safety-stock:analysis")
     public Result<PageResult<IdleStockView>> idle(
             @ModelAttribute ScmQuery query,
             @RequestParam(value = "idleDays", required = false) Integer idleDays,
@@ -117,7 +113,6 @@ public class SafetyStockController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:erp:safety-stock:detail")
     public Result<SafetyStockView> detail(@PathVariable Long id) {
         return Result.ok(safetyStockAppService.detail(id));
     }
@@ -129,7 +124,6 @@ public class SafetyStockController {
      * @return 视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:safety-stock:create")
     @AuditLog(operation = "新增安全库存", targetType = "erp_scm_safety_stock", type = OperateType.CREATE)
     public Result<SafetyStockView> create(@Valid @RequestBody SafetyStockCreateCommand command) {
         return Result.ok(safetyStockAppService.create(command));
@@ -143,7 +137,6 @@ public class SafetyStockController {
      * @return 视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:erp:safety-stock:update")
     @AuditLog(operation = "更新安全库存", targetType = "erp_scm_safety_stock", type = OperateType.UPDATE)
     public Result<SafetyStockView> update(@PathVariable Long id,
                                           @Valid @RequestBody SafetyStockUpdateCommand command) {
@@ -157,7 +150,6 @@ public class SafetyStockController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:erp:safety-stock:delete")
     @AuditLog(operation = "删除安全库存", targetType = "erp_scm_safety_stock", type = OperateType.DELETE)
     public Result<Void> delete(@PathVariable Long id) {
         safetyStockAppService.delete(id);

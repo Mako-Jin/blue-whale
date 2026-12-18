@@ -1,6 +1,5 @@
 package com.bluewhale.bi.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.bi.application.command.OpenAppSaveCommand;
 import com.bluewhale.bi.application.command.OpenAppUpdateCommand;
 import com.bluewhale.bi.application.service.BiOpenAppService;
@@ -47,7 +46,6 @@ public class BiOpenAppController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:bi:openapp:manage")
     public Result<PageResult<OpenAppView>> page(@RequestParam(defaultValue = "1") int current,
                                                 @RequestParam(defaultValue = "20") int size,
                                                 @RequestParam(required = false) String keyword,
@@ -62,7 +60,6 @@ public class BiOpenAppController {
      * @return 应用视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:bi:openapp:manage")
     public Result<OpenAppView> detail(@PathVariable Long id) {
         return Result.ok(openAppService.detail(id));
     }
@@ -74,7 +71,6 @@ public class BiOpenAppController {
      * @return 应用与密钥
      */
     @PostMapping
-    @RequirePermission("sys:bi:openapp:manage")
     @AuditLog(operation = "新建开放应用", type = OperateType.CREATE, targetType = "bi_open_app")
     public Result<OpenAppSecretView> create(@Valid @RequestBody OpenAppSaveCommand command) {
         return Result.ok(openAppService.create(command));
@@ -88,7 +84,6 @@ public class BiOpenAppController {
      * @return 更新后的应用
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:bi:openapp:manage")
     @AuditLog(operation = "编辑开放应用", type = OperateType.UPDATE,
             targetType = "bi_open_app", targetId = "#id")
     public Result<OpenAppView> update(@PathVariable Long id,
@@ -103,7 +98,6 @@ public class BiOpenAppController {
      * @return 成功响应
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:bi:openapp:manage")
     @AuditLog(operation = "删除开放应用", type = OperateType.DELETE,
             targetType = "bi_open_app", targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
@@ -118,7 +112,6 @@ public class BiOpenAppController {
      * @return 新密钥
      */
     @PostMapping("/{id}/rotate-secret")
-    @RequirePermission("sys:bi:openapp:manage")
     @AuditLog(operation = "轮换开放应用密钥", type = OperateType.OTHER,
             targetType = "bi_open_app", targetId = "#id")
     public Result<OpenAppSecretView> rotateSecret(@PathVariable Long id) {

@@ -1,6 +1,5 @@
 package com.bluewhale.oa.hr.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -51,7 +50,6 @@ public class LeaveBalanceController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:oa:hr:balance:list")
     public Result<PageResult<LeaveBalanceView>> page(LeaveBalanceQuery query) {
         return Result.ok(leaveBalanceAppService.page(query));
     }
@@ -64,7 +62,6 @@ public class LeaveBalanceController {
      * @return 额度列表
      */
     @GetMapping("/my")
-    @RequirePermission("sys:oa:hr:balance:list")
     public Result<List<LeaveBalanceView>> my(@RequestParam Integer year, HttpServletRequest request) {
         return Result.ok(leaveBalanceAppService.myBalance(UserContext.requireUserId(request), year));
     }
@@ -77,7 +74,6 @@ public class LeaveBalanceController {
      * @return 分页结果
      */
     @GetMapping("/{id}/logs")
-    @RequirePermission("sys:oa:hr:balance:list")
     public Result<PageResult<LeaveBalanceLogView>> logs(@PathVariable Long id, LeaveBalanceLogQuery query) {
         query.setBalanceId(id);
         return Result.ok(leaveBalanceAppService.logs(query));
@@ -90,7 +86,6 @@ public class LeaveBalanceController {
      * @return 初始化后的额度列表
      */
     @PostMapping("/init")
-    @RequirePermission("sys:oa:hr:balance:edit")
     @AuditLog(operation = "初始化假期额度", type = OperateType.CREATE, targetType = TARGET_TYPE,
             targetId = "#command.userId")
     public Result<List<LeaveBalanceView>> init(@Valid @RequestBody LeaveBalanceInitCommand command) {
@@ -105,7 +100,6 @@ public class LeaveBalanceController {
      * @return 调整后的额度
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:oa:hr:balance:edit")
     @AuditLog(operation = "调整假期额度", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<LeaveBalanceView> adjust(@PathVariable Long id,
                                            @Valid @RequestBody LeaveBalanceAdjustCommand command) {

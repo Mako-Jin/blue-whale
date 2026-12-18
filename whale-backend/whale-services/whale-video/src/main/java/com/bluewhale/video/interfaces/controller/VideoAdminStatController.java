@@ -1,6 +1,5 @@
 package com.bluewhale.video.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.video.application.service.AdminStatAppService;
 import com.bluewhale.video.application.view.StatOverviewView;
@@ -34,7 +33,6 @@ public class VideoAdminStatController {
      * @return 统计概览
      */
     @GetMapping("/overview")
-    @RequirePermission("sys:video:stat:view")
     public Result<StatOverviewView> overview(
             @RequestParam(value = "expiringDays", required = false) Integer expiringDays) {
         int days = expiringDays == null ? DEFAULT_EXPIRING_DAYS : Math.max(expiringDays, 1);

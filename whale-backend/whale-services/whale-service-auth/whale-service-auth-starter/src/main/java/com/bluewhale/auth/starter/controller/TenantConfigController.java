@@ -6,7 +6,6 @@ import com.bluewhale.auth.application.model.command.SaveTenantConfigCommand;
 import com.bluewhale.auth.interfaces.api.TenantConfigApi;
 import com.bluewhale.auth.interfaces.dto.request.SaveTenantConfigRequest;
 import com.bluewhale.auth.interfaces.dto.response.TenantConfigEntryResponse;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.starter.assemble.ConfigAssembler;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.tenant.TenantContext;
@@ -40,7 +39,6 @@ public class TenantConfigController implements TenantConfigApi {
      * @return 配置条目列表
      */
     @Override
-    @RequirePermission("sys:tenant:config:list")
     public Result<List<TenantConfigEntryResponse>> list(@RequestParam(required = false) String prefix) {
         List<TenantConfigEntry> tenantConfigEntryList = tenantConfigAppService.list(TenantContext.requireId(), prefix);
         return Result.ok(configAssembler.toTenantConfigResponses(tenantConfigEntryList));
@@ -54,7 +52,6 @@ public class TenantConfigController implements TenantConfigApi {
      * @return 成功
      */
     @Override
-    @RequirePermission("sys:tenant:config:edit")
     public Result<Void> upsert(
         HttpServletRequest request,
         @Valid @RequestBody SaveTenantConfigRequest body

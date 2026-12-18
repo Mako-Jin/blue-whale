@@ -1,6 +1,5 @@
 package com.bluewhale.doc.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -53,7 +52,6 @@ public class DocSpaceController {
      * @return 空间分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:doc:space:list")
     public Result<PageResult<DocSpaceVO>> page(DocSpaceQueryRequest request,
                                                HttpServletRequest httpRequest) {
         return Result.ok(spaceService.page(request, UserContext.requireUserId(httpRequest)));
@@ -66,7 +64,6 @@ public class DocSpaceController {
      * @return 空间列表
      */
     @GetMapping("/my")
-    @RequirePermission("sys:doc:space:list")
     public Result<List<DocSpaceVO>> my(HttpServletRequest httpRequest) {
         return Result.ok(spaceService.my(UserContext.requireUserId(httpRequest)));
     }
@@ -79,7 +76,6 @@ public class DocSpaceController {
      * @return 空间详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:doc:space:list")
     public Result<DocSpaceVO> detail(@PathVariable Long id, HttpServletRequest httpRequest) {
         return Result.ok(spaceService.detail(id, UserContext.requireUserId(httpRequest)));
     }
@@ -92,7 +88,6 @@ public class DocSpaceController {
      * @return 新建空间
      */
     @PostMapping
-    @RequirePermission("sys:doc:space:add")
     @AuditLog(operation = "创建文档空间", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<DocSpaceVO> create(@Valid @RequestBody DocSpaceSaveRequest request,
                                      HttpServletRequest httpRequest) {
@@ -108,7 +103,6 @@ public class DocSpaceController {
      * @return 更新后的空间
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:doc:space:manage")
     @AuditLog(operation = "更新文档空间", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<DocSpaceVO> update(@PathVariable Long id,
                                      @Valid @RequestBody DocSpaceSaveRequest request,
@@ -124,7 +118,6 @@ public class DocSpaceController {
      * @return 空响应体
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:doc:space:manage")
     @AuditLog(operation = "归档文档空间", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> archive(@PathVariable Long id, HttpServletRequest httpRequest) {
         spaceService.archive(id, UserContext.requireUserId(httpRequest));
@@ -139,7 +132,6 @@ public class DocSpaceController {
      * @return 成员列表
      */
     @GetMapping("/{id}/member")
-    @RequirePermission("sys:doc:member:list")
     public Result<List<DocMemberVO>> members(@PathVariable Long id, HttpServletRequest httpRequest) {
         return Result.ok(spaceService.members(id, UserContext.requireUserId(httpRequest)));
     }
@@ -153,7 +145,6 @@ public class DocSpaceController {
      * @return 受影响的成员
      */
     @PostMapping("/{id}/member")
-    @RequirePermission("sys:doc:member:manage")
     @AuditLog(operation = "添加文档空间成员", type = OperateType.CREATE, targetType = "doc_member")
     public Result<List<DocMemberVO>> addMembers(@PathVariable Long id,
                                                 @Valid @RequestBody DocMemberAddRequest request,
@@ -171,7 +162,6 @@ public class DocSpaceController {
      * @return 更新后的成员
      */
     @PutMapping("/{spaceId}/member/{memberId}")
-    @RequirePermission("sys:doc:member:manage")
     @AuditLog(operation = "调整文档空间成员角色", type = OperateType.UPDATE, targetType = "doc_member",
             targetId = "#memberId")
     public Result<DocMemberVO> updateMember(@PathVariable Long spaceId,
@@ -191,7 +181,6 @@ public class DocSpaceController {
      * @return 空响应体
      */
     @DeleteMapping("/{spaceId}/member/{memberId}")
-    @RequirePermission("sys:doc:member:manage")
     @AuditLog(operation = "移除文档空间成员", type = OperateType.DELETE, targetType = "doc_member",
             targetId = "#memberId")
     public Result<Void> removeMember(@PathVariable Long spaceId, @PathVariable Long memberId,

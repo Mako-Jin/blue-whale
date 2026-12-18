@@ -1,6 +1,5 @@
 package com.bluewhale.oa.analytics.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -49,7 +48,6 @@ public class ReportController {
      * @return 报表编码、名称、说明与列定义
      */
     @GetMapping("/catalog")
-    @RequirePermission("sys:oa:report:list")
     public Result<List<ReportViews.CatalogItem>> catalog() {
         return Result.ok(reportAppService.catalog());
     }
@@ -62,7 +60,6 @@ public class ReportController {
      * @return 报表结果
      */
     @GetMapping("/{code}")
-    @RequirePermission("sys:oa:report:list")
     public Result<ReportViews.ReportResult> run(@PathVariable String code, ReportQuery query) {
         return Result.ok(reportAppService.run(code, query));
     }
@@ -76,7 +73,6 @@ public class ReportController {
      * @return 快照元信息
      */
     @PostMapping("/{code}/snapshot")
-    @RequirePermission("sys:oa:report:manage")
     @AuditLog(operation = "生成报表快照", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<ReportViews.SnapshotView> snapshot(@PathVariable String code,
             @RequestParam(required = false) String period, HttpServletRequest request) {
@@ -93,7 +89,6 @@ public class ReportController {
      * @return 快照分页
      */
     @GetMapping("/snapshots/page")
-    @RequirePermission("sys:oa:report:list")
     public Result<PageResult<ReportViews.SnapshotView>> snapshots(
             @RequestParam(required = false) String code,
             @RequestParam(defaultValue = "1") long current,
@@ -108,7 +103,6 @@ public class ReportController {
      * @return 快照对应的报表结果
      */
     @GetMapping("/snapshots/{id}")
-    @RequirePermission("sys:oa:report:list")
     public Result<ReportViews.ReportResult> snapshotDetail(@PathVariable Long id) {
         return Result.ok(reportAppService.snapshotDetail(id));
     }
@@ -122,7 +116,6 @@ public class ReportController {
      * @return CSV 文件
      */
     @GetMapping("/{code}/export")
-    @RequirePermission("sys:oa:report:export")
     @AuditLog(operation = "导出数据报表", type = OperateType.EXPORT, targetType = TARGET_TYPE)
     public ResponseEntity<byte[]> export(@PathVariable String code, ReportQuery query,
             HttpServletRequest request) {

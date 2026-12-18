@@ -1,6 +1,5 @@
 package com.bluewhale.music.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.music.application.command.CommentSubmitCommand;
@@ -42,7 +41,6 @@ public class CommentController {
      * @return 评论视图
      */
     @PostMapping("/song/{id}/comment")
-    @RequirePermission("sys:music:comment:create")
     public Result<CommentView> submit(@PathVariable Long id,
                                       @Valid @RequestBody CommentSubmitCommand command,
                                       HttpServletRequest request) {
@@ -59,7 +57,6 @@ public class CommentController {
      * @return 评论分页
      */
     @GetMapping("/song/{id}/comment/page")
-    @RequirePermission("sys:music:browse")
     public Result<PageResult<CommentView>> page(
             @PathVariable Long id,
             @RequestParam(value = "current", defaultValue = "1") long current,

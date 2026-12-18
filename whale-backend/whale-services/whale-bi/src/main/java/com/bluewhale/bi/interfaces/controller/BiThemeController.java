@@ -1,6 +1,5 @@
 package com.bluewhale.bi.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.bi.application.command.ThemeSaveCommand;
 import com.bluewhale.bi.application.service.BiThemeService;
 import com.bluewhale.bi.application.view.ThemeView;
@@ -46,7 +45,6 @@ public class BiThemeController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:bi:theme:manage")
     public Result<PageResult<ThemeView>> page(@RequestParam(defaultValue = "1") int current,
                                               @RequestParam(defaultValue = "20") int size,
                                               @RequestParam(required = false) String keyword,
@@ -60,7 +58,6 @@ public class BiThemeController {
      * @return 主题列表
      */
     @GetMapping("/options")
-    @RequirePermission("sys:bi:theme:manage")
     public Result<List<ThemeView>> options() {
         return Result.ok(themeService.options());
     }
@@ -72,7 +69,6 @@ public class BiThemeController {
      * @return 主题
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:bi:theme:manage")
     public Result<ThemeView> detail(@PathVariable Long id) {
         return Result.ok(themeService.detail(id));
     }
@@ -84,7 +80,6 @@ public class BiThemeController {
      * @return 新建的主题
      */
     @PostMapping
-    @RequirePermission("sys:bi:theme:manage")
     @AuditLog(operation = "新建BI主题", type = OperateType.CREATE, targetType = "bi_theme")
     public Result<ThemeView> create(@Valid @RequestBody ThemeSaveCommand command) {
         return Result.ok(themeService.create(command));
@@ -98,7 +93,6 @@ public class BiThemeController {
      * @return 更新后的主题
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:bi:theme:manage")
     @AuditLog(operation = "编辑BI主题", type = OperateType.UPDATE, targetType = "bi_theme", targetId = "#id")
     public Result<ThemeView> update(@PathVariable Long id,
                                     @Valid @RequestBody ThemeSaveCommand command) {
@@ -112,7 +106,6 @@ public class BiThemeController {
      * @return 成功响应
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:bi:theme:manage")
     @AuditLog(operation = "删除BI主题", type = OperateType.DELETE, targetType = "bi_theme", targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         themeService.delete(id);

@@ -1,6 +1,5 @@
 package com.bluewhale.erp.hr.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -52,7 +51,6 @@ public class HrRecruitmentController {
      * @return 候选人分页
      */
     @GetMapping("/candidate/page")
-    @RequirePermission("sys:erp:hr:recruit:list")
     public Result<PageResult<CandidateView>> pageCandidates(
             @ModelAttribute HrQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -71,7 +69,6 @@ public class HrRecruitmentController {
      * @return 详情视图
      */
     @GetMapping("/candidate/{id}")
-    @RequirePermission("sys:erp:hr:recruit:list")
     public Result<CandidateDetailView> detail(@PathVariable("id") Long id) {
         return Result.ok(recruitmentAppService.detail(id));
     }
@@ -83,7 +80,6 @@ public class HrRecruitmentController {
      * @return 候选人视图
      */
     @PostMapping("/candidate")
-    @RequirePermission("sys:erp:hr:recruit:edit")
     @AuditLog(operation = "候选人建档", targetType = "erp_hr_candidate", type = OperateType.CREATE)
     public Result<CandidateView> createCandidate(@Valid @RequestBody CandidateCreateCommand command) {
         return Result.ok(recruitmentAppService.createCandidate(command));
@@ -97,7 +93,6 @@ public class HrRecruitmentController {
      * @return 候选人视图
      */
     @PostMapping("/candidate/{id}/status")
-    @RequirePermission("sys:erp:hr:recruit:edit")
     @AuditLog(operation = "候选人状态推进", targetType = "erp_hr_candidate", type = OperateType.UPDATE)
     public Result<CandidateView> updateStatus(@PathVariable("id") Long id,
                                               @Valid @RequestBody CandidateStatusCommand command) {
@@ -112,7 +107,6 @@ public class HrRecruitmentController {
      * @return 面试记录视图
      */
     @PostMapping("/candidate/{id}/interview")
-    @RequirePermission("sys:erp:hr:recruit:edit")
     @AuditLog(operation = "面试登记", targetType = "erp_hr_interview", type = OperateType.CREATE)
     public Result<InterviewView> addInterview(@PathVariable("id") Long id,
                                               @Valid @RequestBody InterviewCreateCommand command) {
@@ -127,7 +121,6 @@ public class HrRecruitmentController {
      * @return Offer 视图
      */
     @PostMapping("/candidate/{id}/offer")
-    @RequirePermission("sys:erp:hr:recruit:edit")
     @AuditLog(operation = "创建招聘 Offer", targetType = "erp_hr_offer", type = OperateType.CREATE)
     public Result<OfferView> createOffer(@PathVariable("id") Long id,
                                          @Valid @RequestBody OfferCreateCommand command) {
@@ -141,7 +134,6 @@ public class HrRecruitmentController {
      * @return Offer 视图
      */
     @PostMapping("/offer/{id}/send")
-    @RequirePermission("sys:erp:hr:recruit:edit")
     @AuditLog(operation = "发送招聘 Offer", targetType = "erp_hr_offer", type = OperateType.UPDATE)
     public Result<OfferView> sendOffer(@PathVariable("id") Long id) {
         return Result.ok(recruitmentAppService.sendOffer(id));
@@ -154,7 +146,6 @@ public class HrRecruitmentController {
      * @return Offer 视图
      */
     @PostMapping("/offer/{id}/accept")
-    @RequirePermission("sys:erp:hr:recruit:edit")
     @AuditLog(operation = "接受招聘 Offer", targetType = "erp_hr_offer", type = OperateType.UPDATE)
     public Result<OfferView> acceptOffer(@PathVariable("id") Long id) {
         return Result.ok(recruitmentAppService.acceptOffer(id));
@@ -167,7 +158,6 @@ public class HrRecruitmentController {
      * @return Offer 视图
      */
     @PostMapping("/offer/{id}/reject")
-    @RequirePermission("sys:erp:hr:recruit:edit")
     @AuditLog(operation = "拒绝招聘 Offer", targetType = "erp_hr_offer", type = OperateType.UPDATE)
     public Result<OfferView> rejectOffer(@PathVariable("id") Long id) {
         return Result.ok(recruitmentAppService.rejectOffer(id));
@@ -181,7 +171,6 @@ public class HrRecruitmentController {
      * @return 员工视图
      */
     @PostMapping("/offer/{id}/hire")
-    @RequirePermission("sys:erp:hr:recruit:hire")
     @AuditLog(operation = "招聘入职办理", targetType = "erp_hr_employee", type = OperateType.CREATE)
     public Result<EmployeeView> hire(@PathVariable("id") Long id,
                                      @Valid @RequestBody HireCommand command) {

@@ -1,6 +1,5 @@
 package com.bluewhale.erp.scm.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -44,7 +43,6 @@ public class TransferController {
      * @return 调拨单分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:transfer:list")
     public Result<PageResult<TransferView>> page(
             @ModelAttribute ScmQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -63,7 +61,6 @@ public class TransferController {
      * @return 调拨单视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:erp:transfer:list")
     public Result<TransferView> detail(@PathVariable Long id) {
         return Result.ok(transferAppService.detail(id));
     }
@@ -75,7 +72,6 @@ public class TransferController {
      * @return 调拨单视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:transfer:add")
     @AuditLog(operation = "新增库存调拨单", targetType = "erp_scm_transfer", type = OperateType.CREATE)
     public Result<TransferView> create(@Valid @RequestBody TransferCreateCommand command) {
         return Result.ok(transferAppService.create(command));
@@ -88,7 +84,6 @@ public class TransferController {
      * @return 调拨单视图
      */
     @PostMapping("/{id}/post")
-    @RequirePermission("sys:erp:transfer:post")
     @AuditLog(operation = "库存调拨过账", targetType = "erp_scm_transfer", type = OperateType.UPDATE)
     public Result<TransferView> post(@PathVariable Long id) {
         return Result.ok(transferAppService.post(id));
@@ -101,7 +96,6 @@ public class TransferController {
      * @return 调拨单视图
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission("sys:erp:transfer:cancel")
     @AuditLog(operation = "取消库存调拨单", targetType = "erp_scm_transfer", type = OperateType.UPDATE)
     public Result<TransferView> cancel(@PathVariable Long id) {
         return Result.ok(transferAppService.cancel(id));

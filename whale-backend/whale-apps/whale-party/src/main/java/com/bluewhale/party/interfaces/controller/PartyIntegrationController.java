@@ -1,10 +1,8 @@
 package com.bluewhale.party.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.party.common.PartyPermissions;
 import com.bluewhale.party.integration.application.service.EmployeeSnapshotAppService;
 import com.bluewhale.party.integration.application.view.EmployeeSyncResultView;
 import com.bluewhale.party.interfaces.support.PartyActorContext;
@@ -35,7 +33,6 @@ public class PartyIntegrationController {
      * @return 同步结果
      */
     @PostMapping("/employee/sync")
-    @RequirePermission(PartyPermissions.METRIC_MANAGE)
     @AuditLog(operation = "同步 ERP 员工目录", type = OperateType.UPDATE, targetType = "pty_employee_snapshot")
     public Result<EmployeeSyncResultView> syncEmployee(HttpServletRequest request) {
         return Result.ok(employeeSnapshotAppService.sync(PartyActorContext.from(request)));

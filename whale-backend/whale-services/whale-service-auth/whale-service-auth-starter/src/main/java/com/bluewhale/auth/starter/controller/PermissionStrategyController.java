@@ -7,7 +7,6 @@ import com.bluewhale.auth.application.service.PermissionStrategyAppService;
 import com.bluewhale.auth.interfaces.api.PermissionStrategyApi;
 import com.bluewhale.auth.interfaces.dto.request.PermissionStrategySaveRequest;
 import com.bluewhale.auth.interfaces.dto.response.PermissionStrategyResponse;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.starter.assemble.PermissionStrategyAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
@@ -42,7 +41,6 @@ public class PermissionStrategyController implements PermissionStrategyApi {
      * @return 策略分页结果
      */
     @Override
-    @RequirePermission("sys:perm:strategy:list")
     public Result<PageResult<PermissionStrategyResponse>> page(
         PageQuery pageQuery,
         @RequestParam(required = false) String keyword,
@@ -59,7 +57,6 @@ public class PermissionStrategyController implements PermissionStrategyApi {
      * @return 新建策略
      */
     @Override
-    @RequirePermission("sys:perm:strategy:add")
     @AuditLog(operation = "新增权限策略", type = OperateType.CREATE, targetType = "sys_permission_strategy")
     public Result<PermissionStrategyResponse> create(@Valid @RequestBody PermissionStrategySaveRequest request) {
         SavePermissionStrategyCommand command = permissionStrategyAssembler.toCommand(request);
@@ -74,7 +71,6 @@ public class PermissionStrategyController implements PermissionStrategyApi {
      * @return 更新后的策略
      */
     @Override
-    @RequirePermission("sys:perm:strategy:edit")
     @AuditLog(
         operation = "编辑权限策略",
         type = OperateType.UPDATE,
@@ -96,7 +92,6 @@ public class PermissionStrategyController implements PermissionStrategyApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:perm:strategy:delete")
     @AuditLog(
         operation = "删除权限策略",
         type = OperateType.DELETE,
@@ -115,7 +110,6 @@ public class PermissionStrategyController implements PermissionStrategyApi {
      * @return 设置后的策略
      */
     @Override
-    @RequirePermission("sys:perm:strategy:set-default")
     @AuditLog(
         operation = "设置默认权限策略",
         type = OperateType.UPDATE,

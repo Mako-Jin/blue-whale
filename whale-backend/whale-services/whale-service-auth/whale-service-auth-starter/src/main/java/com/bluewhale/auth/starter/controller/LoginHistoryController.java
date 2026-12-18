@@ -5,7 +5,6 @@ import com.bluewhale.auth.application.model.vo.SessionVOs.LoginHistoryVO;
 import com.bluewhale.auth.application.service.SessionManageAppService;
 import com.bluewhale.auth.interfaces.api.LoginHistoryApi;
 import com.bluewhale.auth.interfaces.dto.response.LoginHistoryResponse;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.starter.assemble.LoginHistoryAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
@@ -64,7 +63,6 @@ public class LoginHistoryController implements LoginHistoryApi {
      * @return 登录历史分页结果
      */
     @Override
-    @RequirePermission("sys:login:history:list")
     public Result<PageResult<LoginHistoryResponse>> page(
         PageQuery pageQuery,
         @RequestParam(required = false) Long userId,
@@ -92,7 +90,6 @@ public class LoginHistoryController implements LoginHistoryApi {
      * @throws IOException 写出失败
      */
     @Override
-    @RequirePermission("sys:login:history:export")
     @AuditLog(
         operation = "导出登录历史",
         type = OperateType.EXPORT,

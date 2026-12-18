@@ -1,6 +1,5 @@
 package com.bluewhale.twin.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.web.WebHeaders;
@@ -43,7 +42,6 @@ public class TwinNotifyRecipientController {
      * @return 分页结果；auth 不可用时为空页
      */
     @GetMapping("/recipients")
-    @RequirePermission("sys:twin:scene")
     public Result<PageResult<TwinNotifyRecipientVO>> recipients(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "deptId", required = false) Long deptId,
@@ -60,7 +58,6 @@ public class TwinNotifyRecipientController {
      * @return 部门树；auth 不可用时为空列表
      */
     @GetMapping("/departments")
-    @RequirePermission("sys:twin:scene")
     public Result<List<TwinNotifyDeptVO>> departments(HttpServletRequest httpRequest) {
         return Result.ok(directoryClient.departments(tenantId(httpRequest)));
     }
@@ -76,7 +73,6 @@ public class TwinNotifyRecipientController {
      * @return 直接子节点列表；auth 不可用时为空列表
      */
     @GetMapping("/departments/children")
-    @RequirePermission("sys:twin:scene")
     public Result<List<TwinNotifyDeptVO>> departmentChildren(
             @RequestParam(value = "parentId", required = false) Long parentId,
             HttpServletRequest httpRequest) {

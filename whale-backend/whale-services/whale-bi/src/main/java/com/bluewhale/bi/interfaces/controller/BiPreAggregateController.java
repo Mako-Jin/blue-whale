@@ -1,6 +1,5 @@
 package com.bluewhale.bi.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.bi.application.command.PreAggregateSaveCommand;
 import com.bluewhale.bi.application.service.BiPreAggregateService;
 import com.bluewhale.bi.application.view.PreAggregateView;
@@ -45,7 +44,6 @@ public class BiPreAggregateController {
      * @return 分页结果
      */
     @GetMapping
-    @RequirePermission("sys:bi:preagg:list")
     public Result<PageResult<PreAggregateView>> page(@RequestParam(defaultValue = "1") int current,
                                                      @RequestParam(defaultValue = "20") int size,
                                                      @RequestParam(required = false) Long datasetId,
@@ -60,7 +58,6 @@ public class BiPreAggregateController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:bi:preagg:list")
     public Result<PreAggregateView> detail(@PathVariable Long id) {
         return Result.ok(preAggregateService.detail(id));
     }
@@ -72,7 +69,6 @@ public class BiPreAggregateController {
      * @return 新建结果
      */
     @PostMapping
-    @RequirePermission("sys:bi:preagg:manage")
     @AuditLog(operation = "新建BI预聚合", type = OperateType.CREATE, targetType = "bi_pre_aggregate")
     public Result<PreAggregateView> create(@Valid @RequestBody PreAggregateSaveCommand command) {
         return Result.ok(preAggregateService.create(command));
@@ -86,7 +82,6 @@ public class BiPreAggregateController {
      * @return 更新后的视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:bi:preagg:manage")
     @AuditLog(operation = "编辑BI预聚合", type = OperateType.UPDATE, targetType = "bi_pre_aggregate",
             targetId = "#id")
     public Result<PreAggregateView> update(@PathVariable Long id,
@@ -101,7 +96,6 @@ public class BiPreAggregateController {
      * @return 成功响应
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:bi:preagg:manage")
     @AuditLog(operation = "删除BI预聚合", type = OperateType.DELETE, targetType = "bi_pre_aggregate",
             targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
@@ -116,7 +110,6 @@ public class BiPreAggregateController {
      * @return 刷新后的视图
      */
     @PostMapping("/{id}/refresh")
-    @RequirePermission("sys:bi:preagg:manage")
     @AuditLog(operation = "刷新BI预聚合", type = OperateType.OTHER, targetType = "bi_pre_aggregate",
             targetId = "#id")
     public Result<PreAggregateView> refresh(@PathVariable Long id) {

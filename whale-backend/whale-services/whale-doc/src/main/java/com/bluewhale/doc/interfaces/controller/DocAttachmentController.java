@@ -1,6 +1,5 @@
 package com.bluewhale.doc.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -64,7 +63,6 @@ public class DocAttachmentController {
      * @return 附件列表
      */
     @GetMapping
-    @RequirePermission("sys:doc:page:read")
     public Result<List<DocPageAttachmentVO>> list(@PathVariable Long pageId,
                                                   HttpServletRequest httpRequest) {
         return Result.ok(attachmentService.list(pageId, UserContext.requireUserId(httpRequest)));
@@ -80,7 +78,6 @@ public class DocAttachmentController {
      * @return 附件视图
      */
     @PostMapping
-    @RequirePermission("sys:doc:attachment:manage")
     @AuditLog(operation = "上传文档附件", type = OperateType.CREATE, targetType = TARGET_TYPE,
             recordParams = false)
     public Result<DocPageAttachmentVO> upload(@PathVariable Long pageId,
@@ -100,7 +97,6 @@ public class DocAttachmentController {
      * @return 空响应体
      */
     @DeleteMapping("/{attachmentId}")
-    @RequirePermission("sys:doc:attachment:manage")
     @AuditLog(operation = "移除文档附件", type = OperateType.DELETE, targetType = TARGET_TYPE,
             targetId = "#attachmentId")
     public Result<Void> delete(@PathVariable Long pageId, @PathVariable Long attachmentId,
@@ -118,7 +114,6 @@ public class DocAttachmentController {
      * @return 附件内容响应
      */
     @GetMapping("/{attachmentId}/content")
-    @RequirePermission("sys:doc:page:read")
     public ResponseEntity<byte[]> content(@PathVariable Long pageId, @PathVariable Long attachmentId,
                                           HttpServletRequest httpRequest) {
         DocAttachmentContent content = attachmentService.content(pageId, attachmentId,

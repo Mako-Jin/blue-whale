@@ -1,12 +1,10 @@
 package com.bluewhale.party.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.party.common.PartyActor;
-import com.bluewhale.party.common.PartyPermissions;
 import com.bluewhale.party.interfaces.support.PageParams;
 import com.bluewhale.party.interfaces.support.PartyActorContext;
 import com.bluewhale.party.union.application.command.ReliefPayCommand;
@@ -57,7 +55,6 @@ public class PartyUnionReliefController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(PartyPermissions.UNION_RELIEF_LIST)
     public Result<PageResult<UnionReliefView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "status", required = false) String status,
@@ -87,7 +84,6 @@ public class PartyUnionReliefController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(PartyPermissions.UNION_RELIEF_LIST)
     public Result<UnionReliefView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(unionReliefAppService.detail(id, actor(request)));
     }
@@ -100,7 +96,6 @@ public class PartyUnionReliefController {
      * @return 视图
      */
     @PostMapping
-    @RequirePermission(PartyPermissions.UNION_RELIEF_MANAGE)
     @AuditLog(operation = "新建慰问帮扶申请", type = OperateType.CREATE, targetType = "pty_union_relief")
     public Result<UnionReliefView> create(@Valid @RequestBody ReliefSaveCommand command,
                                           HttpServletRequest request) {
@@ -116,7 +111,6 @@ public class PartyUnionReliefController {
      * @return 视图
      */
     @PutMapping("/{id}")
-    @RequirePermission(PartyPermissions.UNION_RELIEF_MANAGE)
     @AuditLog(operation = "编辑慰问帮扶申请", type = OperateType.UPDATE, targetType = "pty_union_relief")
     public Result<UnionReliefView> update(@PathVariable("id") Long id,
                                           @Valid @RequestBody ReliefSaveCommand command,
@@ -132,7 +126,6 @@ public class PartyUnionReliefController {
      * @return 提交结果
      */
     @PostMapping("/{id}/submit")
-    @RequirePermission(PartyPermissions.UNION_RELIEF_MANAGE)
     @AuditLog(operation = "提交慰问帮扶审批", type = OperateType.UPDATE, targetType = "pty_union_relief")
     public Result<UnionReliefSubmitView> submit(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(unionReliefAppService.submit(id, actor(request)));
@@ -146,7 +139,6 @@ public class PartyUnionReliefController {
      * @return 视图
      */
     @PostMapping("/{id}/sync")
-    @RequirePermission(PartyPermissions.UNION_RELIEF_MANAGE)
     @AuditLog(operation = "同步慰问帮扶审批结果", type = OperateType.UPDATE, targetType = "pty_union_relief")
     public Result<UnionReliefView> sync(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(unionReliefAppService.sync(id, actor(request)));
@@ -161,7 +153,6 @@ public class PartyUnionReliefController {
      * @return 视图
      */
     @PostMapping("/{id}/pay")
-    @RequirePermission(PartyPermissions.UNION_RELIEF_MANAGE)
     @AuditLog(operation = "登记慰问帮扶发放", type = OperateType.UPDATE, targetType = "pty_union_relief")
     public Result<UnionReliefView> pay(@PathVariable("id") Long id,
                                        @RequestBody(required = false) ReliefPayCommand command,

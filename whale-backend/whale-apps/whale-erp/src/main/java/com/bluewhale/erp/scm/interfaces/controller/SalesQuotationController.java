@@ -1,6 +1,5 @@
 package com.bluewhale.erp.scm.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -44,7 +43,6 @@ public class SalesQuotationController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:sales-quotation:list")
     public Result<PageResult<SalesQuotationView>> page(
             @ModelAttribute ScmQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -63,7 +61,6 @@ public class SalesQuotationController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:erp:sales-quotation:detail")
     public Result<SalesQuotationView> detail(@PathVariable Long id) {
         return Result.ok(salesQuotationAppService.detail(id));
     }
@@ -75,7 +72,6 @@ public class SalesQuotationController {
      * @return 视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:sales-quotation:create")
     @AuditLog(operation = "新增销售报价单", targetType = "erp_scm_sales_quotation",
             type = OperateType.CREATE)
     public Result<SalesQuotationView> create(@Valid @RequestBody SalesQuotationCreateCommand command) {
@@ -89,7 +85,6 @@ public class SalesQuotationController {
      * @return 视图
      */
     @PostMapping("/{id}/accept")
-    @RequirePermission("sys:erp:sales-quotation:accept")
     @AuditLog(operation = "客户接受销售报价", targetType = "erp_scm_sales_quotation",
             type = OperateType.UPDATE)
     public Result<SalesQuotationView> accept(@PathVariable Long id) {
@@ -103,7 +98,6 @@ public class SalesQuotationController {
      * @return 视图
      */
     @PostMapping("/{id}/convert")
-    @RequirePermission("sys:erp:sales-quotation:convert")
     @AuditLog(operation = "销售报价转销售订单", targetType = "erp_scm_sales_quotation",
             type = OperateType.UPDATE)
     public Result<SalesQuotationView> convert(@PathVariable Long id) {
@@ -117,7 +111,6 @@ public class SalesQuotationController {
      * @return 视图
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission("sys:erp:sales-quotation:cancel")
     @AuditLog(operation = "取消销售报价单", targetType = "erp_scm_sales_quotation",
             type = OperateType.UPDATE)
     public Result<SalesQuotationView> cancel(@PathVariable Long id) {

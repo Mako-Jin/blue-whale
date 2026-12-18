@@ -1,12 +1,10 @@
 package com.bluewhale.lms.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.lms.common.LmsActor;
-import com.bluewhale.lms.common.LmsPermissions;
 import com.bluewhale.lms.exam.application.command.ExamSaveCommand;
 import com.bluewhale.lms.exam.application.service.ExamAppService;
 import com.bluewhale.lms.exam.application.view.ExamView;
@@ -54,7 +52,6 @@ public class ExamController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(LmsPermissions.EXAM_LIST)
     public Result<PageResult<ExamView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "status", required = false) String status,
@@ -79,7 +76,6 @@ public class ExamController {
      * @return 详情
      */
     @GetMapping("/{id}")
-    @RequirePermission(LmsPermissions.EXAM_LIST)
     public Result<ExamView> detail(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(examAppService.detail(id, actor(request)));
     }
@@ -92,7 +88,6 @@ public class ExamController {
      * @return 考试 ID
      */
     @PostMapping
-    @RequirePermission(LmsPermissions.EXAM_CREATE)
     @AuditLog(operation = "新建考试", type = OperateType.CREATE, targetType = "lr_exam")
     public Result<Long> create(@Valid @RequestBody ExamSaveCommand command, HttpServletRequest request) {
         return Result.ok(examAppService.create(command, actor(request)));
@@ -107,7 +102,6 @@ public class ExamController {
      * @return 空
      */
     @PutMapping("/{id}")
-    @RequirePermission(LmsPermissions.EXAM_UPDATE)
     @AuditLog(operation = "编辑考试", type = OperateType.UPDATE, targetType = "lr_exam")
     public Result<Void> update(@PathVariable Long id,
                                @Valid @RequestBody ExamSaveCommand command,
@@ -124,7 +118,6 @@ public class ExamController {
      * @return 空
      */
     @DeleteMapping("/{id}")
-    @RequirePermission(LmsPermissions.EXAM_DELETE)
     @AuditLog(operation = "删除考试", type = OperateType.DELETE, targetType = "lr_exam")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
         examAppService.delete(id, actor(request));
@@ -139,7 +132,6 @@ public class ExamController {
      * @return 空
      */
     @PutMapping("/{id}/publish")
-    @RequirePermission(LmsPermissions.EXAM_PUBLISH)
     @AuditLog(operation = "发布考试", type = OperateType.UPDATE, targetType = "lr_exam")
     public Result<Void> publish(@PathVariable Long id, HttpServletRequest request) {
         examAppService.publish(id, actor(request));
@@ -154,7 +146,6 @@ public class ExamController {
      * @return 空
      */
     @PutMapping("/{id}/close")
-    @RequirePermission(LmsPermissions.EXAM_PUBLISH)
     @AuditLog(operation = "考试结课", type = OperateType.UPDATE, targetType = "lr_exam")
     public Result<Void> close(@PathVariable Long id, HttpServletRequest request) {
         examAppService.close(id, actor(request));

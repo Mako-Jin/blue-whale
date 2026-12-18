@@ -1,6 +1,5 @@
 package com.bluewhale.video.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.video.application.command.ContentQueryCommand;
@@ -59,7 +58,6 @@ public class VideoContentController {
      * @return 内容 ID
      */
     @PostMapping("/user/shorts")
-    @RequirePermission("sys:video:upload")
     public Result<Long> createShort(@Valid @RequestBody ContentSaveCommand command, HttpServletRequest request) {
         command.setContentType(TYPE_SHORT_VIDEO);
         ContentView view = contentAppService.create(command, UserContext.requireUserId(request));
@@ -74,7 +72,6 @@ public class VideoContentController {
      * @return 内容 ID
      */
     @PostMapping("/user/videos")
-    @RequirePermission("sys:video:upload")
     public Result<Long> createVideo(@Valid @RequestBody ContentSaveCommand command, HttpServletRequest request) {
         command.setContentType(TYPE_VIDEO);
         ContentView view = contentAppService.create(command, UserContext.requireUserId(request));
@@ -90,7 +87,6 @@ public class VideoContentController {
      * @return 空结果
      */
     @PutMapping("/user/shorts/{id}")
-    @RequirePermission("sys:video:upload")
     public Result<Void> updateShort(@PathVariable Long id, @Valid @RequestBody ContentSaveCommand command,
                                     HttpServletRequest request) {
         contentAppService.update(id, command, UserContext.requireUserId(request));
@@ -106,7 +102,6 @@ public class VideoContentController {
      * @return 空结果
      */
     @PutMapping("/user/videos/{id}")
-    @RequirePermission("sys:video:upload")
     public Result<Void> updateVideo(@PathVariable Long id, @Valid @RequestBody ContentSaveCommand command,
                                     HttpServletRequest request) {
         contentAppService.update(id, command, UserContext.requireUserId(request));
@@ -121,7 +116,6 @@ public class VideoContentController {
      * @return 空结果
      */
     @DeleteMapping("/user/shorts/{id}")
-    @RequirePermission("sys:video:upload")
     public Result<Void> deleteShort(@PathVariable Long id, HttpServletRequest request) {
         contentAppService.delete(id, UserContext.requireUserId(request));
         return Result.ok();
@@ -135,7 +129,6 @@ public class VideoContentController {
      * @return 空结果
      */
     @DeleteMapping("/user/videos/{id}")
-    @RequirePermission("sys:video:upload")
     public Result<Void> deleteVideo(@PathVariable Long id, HttpServletRequest request) {
         contentAppService.delete(id, UserContext.requireUserId(request));
         return Result.ok();
@@ -149,7 +142,6 @@ public class VideoContentController {
      * @return 空结果
      */
     @PostMapping("/user/shorts/{id}/publish")
-    @RequirePermission("sys:video:upload")
     public Result<Void> publishShort(@PathVariable Long id, HttpServletRequest request) {
         contentAppService.publishByOwner(id, UserContext.requireUserId(request));
         return Result.ok();
@@ -163,7 +155,6 @@ public class VideoContentController {
      * @return 空结果
      */
     @PostMapping("/user/shorts/{id}/offline")
-    @RequirePermission("sys:video:upload")
     public Result<Void> offlineShort(@PathVariable Long id, HttpServletRequest request) {
         contentAppService.offlineByOwner(id, UserContext.requireUserId(request));
         return Result.ok();
@@ -177,7 +168,6 @@ public class VideoContentController {
      * @return 空结果
      */
     @PostMapping("/user/videos/{id}/publish")
-    @RequirePermission("sys:video:upload")
     public Result<Void> publishVideo(@PathVariable Long id, HttpServletRequest request) {
         contentAppService.publishByOwner(id, UserContext.requireUserId(request));
         return Result.ok();
@@ -191,7 +181,6 @@ public class VideoContentController {
      * @return 空结果
      */
     @PostMapping("/user/videos/{id}/offline")
-    @RequirePermission("sys:video:upload")
     public Result<Void> offlineVideo(@PathVariable Long id, HttpServletRequest request) {
         contentAppService.offlineByOwner(id, UserContext.requireUserId(request));
         return Result.ok();
@@ -209,7 +198,6 @@ public class VideoContentController {
      * @return 用户侧分页
      */
     @GetMapping("/my/shorts")
-    @RequirePermission("sys:video:upload")
     public Result<PageResult<OwnerContentView>> myShorts(
             @ModelAttribute ContentQueryCommand command,
             @RequestParam(value = "current", required = false) Long current,
@@ -233,7 +221,6 @@ public class VideoContentController {
      * @return 用户侧分页
      */
     @GetMapping("/my/videos")
-    @RequirePermission("sys:video:upload")
     public Result<PageResult<OwnerContentView>> myVideos(
             @ModelAttribute ContentQueryCommand command,
             @RequestParam(value = "current", required = false) Long current,
@@ -253,7 +240,6 @@ public class VideoContentController {
      * @return 运营视图（供编辑回填）
      */
     @GetMapping("/user/shorts/{id}")
-    @RequirePermission("sys:video:upload")
     public Result<ContentView> ownerShort(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(contentAppService.ownerView(id, UserContext.requireUserId(request)));
     }
@@ -266,7 +252,6 @@ public class VideoContentController {
      * @return 运营视图（供编辑回填）
      */
     @GetMapping("/user/videos/{id}")
-    @RequirePermission("sys:video:upload")
     public Result<ContentView> ownerVideo(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(contentAppService.ownerView(id, UserContext.requireUserId(request)));
     }
@@ -279,7 +264,6 @@ public class VideoContentController {
      * @return 详情视图
      */
     @GetMapping("/content/{id}")
-    @RequirePermission("sys:video:browse")
     public Result<ContentDetailView> detail(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(contentAppService.detail(id, UserContext.optionalUserId(request)));
     }
@@ -296,7 +280,6 @@ public class VideoContentController {
      * @return 用户侧分页
      */
     @GetMapping("/videos/page")
-    @RequirePermission("sys:video:browse")
     public Result<PageResult<PublicContentView>> videoPage(
             @ModelAttribute ContentQueryCommand command,
             @RequestParam(value = "current", required = false) Long current,
@@ -320,7 +303,6 @@ public class VideoContentController {
      * @return feed 视图
      */
     @GetMapping("/shorts/feed")
-    @RequirePermission("sys:video:browse")
     public Result<FeedView> shortFeed(
             @RequestParam(value = "sort", required = false) String sort,
             @RequestParam(value = "categoryId", required = false) Long categoryId,
@@ -340,7 +322,6 @@ public class VideoContentController {
      * @return 详情视图
      */
     @GetMapping("/shorts/{id}")
-    @RequirePermission("sys:video:browse")
     public Result<ContentDetailView> shortDetail(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(contentAppService.detail(id, UserContext.optionalUserId(request)));
     }
@@ -353,7 +334,6 @@ public class VideoContentController {
      * @return 详情视图
      */
     @GetMapping("/videos/{id}")
-    @RequirePermission("sys:video:browse")
     public Result<ContentDetailView> videoDetail(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(contentAppService.detail(id, UserContext.optionalUserId(request)));
     }

@@ -1,9 +1,7 @@
 package com.bluewhale.mall.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.mall.common.MallPermissions;
 import com.bluewhale.mall.interfaces.support.MallActorContext;
 import com.bluewhale.mall.interfaces.support.PageParams;
 import com.bluewhale.mall.order.application.command.OrderCreateCommand;
@@ -49,7 +47,6 @@ public class MallOrderController {
      * @return 试算结果
      */
     @PostMapping("/preview")
-    @RequirePermission(MallPermissions.CART_MANAGE)
     public Result<OrderPreviewView> preview(@RequestBody OrderPreviewCommand command,
                                             HttpServletRequest request) {
         return Result.ok(orderAppService.preview(command, MallActorContext.from(request)));
@@ -64,7 +61,6 @@ public class MallOrderController {
      * @return 订单视图
      */
     @PostMapping
-    @RequirePermission(MallPermissions.CART_MANAGE)
     public Result<OrderView> create(
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody OrderCreateCommand command,
@@ -84,7 +80,6 @@ public class MallOrderController {
      * @return 分页结果
      */
     @GetMapping("/my")
-    @RequirePermission(MallPermissions.ORDER_LIST)
     public Result<PageResult<OrderView>> mine(
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "current", required = false) Long current,
@@ -111,7 +106,6 @@ public class MallOrderController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(MallPermissions.ORDER_LIST)
     public Result<PageResult<OrderView>> page(
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "keyword", required = false) String keyword,
@@ -134,7 +128,6 @@ public class MallOrderController {
      * @return 订单视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(MallPermissions.ORDER_LIST)
     public Result<OrderView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(orderAppService.detail(id, MallActorContext.from(request)));
     }
@@ -148,7 +141,6 @@ public class MallOrderController {
      * @return 空结果
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission(MallPermissions.ORDER_CANCEL)
     public Result<Void> cancel(@PathVariable("id") Long id,
                                @RequestParam(value = "reason", required = false) String reason,
                                HttpServletRequest request) {
@@ -164,7 +156,6 @@ public class MallOrderController {
      * @return 支付单号
      */
     @PostMapping("/{id}/pay")
-    @RequirePermission(MallPermissions.ORDER_LIST)
     public Result<String> pay(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(orderAppService.pay(id, MallActorContext.from(request)));
     }
@@ -178,7 +169,6 @@ public class MallOrderController {
      * @return 空结果
      */
     @PostMapping("/{id}/refund")
-    @RequirePermission(MallPermissions.ORDER_REFUND)
     public Result<Void> refund(@PathVariable("id") Long id,
                                @RequestParam(value = "reason", required = false) String reason,
                                HttpServletRequest request) {
@@ -194,7 +184,6 @@ public class MallOrderController {
      * @return 空结果
      */
     @PostMapping("/{id}/complete")
-    @RequirePermission(MallPermissions.ORDER_LIST)
     public Result<Void> complete(@PathVariable("id") Long id, HttpServletRequest request) {
         orderAppService.complete(id, MallActorContext.from(request));
         return Result.ok();

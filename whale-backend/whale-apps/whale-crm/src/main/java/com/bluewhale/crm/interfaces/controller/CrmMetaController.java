@@ -1,6 +1,5 @@
 package com.bluewhale.crm.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.i18n.ResultMessages;
 import com.bluewhale.crm.config.CrmProperties;
@@ -33,7 +32,6 @@ public class CrmMetaController {
      * @return 门禁状态与后续里程碑
      */
     @GetMapping("/meta")
-    @RequirePermission("sys:crm:browse")
     public Result<CrmMetaView> meta() {
         CrmMetaView view = new CrmMetaView();
         view.setDemandGatePassed(crmProperties.isDemandGatePassed());

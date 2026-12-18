@@ -1,6 +1,5 @@
 package com.bluewhale.video.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.video.application.command.MovieQueryCommand;
@@ -44,7 +43,6 @@ public class VideoMovieController {
      * @return 电影分页
      */
     @GetMapping("/movies/page")
-    @RequirePermission("sys:video:browse")
     public Result<PageResult<MovieView>> page(
             @ModelAttribute MovieQueryCommand command,
             @RequestParam(value = "current", required = false) Long current,
@@ -65,7 +63,6 @@ public class VideoMovieController {
      * @return 电影详情
      */
     @GetMapping("/movies/{id}")
-    @RequirePermission("sys:video:browse")
     public Result<MovieDetailView> detail(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(movieAppService.detail(id, UserContext.optionalUserId(request)));
     }

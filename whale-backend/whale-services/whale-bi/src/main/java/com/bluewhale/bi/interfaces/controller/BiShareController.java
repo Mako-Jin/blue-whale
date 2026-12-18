@@ -1,6 +1,5 @@
 package com.bluewhale.bi.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.bi.application.command.ShareSaveCommand;
 import com.bluewhale.bi.application.command.ShareUpdateCommand;
 import com.bluewhale.bi.application.service.BiShareService;
@@ -48,7 +47,6 @@ public class BiShareController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:bi:dashboard:share")
     public Result<PageResult<ShareView>> page(@RequestParam(defaultValue = "1") int current,
                                               @RequestParam(defaultValue = "20") int size,
                                               @RequestParam(required = false) String keyword,
@@ -63,7 +61,6 @@ public class BiShareController {
      * @return 分享配置
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:bi:dashboard:share")
     public Result<ShareView> detail(@PathVariable Long id) {
         return Result.ok(shareService.detail(id));
     }
@@ -75,7 +72,6 @@ public class BiShareController {
      * @return 新建的分享配置
      */
     @PostMapping
-    @RequirePermission("sys:bi:dashboard:share")
     @AuditLog(operation = "新建分享配置", type = OperateType.CREATE, targetType = "bi_share")
     public Result<ShareView> create(@Valid @RequestBody ShareSaveCommand command) {
         return Result.ok(shareService.create(command));
@@ -89,7 +85,6 @@ public class BiShareController {
      * @return 更新后的分享配置
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:bi:dashboard:share")
     @AuditLog(operation = "编辑分享配置", type = OperateType.UPDATE,
             targetType = "bi_share", targetId = "#id")
     public Result<ShareView> update(@PathVariable Long id,
@@ -104,7 +99,6 @@ public class BiShareController {
      * @return 成功响应
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:bi:dashboard:share")
     @AuditLog(operation = "撤销分享", type = OperateType.DELETE,
             targetType = "bi_share", targetId = "#id")
     public Result<Void> revoke(@PathVariable Long id) {
@@ -119,7 +113,6 @@ public class BiShareController {
      * @return 票据与嵌入地址
      */
     @PostMapping("/{code}/ticket")
-    @RequirePermission("sys:bi:dashboard:share")
     @AuditLog(operation = "签发嵌入票据", type = OperateType.OTHER, targetType = "bi_share")
     public Result<ShareTicketView> ticket(@PathVariable String code) {
         return Result.ok(shareService.issueTicket(code));
@@ -132,7 +125,6 @@ public class BiShareController {
      * @return 匿名嵌入地址
      */
     @GetMapping("/{code}/anonymous-link")
-    @RequirePermission("sys:bi:dashboard:share")
     @AuditLog(operation = "生成匿名嵌入链接", type = OperateType.OTHER, targetType = "bi_share")
     public Result<ShareLinkView> anonymousLink(@PathVariable String code) {
         return Result.ok(shareService.anonymousLink(code));

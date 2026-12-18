@@ -1,11 +1,9 @@
 package com.bluewhale.crm.commerce.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.commerce.application.command.SalesOrderCreateCommand;
 import com.bluewhale.crm.commerce.application.command.SalesOrderUpdateCommand;
 import com.bluewhale.crm.commerce.application.service.SalesOrderAppService;
@@ -51,7 +49,6 @@ public class CrmSalesOrderController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(CrmPermissions.ORDER_LIST)
     public Result<PageResult<SalesOrderView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "customerId", required = false) Long customerId,
@@ -78,7 +75,6 @@ public class CrmSalesOrderController {
      * @return 订单视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(CrmPermissions.ORDER_DETAIL)
     public Result<SalesOrderView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(salesOrderAppService.detail(id, CrmActorContext.from(request)));
     }
@@ -91,7 +87,6 @@ public class CrmSalesOrderController {
      * @return 订单视图
      */
     @PostMapping
-    @RequirePermission(CrmPermissions.ORDER_CREATE)
     @AuditLog(operation = "新建商务订单", type = OperateType.CREATE, targetType = "crm_sales_order")
     public Result<SalesOrderView> create(@Valid @RequestBody SalesOrderCreateCommand command,
                                          HttpServletRequest request) {
@@ -107,7 +102,6 @@ public class CrmSalesOrderController {
      * @return 订单视图
      */
     @PutMapping("/{id}")
-    @RequirePermission(CrmPermissions.ORDER_UPDATE)
     @AuditLog(operation = "编辑商务订单", type = OperateType.UPDATE, targetType = "crm_sales_order",
             targetId = "#id")
     public Result<SalesOrderView> update(@PathVariable("id") Long id,
@@ -124,7 +118,6 @@ public class CrmSalesOrderController {
      * @return 订单视图
      */
     @PostMapping("/{id}/submit")
-    @RequirePermission(CrmPermissions.ORDER_SUBMIT)
     @AuditLog(operation = "提交商务订单审批", type = OperateType.UPDATE, targetType = "crm_sales_order",
             targetId = "#id")
     public Result<SalesOrderView> submit(@PathVariable("id") Long id, HttpServletRequest request) {
@@ -139,7 +132,6 @@ public class CrmSalesOrderController {
      * @return 订单视图
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission(CrmPermissions.ORDER_CANCEL)
     @AuditLog(operation = "取消商务订单", type = OperateType.UPDATE, targetType = "crm_sales_order",
             targetId = "#id")
     public Result<SalesOrderView> cancel(@PathVariable("id") Long id, HttpServletRequest request) {
@@ -154,7 +146,6 @@ public class CrmSalesOrderController {
      * @return 订单视图
      */
     @PostMapping("/{id}/retry")
-    @RequirePermission(CrmPermissions.ORDER_RETRY)
     @AuditLog(operation = "重试下发商务订单", type = OperateType.UPDATE, targetType = "crm_sales_order",
             targetId = "#id")
     public Result<SalesOrderView> retry(@PathVariable("id") Long id, HttpServletRequest request) {
@@ -167,7 +158,6 @@ public class CrmSalesOrderController {
      * @return 刷新条数
      */
     @PostMapping("/reconcile")
-    @RequirePermission(CrmPermissions.ORDER_RECONCILE)
     @AuditLog(operation = "对账商务订单履约状态", type = OperateType.OTHER, targetType = "crm_sales_order")
     public Result<Integer> reconcile() {
         return Result.ok(salesOrderAppService.reconcile());

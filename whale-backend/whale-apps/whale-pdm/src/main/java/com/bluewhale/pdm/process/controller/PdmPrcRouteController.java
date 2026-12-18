@@ -1,6 +1,5 @@
 package com.bluewhale.pdm.process.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -52,7 +51,6 @@ public class PdmPrcRouteController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:pdm:process:list")
     public Result<PageResult<PdmPrcRouteVO>> page(PdmPrcRouteQueryRequest request) {
         return Result.ok(routeService.page(request));
     }
@@ -64,7 +62,6 @@ public class PdmPrcRouteController {
      * @return 路线视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:pdm:process:list")
     public Result<PdmPrcRouteVO> detail(@PathVariable Long id) {
         return Result.ok(routeService.detail(id));
     }
@@ -77,7 +74,6 @@ public class PdmPrcRouteController {
      * @return 路线视图
      */
     @PostMapping
-    @RequirePermission("sys:pdm:process:add")
     @AuditLog(module = MODULE, type = OperateType.CREATE, operation = "新建工艺路线", targetType = TARGET_TYPE)
     public Result<PdmPrcRouteVO> create(@Valid @RequestBody PdmPrcRouteSaveRequest request,
                                         HttpServletRequest servletRequest) {
@@ -93,7 +89,6 @@ public class PdmPrcRouteController {
      * @return 路线视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:pdm:process:edit")
     @AuditLog(module = MODULE, type = OperateType.UPDATE, operation = "更新工艺路线",
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmPrcRouteVO> update(@PathVariable Long id,
@@ -108,7 +103,6 @@ public class PdmPrcRouteController {
      * @return 空响应
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:pdm:process:delete")
     @AuditLog(module = MODULE, type = OperateType.DELETE, operation = "删除工艺路线",
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
@@ -124,7 +118,6 @@ public class PdmPrcRouteController {
      * @return 路线视图
      */
     @PostMapping("/{id}/steps")
-    @RequirePermission("sys:pdm:process:edit")
     @AuditLog(module = MODULE, type = OperateType.CREATE, operation = "新增工艺工序",
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmPrcRouteVO> addStep(@PathVariable Long id,
@@ -141,7 +134,6 @@ public class PdmPrcRouteController {
      * @return 路线视图
      */
     @PutMapping("/{id}/steps/{stepId}")
-    @RequirePermission("sys:pdm:process:edit")
     @AuditLog(module = MODULE, type = OperateType.UPDATE, operation = "更新工艺工序",
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmPrcRouteVO> updateStep(@PathVariable Long id, @PathVariable Long stepId,
@@ -157,7 +149,6 @@ public class PdmPrcRouteController {
      * @return 路线视图
      */
     @DeleteMapping("/{id}/steps/{stepId}")
-    @RequirePermission("sys:pdm:process:edit")
     @AuditLog(module = MODULE, type = OperateType.DELETE, operation = "删除工艺工序",
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmPrcRouteVO> deleteStep(@PathVariable Long id, @PathVariable Long stepId) {
@@ -172,7 +163,6 @@ public class PdmPrcRouteController {
      * @return 路线视图
      */
     @PostMapping("/{id}/toolings")
-    @RequirePermission("sys:pdm:process:edit")
     @AuditLog(module = MODULE, type = OperateType.CREATE, operation = "新增工艺工装",
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmPrcRouteVO> addTooling(@PathVariable Long id,
@@ -188,7 +178,6 @@ public class PdmPrcRouteController {
      * @return 路线视图
      */
     @DeleteMapping("/{id}/toolings/{toolingId}")
-    @RequirePermission("sys:pdm:process:edit")
     @AuditLog(module = MODULE, type = OperateType.DELETE, operation = "删除工艺工装",
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmPrcRouteVO> deleteTooling(@PathVariable Long id, @PathVariable Long toolingId) {
@@ -203,7 +192,6 @@ public class PdmPrcRouteController {
      * @return 路线视图
      */
     @PostMapping("/{id}/sop")
-    @RequirePermission("sys:pdm:process:edit")
     @AuditLog(module = MODULE, type = OperateType.UPDATE, operation = "维护工序 SOP",
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmPrcRouteVO> saveSop(@PathVariable Long id,
@@ -219,7 +207,6 @@ public class PdmPrcRouteController {
      * @return 路线视图
      */
     @DeleteMapping("/{id}/sop/{sopId}")
-    @RequirePermission("sys:pdm:process:edit")
     @AuditLog(module = MODULE, type = OperateType.DELETE, operation = "删除工序 SOP",
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmPrcRouteVO> deleteSop(@PathVariable Long id, @PathVariable Long sopId) {
@@ -234,7 +221,6 @@ public class PdmPrcRouteController {
      * @return 路线视图
      */
     @PostMapping("/{id}/release")
-    @RequirePermission("sys:pdm:process:release")
     @AuditLog(module = MODULE, type = OperateType.UPDATE, operation = "发布工艺路线",
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmPrcRouteVO> release(@PathVariable Long id, HttpServletRequest servletRequest) {
@@ -249,7 +235,6 @@ public class PdmPrcRouteController {
      * @return 路线视图
      */
     @PostMapping("/{id}/publish/retry")
-    @RequirePermission("sys:pdm:process:publish")
     @AuditLog(module = MODULE, type = OperateType.OTHER, operation = "重试下发工艺路线",
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmPrcRouteVO> retryPublish(@PathVariable Long id) {
@@ -263,7 +248,6 @@ public class PdmPrcRouteController {
      * @return 路线视图
      */
     @PostMapping("/{id}/withdraw")
-    @RequirePermission("sys:pdm:process:withdraw")
     @AuditLog(module = MODULE, type = OperateType.UPDATE, operation = "撤回工艺路线",
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmPrcRouteVO> withdraw(@PathVariable Long id) {

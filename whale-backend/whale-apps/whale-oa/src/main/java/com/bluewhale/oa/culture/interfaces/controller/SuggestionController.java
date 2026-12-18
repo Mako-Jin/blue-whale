@@ -1,6 +1,5 @@
 package com.bluewhale.oa.culture.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -44,7 +43,6 @@ public class SuggestionController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:oa:suggestion:list")
     public Result<PageResult<CultureViews.Suggestion>> page(CultureQuery query, HttpServletRequest request) {
         return Result.ok(suggestionAppService.page(query, UserContext.requireUserId(request)));
     }
@@ -56,7 +54,6 @@ public class SuggestionController {
      * @return 详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:oa:suggestion:list")
     public Result<CultureViews.SuggestionDetail> detail(@PathVariable Long id) {
         return Result.ok(suggestionAppService.detail(id));
     }
@@ -69,7 +66,6 @@ public class SuggestionController {
      * @return 建议
      */
     @PostMapping
-    @RequirePermission("sys:oa:suggestion:add")
     @AuditLog(operation = "提交建议", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<CultureViews.Suggestion> create(@Valid @RequestBody CultureCommands.SuggestionSave command,
                                                   HttpServletRequest request) {
@@ -86,7 +82,6 @@ public class SuggestionController {
      * @return 建议
      */
     @PostMapping("/{id}/reply")
-    @RequirePermission("sys:oa:suggestion:reply")
     @AuditLog(operation = "回复建议", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<CultureViews.Suggestion> reply(@PathVariable Long id,
                                                  @Valid @RequestBody CultureCommands.SuggestionReplySave command,
@@ -102,7 +97,6 @@ public class SuggestionController {
      * @return 空结果
      */
     @PutMapping("/{id}/close")
-    @RequirePermission("sys:oa:suggestion:reply")
     @AuditLog(operation = "关闭建议", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<Void> close(@PathVariable Long id) {
         suggestionAppService.close(id);

@@ -1,6 +1,5 @@
 package com.bluewhale.erp.finance.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -44,7 +43,6 @@ public class NoteController {
      * @return 票据分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:treasury:note:list")
     public Result<PageResult<NoteView>> notePage(
             @ModelAttribute NoteQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -63,7 +61,6 @@ public class NoteController {
      * @return 票据视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:treasury:note:edit")
     @AuditLog(operation = "票据录入", type = OperateType.CREATE, targetType = "erp_fin_note")
     public Result<NoteView> createNote(@Valid @RequestBody NoteCreateCommand command) {
         return Result.ok(noteAppService.createNote(command));
@@ -76,7 +73,6 @@ public class NoteController {
      * @return 票据视图
      */
     @PostMapping("/{id}/endorse")
-    @RequirePermission("sys:erp:treasury:note:edit")
     @AuditLog(operation = "票据背书", type = OperateType.UPDATE, targetType = "erp_fin_note")
     public Result<NoteView> endorse(@PathVariable("id") Long id) {
         return Result.ok(noteAppService.endorse(id));
@@ -89,7 +85,6 @@ public class NoteController {
      * @return 票据视图
      */
     @PostMapping("/{id}/discount")
-    @RequirePermission("sys:erp:treasury:note:edit")
     @AuditLog(operation = "票据贴现", type = OperateType.UPDATE, targetType = "erp_fin_note")
     public Result<NoteView> discount(@PathVariable("id") Long id) {
         return Result.ok(noteAppService.discount(id));
@@ -102,7 +97,6 @@ public class NoteController {
      * @return 票据视图
      */
     @PostMapping("/{id}/settle")
-    @RequirePermission("sys:erp:treasury:note:edit")
     @AuditLog(operation = "票据兑付", type = OperateType.UPDATE, targetType = "erp_fin_note")
     public Result<NoteView> settle(@PathVariable("id") Long id) {
         return Result.ok(noteAppService.settle(id));

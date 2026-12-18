@@ -1,6 +1,5 @@
 package com.bluewhale.erp.scm.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -56,7 +55,6 @@ public class PriceListController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:price-list:list")
     public Result<PageResult<PriceListView>> page(
             @ModelAttribute PriceListQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -78,7 +76,6 @@ public class PriceListController {
      * @return 命中的价目
      */
     @GetMapping("/resolve")
-    @RequirePermission("sys:erp:price-list:resolve")
     public Result<PriceListView> resolve(
             @RequestParam PriceType priceType,
             @RequestParam Long partnerId,
@@ -95,7 +92,6 @@ public class PriceListController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:erp:price-list:detail")
     public Result<PriceListView> detail(@PathVariable Long id) {
         return Result.ok(priceListAppService.detail(id));
     }
@@ -107,7 +103,6 @@ public class PriceListController {
      * @return 视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:price-list:create")
     @AuditLog(operation = "新增价目", targetType = "erp_scm_price_list", type = OperateType.CREATE)
     public Result<PriceListView> create(@Valid @RequestBody PriceListCreateCommand command) {
         return Result.ok(priceListAppService.create(command));
@@ -121,7 +116,6 @@ public class PriceListController {
      * @return 视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:erp:price-list:update")
     @AuditLog(operation = "更新价目", targetType = "erp_scm_price_list", type = OperateType.UPDATE)
     public Result<PriceListView> update(@PathVariable Long id,
                                         @Valid @RequestBody PriceListUpdateCommand command) {
@@ -135,7 +129,6 @@ public class PriceListController {
      * @return 视图
      */
     @PostMapping("/{id}/toggle")
-    @RequirePermission("sys:erp:price-list:toggle")
     @AuditLog(operation = "价目启停", targetType = "erp_scm_price_list", type = OperateType.UPDATE)
     public Result<PriceListView> toggle(@PathVariable Long id) {
         return Result.ok(priceListAppService.toggle(id));
@@ -149,7 +142,6 @@ public class PriceListController {
      * @return 比价列表
      */
     @GetMapping("/compare")
-    @RequirePermission("sys:erp:price-compare:compare")
     public Result<List<SupplierPriceCompareView>> compare(
             @RequestParam Long itemId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
@@ -164,7 +156,6 @@ public class PriceListController {
      * @return 趋势列表
      */
     @GetMapping("/trend")
-    @RequirePermission("sys:erp:price-compare:trend")
     public Result<List<PriceTrendView>> trend(
             @RequestParam Long itemId,
             @RequestParam(required = false) Integer months) {

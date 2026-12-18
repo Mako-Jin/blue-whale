@@ -1,6 +1,5 @@
 package com.bluewhale.erp.mfg.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -48,7 +47,6 @@ public class ForecastController {
      * @return 预测分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:forecast:list")
     public Result<PageResult<ForecastView>> page(
             @ModelAttribute MfgQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -67,7 +65,6 @@ public class ForecastController {
      * @return 预测视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:erp:forecast:list")
     public Result<ForecastView> detail(@PathVariable Long id) {
         return Result.ok(forecastAppService.detail(id));
     }
@@ -79,7 +76,6 @@ public class ForecastController {
      * @return 逐物料准确率
      */
     @GetMapping("/accuracy")
-    @RequirePermission("sys:erp:forecast:accuracy")
     public Result<List<ForecastAccuracyView>> accuracy(@ModelAttribute ForecastAccuracyQuery query) {
         return Result.ok(forecastAppService.accuracy(query));
     }
@@ -91,7 +87,6 @@ public class ForecastController {
      * @return 预测视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:forecast:add")
     @AuditLog(operation = "新增需求预测", targetType = "erp_mfg_forecast", type = OperateType.CREATE)
     public Result<ForecastView> create(@Valid @RequestBody ForecastCreateCommand command) {
         return Result.ok(forecastAppService.create(command));
@@ -104,7 +99,6 @@ public class ForecastController {
      * @return 预测视图
      */
     @PostMapping("/{id}/publish")
-    @RequirePermission("sys:erp:forecast:publish")
     @AuditLog(operation = "发布需求预测", targetType = "erp_mfg_forecast", type = OperateType.UPDATE)
     public Result<ForecastView> publish(@PathVariable Long id) {
         return Result.ok(forecastAppService.publish(id));
@@ -117,7 +111,6 @@ public class ForecastController {
      * @return 预测视图
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission("sys:erp:forecast:cancel")
     @AuditLog(operation = "取消需求预测", targetType = "erp_mfg_forecast", type = OperateType.UPDATE)
     public Result<ForecastView> cancel(@PathVariable Long id) {
         return Result.ok(forecastAppService.cancel(id));

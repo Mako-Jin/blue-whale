@@ -2,11 +2,9 @@ package com.bluewhale.mall.interfaces.controller;
 
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.mall.catalog.application.command.ActivitySaveCommand;
 import com.bluewhale.mall.catalog.application.service.ActivityAppService;
 import com.bluewhale.mall.catalog.application.view.ActivityView;
-import com.bluewhale.mall.common.MallPermissions;
 import com.bluewhale.mall.interfaces.support.MallActorContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -45,7 +43,6 @@ public class MallActivityController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(MallPermissions.ACTIVITY_LIST)
     public Result<PageResult<ActivityView>> page(@RequestParam(required = false) String code,
                                                  @RequestParam(required = false) String name,
                                                  @RequestParam(required = false) Long skuId,
@@ -66,7 +63,6 @@ public class MallActivityController {
      * @return 详情
      */
     @GetMapping("/{id}")
-    @RequirePermission(MallPermissions.ACTIVITY_LIST)
     public Result<ActivityView> detail(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(activityAppService.detail(id, MallActorContext.from(request)));
     }
@@ -79,7 +75,6 @@ public class MallActivityController {
      * @return 主键
      */
     @PostMapping
-    @RequirePermission(MallPermissions.ACTIVITY_MANAGE)
     public Result<Long> save(@Valid @RequestBody ActivitySaveCommand command, HttpServletRequest request) {
         return Result.ok(activityAppService.save(command, MallActorContext.from(request)));
     }
@@ -93,7 +88,6 @@ public class MallActivityController {
      * @return 空结果
      */
     @PostMapping("/{id}/status")
-    @RequirePermission(MallPermissions.ACTIVITY_MANAGE)
     public Result<Void> changeStatus(@PathVariable Long id, @RequestParam String status, HttpServletRequest request) {
         activityAppService.changeStatus(id, status, MallActorContext.from(request));
         return Result.ok();

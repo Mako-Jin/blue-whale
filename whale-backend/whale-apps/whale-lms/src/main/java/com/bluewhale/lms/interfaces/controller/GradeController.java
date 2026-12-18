@@ -1,12 +1,10 @@
 package com.bluewhale.lms.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.lms.common.LmsActor;
-import com.bluewhale.lms.common.LmsPermissions;
 import com.bluewhale.lms.exam.application.command.GradeCommand;
 import com.bluewhale.lms.exam.application.service.GradeAppService;
 import com.bluewhale.lms.exam.application.view.AttemptView;
@@ -53,7 +51,6 @@ public class GradeController {
      * @return 分页结果
      */
     @GetMapping("/pending")
-    @RequirePermission(LmsPermissions.GRADE_LIST)
     public Result<PageResult<AttemptView>> pending(
             @RequestParam(value = "examId", required = false) Long examId,
             @RequestParam(value = "current", required = false) Long current,
@@ -76,7 +73,6 @@ public class GradeController {
      * @return 判分视图
      */
     @GetMapping("/{attemptId}")
-    @RequirePermission(LmsPermissions.GRADE_LIST)
     public Result<GradeView> detail(@PathVariable Long attemptId, HttpServletRequest request) {
         return Result.ok(gradeAppService.detail(attemptId, actor(request)));
     }
@@ -90,7 +86,6 @@ public class GradeController {
      * @return 新的成绩版本
      */
     @PostMapping("/{attemptId}")
-    @RequirePermission(LmsPermissions.GRADE_SUBMIT)
     @AuditLog(operation = "考试人工判分", type = OperateType.UPDATE, targetType = "lr_score")
     public Result<ScoreView> grade(@PathVariable Long attemptId,
                                    @Valid @RequestBody GradeCommand command,

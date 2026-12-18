@@ -1,9 +1,7 @@
 package com.bluewhale.party.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.i18n.ResultMessages;
-import com.bluewhale.party.common.PartyPermissions;
 import com.bluewhale.party.config.PartyProperties;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -34,7 +32,6 @@ public class PartyMetaController {
      * @return 门禁状态与后续里程碑
      */
     @GetMapping("/meta")
-    @RequirePermission(PartyPermissions.BROWSE)
     public Result<PartyMetaView> meta() {
         PartyMetaView view = new PartyMetaView();
         view.setDemandGatePassed(partyProperties.isDemandGatePassed());

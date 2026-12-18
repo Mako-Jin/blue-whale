@@ -1,6 +1,5 @@
 package com.bluewhale.pdm.integration.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -46,7 +45,6 @@ public class PdmIntReconcileController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:pdm:int:reconcile:list")
     public Result<PageResult<PdmIntReconcileVO>> page(PdmIntReconcileQueryRequest request) {
         return Result.ok(reconcileService.page(request));
     }
@@ -57,7 +55,6 @@ public class PdmIntReconcileController {
      * @return 对账结果
      */
     @PostMapping("/bom/run")
-    @RequirePermission("sys:pdm:int:reconcile:bom")
     @AuditLog(module = MODULE, type = OperateType.UPDATE, operation = "对账 ERP BOM 拉取",
             targetType = "pdm_int_reconcile")
     public Result<List<PdmIntReconcileVO>> reconcileBom() {
@@ -70,7 +67,6 @@ public class PdmIntReconcileController {
      * @return 对账结果
      */
     @PostMapping("/route/run")
-    @RequirePermission("sys:pdm:int:reconcile:bom")
     @AuditLog(module = MODULE, type = OperateType.UPDATE, operation = "对账 MES 路线下发",
             targetType = "pdm_int_reconcile")
     public Result<List<PdmIntReconcileVO>> reconcileRoute() {
@@ -83,7 +79,6 @@ public class PdmIntReconcileController {
      * @return 对账结果
      */
     @PostMapping("/oa/run")
-    @RequirePermission("sys:pdm:int:reconcile:bom")
     @AuditLog(module = MODULE, type = OperateType.UPDATE, operation = "对账 OA 审批状态",
             targetType = "pdm_int_reconcile")
     public Result<List<PdmIntReconcileVO>> reconcileOa() {
@@ -99,7 +94,6 @@ public class PdmIntReconcileController {
      * @return 同步日志
      */
     @PostMapping("/bom/{bomNo}/versions/{versionNo}/notify")
-    @RequirePermission("sys:pdm:int:reconcile:bom")
     @AuditLog(module = MODULE, type = OperateType.UPDATE, operation = "重新通知 ERP 拉取 BOM",
             targetType = "pdm_bom_release")
     public Result<PdmIntSyncLogVO> notifyBom(@PathVariable String bomNo, @PathVariable String versionNo,
@@ -116,7 +110,6 @@ public class PdmIntReconcileController {
      * @return 路线视图
      */
     @PostMapping("/route/{routeId}/repush")
-    @RequirePermission("sys:pdm:int:reconcile:bom")
     @AuditLog(module = MODULE, type = OperateType.UPDATE, operation = "重推 MES 工艺路线",
             targetType = "pdm_prc_route")
     public Result<PdmPrcRouteVO> repushRoute(@PathVariable Long routeId, HttpServletRequest servletRequest) {
@@ -133,7 +126,6 @@ public class PdmIntReconcileController {
      * @return 对账结果
      */
     @PostMapping("/oa/{bizType}/{bizId}/compensate")
-    @RequirePermission("sys:pdm:int:oa:compensate")
     @AuditLog(module = MODULE, type = OperateType.UPDATE, operation = "OA 审批状态补偿",
             targetType = "pdm_chg_request")
     public Result<PdmIntReconcileVO> compensateOa(@PathVariable String bizType, @PathVariable Long bizId,

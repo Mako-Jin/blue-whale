@@ -1,6 +1,5 @@
 package com.bluewhale.erp.analytics.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.erp.analytics.application.service.AnalyticsAppService;
 import com.bluewhale.erp.analytics.application.view.CubeResultView;
@@ -30,7 +29,6 @@ public class AnalyticsCubeController {
      * @return 聚合结果
      */
     @GetMapping
-    @RequirePermission("sys:erp:bi:cube:query")
     public Result<CubeResultView> cube(@ModelAttribute AnalyticsQuery query) {
         return Result.ok(analyticsAppService.cube(query));
     }

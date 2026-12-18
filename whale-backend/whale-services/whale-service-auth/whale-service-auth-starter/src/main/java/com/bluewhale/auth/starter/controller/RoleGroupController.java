@@ -9,7 +9,6 @@ import com.bluewhale.auth.interfaces.dto.request.AssignRoleGroupRolesRequest;
 import com.bluewhale.auth.interfaces.dto.request.RoleGroupCreateRequest;
 import com.bluewhale.auth.interfaces.dto.request.RoleGroupUpdateRequest;
 import com.bluewhale.auth.interfaces.dto.response.RoleGroupResponse;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -33,7 +32,6 @@ public class RoleGroupController implements RoleGroupApi {
     private final RoleGroupAppService roleGroupAppService;
 
     @Override
-    @RequirePermission("sys:role:list")
     public Result<List<RoleGroupResponse>> list() {
         List<RoleGroupVO> roleGroupVOList = roleGroupAppService.list();
         List<RoleGroupResponse> roleGroupResponseList = roleGroupVOList.stream().map(RoleGroupController::toResponse).toList();
@@ -41,7 +39,6 @@ public class RoleGroupController implements RoleGroupApi {
     }
 
     @Override
-    @RequirePermission("sys:role:add")
     @AuditLog(operation = "新建角色组", type = OperateType.CREATE, targetType = "sys_role_group")
     public Result<RoleGroupResponse> create(@Valid @RequestBody RoleGroupCreateRequest request) {
         CreateRoleGroupCommand command = new CreateRoleGroupCommand(
@@ -56,7 +53,6 @@ public class RoleGroupController implements RoleGroupApi {
     }
 
     @Override
-    @RequirePermission("sys:role:edit")
     @AuditLog(operation = "编辑角色组", type = OperateType.UPDATE, targetType = "sys_role_group")
     public Result<RoleGroupResponse> update(
         @PathVariable Long id,
@@ -73,7 +69,6 @@ public class RoleGroupController implements RoleGroupApi {
     }
 
     @Override
-    @RequirePermission("sys:role:delete")
     @AuditLog(operation = "删除角色组", type = OperateType.DELETE, targetType = "sys_role_group")
     public Result<Void> delete(@PathVariable Long id) {
         roleGroupAppService.delete(id);
@@ -81,13 +76,11 @@ public class RoleGroupController implements RoleGroupApi {
     }
 
     @Override
-    @RequirePermission("sys:role:list")
     public Result<List<Long>> roleIds(@PathVariable Long id) {
         return Result.ok(roleGroupAppService.listRoleIds(id));
     }
 
     @Override
-    @RequirePermission("sys:role:assign")
     @AuditLog(operation = "设置角色组成员", type = OperateType.UPDATE, targetType = "sys_role_group")
     public Result<Void> assignRoles(
         @PathVariable Long id,

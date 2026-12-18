@@ -1,11 +1,9 @@
 package com.bluewhale.crm.commerce.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.commerce.application.command.ContractRenewalCommand;
 import com.bluewhale.crm.commerce.application.service.ContractAppService;
 import com.bluewhale.crm.commerce.application.view.ContractView;
@@ -59,7 +57,6 @@ public class CrmContractController {
      * @return 合同台账分页
      */
     @GetMapping("/page")
-    @RequirePermission(CrmPermissions.CONTRACT_LIST)
     public Result<PageResult<ContractView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "customerId", required = false) Long customerId,
@@ -94,7 +91,6 @@ public class CrmContractController {
      * @return 到期合同列表
      */
     @GetMapping("/expiring")
-    @RequirePermission(CrmPermissions.CONTRACT_LIST)
     public Result<List<ContractView>> expiring(
             @RequestParam(value = "days", required = false) Integer days,
             HttpServletRequest request) {
@@ -109,7 +105,6 @@ public class CrmContractController {
      * @return 合同视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(CrmPermissions.CONTRACT_LIST)
     public Result<ContractView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(contractAppService.detail(id, CrmActorContext.from(request)));
     }
@@ -122,7 +117,6 @@ public class CrmContractController {
      * @return 同步数量
      */
     @PostMapping("/sync")
-    @RequirePermission(CrmPermissions.CONTRACT_SYNC)
     @AuditLog(operation = "同步合同投影", type = OperateType.UPDATE, targetType = "crm_contract",
             targetId = "#customerId")
     public Result<Integer> sync(@RequestParam("customerId") Long customerId, HttpServletRequest request) {
@@ -138,7 +132,6 @@ public class CrmContractController {
      * @return 合同视图
      */
     @PutMapping("/{id}/renewal")
-    @RequirePermission(CrmPermissions.CONTRACT_RENEWAL)
     @AuditLog(operation = "标记合同续约", type = OperateType.UPDATE, targetType = "crm_contract", targetId = "#id")
     public Result<ContractView> renewal(@PathVariable("id") Long id,
                                         @Valid @RequestBody ContractRenewalCommand command,

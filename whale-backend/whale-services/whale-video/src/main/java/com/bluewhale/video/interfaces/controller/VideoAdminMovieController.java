@@ -1,6 +1,5 @@
 package com.bluewhale.video.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -50,7 +49,6 @@ public class VideoAdminMovieController {
      * @return 电影运营视图分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:video:content:list")
     public Result<PageResult<MovieAdminView>> page(
             @ModelAttribute MovieQueryCommand command,
             @RequestParam(value = "current", required = false) Long current,
@@ -69,7 +67,6 @@ public class VideoAdminMovieController {
      * @return 电影运营视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:video:movie:manage")
     public Result<MovieAdminView> detail(@PathVariable Long id) {
         return Result.ok(movieAppService.adminDetail(id));
     }
@@ -81,7 +78,6 @@ public class VideoAdminMovieController {
      * @return 电影运营视图
      */
     @PostMapping
-    @RequirePermission("sys:video:content:add")
     @AuditLog(operation = "电影入库", type = OperateType.CREATE, targetType = "vd_movie")
     public Result<MovieAdminView> create(@Valid @RequestBody MovieSaveCommand command) {
         return Result.ok(movieAppService.create(command));
@@ -95,7 +91,6 @@ public class VideoAdminMovieController {
      * @return 电影运营视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:video:content:edit")
     @AuditLog(operation = "编辑电影", type = OperateType.UPDATE,
             targetType = "vd_movie", targetId = "#id")
     public Result<MovieAdminView> update(@PathVariable Long id,
@@ -110,7 +105,6 @@ public class VideoAdminMovieController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:video:content:delete")
     @AuditLog(operation = "删除电影", type = OperateType.DELETE,
             targetType = "vd_movie", targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
@@ -125,7 +119,6 @@ public class VideoAdminMovieController {
      * @return 电影运营视图
      */
     @PostMapping("/{id}/publish")
-    @RequirePermission("sys:video:content:publish")
     @AuditLog(operation = "发布电影", type = OperateType.UPDATE,
             targetType = "vd_movie", targetId = "#id")
     public Result<MovieAdminView> publish(@PathVariable Long id) {
@@ -139,7 +132,6 @@ public class VideoAdminMovieController {
      * @return 电影运营视图
      */
     @PostMapping("/{id}/offline")
-    @RequirePermission("sys:video:content:offline")
     @AuditLog(operation = "下架电影", type = OperateType.UPDATE,
             targetType = "vd_movie", targetId = "#id")
     public Result<MovieAdminView> offline(@PathVariable Long id) {
@@ -154,7 +146,6 @@ public class VideoAdminMovieController {
      * @return 电影运营视图
      */
     @PostMapping("/{id}/takedown")
-    @RequirePermission("sys:video:content:takedown")
     @AuditLog(operation = "版权下架电影", type = OperateType.UPDATE,
             targetType = "vd_movie", targetId = "#id")
     public Result<MovieAdminView> takedown(@PathVariable Long id,

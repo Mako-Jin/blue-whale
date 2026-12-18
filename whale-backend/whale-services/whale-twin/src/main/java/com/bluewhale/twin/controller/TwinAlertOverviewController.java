@@ -1,6 +1,5 @@
 package com.bluewhale.twin.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.twin.dto.TwinAlertSummaryVO;
 import com.bluewhale.twin.dto.TwinAlertVO;
@@ -35,7 +34,6 @@ public class TwinAlertOverviewController {
      * @return 告警列表
      */
     @GetMapping("/unresolved")
-    @RequirePermission("sys:twin:scene")
     public Result<List<TwinAlertVO>> unresolved(@RequestParam(value = "limit", required = false) Integer limit) {
         return Result.ok(alertService.listUnresolvedAcrossScenes(limit));
     }
@@ -46,7 +44,6 @@ public class TwinAlertOverviewController {
      * @return 统计视图
      */
     @GetMapping("/summary")
-    @RequirePermission("sys:twin:scene")
     public Result<TwinAlertSummaryVO> summary() {
         return Result.ok(alertService.summary());
     }

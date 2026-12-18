@@ -1,6 +1,5 @@
 package com.bluewhale.erp.qc.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -67,7 +66,6 @@ public class QcEquipmentController {
      * @return 设备分页
      */
     @GetMapping("/equipment/page")
-    @RequirePermission("sys:erp:qc:equipment:list")
     public Result<PageResult<EquipmentView>> pageEquipment(
             @ModelAttribute QcQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -86,7 +84,6 @@ public class QcEquipmentController {
      * @return 设备
      */
     @PostMapping("/equipment")
-    @RequirePermission("sys:erp:qc:equipment:add")
     @AuditLog(operation = "新增设备档案", targetType = "erp_qc_equipment", type = OperateType.CREATE)
     public Result<EquipmentView> createEquipment(@Valid @RequestBody EquipmentSaveCommand command) {
         return Result.ok(equipmentAppService.createEquipment(command));
@@ -100,7 +97,6 @@ public class QcEquipmentController {
      * @return 设备
      */
     @PutMapping("/equipment/{equipmentNo}")
-    @RequirePermission("sys:erp:qc:equipment:update")
     @AuditLog(operation = "编辑设备档案", targetType = "erp_qc_equipment", type = OperateType.UPDATE)
     public Result<EquipmentView> updateEquipment(@PathVariable String equipmentNo,
                                                  @Valid @RequestBody EquipmentSaveCommand command) {
@@ -115,7 +111,6 @@ public class QcEquipmentController {
      * @return 设备
      */
     @PostMapping("/equipment/{equipmentNo}/depreciate")
-    @RequirePermission("sys:erp:qc:equipment:update")
     @AuditLog(operation = "设备资产计提折旧", targetType = "erp_qc_equipment", type = OperateType.UPDATE)
     public Result<EquipmentView> depreciateEquipment(@PathVariable String equipmentNo,
                                                      @Valid @RequestBody EquipmentDepreciateCommand command) {
@@ -133,7 +128,6 @@ public class QcEquipmentController {
      * @return 备件分页
      */
     @GetMapping("/spare-part/page")
-    @RequirePermission("sys:erp:qc:equipment:list")
     public Result<PageResult<SparePartView>> pageSpareParts(
             @ModelAttribute QcQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -152,7 +146,6 @@ public class QcEquipmentController {
      * @return 备件
      */
     @PostMapping("/spare-part")
-    @RequirePermission("sys:erp:qc:equipment:add")
     @AuditLog(operation = "新增设备备件", targetType = "erp_qc_spare_part", type = OperateType.CREATE)
     public Result<SparePartView> createSparePart(@Valid @RequestBody SparePartSaveCommand command) {
         return Result.ok(equipmentAppService.createSparePart(command));
@@ -166,7 +159,6 @@ public class QcEquipmentController {
      * @return 备件
      */
     @PutMapping("/spare-part/{spareNo}")
-    @RequirePermission("sys:erp:qc:equipment:update")
     @AuditLog(operation = "编辑设备备件", targetType = "erp_qc_spare_part", type = OperateType.UPDATE)
     public Result<SparePartView> updateSparePart(@PathVariable String spareNo,
                                                  @Valid @RequestBody SparePartSaveCommand command) {
@@ -184,7 +176,6 @@ public class QcEquipmentController {
      * @return 点检记录分页
      */
     @GetMapping("/equipment/check/page")
-    @RequirePermission("sys:erp:qc:equipment:list")
     public Result<PageResult<EquipmentCheckView>> pageChecks(
             @ModelAttribute QcQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -203,7 +194,6 @@ public class QcEquipmentController {
      * @return 点检记录
      */
     @PostMapping("/equipment/check")
-    @RequirePermission("sys:erp:qc:equipment:add")
     @AuditLog(operation = "保存设备点检记录", targetType = "erp_qc_equipment_check", type = OperateType.CREATE)
     public Result<EquipmentCheckView> saveCheck(@Valid @RequestBody EquipmentCheckSaveCommand command) {
         return Result.ok(equipmentAppService.saveCheck(command));
@@ -220,7 +210,6 @@ public class QcEquipmentController {
      * @return 保养计划分页
      */
     @GetMapping("/maintenance/plan/page")
-    @RequirePermission("sys:erp:qc:maintenance:list")
     public Result<PageResult<MaintenancePlanView>> pagePlans(
             @ModelAttribute QcQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -239,7 +228,6 @@ public class QcEquipmentController {
      * @return 保养计划
      */
     @PostMapping("/maintenance/plan")
-    @RequirePermission("sys:erp:qc:maintenance:save")
     @AuditLog(operation = "新增保养计划", targetType = "erp_qc_maintenance_plan", type = OperateType.CREATE)
     public Result<MaintenancePlanView> createPlan(@Valid @RequestBody MaintenancePlanSaveCommand command) {
         return Result.ok(equipmentAppService.createPlan(command));
@@ -253,7 +241,6 @@ public class QcEquipmentController {
      * @return 保养计划
      */
     @PutMapping("/maintenance/plan/{id}")
-    @RequirePermission("sys:erp:qc:maintenance:save")
     @AuditLog(operation = "编辑保养计划", targetType = "erp_qc_maintenance_plan", type = OperateType.UPDATE)
     public Result<MaintenancePlanView> updatePlan(@PathVariable Long id,
                                                   @Valid @RequestBody MaintenancePlanSaveCommand command) {
@@ -271,7 +258,6 @@ public class QcEquipmentController {
      * @return 保养工单分页
      */
     @GetMapping("/maintenance/order/page")
-    @RequirePermission("sys:erp:qc:maintenance:list")
     public Result<PageResult<MaintenanceOrderView>> pageOrders(
             @ModelAttribute QcQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -290,7 +276,6 @@ public class QcEquipmentController {
      * @return 保养工单
      */
     @PostMapping("/maintenance/order")
-    @RequirePermission("sys:erp:qc:maintenance:save")
     @AuditLog(operation = "新增保养工单", targetType = "erp_qc_maintenance_order", type = OperateType.CREATE)
     public Result<MaintenanceOrderView> createOrder(@Valid @RequestBody MaintenanceOrderCreateCommand command) {
         return Result.ok(equipmentAppService.createOrder(command));
@@ -304,7 +289,6 @@ public class QcEquipmentController {
      * @return 保养工单
      */
     @PostMapping("/maintenance/order/{id}/complete")
-    @RequirePermission("sys:erp:qc:maintenance:complete")
     @AuditLog(operation = "完成保养工单", targetType = "erp_qc_maintenance_order", type = OperateType.UPDATE)
     public Result<MaintenanceOrderView> completeOrder(@PathVariable Long id,
                                                       @Valid @RequestBody MaintenanceCompleteCommand command) {
@@ -319,7 +303,6 @@ public class QcEquipmentController {
      * @return 保养工单
      */
     @PostMapping("/maintenance/order/{id}/assign")
-    @RequirePermission("sys:erp:qc:maintenance:save")
     @AuditLog(operation = "保养工单派工", targetType = "erp_qc_maintenance_order", type = OperateType.UPDATE)
     public Result<MaintenanceOrderView> assignOrder(@PathVariable Long id,
                                                     @Valid @RequestBody MaintenanceOrderAssignCommand command) {
@@ -337,7 +320,6 @@ public class QcEquipmentController {
      * @return OEE 分页
      */
     @GetMapping("/oee/page")
-    @RequirePermission("sys:erp:qc:oee:list")
     public Result<PageResult<OeeRecordView>> pageOee(
             @ModelAttribute QcQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -356,7 +338,6 @@ public class QcEquipmentController {
      * @return OEE 记录
      */
     @PostMapping("/oee/record")
-    @RequirePermission("sys:erp:qc:oee:record")
     @AuditLog(operation = "回传设备 OEE 数据", targetType = "erp_qc_oee_record", type = OperateType.CREATE)
     public Result<OeeRecordView> recordOee(@Valid @RequestBody OeeRecordCommand command) {
         return Result.ok(equipmentAppService.recordOee(command));
@@ -369,7 +350,6 @@ public class QcEquipmentController {
      * @return 采集批次
      */
     @PostMapping("/oee/collect")
-    @RequirePermission("sys:erp:qc:oee:record")
     @AuditLog(operation = "OEE 批量采集", targetType = "erp_qc_oee_collect_batch", type = OperateType.CREATE)
     public Result<OeeCollectBatchView> collectOee(@Valid @RequestBody OeeCollectCommand command) {
         return Result.ok(equipmentAppService.collectOee(command));
@@ -386,7 +366,6 @@ public class QcEquipmentController {
      * @return 采集批次分页
      */
     @GetMapping("/oee/collect/page")
-    @RequirePermission("sys:erp:qc:oee:list")
     public Result<PageResult<OeeCollectBatchView>> pageOeeCollect(
             @ModelAttribute QcQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -406,7 +385,6 @@ public class QcEquipmentController {
      * @return 月度趋势
      */
     @GetMapping("/oee/trend")
-    @RequirePermission("sys:erp:qc:oee:list")
     public Result<List<OeeTrendView>> oeeTrend(
             @RequestParam(value = "equipmentNo", required = false) String equipmentNo,
             @RequestParam(value = "months", required = false) Integer months) {
@@ -422,7 +400,6 @@ public class QcEquipmentController {
      * @return 班次汇总
      */
     @GetMapping("/oee/shift-summary")
-    @RequirePermission("sys:erp:qc:oee:list")
     public Result<List<OeeShiftSummaryView>> oeeShiftSummary(
             @RequestParam(value = "equipmentNo", required = false) String equipmentNo,
             @RequestParam(value = "fromDate", required = false)
@@ -441,7 +418,6 @@ public class QcEquipmentController {
      * @return 产线汇总
      */
     @GetMapping("/oee/line-summary")
-    @RequirePermission("sys:erp:qc:oee:list")
     public Result<List<OeeLineSummaryView>> oeeLineSummary(
             @RequestParam(value = "equipmentNo", required = false) String equipmentNo,
             @RequestParam(value = "fromDate", required = false)

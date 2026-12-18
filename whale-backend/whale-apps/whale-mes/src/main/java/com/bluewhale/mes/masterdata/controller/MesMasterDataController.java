@@ -1,6 +1,5 @@
 package com.bluewhale.mes.masterdata.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -52,7 +51,6 @@ public class MesMasterDataController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:mes:master:list")
     public Result<PageResult<MesMasterDataVO>> page(@PathVariable String kind, MesMasterDataQueryRequest request) {
         return Result.ok(mesMasterDataService.page(MasterDataKind.fromPath(kind), request));
     }
@@ -64,7 +62,6 @@ public class MesMasterDataController {
      * @return 主数据选项列表
      */
     @GetMapping("/options")
-    @RequirePermission("sys:mes:master:list")
     public Result<List<MesMasterDataVO>> options(@PathVariable String kind) {
         return Result.ok(mesMasterDataService.options(MasterDataKind.fromPath(kind)));
     }
@@ -77,7 +74,6 @@ public class MesMasterDataController {
      * @return 主数据详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:mes:master:list")
     public Result<MesMasterDataVO> detail(@PathVariable String kind, @PathVariable Long id) {
         return Result.ok(mesMasterDataService.detail(MasterDataKind.fromPath(kind), id));
     }
@@ -90,7 +86,6 @@ public class MesMasterDataController {
      * @return 新增后的主数据
      */
     @PostMapping
-    @RequirePermission("sys:mes:master:add")
     @AuditLog(operation = "新增 MES 基础主数据", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<MesMasterDataVO> create(@PathVariable String kind,
                                           @Valid @RequestBody MesMasterDataSaveRequest request) {
@@ -106,7 +101,6 @@ public class MesMasterDataController {
      * @return 更新后的主数据
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:mes:master:edit")
     @AuditLog(operation = "更新 MES 基础主数据", type = OperateType.UPDATE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesMasterDataVO> update(@PathVariable String kind, @PathVariable Long id,
@@ -122,7 +116,6 @@ public class MesMasterDataController {
      * @return 空响应体
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:mes:master:delete")
     @AuditLog(operation = "删除 MES 基础主数据", type = OperateType.DELETE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable String kind, @PathVariable Long id) {

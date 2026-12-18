@@ -1,12 +1,10 @@
 package com.bluewhale.forum.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.forum.common.ForumActor;
-import com.bluewhale.forum.common.ForumPermissions;
 import com.bluewhale.forum.dto.SearchStatusVO;
 import com.bluewhale.forum.dto.ThreadListItemVO;
 import com.bluewhale.forum.dto.ThreadQuery;
@@ -60,7 +58,6 @@ public class SearchController {
      * @return 分页结果
      */
     @GetMapping
-    @RequirePermission(ForumPermissions.BROWSE)
     public Result<PageResult<ThreadListItemVO>> search(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "boardId", required = false) Long boardId,
@@ -93,7 +90,6 @@ public class SearchController {
      * @return 状态
      */
     @GetMapping("/status")
-    @RequirePermission(ForumPermissions.BROWSE)
     public Result<SearchStatusVO> status() {
         return Result.ok(searchService.status());
     }
@@ -105,7 +101,6 @@ public class SearchController {
      * @return 实际回填条数
      */
     @PostMapping("/reindex")
-    @RequirePermission(ForumPermissions.MANAGE_OPS)
     @AuditLog(operation = "重建论坛检索索引", type = OperateType.UPDATE, targetType = "fm_thread")
     public Result<Integer> reindex(@RequestParam(value = "limit", required = false) Integer limit) {
         return Result.ok(searchService.reindex(limit));

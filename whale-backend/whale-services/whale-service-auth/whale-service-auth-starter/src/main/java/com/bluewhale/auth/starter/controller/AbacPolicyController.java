@@ -7,7 +7,6 @@ import com.bluewhale.auth.application.service.AbacPolicyAppService;
 import com.bluewhale.auth.interfaces.api.AbacPolicyApi;
 import com.bluewhale.auth.interfaces.dto.request.AbacPolicySaveRequest;
 import com.bluewhale.auth.interfaces.dto.response.AbacPolicyResponse;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.starter.assemble.AbacPolicyAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
@@ -44,7 +43,6 @@ public class AbacPolicyController implements AbacPolicyApi {
      * @return 策略分页结果
      */
     @Override
-    @RequirePermission("sys:auth:abac:list")
     public Result<PageResult<AbacPolicyResponse>> page(PageQuery pageQuery,
                                                        @RequestParam(required = false) String keyword,
                                                        @RequestParam(required = false) String subjectType,
@@ -62,7 +60,6 @@ public class AbacPolicyController implements AbacPolicyApi {
      * @return 策略详情
      */
     @Override
-    @RequirePermission("sys:auth:abac:list")
     public Result<AbacPolicyResponse> detail(@PathVariable Long id) {
         return Result.ok(abacPolicyAssembler.toResponse(abacPolicyAppService.get(id)));
     }
@@ -74,7 +71,6 @@ public class AbacPolicyController implements AbacPolicyApi {
      * @return 新建策略
      */
     @Override
-    @RequirePermission("sys:auth:abac:edit")
     @AuditLog(operation = "新建数据策略", type = OperateType.CREATE, targetType = "sys_abac_policy")
     public Result<AbacPolicyResponse> create(@Valid @RequestBody AbacPolicySaveRequest request) {
         SaveAbacPolicyCommand command = abacPolicyAssembler.toCommand(request);
@@ -89,7 +85,6 @@ public class AbacPolicyController implements AbacPolicyApi {
      * @return 更新后的策略
      */
     @Override
-    @RequirePermission("sys:auth:abac:edit")
     @AuditLog(operation = "更新数据策略", type = OperateType.UPDATE, targetType = "sys_abac_policy",
             targetId = "#id")
     public Result<AbacPolicyResponse> update(@PathVariable Long id,
@@ -106,7 +101,6 @@ public class AbacPolicyController implements AbacPolicyApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:auth:abac:edit")
     @AuditLog(operation = "删除数据策略", type = OperateType.DELETE, targetType = "sys_abac_policy",
             targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {

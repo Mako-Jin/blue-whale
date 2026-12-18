@@ -1,6 +1,5 @@
 package com.bluewhale.oa.collab.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -48,7 +47,6 @@ public class NoticeController {
      * @return 公告分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:oa:notice:list")
     public Result<PageResult<CollabViews.NoticeView>> page(CollabQuery query) {
         return Result.ok(noticeAppService.pageNotices(query));
     }
@@ -61,7 +59,6 @@ public class NoticeController {
      * @return 公告分页结果
      */
     @GetMapping("/my/page")
-    @RequirePermission("sys:oa:notice:list")
     public Result<PageResult<CollabViews.NoticeView>> myPage(CollabQuery query, HttpServletRequest request) {
         query.setUserId(UserContext.requireUserId(request));
         return Result.ok(noticeAppService.pageMyNotices(query));
@@ -76,7 +73,6 @@ public class NoticeController {
      * @return 接收人候选列表
      */
     @GetMapping("/recipients")
-    @RequirePermission("sys:oa:notice:manage")
     public Result<List<CollabViews.CandidateView>> recipients(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Long deptId,
@@ -91,7 +87,6 @@ public class NoticeController {
      * @return 公告详情视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:oa:notice:list")
     public Result<CollabViews.NoticeDetailView> detail(@PathVariable Long id) {
         return Result.ok(noticeAppService.noticeDetail(id));
     }
@@ -103,7 +98,6 @@ public class NoticeController {
      * @return 新建的公告视图
      */
     @PostMapping
-    @RequirePermission("sys:oa:notice:manage")
     @AuditLog(operation = "新建公告", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<CollabViews.NoticeView> create(@Valid @RequestBody CollabCommands.NoticeSaveCommand command) {
         return Result.ok(noticeAppService.createNotice(command));
@@ -117,7 +111,6 @@ public class NoticeController {
      * @return 更新后的公告视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:oa:notice:manage")
     @AuditLog(operation = "编辑公告", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<CollabViews.NoticeView> update(
             @PathVariable Long id, @Valid @RequestBody CollabCommands.NoticeSaveCommand command) {
@@ -132,7 +125,6 @@ public class NoticeController {
      * @return 发布后的公告视图
      */
     @PutMapping("/{id}/publish")
-    @RequirePermission("sys:oa:notice:manage")
     @AuditLog(operation = "发布公告", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<CollabViews.NoticeView> publish(@PathVariable Long id, HttpServletRequest request) {
         Long userId = UserContext.requireUserId(request);
@@ -146,7 +138,6 @@ public class NoticeController {
      * @return 撤回后的公告视图
      */
     @PutMapping("/{id}/withdraw")
-    @RequirePermission("sys:oa:notice:manage")
     @AuditLog(operation = "撤回公告", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<CollabViews.NoticeView> withdraw(@PathVariable Long id) {
         return Result.ok(noticeAppService.withdrawNotice(id));
@@ -160,7 +151,6 @@ public class NoticeController {
      * @return 空结果
      */
     @PutMapping("/{id}/read")
-    @RequirePermission("sys:oa:notice:list")
     @AuditLog(operation = "标记公告已读", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<Void> read(@PathVariable Long id, HttpServletRequest request) {
         noticeAppService.markRead(id, UserContext.requireUserId(request));
@@ -174,7 +164,6 @@ public class NoticeController {
      * @return 含阅读统计的公告详情视图
      */
     @GetMapping("/{id}/stats")
-    @RequirePermission("sys:oa:notice:stats")
     public Result<CollabViews.NoticeDetailView> stats(@PathVariable Long id) {
         return Result.ok(noticeAppService.readStats(id));
     }

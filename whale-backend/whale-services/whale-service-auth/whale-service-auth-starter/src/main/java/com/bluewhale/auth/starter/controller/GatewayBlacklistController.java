@@ -5,7 +5,6 @@ import com.bluewhale.auth.application.service.GatewayBlacklistAppService;
 import com.bluewhale.auth.interfaces.api.GatewayBlacklistApi;
 import com.bluewhale.auth.interfaces.dto.request.GatewayAccessRuleRequest;
 import com.bluewhale.auth.interfaces.dto.response.GatewayAccessRuleResponse;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.starter.assemble.GatewayAccessRuleAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
@@ -41,7 +40,6 @@ public class GatewayBlacklistController implements GatewayBlacklistApi {
      * @return 黑名单条目列表
      */
     @Override
-    @RequirePermission("sys:gateway:blacklist:list")
     public Result<List<GatewayAccessRuleResponse>> list(@RequestParam(required = false) Integer status) {
         return Result.ok(gatewayAccessRuleAssembler.toResponses(gatewayBlacklistAppService.list(status)));
     }
@@ -53,7 +51,6 @@ public class GatewayBlacklistController implements GatewayBlacklistApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:gateway:blacklist:add")
     @AuditLog(operation = "新增网关黑名单", type = OperateType.CREATE, targetType = "sys_gateway_blacklist")
     public Result<Void> create(@Valid @RequestBody GatewayAccessRuleRequest request) {
         gatewayBlacklistAppService.create(toCommand(request));
@@ -68,7 +65,6 @@ public class GatewayBlacklistController implements GatewayBlacklistApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:gateway:blacklist:edit")
     @AuditLog(
         operation = "更新网关黑名单",
         type = OperateType.UPDATE,
@@ -87,7 +83,6 @@ public class GatewayBlacklistController implements GatewayBlacklistApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:gateway:blacklist:delete")
     @AuditLog(
         operation = "删除网关黑名单",
         type = OperateType.DELETE,

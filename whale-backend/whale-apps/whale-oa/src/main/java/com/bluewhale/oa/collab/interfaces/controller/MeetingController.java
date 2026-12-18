@@ -1,6 +1,5 @@
 package com.bluewhale.oa.collab.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -45,7 +44,6 @@ public class MeetingController {
      * @return 会议室分页结果
      */
     @GetMapping("/rooms/page")
-    @RequirePermission("sys:oa:meeting:room:list")
     public Result<PageResult<CollabViews.RoomView>> pageRooms(CollabQuery query) {
         return Result.ok(meetingAppService.pageRooms(query));
     }
@@ -57,7 +55,6 @@ public class MeetingController {
      * @return 会议室列表
      */
     @GetMapping("/rooms/all")
-    @RequirePermission("sys:oa:meeting:room:list")
     public Result<List<CollabViews.RoomView>> listRooms(CollabQuery query) {
         return Result.ok(meetingAppService.listRooms(query));
     }
@@ -69,7 +66,6 @@ public class MeetingController {
      * @return 新增的会议室视图
      */
     @PostMapping("/rooms")
-    @RequirePermission("sys:oa:meeting:room:manage")
     @AuditLog(operation = "新增会议室", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<CollabViews.RoomView> createRoom(@Valid @RequestBody CollabCommands.RoomSaveCommand command) {
         return Result.ok(meetingAppService.createRoom(command));
@@ -83,7 +79,6 @@ public class MeetingController {
      * @return 更新后的会议室视图
      */
     @PutMapping("/rooms/{id}")
-    @RequirePermission("sys:oa:meeting:room:manage")
     @AuditLog(operation = "编辑会议室", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<CollabViews.RoomView> updateRoom(
             @PathVariable Long id, @Valid @RequestBody CollabCommands.RoomSaveCommand command) {
@@ -97,7 +92,6 @@ public class MeetingController {
      * @return 空结果
      */
     @DeleteMapping("/rooms/{id}")
-    @RequirePermission("sys:oa:meeting:room:manage")
     @AuditLog(operation = "删除会议室", type = OperateType.DELETE, targetType = TARGET_TYPE)
     public Result<Void> deleteRoom(@PathVariable Long id) {
         meetingAppService.deleteRoom(id);
@@ -111,7 +105,6 @@ public class MeetingController {
      * @return 会议分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:oa:meeting:list")
     public Result<PageResult<CollabViews.MeetingView>> page(CollabQuery query) {
         return Result.ok(meetingAppService.pageMeetings(query));
     }
@@ -123,7 +116,6 @@ public class MeetingController {
      * @return 会议详情视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:oa:meeting:list")
     public Result<CollabViews.MeetingDetailView> detail(@PathVariable Long id) {
         return Result.ok(meetingAppService.meetingDetail(id));
     }
@@ -135,7 +127,6 @@ public class MeetingController {
      * @return 创建后的会议详情视图
      */
     @PostMapping
-    @RequirePermission("sys:oa:meeting:manage")
     @AuditLog(operation = "创建会议", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<CollabViews.MeetingDetailView> create(
             @Valid @RequestBody CollabCommands.MeetingSaveCommand command) {
@@ -150,7 +141,6 @@ public class MeetingController {
      * @return 更新后的会议详情视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:oa:meeting:manage")
     @AuditLog(operation = "编辑会议", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<CollabViews.MeetingDetailView> update(
             @PathVariable Long id, @Valid @RequestBody CollabCommands.MeetingSaveCommand command) {
@@ -165,7 +155,6 @@ public class MeetingController {
      * @return 状态是否实际发生变更
      */
     @PutMapping("/{id}/status")
-    @RequirePermission("sys:oa:meeting:manage")
     @AuditLog(operation = "变更会议状态", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<Boolean> changeStatus(
             @PathVariable Long id, @Valid @RequestBody CollabCommands.MeetingStatusCommand command) {
@@ -181,7 +170,6 @@ public class MeetingController {
      * @return 更新后的参会人视图
      */
     @PutMapping("/{id}/participants/{userId}/status")
-    @RequirePermission("sys:oa:meeting:manage")
     @AuditLog(operation = "登记参会状态", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<CollabViews.ParticipantView> changeParticipantStatus(
             @PathVariable Long id, @PathVariable Long userId,
@@ -197,7 +185,6 @@ public class MeetingController {
      * @return 更新后的会议详情视图
      */
     @PutMapping("/{id}/minute")
-    @RequirePermission("sys:oa:meeting:manage")
     @AuditLog(operation = "保存会议纪要", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<CollabViews.MeetingDetailView> saveMinute(
             @PathVariable Long id, @Valid @RequestBody CollabCommands.MinuteSaveCommand command) {

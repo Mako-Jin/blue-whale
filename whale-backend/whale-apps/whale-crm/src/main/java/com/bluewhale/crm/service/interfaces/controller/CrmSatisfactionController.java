@@ -1,11 +1,9 @@
 package com.bluewhale.crm.service.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.interfaces.support.CrmActorContext;
 import com.bluewhale.crm.interfaces.support.PageParams;
 import com.bluewhale.crm.service.application.command.SurveyResponseCommand;
@@ -53,7 +51,6 @@ public class CrmSatisfactionController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(CrmPermissions.SURVEY_MANAGE)
     public Result<PageResult<SatisfactionSurveyView>> page(
             @RequestParam(value = "ticketId", required = false) Long ticketId,
             @RequestParam(value = "status", required = false) String status,
@@ -77,7 +74,6 @@ public class CrmSatisfactionController {
      * @return 统计视图
      */
     @GetMapping("/stats")
-    @RequirePermission(CrmPermissions.SURVEY_MANAGE)
     public Result<SurveyStatsView> stats(HttpServletRequest request) {
         return Result.ok(satisfactionAppService.stats(CrmActorContext.from(request)));
     }
@@ -90,7 +86,6 @@ public class CrmSatisfactionController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(CrmPermissions.SURVEY_MANAGE)
     public Result<SatisfactionSurveyView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(satisfactionAppService.detail(id, CrmActorContext.from(request)));
     }
@@ -103,7 +98,6 @@ public class CrmSatisfactionController {
      * @return 视图（含一次性令牌）
      */
     @PostMapping("/send")
-    @RequirePermission(CrmPermissions.SURVEY_MANAGE)
     @AuditLog(operation = "生成满意度问卷", type = OperateType.CREATE, targetType = "crm_satisfaction_survey")
     public Result<SatisfactionSurveyView> send(@Valid @RequestBody SurveySendCommand command,
                                                HttpServletRequest request) {
@@ -118,7 +112,6 @@ public class CrmSatisfactionController {
      * @return 视图
      */
     @PostMapping("/response")
-    @RequirePermission(CrmPermissions.SURVEY_MANAGE)
     @AuditLog(operation = "录入满意度答卷", type = OperateType.CREATE, targetType = "crm_satisfaction_response")
     public Result<SatisfactionSurveyView> response(@Valid @RequestBody SurveyResponseCommand command,
                                                    HttpServletRequest request) {
@@ -133,7 +126,6 @@ public class CrmSatisfactionController {
      * @return 空结果
      */
     @PostMapping("/{id}/revoke")
-    @RequirePermission(CrmPermissions.SURVEY_MANAGE)
     @AuditLog(operation = "作废满意度问卷", type = OperateType.UPDATE,
             targetType = "crm_satisfaction_survey", targetId = "#id")
     public Result<Void> revoke(@PathVariable("id") Long id, HttpServletRequest request) {

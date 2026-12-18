@@ -1,6 +1,5 @@
 package com.bluewhale.pm.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -60,7 +59,6 @@ public class ProjectController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:pm:project:list")
     public Result<PageResult<ProjectVO>> page(ProjectQueryRequest request) {
         return Result.ok(projectAppService.page(request));
     }
@@ -72,7 +70,6 @@ public class ProjectController {
      * @return 项目详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:pm:project:list")
     public Result<ProjectVO> detail(@PathVariable Long id) {
         return Result.ok(projectAppService.getDetail(id));
     }
@@ -84,7 +81,6 @@ public class ProjectController {
      * @return 新增后的项目
      */
     @PostMapping
-    @RequirePermission("sys:pm:project:add")
     @AuditLog(operation = "新增项目", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<ProjectVO> create(@Valid @RequestBody ProjectSaveRequest request) {
         return Result.ok(projectAppService.create(request));
@@ -98,7 +94,6 @@ public class ProjectController {
      * @return 更新后的项目
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:pm:project:edit")
     @AuditLog(operation = "更新项目", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<ProjectVO> update(@PathVariable Long id, @Valid @RequestBody ProjectSaveRequest request) {
         return Result.ok(projectAppService.update(id, request));
@@ -112,7 +107,6 @@ public class ProjectController {
      * @return 变更后的项目
      */
     @PutMapping("/{id}/status")
-    @RequirePermission("sys:pm:project:edit")
     @AuditLog(operation = "变更项目状态", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<ProjectVO> changeStatus(@PathVariable Long id,
             @Valid @RequestBody ProjectStatusChangeRequest request) {
@@ -126,7 +120,6 @@ public class ProjectController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:pm:project:delete")
     @AuditLog(operation = "删除项目", type = OperateType.DELETE, targetType = TARGET_TYPE)
     public Result<Void> delete(@PathVariable Long id) {
         projectAppService.delete(id);
@@ -140,7 +133,6 @@ public class ProjectController {
      * @return 成员列表
      */
     @GetMapping("/{id}/member")
-    @RequirePermission("sys:pm:member:list")
     public Result<List<ProjectMemberVO>> listMembers(@PathVariable Long id) {
         return Result.ok(memberAppService.list(id));
     }
@@ -153,7 +145,6 @@ public class ProjectController {
      * @return 新增后的成员
      */
     @PostMapping("/{id}/member")
-    @RequirePermission("sys:pm:member:add")
     @AuditLog(operation = "新增项目成员", type = OperateType.CREATE, targetType = "pm_project_member")
     public Result<ProjectMemberVO> addMember(@PathVariable Long id,
             @Valid @RequestBody ProjectMemberSaveRequest request) {
@@ -167,7 +158,6 @@ public class ProjectController {
      * @return 状态列表
      */
     @GetMapping("/{id}/status")
-    @RequirePermission("sys:pm:status:list")
     public Result<List<StatusVO>> listStatuses(@PathVariable Long id) {
         return Result.ok(workflowAppService.listStatuses(id));
     }
@@ -180,7 +170,6 @@ public class ProjectController {
      * @return 新增后的状态
      */
     @PostMapping("/{id}/status")
-    @RequirePermission("sys:pm:status:add")
     @AuditLog(operation = "新增项目状态", type = OperateType.CREATE, targetType = "pm_status")
     public Result<StatusVO> addStatus(@PathVariable Long id, @Valid @RequestBody StatusSaveRequest request) {
         return Result.ok(workflowAppService.addStatus(id, request));
@@ -193,7 +182,6 @@ public class ProjectController {
      * @return 流转列表
      */
     @GetMapping("/{id}/transition")
-    @RequirePermission("sys:pm:transition:list")
     public Result<List<TransitionVO>> listTransitions(@PathVariable Long id) {
         return Result.ok(workflowAppService.listTransitions(id));
     }
@@ -206,7 +194,6 @@ public class ProjectController {
      * @return 新增后的流转
      */
     @PostMapping("/{id}/transition")
-    @RequirePermission("sys:pm:transition:add")
     @AuditLog(operation = "新增状态流转", type = OperateType.CREATE, targetType = "pm_transition")
     public Result<TransitionVO> addTransition(@PathVariable Long id,
             @Valid @RequestBody TransitionSaveRequest request) {

@@ -1,6 +1,5 @@
 package com.bluewhale.mes.quality.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -46,7 +45,6 @@ public class MesSpcController {
      * @return 规则视图
      */
     @PostMapping("/rule")
-    @RequirePermission("sys:mes:quality:spc")
     @AuditLog(operation = "MES SPC 规则保存", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<MesSpcRuleVO> saveRule(@Valid @RequestBody MesSpcRuleSaveRequest request) {
         return Result.ok(spcService.saveRule(request));
@@ -59,7 +57,6 @@ public class MesSpcController {
      * @return 分页结果
      */
     @GetMapping("/rule/page")
-    @RequirePermission("sys:mes:quality:list")
     public Result<PageResult<MesSpcRuleVO>> pageRules(MesSpcRuleQueryRequest request) {
         return Result.ok(spcService.pageRules(request));
     }
@@ -71,7 +68,6 @@ public class MesSpcController {
      * @return 样本视图
      */
     @PostMapping("/sample")
-    @RequirePermission("sys:mes:quality:spc")
     @AuditLog(operation = "MES SPC 样本录入", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<MesSpcSampleVO> submitSample(@Valid @RequestBody MesSpcSampleRequest request) {
         return Result.ok(spcService.submitSample(request));
@@ -84,7 +80,6 @@ public class MesSpcController {
      * @return 分页结果
      */
     @GetMapping("/sample/page")
-    @RequirePermission("sys:mes:quality:list")
     public Result<PageResult<MesSpcSampleVO>> pageSamples(MesSpcSampleQueryRequest request) {
         return Result.ok(spcService.pageSamples(request));
     }
@@ -98,7 +93,6 @@ public class MesSpcController {
      * @return 图表点
      */
     @GetMapping("/chart")
-    @RequirePermission("sys:mes:quality:list")
     public Result<List<MesSpcChartPointVO>> chart(@RequestParam Long planItemId,
                                                   @RequestParam(required = false) Long ruleId,
                                                   @RequestParam(required = false) Integer limit) {

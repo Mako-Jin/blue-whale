@@ -1,6 +1,5 @@
 package com.bluewhale.party.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -12,7 +11,6 @@ import com.bluewhale.party.branch.application.view.BranchTreeView;
 import com.bluewhale.party.branch.application.view.BranchView;
 import com.bluewhale.party.branch.domain.model.BranchQuery;
 import com.bluewhale.party.common.PartyActor;
-import com.bluewhale.party.common.PartyPermissions;
 import com.bluewhale.party.interfaces.support.PageParams;
 import com.bluewhale.party.interfaces.support.PartyActorContext;
 import jakarta.servlet.http.HttpServletRequest;
@@ -59,7 +57,6 @@ public class PartyBranchController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(PartyPermissions.BRANCH_LIST)
     public Result<PageResult<BranchView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "status", required = false) String status,
@@ -87,7 +84,6 @@ public class PartyBranchController {
      * @return 树根列表
      */
     @GetMapping("/tree")
-    @RequirePermission(PartyPermissions.BRANCH_LIST)
     public Result<List<BranchTreeView>> tree(HttpServletRequest request) {
         return Result.ok(branchAppService.tree(actor(request)));
     }
@@ -100,7 +96,6 @@ public class PartyBranchController {
      * @return 到期支部列表
      */
     @GetMapping("/term-due")
-    @RequirePermission(PartyPermissions.METRIC_LIST)
     public Result<List<BranchTermDueView>> termDue(
             @RequestParam(value = "withinDays", required = false) Integer withinDays,
             HttpServletRequest request) {
@@ -115,7 +110,6 @@ public class PartyBranchController {
      * @return 支部视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(PartyPermissions.BRANCH_LIST)
     public Result<BranchView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(branchAppService.detail(id, actor(request)));
     }
@@ -128,7 +122,6 @@ public class PartyBranchController {
      * @return 支部视图
      */
     @PostMapping
-    @RequirePermission(PartyPermissions.BRANCH_MANAGE)
     @AuditLog(operation = "新建党支部", type = OperateType.CREATE, targetType = "pty_branch")
     public Result<BranchView> create(@Valid @RequestBody BranchSaveCommand command,
                                      HttpServletRequest request) {
@@ -144,7 +137,6 @@ public class PartyBranchController {
      * @return 支部视图
      */
     @PutMapping("/{id}")
-    @RequirePermission(PartyPermissions.BRANCH_MANAGE)
     @AuditLog(operation = "编辑党支部", type = OperateType.UPDATE, targetType = "pty_branch")
     public Result<BranchView> update(@PathVariable("id") Long id,
                                      @Valid @RequestBody BranchSaveCommand command,
@@ -161,7 +153,6 @@ public class PartyBranchController {
      * @return 支部视图
      */
     @PostMapping("/{id}/status")
-    @RequirePermission(PartyPermissions.BRANCH_MANAGE)
     @AuditLog(operation = "变更支部状态", type = OperateType.UPDATE, targetType = "pty_branch")
     public Result<BranchView> changeStatus(@PathVariable("id") Long id,
                                            @RequestParam("active") boolean active,

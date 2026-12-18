@@ -1,12 +1,10 @@
 package com.bluewhale.party.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.party.common.PartyActor;
-import com.bluewhale.party.common.PartyPermissions;
 import com.bluewhale.party.interfaces.support.PageParams;
 import com.bluewhale.party.interfaces.support.PartyActorContext;
 import com.bluewhale.party.union.application.command.ActivitySaveCommand;
@@ -54,7 +52,6 @@ public class PartyUnionActivityController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(PartyPermissions.UNION_ACTIVITY_LIST)
     public Result<PageResult<UnionActivityView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "status", required = false) String status,
@@ -80,7 +77,6 @@ public class PartyUnionActivityController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(PartyPermissions.UNION_ACTIVITY_LIST)
     public Result<UnionActivityView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(unionActivityAppService.detail(id, actor(request)));
     }
@@ -93,7 +89,6 @@ public class PartyUnionActivityController {
      * @return 视图
      */
     @PostMapping
-    @RequirePermission(PartyPermissions.UNION_ACTIVITY_MANAGE)
     @AuditLog(operation = "新建工会活动", type = OperateType.CREATE, targetType = "pty_union_activity")
     public Result<UnionActivityView> create(@Valid @RequestBody ActivitySaveCommand command,
                                             HttpServletRequest request) {
@@ -109,7 +104,6 @@ public class PartyUnionActivityController {
      * @return 视图
      */
     @PutMapping("/{id}")
-    @RequirePermission(PartyPermissions.UNION_ACTIVITY_MANAGE)
     @AuditLog(operation = "编辑工会活动", type = OperateType.UPDATE, targetType = "pty_union_activity")
     public Result<UnionActivityView> update(@PathVariable("id") Long id,
                                             @Valid @RequestBody ActivitySaveCommand command,
@@ -125,7 +119,6 @@ public class PartyUnionActivityController {
      * @return 视图
      */
     @PostMapping("/{id}/publish")
-    @RequirePermission(PartyPermissions.UNION_ACTIVITY_MANAGE)
     @AuditLog(operation = "发布工会活动", type = OperateType.UPDATE, targetType = "pty_union_activity")
     public Result<UnionActivityView> publish(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(unionActivityAppService.publish(id, actor(request)));
@@ -139,7 +132,6 @@ public class PartyUnionActivityController {
      * @return 视图
      */
     @PostMapping("/{id}/close")
-    @RequirePermission(PartyPermissions.UNION_ACTIVITY_MANAGE)
     @AuditLog(operation = "结束工会活动", type = OperateType.UPDATE, targetType = "pty_union_activity")
     public Result<UnionActivityView> close(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(unionActivityAppService.close(id, actor(request)));
@@ -153,7 +145,6 @@ public class PartyUnionActivityController {
      * @return 视图
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission(PartyPermissions.UNION_ACTIVITY_MANAGE)
     @AuditLog(operation = "取消工会活动", type = OperateType.UPDATE, targetType = "pty_union_activity")
     public Result<UnionActivityView> cancel(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(unionActivityAppService.cancel(id, actor(request)));
@@ -171,7 +162,6 @@ public class PartyUnionActivityController {
      * @return 分页结果
      */
     @GetMapping("/{id}/signups")
-    @RequirePermission(PartyPermissions.UNION_ACTIVITY_LIST)
     public Result<PageResult<UnionSignupView>> signups(
             @PathVariable("id") Long id,
             @RequestParam(value = "current", required = false) Long current,
@@ -197,7 +187,6 @@ public class PartyUnionActivityController {
      * @return 分页结果
      */
     @GetMapping("/portal/page")
-    @RequirePermission(PartyPermissions.UNION_BROWSE)
     public Result<PageResult<UnionActivityView>> portalPage(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "current", required = false) Long current,
@@ -221,7 +210,6 @@ public class PartyUnionActivityController {
      * @return 视图
      */
     @GetMapping("/portal/{id}")
-    @RequirePermission(PartyPermissions.UNION_BROWSE)
     public Result<UnionActivityView> portalDetail(@PathVariable("id") Long id,
                                                   HttpServletRequest request) {
         return Result.ok(unionActivityAppService.portalDetail(id, actor(request)));
@@ -235,7 +223,6 @@ public class PartyUnionActivityController {
      * @return 报名视图
      */
     @PostMapping("/portal/{id}/signup")
-    @RequirePermission(PartyPermissions.UNION_BROWSE)
     @AuditLog(operation = "报名工会活动", type = OperateType.CREATE, targetType = "pty_union_signup")
     public Result<UnionSignupView> signup(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(unionActivityAppService.signup(id, actor(request)));
@@ -249,7 +236,6 @@ public class PartyUnionActivityController {
      * @return 报名视图
      */
     @PostMapping("/portal/{id}/cancel")
-    @RequirePermission(PartyPermissions.UNION_BROWSE)
     @AuditLog(operation = "取消工会活动报名", type = OperateType.UPDATE, targetType = "pty_union_signup")
     public Result<UnionSignupView> cancelSignup(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(unionActivityAppService.cancelSignup(id, actor(request)));
@@ -266,7 +252,6 @@ public class PartyUnionActivityController {
      * @return 分页结果
      */
     @GetMapping("/my")
-    @RequirePermission(PartyPermissions.UNION_BROWSE)
     public Result<PageResult<UnionSignupView>> my(
             @RequestParam(value = "current", required = false) Long current,
             @RequestParam(value = "pageNum", required = false) Long pageNum,

@@ -1,6 +1,5 @@
 package com.bluewhale.oa.culture.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -44,7 +43,6 @@ public class CultureEventController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:oa:culture:list")
     public Result<PageResult<CultureViews.Event>> page(CultureQuery query) {
         return Result.ok(eventAppService.page(query));
     }
@@ -56,7 +54,6 @@ public class CultureEventController {
      * @return 详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:oa:culture:list")
     public Result<CultureViews.Event> detail(@PathVariable Long id) {
         return Result.ok(eventAppService.detail(id));
     }
@@ -68,7 +65,6 @@ public class CultureEventController {
      * @return 动态
      */
     @PostMapping
-    @RequirePermission("sys:oa:culture:add")
     @AuditLog(operation = "新建文化动态", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<CultureViews.Event> create(@Valid @RequestBody CultureCommands.EventSave command) {
         return Result.ok(eventAppService.create(command));
@@ -82,7 +78,6 @@ public class CultureEventController {
      * @return 动态
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:oa:culture:add")
     @AuditLog(operation = "编辑文化动态", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<CultureViews.Event> update(@PathVariable Long id,
                                              @Valid @RequestBody CultureCommands.EventSave command) {
@@ -96,7 +91,6 @@ public class CultureEventController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:oa:culture:add")
     @AuditLog(operation = "删除文化动态", type = OperateType.DELETE, targetType = TARGET_TYPE)
     public Result<Void> delete(@PathVariable Long id) {
         eventAppService.delete(id);
@@ -111,7 +105,6 @@ public class CultureEventController {
      * @return 动态
      */
     @PutMapping("/{id}/publish")
-    @RequirePermission("sys:oa:culture:add")
     @AuditLog(operation = "发布文化动态", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<CultureViews.Event> publish(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(eventAppService.publish(id,

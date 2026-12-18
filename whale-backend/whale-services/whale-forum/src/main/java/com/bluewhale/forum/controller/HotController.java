@@ -1,11 +1,9 @@
 package com.bluewhale.forum.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.forum.common.ForumActor;
-import com.bluewhale.forum.common.ForumPermissions;
 import com.bluewhale.forum.dto.HotItemVO;
 import com.bluewhale.forum.service.HotService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -39,7 +37,6 @@ public class HotController {
      * @return 热榜列表
      */
     @GetMapping
-    @RequirePermission(ForumPermissions.BROWSE)
     public Result<List<HotItemVO>> list(@RequestParam(value = "window", required = false) String window,
                                        @RequestParam(value = "limit", required = false) Integer limit,
                                        HttpServletRequest request) {
@@ -52,7 +49,6 @@ public class HotController {
      * @return 写入条数
      */
     @PostMapping("/refresh")
-    @RequirePermission(ForumPermissions.HOT_REFRESH)
     @AuditLog(operation = "手工刷新论坛热榜", type = OperateType.UPDATE, targetType = "fm_hot_snapshot")
     public Result<Integer> refresh() {
         return Result.ok(hotService.refresh());

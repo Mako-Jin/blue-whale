@@ -8,7 +8,6 @@ import com.bluewhale.auth.interfaces.api.OAuthClientApi;
 import com.bluewhale.auth.interfaces.dto.request.OAuthClientSaveRequest;
 import com.bluewhale.auth.interfaces.dto.response.OAuthClientResponse;
 import com.bluewhale.auth.interfaces.dto.response.OAuthClientSecretResponse;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.starter.assemble.OAuthClientAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
@@ -43,7 +42,6 @@ public class OAuthClientController implements OAuthClientApi {
      * @return 客户端分页结果
      */
     @Override
-    @RequirePermission("sys:oauth:client:list")
     public Result<PageResult<OAuthClientResponse>> page(
         PageQuery pageQuery,
         @RequestParam(required = false) String keyword,
@@ -60,7 +58,6 @@ public class OAuthClientController implements OAuthClientApi {
      * @return 客户端标识与新密钥
      */
     @Override
-    @RequirePermission("sys:oauth:client:add")
     @AuditLog(
         operation = "注册 OAuth 客户端",
         type = OperateType.CREATE,
@@ -80,7 +77,6 @@ public class OAuthClientController implements OAuthClientApi {
      * @return 更新后的客户端
      */
     @Override
-    @RequirePermission("sys:oauth:client:edit")
     @AuditLog(
         operation = "编辑 OAuth 客户端",
         type = OperateType.UPDATE,
@@ -103,7 +99,6 @@ public class OAuthClientController implements OAuthClientApi {
      * @return 客户端标识与新密钥
      */
     @Override
-    @RequirePermission("sys:oauth:client:secret")
     @AuditLog(
         operation = "轮换 OAuth 客户端密钥",
         type = OperateType.UPDATE,
@@ -123,7 +118,6 @@ public class OAuthClientController implements OAuthClientApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:oauth:client:delete")
     @AuditLog(
         operation = "停用 OAuth 客户端",
         type = OperateType.UPDATE,

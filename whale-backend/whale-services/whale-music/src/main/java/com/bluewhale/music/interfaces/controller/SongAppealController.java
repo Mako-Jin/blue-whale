@@ -1,6 +1,5 @@
 package com.bluewhale.music.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -46,7 +45,6 @@ public class SongAppealController {
      * @return 申诉视图
      */
     @PostMapping("/song/{id}/appeal")
-    @RequirePermission("sys:music:upload")
     @AuditLog(operation = "提交版权下架申诉", type = OperateType.CREATE, targetType = "mu_song_appeal",
             targetId = "#id")
     public Result<SongAppealView> submit(@PathVariable Long id,
@@ -65,7 +63,6 @@ public class SongAppealController {
      * @return 申诉分页
      */
     @GetMapping("/appeal/page")
-    @RequirePermission("sys:music:appeal:audit")
     public Result<PageResult<SongAppealView>> page(
             @RequestParam(value = "songId", required = false) Long songId,
             @RequestParam(value = "status", required = false) String status,
@@ -88,7 +85,6 @@ public class SongAppealController {
      * @return 申诉视图
      */
     @PostMapping("/appeal/{id}/approve")
-    @RequirePermission("sys:music:appeal:audit")
     @AuditLog(operation = "版权申诉通过", type = OperateType.UPDATE, targetType = "mu_song_appeal", targetId = "#id")
     public Result<SongAppealView> approve(@PathVariable Long id,
                                           @RequestBody(required = false) AppealReviewCommand command,
@@ -105,7 +101,6 @@ public class SongAppealController {
      * @return 申诉视图
      */
     @PostMapping("/appeal/{id}/reject")
-    @RequirePermission("sys:music:appeal:audit")
     @AuditLog(operation = "版权申诉驳回", type = OperateType.UPDATE, targetType = "mu_song_appeal", targetId = "#id")
     public Result<SongAppealView> reject(@PathVariable Long id,
                                          @RequestBody(required = false) AppealReviewCommand command,

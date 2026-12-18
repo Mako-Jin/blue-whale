@@ -1,12 +1,10 @@
 package com.bluewhale.lms.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.lms.common.LmsActor;
-import com.bluewhale.lms.common.LmsPermissions;
 import com.bluewhale.lms.exam.application.command.QuestionSaveCommand;
 import com.bluewhale.lms.exam.application.command.QuestionStatusCommand;
 import com.bluewhale.lms.exam.application.service.QuestionAppService;
@@ -57,7 +55,6 @@ public class QuestionController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(LmsPermissions.QUESTION_LIST)
     public Result<PageResult<QuestionView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "category", required = false) String category,
@@ -88,7 +85,6 @@ public class QuestionController {
      * @return 题目
      */
     @GetMapping("/{id}")
-    @RequirePermission(LmsPermissions.QUESTION_LIST)
     public Result<QuestionView> detail(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(questionAppService.detail(id, actor(request)));
     }
@@ -101,7 +97,6 @@ public class QuestionController {
      * @return 题目 ID
      */
     @PostMapping
-    @RequirePermission(LmsPermissions.QUESTION_CREATE)
     @AuditLog(operation = "新建题目", type = OperateType.CREATE, targetType = "lr_question")
     public Result<Long> create(@Valid @RequestBody QuestionSaveCommand command, HttpServletRequest request) {
         return Result.ok(questionAppService.create(command, actor(request)));
@@ -116,7 +111,6 @@ public class QuestionController {
      * @return 空
      */
     @PutMapping("/{id}")
-    @RequirePermission(LmsPermissions.QUESTION_UPDATE)
     @AuditLog(operation = "编辑题目", type = OperateType.UPDATE, targetType = "lr_question")
     public Result<Void> update(@PathVariable Long id,
                                @Valid @RequestBody QuestionSaveCommand command,
@@ -134,7 +128,6 @@ public class QuestionController {
      * @return 空
      */
     @PutMapping("/{id}/status")
-    @RequirePermission(LmsPermissions.QUESTION_UPDATE)
     @AuditLog(operation = "变更题目状态", type = OperateType.UPDATE, targetType = "lr_question")
     public Result<Void> changeStatus(@PathVariable Long id,
                                      @Valid @RequestBody QuestionStatusCommand command,
@@ -151,7 +144,6 @@ public class QuestionController {
      * @return 空
      */
     @DeleteMapping("/{id}")
-    @RequirePermission(LmsPermissions.QUESTION_DELETE)
     @AuditLog(operation = "删除题目", type = OperateType.DELETE, targetType = "lr_question")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
         questionAppService.delete(id, actor(request));

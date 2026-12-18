@@ -1,12 +1,10 @@
 package com.bluewhale.lms.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.lms.common.LmsActor;
-import com.bluewhale.lms.common.LmsPermissions;
 import com.bluewhale.lms.course.application.command.ProgressReportCommand;
 import com.bluewhale.lms.course.application.service.LearningAppService;
 import com.bluewhale.lms.course.application.view.EnrollmentView;
@@ -45,7 +43,6 @@ public class LearningController {
      * @return 学习记录视图
      */
     @PostMapping("/enroll/{courseId}")
-    @RequirePermission(LmsPermissions.LEARNING_ENROLL)
     @AuditLog(operation = "报名课程", type = OperateType.CREATE,
             targetType = "lr_enrollment")
     public Result<EnrollmentView> enroll(@PathVariable Long courseId, HttpServletRequest request) {
@@ -63,7 +60,6 @@ public class LearningController {
      * @return 学习记录分页
      */
     @GetMapping("/my")
-    @RequirePermission(LmsPermissions.LEARNING_LIST)
     public Result<PageResult<EnrollmentView>> my(
             @RequestParam(value = "current", required = false) Long current,
             @RequestParam(value = "pageNum", required = false) Long pageNum,
@@ -83,7 +79,6 @@ public class LearningController {
      * @return 学习记录视图（含整体进度）
      */
     @PostMapping("/{courseId}/progress")
-    @RequirePermission(LmsPermissions.LEARNING_PROGRESS)
     @AuditLog(operation = "上报学习进度", type = OperateType.UPDATE,
             targetType = "lr_progress")
     public Result<EnrollmentView> reportProgress(@PathVariable Long courseId,

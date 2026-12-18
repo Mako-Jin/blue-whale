@@ -1,6 +1,5 @@
 package com.bluewhale.oa.hr.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -46,7 +45,6 @@ public class LeaveTypeController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:oa:hr:leave-type:list")
     public Result<PageResult<LeaveTypeView>> page(LeaveTypeQuery query) {
         return Result.ok(leaveTypeAppService.page(query));
     }
@@ -57,7 +55,6 @@ public class LeaveTypeController {
      * @return 启用类型列表
      */
     @GetMapping("/enabled")
-    @RequirePermission("sys:oa:hr:leave-type:list")
     public Result<List<LeaveTypeView>> enabled() {
         return Result.ok(leaveTypeAppService.listEnabled());
     }
@@ -69,7 +66,6 @@ public class LeaveTypeController {
      * @return 新增后的类型
      */
     @PostMapping
-    @RequirePermission("sys:oa:hr:leave-type:edit")
     @AuditLog(operation = "新增假期类型", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<LeaveTypeView> create(@Valid @RequestBody LeaveTypeSaveCommand command) {
         return Result.ok(leaveTypeAppService.create(command));
@@ -83,7 +79,6 @@ public class LeaveTypeController {
      * @return 更新后的类型
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:oa:hr:leave-type:edit")
     @AuditLog(operation = "更新假期类型", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<LeaveTypeView> update(@PathVariable Long id,
                                         @Valid @RequestBody LeaveTypeSaveCommand command) {
@@ -98,7 +93,6 @@ public class LeaveTypeController {
      * @return 更新后的类型
      */
     @PutMapping("/{id}/toggle")
-    @RequirePermission("sys:oa:hr:leave-type:edit")
     @AuditLog(operation = "启停假期类型", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<LeaveTypeView> toggle(@PathVariable Long id, @RequestParam boolean enabled) {
         return Result.ok(leaveTypeAppService.toggle(id, enabled));

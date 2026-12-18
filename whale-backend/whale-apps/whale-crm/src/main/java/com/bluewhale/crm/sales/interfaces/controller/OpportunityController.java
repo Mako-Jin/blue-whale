@@ -1,11 +1,9 @@
 package com.bluewhale.crm.sales.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.interfaces.support.CrmActorContext;
 import com.bluewhale.crm.interfaces.support.PageParams;
 import com.bluewhale.crm.sales.application.command.OpportunitySaveCommand;
@@ -59,7 +57,6 @@ public class OpportunityController {
      * @return 商机分页
      */
     @GetMapping("/page")
-    @RequirePermission(CrmPermissions.OPPORTUNITY_LIST)
     public Result<PageResult<OpportunityView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "customerId", required = false) Long customerId,
@@ -94,7 +91,6 @@ public class OpportunityController {
      * @return 漏斗视图
      */
     @GetMapping("/funnel")
-    @RequirePermission(CrmPermissions.OPPORTUNITY_LIST)
     public Result<FunnelView> funnel(
             @RequestParam(value = "ownerId", required = false) Long ownerId,
             @RequestParam(value = "expectedCloseFrom", required = false) LocalDate expectedCloseFrom,
@@ -115,7 +111,6 @@ public class OpportunityController {
      * @return 商机视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(CrmPermissions.OPPORTUNITY_LIST)
     public Result<OpportunityView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(opportunityAppService.detail(id, CrmActorContext.from(request)));
     }
@@ -128,7 +123,6 @@ public class OpportunityController {
      * @return 阶段历史
      */
     @GetMapping("/{id}/history")
-    @RequirePermission(CrmPermissions.OPPORTUNITY_LIST)
     public Result<List<OpportunityStageHistoryView>> history(@PathVariable("id") Long id,
                                                              HttpServletRequest request) {
         return Result.ok(opportunityAppService.history(id, CrmActorContext.from(request)));
@@ -142,7 +136,6 @@ public class OpportunityController {
      * @return 商机视图
      */
     @PostMapping
-    @RequirePermission(CrmPermissions.OPPORTUNITY_CREATE)
     @AuditLog(operation = "新建商机", type = OperateType.CREATE, targetType = "crm_opportunity")
     public Result<OpportunityView> create(@Valid @RequestBody OpportunitySaveCommand command,
                                           HttpServletRequest request) {
@@ -158,7 +151,6 @@ public class OpportunityController {
      * @return 商机视图
      */
     @PutMapping("/{id}")
-    @RequirePermission(CrmPermissions.OPPORTUNITY_UPDATE)
     @AuditLog(operation = "编辑商机", type = OperateType.UPDATE, targetType = "crm_opportunity", targetId = "#id")
     public Result<OpportunityView> update(@PathVariable("id") Long id,
                                           @Valid @RequestBody OpportunitySaveCommand command,
@@ -175,7 +167,6 @@ public class OpportunityController {
      * @return 商机视图
      */
     @PostMapping("/{id}/stage")
-    @RequirePermission(CrmPermissions.OPPORTUNITY_STAGE)
     @AuditLog(operation = "商机阶段流转", type = OperateType.UPDATE, targetType = "crm_opportunity", targetId = "#id")
     public Result<OpportunityView> changeStage(@PathVariable("id") Long id,
                                                @Valid @RequestBody OpportunityStageCommand command,

@@ -1,6 +1,5 @@
 package com.bluewhale.bi.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.bi.application.command.DatasourceSaveCommand;
 import com.bluewhale.bi.application.command.DatasourceTestCommand;
 import com.bluewhale.bi.application.service.BiDatasourceService;
@@ -49,7 +48,6 @@ public class BiDatasourceController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:bi:datasource:list")
     public Result<PageResult<DatasourceView>> page(@RequestParam(defaultValue = "1") int current,
                                                    @RequestParam(defaultValue = "20") int size,
                                                    @RequestParam(required = false) String keyword,
@@ -64,7 +62,6 @@ public class BiDatasourceController {
      * @return 数据源视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:bi:datasource:list")
     public Result<DatasourceView> detail(@PathVariable Long id) {
         return Result.ok(datasourceService.detail(id));
     }
@@ -76,7 +73,6 @@ public class BiDatasourceController {
      * @return 新建的数据源
      */
     @PostMapping
-    @RequirePermission("sys:bi:datasource:manage")
     @AuditLog(operation = "新增 BI 数据源", type = OperateType.CREATE,
             targetType = "bi_datasource", recordParams = false)
     public Result<DatasourceView> create(@Valid @RequestBody DatasourceSaveCommand command) {
@@ -91,7 +87,6 @@ public class BiDatasourceController {
      * @return 更新后的数据源
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:bi:datasource:manage")
     @AuditLog(operation = "编辑 BI 数据源", type = OperateType.UPDATE,
             targetType = "bi_datasource", targetId = "#id", recordParams = false)
     public Result<DatasourceView> update(@PathVariable Long id,
@@ -106,7 +101,6 @@ public class BiDatasourceController {
      * @return 成功响应
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:bi:datasource:manage")
     @AuditLog(operation = "删除 BI 数据源", type = OperateType.DELETE,
             targetType = "bi_datasource", targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
@@ -121,7 +115,6 @@ public class BiDatasourceController {
      * @return 连接测试结果
      */
     @PostMapping("/{id}/test-connection")
-    @RequirePermission("sys:bi:datasource:manage")
     @AuditLog(operation = "测试 BI 数据源连接", type = OperateType.OTHER,
             targetType = "bi_datasource", targetId = "#id")
     public Result<ConnectionTestView> testConnection(@PathVariable Long id) {
@@ -135,7 +128,6 @@ public class BiDatasourceController {
      * @return 连接测试结果
      */
     @PostMapping("/test-connection")
-    @RequirePermission("sys:bi:datasource:manage")
     @AuditLog(operation = "试连 BI 数据源", type = OperateType.OTHER,
             targetType = "bi_datasource", recordParams = false)
     public Result<ConnectionTestView> testConnection(@Valid @RequestBody DatasourceTestCommand command) {

@@ -1,6 +1,5 @@
 package com.bluewhale.oa.culture.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -44,7 +43,6 @@ public class PollController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:oa:poll:list")
     public Result<PageResult<CultureViews.Poll>> page(CultureQuery query) {
         return Result.ok(pollAppService.page(query));
     }
@@ -57,7 +55,6 @@ public class PollController {
      * @return 详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:oa:poll:list")
     public Result<CultureViews.PollDetail> detail(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(pollAppService.detail(id, UserContext.requireUserId(request)));
     }
@@ -70,7 +67,6 @@ public class PollController {
      * @return 投票
      */
     @PostMapping
-    @RequirePermission("sys:oa:poll:add")
     @AuditLog(operation = "新建投票", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<CultureViews.Poll> create(@Valid @RequestBody CultureCommands.PollSave command,
                                             HttpServletRequest request) {
@@ -86,7 +82,6 @@ public class PollController {
      * @return 投票
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:oa:poll:add")
     @AuditLog(operation = "编辑投票", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<CultureViews.Poll> update(@PathVariable Long id,
                                             @Valid @RequestBody CultureCommands.PollSave command) {
@@ -100,7 +95,6 @@ public class PollController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:oa:poll:add")
     @AuditLog(operation = "删除投票", type = OperateType.DELETE, targetType = TARGET_TYPE)
     public Result<Void> delete(@PathVariable Long id) {
         pollAppService.delete(id);
@@ -114,7 +108,6 @@ public class PollController {
      * @return 投票
      */
     @PutMapping("/{id}/publish")
-    @RequirePermission("sys:oa:poll:add")
     @AuditLog(operation = "发布投票", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<CultureViews.Poll> publish(@PathVariable Long id) {
         return Result.ok(pollAppService.publish(id));
@@ -127,7 +120,6 @@ public class PollController {
      * @return 投票
      */
     @PutMapping("/{id}/close")
-    @RequirePermission("sys:oa:poll:add")
     @AuditLog(operation = "关闭投票", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<CultureViews.Poll> close(@PathVariable Long id) {
         return Result.ok(pollAppService.close(id));
@@ -142,7 +134,6 @@ public class PollController {
      * @return 空结果
      */
     @PostMapping("/{id}/vote")
-    @RequirePermission("sys:oa:poll:vote")
     @AuditLog(operation = "参与投票", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<Void> vote(@PathVariable Long id, @Valid @RequestBody CultureCommands.VoteCommand command,
                              HttpServletRequest request) {

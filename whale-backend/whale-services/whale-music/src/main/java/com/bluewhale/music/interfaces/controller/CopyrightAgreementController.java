@@ -1,6 +1,5 @@
 package com.bluewhale.music.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -42,7 +41,6 @@ public class CopyrightAgreementController {
      * @return 协议状态视图
      */
     @GetMapping("/current")
-    @RequirePermission("sys:music:upload")
     public Result<AgreementView> current(HttpServletRequest request) {
         return Result.ok(agreementAppService.current(UserContext.requireUserId(request)));
     }
@@ -55,7 +53,6 @@ public class CopyrightAgreementController {
      * @return 协议状态视图
      */
     @PostMapping("/accept")
-    @RequirePermission("sys:music:upload")
     @AuditLog(operation = "签署版权无争议协议", type = OperateType.OTHER, targetType = "mu_copyright_agreement")
     public Result<AgreementView> accept(@Valid @RequestBody AgreementAcceptCommand command,
                                         HttpServletRequest request) {

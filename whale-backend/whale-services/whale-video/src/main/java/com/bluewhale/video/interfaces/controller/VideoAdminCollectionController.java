@@ -1,6 +1,5 @@
 package com.bluewhale.video.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -51,7 +50,6 @@ public class VideoAdminCollectionController {
      * @return 片单分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:video:content:list")
     public Result<PageResult<MovieCollectionView>> page(
             @ModelAttribute CollectionQueryCommand command,
             @RequestParam(value = "current", required = false) Long current,
@@ -70,7 +68,6 @@ public class VideoAdminCollectionController {
      * @return 片单详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:video:movie:manage")
     public Result<MovieCollectionDetailView> detail(@PathVariable Long id) {
         return Result.ok(collectionAppService.adminDetail(id));
     }
@@ -82,7 +79,6 @@ public class VideoAdminCollectionController {
      * @return 片单视图
      */
     @PostMapping
-    @RequirePermission("sys:video:content:add")
     @AuditLog(operation = "新增电影片单", type = OperateType.CREATE, targetType = "vd_collection")
     public Result<MovieCollectionView> create(@Valid @RequestBody MovieCollectionSaveCommand command) {
         return Result.ok(collectionAppService.create(command));
@@ -96,7 +92,6 @@ public class VideoAdminCollectionController {
      * @return 片单视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:video:content:edit")
     @AuditLog(operation = "编辑电影片单", type = OperateType.UPDATE,
             targetType = "vd_collection", targetId = "#id")
     public Result<MovieCollectionView> update(@PathVariable Long id,
@@ -111,7 +106,6 @@ public class VideoAdminCollectionController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:video:content:delete")
     @AuditLog(operation = "删除电影片单", type = OperateType.DELETE,
             targetType = "vd_collection", targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
@@ -126,7 +120,6 @@ public class VideoAdminCollectionController {
      * @return 片单视图
      */
     @PostMapping("/{id}/publish")
-    @RequirePermission("sys:video:movie:manage")
     @AuditLog(operation = "上架电影片单", type = OperateType.UPDATE,
             targetType = "vd_collection", targetId = "#id")
     public Result<MovieCollectionView> publish(@PathVariable Long id) {
@@ -140,7 +133,6 @@ public class VideoAdminCollectionController {
      * @return 片单视图
      */
     @PostMapping("/{id}/offline")
-    @RequirePermission("sys:video:movie:manage")
     @AuditLog(operation = "下架电影片单", type = OperateType.UPDATE,
             targetType = "vd_collection", targetId = "#id")
     public Result<MovieCollectionView> offline(@PathVariable Long id) {
@@ -155,7 +147,6 @@ public class VideoAdminCollectionController {
      * @return 片单详情
      */
     @PostMapping("/{id}/item")
-    @RequirePermission("sys:video:movie:manage")
     @AuditLog(operation = "电影片单加片", type = OperateType.UPDATE,
             targetType = "vd_collection", targetId = "#id")
     public Result<MovieCollectionDetailView> addItem(@PathVariable Long id,
@@ -172,7 +163,6 @@ public class VideoAdminCollectionController {
      * @return 片单详情
      */
     @DeleteMapping("/{id}/item/{contentId}")
-    @RequirePermission("sys:video:movie:manage")
     @AuditLog(operation = "电影片单移除电影", type = OperateType.UPDATE,
             targetType = "vd_collection", targetId = "#id")
     public Result<MovieCollectionDetailView> removeItem(@PathVariable Long id,

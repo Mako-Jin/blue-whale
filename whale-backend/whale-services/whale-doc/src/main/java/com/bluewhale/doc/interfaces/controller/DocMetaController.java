@@ -1,6 +1,5 @@
 package com.bluewhale.doc.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.common.web.WebHeaders;
@@ -34,7 +33,6 @@ public class DocMetaController {
      * @return 运行元信息
      */
     @GetMapping("/meta")
-    @RequirePermission("sys:doc:space:list")
     public Result<DocMetaVO> meta(HttpServletRequest request) {
         DocMetaVO meta = new DocMetaVO();
         meta.setService("whale-doc");

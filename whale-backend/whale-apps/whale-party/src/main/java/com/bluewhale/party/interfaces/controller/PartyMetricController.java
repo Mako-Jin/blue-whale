@@ -1,13 +1,11 @@
 package com.bluewhale.party.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.party.analytics.application.service.AnalyticsAppService;
 import com.bluewhale.party.analytics.application.view.MetricItemView;
 import com.bluewhale.party.analytics.application.view.MetricOverviewView;
-import com.bluewhale.party.common.PartyPermissions;
 import com.bluewhale.party.interfaces.support.PartyActorContext;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -58,7 +56,6 @@ public class PartyMetricController {
      * @return 总览
      */
     @GetMapping("/overview")
-    @RequirePermission(PartyPermissions.METRIC_LIST)
     public Result<MetricOverviewView> overview(
             @RequestParam(value = "statDate", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate statDate,
@@ -76,7 +73,6 @@ public class PartyMetricController {
      * @return 全租户指标
      */
     @PostMapping("/refresh")
-    @RequirePermission(PartyPermissions.METRIC_MANAGE)
     @AuditLog(operation = "刷新党务统计快照", type = OperateType.UPDATE, targetType = "pty_metric_snapshot")
     public Result<List<MetricItemView>> refresh(
             @RequestParam(value = "statDate", required = false)
@@ -95,7 +91,6 @@ public class PartyMetricController {
      * @return CSV 附件
      */
     @GetMapping("/export")
-    @RequirePermission(PartyPermissions.METRIC_EXPORT)
     public ResponseEntity<byte[]> export(
             @RequestParam(value = "from", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,

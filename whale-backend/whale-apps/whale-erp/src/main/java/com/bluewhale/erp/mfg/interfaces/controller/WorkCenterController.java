@@ -1,6 +1,5 @@
 package com.bluewhale.erp.mfg.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -48,7 +47,6 @@ public class WorkCenterController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:mfg:workcenter:list")
     public Result<PageResult<WorkCenterView>> page(
             @ModelAttribute MfgQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -66,7 +64,6 @@ public class WorkCenterController {
      * @return 工作中心列表
      */
     @GetMapping("/all")
-    @RequirePermission("sys:erp:mfg:workcenter:list")
     public Result<List<WorkCenterView>> listAll() {
         return Result.ok(workCenterAppService.listAll());
     }
@@ -78,7 +75,6 @@ public class WorkCenterController {
      * @return 工作中心视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:mfg:workcenter:add")
     @AuditLog(operation = "新增工作中心", targetType = "erp_mfg_work_center", type = OperateType.CREATE)
     public Result<WorkCenterView> create(@Valid @RequestBody WorkCenterSaveCommand command) {
         return Result.ok(workCenterAppService.create(command));
@@ -92,7 +88,6 @@ public class WorkCenterController {
      * @return 工作中心视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:erp:mfg:workcenter:edit")
     @AuditLog(operation = "编辑工作中心", targetType = "erp_mfg_work_center", type = OperateType.UPDATE)
     public Result<WorkCenterView> update(@PathVariable Long id,
                                          @Valid @RequestBody WorkCenterSaveCommand command) {
@@ -106,7 +101,6 @@ public class WorkCenterController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:erp:mfg:workcenter:delete")
     @AuditLog(operation = "删除工作中心", targetType = "erp_mfg_work_center", type = OperateType.DELETE)
     public Result<Void> delete(@PathVariable Long id) {
         workCenterAppService.delete(id);

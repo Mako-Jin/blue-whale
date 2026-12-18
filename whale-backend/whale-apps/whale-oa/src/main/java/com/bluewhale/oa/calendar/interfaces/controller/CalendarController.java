@@ -1,6 +1,5 @@
 package com.bluewhale.oa.calendar.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -50,7 +49,6 @@ public class CalendarController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:oa:calendar:list")
     public Result<PageResult<CalendarViews.EntryView>> page(CalendarQuery query, HttpServletRequest request) {
         query.setUserId(UserContext.requireUserId(request));
         return Result.ok(calendarAppService.page(query));
@@ -64,7 +62,6 @@ public class CalendarController {
      * @return 待提醒日程
      */
     @GetMapping("/reminders")
-    @RequirePermission("sys:oa:calendar:reminder")
     public Result<List<CalendarViews.EntryView>> reminders(
             @RequestParam(defaultValue = "30") int minutes, HttpServletRequest request) {
         return Result.ok(calendarAppService.reminders(UserContext.requireUserId(request), minutes));
@@ -78,7 +75,6 @@ public class CalendarController {
      * @return 详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:oa:calendar:list")
     public Result<CalendarViews.EntryDetailView> detail(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(calendarAppService.detail(id, UserContext.requireUserId(request)));
     }
@@ -91,7 +87,6 @@ public class CalendarController {
      * @return 日程
      */
     @PostMapping
-    @RequirePermission("sys:oa:calendar:manage")
     @AuditLog(operation = "新建日程", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<CalendarViews.EntryView> create(
             @Valid @RequestBody CalendarCommands.EntrySaveCommand command, HttpServletRequest request) {
@@ -109,7 +104,6 @@ public class CalendarController {
      * @return 日程
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:oa:calendar:manage")
     @AuditLog(operation = "编辑日程", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<CalendarViews.EntryView> update(
             @PathVariable Long id, @Valid @RequestBody CalendarCommands.EntrySaveCommand command,
@@ -125,7 +119,6 @@ public class CalendarController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:oa:calendar:manage")
     @AuditLog(operation = "删除日程", type = OperateType.DELETE, targetType = TARGET_TYPE)
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
         calendarAppService.delete(id, UserContext.requireUserId(request));
@@ -141,7 +134,6 @@ public class CalendarController {
      * @return 最新共享名单
      */
     @PutMapping("/{id}/shares")
-    @RequirePermission("sys:oa:calendar:manage")
     @AuditLog(operation = "维护日程共享", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<List<CalendarViews.ShareView>> replaceShares(
             @PathVariable Long id, @Valid @RequestBody CalendarCommands.ShareSaveCommand command,

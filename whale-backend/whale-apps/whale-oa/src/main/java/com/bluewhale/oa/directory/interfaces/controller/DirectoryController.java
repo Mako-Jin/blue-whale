@@ -1,6 +1,5 @@
 package com.bluewhale.oa.directory.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.oa.directory.application.service.DirectoryAppService;
@@ -37,7 +36,6 @@ public class DirectoryController {
      * @return 分页结果
      */
     @GetMapping("/users")
-    @RequirePermission("sys:oa:directory:view")
     public Result<PageResult<DirectoryViews.UserView>> pageUsers(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Long deptId,
@@ -52,7 +50,6 @@ public class DirectoryController {
      * @return 部门树
      */
     @GetMapping("/depts")
-    @RequirePermission("sys:oa:directory:view")
     public Result<List<DirectoryViews.DeptView>> depts() {
         return Result.ok(directoryAppService.deptTree());
     }

@@ -1,6 +1,5 @@
 package com.bluewhale.mes.quality.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -41,7 +40,6 @@ public class MesNcrController {
      * @return NCR 视图
      */
     @PostMapping
-    @RequirePermission("sys:mes:quality:ncr")
     @AuditLog(operation = "MES NCR 创建", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<MesNcrVO> create(@Valid @RequestBody MesNcrCreateRequest request) {
         return Result.ok(ncrService.create(request));
@@ -54,7 +52,6 @@ public class MesNcrController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:mes:quality:list")
     public Result<PageResult<MesNcrVO>> page(MesNcrQueryRequest request) {
         return Result.ok(ncrService.page(request));
     }
@@ -66,7 +63,6 @@ public class MesNcrController {
      * @return NCR 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:mes:quality:list")
     public Result<MesNcrVO> detail(@PathVariable Long id) {
         return Result.ok(ncrService.get(id));
     }
@@ -79,7 +75,6 @@ public class MesNcrController {
      * @return NCR 视图
      */
     @PostMapping("/{id}/close")
-    @RequirePermission("sys:mes:quality:ncr")
     @AuditLog(operation = "MES NCR 关闭", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesNcrVO> close(@PathVariable Long id, @Valid @RequestBody MesNcrCloseRequest request) {
         return Result.ok(ncrService.close(id, request));

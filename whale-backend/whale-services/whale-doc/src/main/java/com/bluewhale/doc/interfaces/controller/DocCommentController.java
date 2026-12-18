@@ -1,6 +1,5 @@
 package com.bluewhale.doc.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -50,7 +49,6 @@ public class DocCommentController {
      * @return 评论列表
      */
     @GetMapping("/page/{pageId}/comment")
-    @RequirePermission("sys:doc:comment:list")
     public Result<List<DocCommentVO>> list(@PathVariable Long pageId,
                                            @RequestParam(required = false) Boolean resolved,
                                            HttpServletRequest httpRequest) {
@@ -66,7 +64,6 @@ public class DocCommentController {
      * @return 新建评论
      */
     @PostMapping("/page/{pageId}/comment")
-    @RequirePermission("sys:doc:comment:add")
     @AuditLog(operation = "新增文档评论", type = OperateType.CREATE, targetType = TARGET_TYPE,
             recordParams = false)
     public Result<DocCommentVO> create(@PathVariable Long pageId,
@@ -84,7 +81,6 @@ public class DocCommentController {
      * @return 更新后的评论
      */
     @PutMapping("/comment/{id}/resolve")
-    @RequirePermission("sys:doc:comment:manage")
     @AuditLog(operation = "更新文档评论解决状态", type = OperateType.UPDATE, targetType = TARGET_TYPE,
             targetId = "#id")
     public Result<DocCommentVO> resolve(@PathVariable Long id,
@@ -101,7 +97,6 @@ public class DocCommentController {
      * @return 未读信息
      */
     @GetMapping("/page/{pageId}/comment/unread")
-    @RequirePermission("sys:doc:comment:list")
     public Result<DocCommentUnreadVO> unread(@PathVariable Long pageId, HttpServletRequest httpRequest) {
         return Result.ok(commentService.unread(pageId, UserContext.requireUserId(httpRequest)));
     }
@@ -114,7 +109,6 @@ public class DocCommentController {
      * @return 标记后的未读信息
      */
     @PostMapping("/page/{pageId}/comment/read")
-    @RequirePermission("sys:doc:comment:list")
     public Result<DocCommentUnreadVO> markRead(@PathVariable Long pageId, HttpServletRequest httpRequest) {
         return Result.ok(commentService.markRead(pageId, UserContext.requireUserId(httpRequest)));
     }
@@ -127,7 +121,6 @@ public class DocCommentController {
      * @return 空响应体
      */
     @DeleteMapping("/comment/{id}")
-    @RequirePermission("sys:doc:comment:manage")
     @AuditLog(operation = "删除文档评论", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest httpRequest) {
         commentService.delete(id, UserContext.requireUserId(httpRequest));

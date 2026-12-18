@@ -2,13 +2,10 @@ package com.bluewhale.auth.starter.controller;
 
 import com.bluewhale.auth.application.model.vo.OAuthClientSecretVO;
 import com.bluewhale.auth.application.service.OAuthClientAppService;
-import com.bluewhale.auth.interfaces.dto.request.OAuthClientSaveRequest;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.starter.assemble.OAuthClientAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.handler.GlobalExceptionHandler;
-import com.bluewhale.common.core.query.PageQuery;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -100,19 +97,8 @@ class OAuthClientControllerTest {
     }
 
     @Test
-    @DisplayName("权限与审计契约：声明 sys:oauth:client:* 且密钥操作不记录请求参数")
-    void shouldDeclarePermissionAndAuditContract() throws NoSuchMethodException {
-        assertThat(OAuthClientController.class.getMethod("page", PageQuery.class, String.class, Integer.class)
-                .getAnnotation(RequirePermission.class).value()).isEqualTo("sys:oauth:client:list");
-        assertThat(OAuthClientController.class.getMethod("create", OAuthClientSaveRequest.class)
-                .getAnnotation(RequirePermission.class).value()).isEqualTo("sys:oauth:client:add");
-        assertThat(OAuthClientController.class.getMethod("update", Long.class, OAuthClientSaveRequest.class)
-                .getAnnotation(RequirePermission.class).value()).isEqualTo("sys:oauth:client:edit");
-        assertThat(OAuthClientController.class.getMethod("rotateSecret", Long.class)
-                .getAnnotation(RequirePermission.class).value()).isEqualTo("sys:oauth:client:secret");
-        assertThat(OAuthClientController.class.getMethod("disable", Long.class)
-                .getAnnotation(RequirePermission.class).value()).isEqualTo("sys:oauth:client:delete");
-
+    @DisplayName("审计契约：密钥操作不记录请求参数")
+    void shouldDeclareAuditContract() throws NoSuchMethodException {
         AuditLog audit = OAuthClientController.class.getMethod("rotateSecret", Long.class)
                 .getAnnotation(AuditLog.class);
         assertThat(audit).isNotNull();

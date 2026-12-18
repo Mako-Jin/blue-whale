@@ -1,6 +1,5 @@
 package com.bluewhale.twin.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.web.UserContext;
 import com.bluewhale.common.web.WebHeaders;
@@ -43,7 +42,6 @@ public class TwinInsightController {
      * @return 解读结果
      */
     @PostMapping("/{sceneId}/ai/insight")
-    @RequirePermission("sys:twin:scene")
     public Result<InsightVO> insight(@PathVariable("sceneId") Long sceneId,
                                      @Valid @RequestBody InsightRequest request,
                                      HttpServletRequest httpRequest) {
@@ -61,7 +59,6 @@ public class TwinInsightController {
      * @return SSE 发射器
      */
     @GetMapping(value = "/{sceneId}/ai/insight/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    @RequirePermission("sys:twin:scene")
     public SseEmitter insightStream(@PathVariable("sceneId") Long sceneId,
                                     @RequestParam(value = "entityId", required = false) Long entityId,
                                     @RequestParam(value = "question", required = false) String question,

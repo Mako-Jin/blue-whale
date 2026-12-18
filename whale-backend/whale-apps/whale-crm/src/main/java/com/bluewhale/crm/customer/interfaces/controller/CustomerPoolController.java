@@ -1,11 +1,9 @@
 package com.bluewhale.crm.customer.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.customer.application.command.PoolAssignCommand;
 import com.bluewhale.crm.customer.application.command.PoolRuleSaveCommand;
 import com.bluewhale.crm.customer.application.service.CustomerPoolAppService;
@@ -56,7 +54,6 @@ public class CustomerPoolController {
      * @return 公海客户分页
      */
     @GetMapping("/page")
-    @RequirePermission(CrmPermissions.POOL_VIEW)
     public Result<PageResult<CustomerView>> page(
             @ModelAttribute CustomerPageParams params,
             @RequestParam(value = "current", required = false) Long current,
@@ -78,7 +75,6 @@ public class CustomerPoolController {
      * @return 客户视图
      */
     @PostMapping("/{id}/claim")
-    @RequirePermission(CrmPermissions.POOL_CLAIM)
     @AuditLog(operation = "领取公海客户", type = OperateType.UPDATE,
             targetType = "crm_customer", targetId = "#id")
     public Result<CustomerView> claim(@PathVariable("id") Long id, HttpServletRequest request) {
@@ -94,7 +90,6 @@ public class CustomerPoolController {
      * @return 客户视图
      */
     @PostMapping("/{id}/release")
-    @RequirePermission(CrmPermissions.POOL_RELEASE)
     @AuditLog(operation = "释放客户到公海", type = OperateType.UPDATE,
             targetType = "crm_customer", targetId = "#id")
     public Result<CustomerView> release(@PathVariable("id") Long id,
@@ -112,7 +107,6 @@ public class CustomerPoolController {
      * @return 客户视图
      */
     @PostMapping("/{id}/assign")
-    @RequirePermission(CrmPermissions.POOL_ASSIGN)
     @AuditLog(operation = "分配客户负责人", type = OperateType.UPDATE,
             targetType = "crm_customer", targetId = "#id")
     public Result<CustomerView> assign(@PathVariable("id") Long id,
@@ -128,7 +122,6 @@ public class CustomerPoolController {
      * @return 回收结果
      */
     @PostMapping("/recycle")
-    @RequirePermission(CrmPermissions.POOL_RECYCLE)
     @AuditLog(operation = "手动回收公海客户", type = OperateType.UPDATE, targetType = "crm_customer")
     public Result<PoolRecycleResultView> recycle(HttpServletRequest request) {
         return Result.ok(poolAppService.recycle(CrmActorContext.from(request)));
@@ -141,7 +134,6 @@ public class CustomerPoolController {
      * @return 规则视图
      */
     @GetMapping("/rule")
-    @RequirePermission(CrmPermissions.POOL_RULE)
     public Result<PoolRuleView> getRule(HttpServletRequest request) {
         return Result.ok(poolAppService.getRule(CrmActorContext.from(request)));
     }
@@ -154,7 +146,6 @@ public class CustomerPoolController {
      * @return 规则视图
      */
     @PutMapping("/rule")
-    @RequirePermission(CrmPermissions.POOL_RULE)
     @AuditLog(operation = "保存公海规则", type = OperateType.UPDATE,
             targetType = "crm_customer_pool_rule", targetId = "#command.id")
     public Result<PoolRuleView> saveRule(@RequestBody PoolRuleSaveCommand command,
@@ -170,7 +161,6 @@ public class CustomerPoolController {
      * @return 留痕列表
      */
     @GetMapping("/{id}/owner-logs")
-    @RequirePermission(CrmPermissions.POOL_VIEW)
     public Result<List<OwnerLogView>> ownerLogs(@PathVariable("id") Long id,
                                                 HttpServletRequest request) {
         return Result.ok(poolAppService.ownerLogs(id, CrmActorContext.from(request)));

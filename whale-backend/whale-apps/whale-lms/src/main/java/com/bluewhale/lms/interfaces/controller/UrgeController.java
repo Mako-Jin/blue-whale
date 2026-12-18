@@ -1,11 +1,9 @@
 package com.bluewhale.lms.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.lms.common.LmsActor;
-import com.bluewhale.lms.common.LmsPermissions;
 import com.bluewhale.lms.integration.application.service.UrgeAppService;
 import com.bluewhale.lms.integration.application.view.ScheduleConflictView;
 import com.bluewhale.lms.integration.application.view.UrgeItemView;
@@ -46,7 +44,6 @@ public class UrgeController {
      * @return 结果汇总
      */
     @PostMapping("/run")
-    @RequirePermission(LmsPermissions.URGE_MANAGE)
     @AuditLog(operation = "手动执行未完成必修催办", type = OperateType.OTHER, targetType = "lr_notify_log")
     public Result<UrgeRunView> run(
             @RequestParam(value = "day", required = false)
@@ -63,7 +60,6 @@ public class UrgeController {
      * @return 单班结果
      */
     @GetMapping("/preview")
-    @RequirePermission(LmsPermissions.URGE_MANAGE)
     public Result<UrgeItemView> preview(@RequestParam("classId") Long classId,
                                         HttpServletRequest request) {
         return Result.ok(urgeAppService.preview(classId, actor(request)));
@@ -77,7 +73,6 @@ public class UrgeController {
      * @return 冲突明细
      */
     @GetMapping("/leave-conflicts")
-    @RequirePermission(LmsPermissions.URGE_MANAGE)
     public Result<List<ScheduleConflictView>> leaveConflicts(@RequestParam("classId") Long classId,
                                                              HttpServletRequest request) {
         return Result.ok(urgeAppService.scheduleConflicts(classId, actor(request)));

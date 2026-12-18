@@ -1,6 +1,5 @@
 package com.bluewhale.erp.mfg.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -44,7 +43,6 @@ public class MpsController {
      * @return 计划分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:mps:list")
     public Result<PageResult<MpsPlanView>> page(
             @ModelAttribute MfgQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -63,7 +61,6 @@ public class MpsController {
      * @return 计划视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:erp:mps:list")
     public Result<MpsPlanView> detail(@PathVariable Long id) {
         return Result.ok(mpsAppService.detail(id));
     }
@@ -75,7 +72,6 @@ public class MpsController {
      * @return 计划视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:mps:add")
     @AuditLog(operation = "新增主生产计划", targetType = "erp_mfg_mps", type = OperateType.CREATE)
     public Result<MpsPlanView> create(@Valid @RequestBody MpsCreateCommand command) {
         return Result.ok(mpsAppService.create(command));
@@ -88,7 +84,6 @@ public class MpsController {
      * @return 计划视图
      */
     @PostMapping("/{id}/release")
-    @RequirePermission("sys:erp:mps:release")
     @AuditLog(operation = "下达主生产计划", targetType = "erp_mfg_mps", type = OperateType.UPDATE)
     public Result<MpsPlanView> release(@PathVariable Long id) {
         return Result.ok(mpsAppService.release(id));
@@ -101,7 +96,6 @@ public class MpsController {
      * @return 计划视图
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission("sys:erp:mps:cancel")
     @AuditLog(operation = "取消主生产计划", targetType = "erp_mfg_mps", type = OperateType.UPDATE)
     public Result<MpsPlanView> cancel(@PathVariable Long id) {
         return Result.ok(mpsAppService.cancel(id));

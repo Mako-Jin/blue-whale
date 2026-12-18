@@ -1,6 +1,5 @@
 package com.bluewhale.twin.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -40,7 +39,6 @@ public class TwinEntityController {
      * @return 视图对象
      */
     @PostMapping
-    @RequirePermission("sys:twin:scene")
     @AuditLog(operation = "创建孪生实体", type = OperateType.CREATE, targetType = "twin_entity")
     public Result<EntityVO> create(@PathVariable("sceneId") Long sceneId,
                                    @Valid @RequestBody EntitySaveRequest request) {
@@ -54,7 +52,6 @@ public class TwinEntityController {
      * @return 根节点列表
      */
     @GetMapping("/tree")
-    @RequirePermission("sys:twin:scene")
     public Result<List<EntityVO>> tree(@PathVariable("sceneId") Long sceneId) {
         return Result.ok(entityService.tree(sceneId));
     }
@@ -66,7 +63,6 @@ public class TwinEntityController {
      * @return 实体列表
      */
     @GetMapping
-    @RequirePermission("sys:twin:scene")
     public Result<List<EntityVO>> list(@PathVariable("sceneId") Long sceneId) {
         return Result.ok(entityService.list(sceneId));
     }
@@ -79,7 +75,6 @@ public class TwinEntityController {
      * @return 视图对象
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:twin:scene")
     public Result<EntityVO> get(@PathVariable("sceneId") Long sceneId,
                                 @PathVariable("id") Long id) {
         return Result.ok(entityService.get(sceneId, id));
@@ -94,7 +89,6 @@ public class TwinEntityController {
      * @return 视图对象
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:twin:scene")
     @AuditLog(operation = "更新孪生实体", type = OperateType.UPDATE, targetType = "twin_entity")
     public Result<EntityVO> update(@PathVariable("sceneId") Long sceneId,
                                    @PathVariable("id") Long id,
@@ -110,7 +104,6 @@ public class TwinEntityController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:twin:scene")
     @AuditLog(operation = "删除孪生实体", type = OperateType.DELETE, targetType = "twin_entity")
     public Result<Void> delete(@PathVariable("sceneId") Long sceneId,
                                @PathVariable("id") Long id) {

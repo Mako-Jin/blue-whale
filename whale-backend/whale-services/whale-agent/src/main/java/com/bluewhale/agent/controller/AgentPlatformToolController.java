@@ -4,7 +4,6 @@ import com.bluewhale.agent.dto.IotDeviceToolRequest;
 import com.bluewhale.agent.dto.TwinSceneToolRequest;
 import com.bluewhale.agent.support.platform.PlatformToolClient;
 import com.bluewhale.agent.support.platform.PlatformToolClient.PlatformToolException;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.exception.BizException;
@@ -31,7 +30,6 @@ import org.springframework.web.bind.annotation.RestController;
 @Slf4j
 @RestController
 @RequestMapping(path = "/agent/v{version}/tools", version = "1")
-@RequirePermission("sys:ai:data:read")
 @RequiredArgsConstructor
 public class AgentPlatformToolController {
 

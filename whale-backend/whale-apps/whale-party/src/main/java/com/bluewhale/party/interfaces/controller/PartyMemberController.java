@@ -1,12 +1,10 @@
 package com.bluewhale.party.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.party.common.PartyActor;
-import com.bluewhale.party.common.PartyPermissions;
 import com.bluewhale.party.interfaces.support.PageParams;
 import com.bluewhale.party.interfaces.support.PartyActorContext;
 import com.bluewhale.party.member.application.command.MemberSaveCommand;
@@ -61,7 +59,6 @@ public class PartyMemberController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(PartyPermissions.MEMBER_LIST)
     public Result<PageResult<MemberView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "branchId", required = false) Long branchId,
@@ -92,7 +89,6 @@ public class PartyMemberController {
      * @return 档案视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(PartyPermissions.MEMBER_LIST)
     public Result<MemberView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(memberAppService.detail(id, actor(request)));
     }
@@ -105,7 +101,6 @@ public class PartyMemberController {
      * @return 档案视图
      */
     @PostMapping
-    @RequirePermission(PartyPermissions.MEMBER_MANAGE)
     @AuditLog(operation = "党员建档", type = OperateType.CREATE, targetType = "pty_member")
     public Result<MemberView> create(@Valid @RequestBody MemberSaveCommand command,
                                      HttpServletRequest request) {
@@ -121,7 +116,6 @@ public class PartyMemberController {
      * @return 档案视图
      */
     @PutMapping("/{id}")
-    @RequirePermission(PartyPermissions.MEMBER_MANAGE)
     @AuditLog(operation = "编辑党员档案", type = OperateType.UPDATE, targetType = "pty_member")
     public Result<MemberView> update(@PathVariable("id") Long id,
                                      @Valid @RequestBody MemberSaveCommand command,
@@ -138,7 +132,6 @@ public class PartyMemberController {
      * @return 档案视图
      */
     @PostMapping("/{id}/transfer")
-    @RequirePermission(PartyPermissions.MEMBER_MANAGE)
     @AuditLog(operation = "组织关系转出", type = OperateType.UPDATE, targetType = "pty_member")
     public Result<MemberView> transfer(@PathVariable("id") Long id,
                                        @RequestBody(required = false) MemberTransferCommand command,
@@ -155,7 +148,6 @@ public class PartyMemberController {
      * @return 档案视图
      */
     @PostMapping("/{id}/promote")
-    @RequirePermission(PartyPermissions.MEMBER_MANAGE)
     @AuditLog(operation = "预备党员转正", type = OperateType.UPDATE, targetType = "pty_member")
     public Result<MemberView> promote(
             @PathVariable("id") Long id,

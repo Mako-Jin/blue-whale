@@ -1,6 +1,5 @@
 package com.bluewhale.lms.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -11,7 +10,6 @@ import com.bluewhale.lms.analytics.application.view.MetricSnapshotView;
 import com.bluewhale.lms.analytics.application.view.RefreshResultView;
 import com.bluewhale.lms.analytics.domain.model.MetricQuery;
 import com.bluewhale.lms.common.LmsActor;
-import com.bluewhale.lms.common.LmsPermissions;
 import com.bluewhale.lms.interfaces.support.LmsActorContext;
 import com.bluewhale.lms.interfaces.support.PageParams;
 import jakarta.servlet.http.HttpServletRequest;
@@ -57,7 +55,6 @@ public class LmsAnalyticsController {
      * @return 总览
      */
     @GetMapping("/overview")
-    @RequirePermission(LmsPermissions.ANALYTICS_VIEW)
     public Result<AnalyticsOverviewView> overview(
             @RequestParam(value = "statDate", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate statDate,
@@ -73,7 +70,6 @@ public class LmsAnalyticsController {
      * @return 刷新结果
      */
     @PostMapping("/refresh")
-    @RequirePermission(LmsPermissions.ANALYTICS_REFRESH)
     @AuditLog(operation = "刷新学习看板快照", type = OperateType.CREATE, targetType = "lr_metric_snapshot")
     public Result<RefreshResultView> refresh(
             @RequestParam(value = "statDate", required = false)
@@ -96,7 +92,6 @@ public class LmsAnalyticsController {
      * @return 分页结果
      */
     @GetMapping("/snapshot/page")
-    @RequirePermission(LmsPermissions.ANALYTICS_VIEW)
     public Result<PageResult<MetricSnapshotView>> page(
             @RequestParam(value = "from", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -125,7 +120,6 @@ public class LmsAnalyticsController {
      * @return CSV 附件
      */
     @GetMapping("/export")
-    @RequirePermission(LmsPermissions.ANALYTICS_EXPORT)
     @AuditLog(operation = "导出学习看板数据", type = OperateType.EXPORT, targetType = "lr_metric_snapshot")
     public ResponseEntity<byte[]> export(
             @RequestParam(value = "days", required = false, defaultValue = "30") int days,

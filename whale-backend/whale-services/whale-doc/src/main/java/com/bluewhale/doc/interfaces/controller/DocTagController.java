@@ -1,6 +1,5 @@
 package com.bluewhale.doc.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -48,7 +47,6 @@ public class DocTagController {
      * @return 标签列表
      */
     @GetMapping("/space/{spaceId}/tag")
-    @RequirePermission("sys:doc:page:read")
     public Result<List<DocTagVO>> list(@PathVariable Long spaceId, HttpServletRequest httpRequest) {
         return Result.ok(tagService.list(spaceId, UserContext.requireUserId(httpRequest)));
     }
@@ -62,7 +60,6 @@ public class DocTagController {
      * @return 新建标签
      */
     @PostMapping("/space/{spaceId}/tag")
-    @RequirePermission("sys:doc:tag:manage")
     @AuditLog(operation = "新增文档标签", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<DocTagVO> create(@PathVariable Long spaceId,
                                    @Valid @RequestBody DocTagRequest request,
@@ -79,7 +76,6 @@ public class DocTagController {
      * @return 更新后的标签
      */
     @PutMapping("/tag/{id}")
-    @RequirePermission("sys:doc:tag:manage")
     @AuditLog(operation = "更新文档标签", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<DocTagVO> update(@PathVariable Long id,
                                    @Valid @RequestBody DocTagRequest request,
@@ -95,7 +91,6 @@ public class DocTagController {
      * @return 空响应体
      */
     @DeleteMapping("/tag/{id}")
-    @RequirePermission("sys:doc:tag:manage")
     @AuditLog(operation = "删除文档标签", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest httpRequest) {
         tagService.delete(id, UserContext.requireUserId(httpRequest));
@@ -110,7 +105,6 @@ public class DocTagController {
      * @return 标签列表
      */
     @GetMapping("/page/{pageId}/tag")
-    @RequirePermission("sys:doc:page:read")
     public Result<List<DocTagVO>> pageTags(@PathVariable Long pageId, HttpServletRequest httpRequest) {
         return Result.ok(tagService.pageTags(pageId, UserContext.requireUserId(httpRequest)));
     }
@@ -124,7 +118,6 @@ public class DocTagController {
      * @return 更新后的页面标签
      */
     @PutMapping("/page/{pageId}/tag")
-    @RequirePermission("sys:doc:tag:manage")
     @AuditLog(operation = "更新页面标签", type = OperateType.UPDATE, targetType = "doc_page", targetId = "#pageId")
     public Result<List<DocTagVO>> updatePageTags(@PathVariable Long pageId,
                                                  @Valid @RequestBody DocPageTagUpdateRequest request,

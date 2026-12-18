@@ -6,7 +6,6 @@ import com.bluewhale.auth.application.service.GatewayRouteOverrideAppService;
 import com.bluewhale.auth.interfaces.api.GatewayRouteOverrideApi;
 import com.bluewhale.auth.interfaces.dto.request.GatewayRouteOverrideRequest;
 import com.bluewhale.auth.interfaces.dto.response.GatewayRouteOverrideResponse;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.starter.assemble.GatewayRouteOverrideAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
@@ -40,7 +39,6 @@ public class GatewayRouteOverrideController implements GatewayRouteOverrideApi {
      * @return 路由覆盖条目列表
      */
     @Override
-    @RequirePermission("sys:gateway:route-override:list")
     public Result<List<GatewayRouteOverrideResponse>> list() {
         List<GatewayRouteOverrideVO> gatewayRouteOverrideVOList = gatewayRouteOverrideAppService.listAll();
         return Result.ok(gatewayRouteOverrideAssembler.toResponses(gatewayRouteOverrideVOList));
@@ -54,7 +52,6 @@ public class GatewayRouteOverrideController implements GatewayRouteOverrideApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:gateway:route-override:add")
     @AuditLog(
         operation = "新增网关路由覆盖",
         type = OperateType.CREATE,
@@ -74,7 +71,6 @@ public class GatewayRouteOverrideController implements GatewayRouteOverrideApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:gateway:route-override:edit")
     @AuditLog(
         operation = "更新网关路由覆盖",
         type = OperateType.UPDATE,
@@ -93,7 +89,6 @@ public class GatewayRouteOverrideController implements GatewayRouteOverrideApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:gateway:route-override:delete")
     @AuditLog(
         operation = "删除网关路由覆盖",
         type = OperateType.DELETE,

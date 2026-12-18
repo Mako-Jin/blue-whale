@@ -1,12 +1,10 @@
 package com.bluewhale.lms.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.lms.common.LmsActor;
-import com.bluewhale.lms.common.LmsPermissions;
 import com.bluewhale.lms.integration.application.service.MemberSnapshotAppService;
 import com.bluewhale.lms.integration.application.service.NotifyAppService;
 import com.bluewhale.lms.integration.application.view.MemberSnapshotView;
@@ -49,7 +47,6 @@ public class LmsIntegrationController {
      * @return 同步结果
      */
     @PostMapping("/member/sync")
-    @RequirePermission(LmsPermissions.MEMBER_MANAGE)
     @AuditLog(operation = "同步员工目录快照", type = OperateType.OTHER, targetType = "lr_member_snapshot")
     public Result<MemberSyncResultView> sync(HttpServletRequest request) {
         return Result.ok(memberSnapshotAppService.sync(actor(request)));
@@ -69,7 +66,6 @@ public class LmsIntegrationController {
      * @return 分页结果
      */
     @GetMapping("/member/page")
-    @RequirePermission(LmsPermissions.MEMBER_MANAGE)
     public Result<PageResult<MemberSnapshotView>> memberPage(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "orgCode", required = false) String orgCode,
@@ -95,7 +91,6 @@ public class LmsIntegrationController {
      * @return 快照；未收录时返回 null
      */
     @GetMapping("/member/user/{userId}")
-    @RequirePermission(LmsPermissions.MEMBER_MANAGE)
     public Result<MemberSnapshotView> memberByUser(@PathVariable Long userId) {
         return Result.ok(memberSnapshotAppService.byUserId(userId));
     }
@@ -115,7 +110,6 @@ public class LmsIntegrationController {
      * @return 分页结果
      */
     @GetMapping("/notify/page")
-    @RequirePermission(LmsPermissions.NOTIFY_LIST)
     public Result<PageResult<NotifyLogView>> notifyPage(
             @RequestParam(value = "scene", required = false) String scene,
             @RequestParam(value = "userId", required = false) Long userId,

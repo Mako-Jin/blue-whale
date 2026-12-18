@@ -1,6 +1,5 @@
 package com.bluewhale.oa.document.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -39,7 +38,6 @@ public class DocNoRuleController {
      * @return 规则列表
      */
     @GetMapping
-    @RequirePermission("sys:oa:document:list")
     public Result<List<DocumentViews.NoRule>> all() {
         return Result.ok(docNoAppService.all());
     }
@@ -51,7 +49,6 @@ public class DocNoRuleController {
      * @return 规则
      */
     @PostMapping
-    @RequirePermission("sys:oa:document:no-rule")
     @AuditLog(operation = "新增公文文号规则", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<DocumentViews.NoRule> create(
             @Valid @RequestBody DocumentCommands.NoRuleSave command) {
@@ -66,7 +63,6 @@ public class DocNoRuleController {
      * @return 规则
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:oa:document:no-rule")
     @AuditLog(operation = "编辑公文文号规则", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<DocumentViews.NoRule> update(
             @PathVariable Long id, @Valid @RequestBody DocumentCommands.NoRuleSave command) {

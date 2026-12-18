@@ -1,8 +1,6 @@
 package com.bluewhale.forum.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.forum.common.ForumPermissions;
 import com.bluewhale.forum.common.enums.AuditMode;
 import com.bluewhale.forum.common.enums.BoardVisibility;
 import com.bluewhale.forum.common.enums.ModerationAction;
@@ -43,7 +41,6 @@ public class ForumMetaController {
      * @return 枚举与上限
      */
     @GetMapping
-    @RequirePermission(ForumPermissions.BROWSE)
     public Result<ForumMetaVO> meta() {
         ForumMetaVO view = new ForumMetaVO();
         view.setService("whale-forum");

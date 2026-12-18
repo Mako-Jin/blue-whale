@@ -3,7 +3,6 @@ package com.bluewhale.agent.controller;
 import com.bluewhale.agent.dto.PlatformOpRequest;
 import com.bluewhale.agent.service.PlatformOpService;
 import com.bluewhale.agent.support.web.UserContext;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -30,7 +29,6 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping(path = "/agent/v{version}", version = "1")
-@RequirePermission("sys:agent:chat")
 @RequiredArgsConstructor
 public class AgentOpsController {
 

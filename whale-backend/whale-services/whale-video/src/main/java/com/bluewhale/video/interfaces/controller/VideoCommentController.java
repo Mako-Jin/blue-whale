@@ -1,6 +1,5 @@
 package com.bluewhale.video.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.video.application.command.CommentSubmitCommand;
@@ -44,7 +43,6 @@ public class VideoCommentController {
      * @return 评论视图
      */
     @PostMapping("/content/{id}/comment")
-    @RequirePermission("sys:video:comment:create")
     public Result<CommentView> submit(@PathVariable Long id,
                                       @Valid @RequestBody CommentSubmitCommand command,
                                       HttpServletRequest request) {
@@ -63,7 +61,6 @@ public class VideoCommentController {
      * @return 评论分页
      */
     @GetMapping("/content/{id}/comment/page")
-    @RequirePermission("sys:video:browse")
     public Result<PageResult<CommentView>> page(
             @PathVariable Long id,
             @RequestParam(value = "current", required = false) Long current,
@@ -83,7 +80,6 @@ public class VideoCommentController {
      * @return 空结果
      */
     @DeleteMapping("/comment/{id}")
-    @RequirePermission("sys:video:comment:create")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
         commentAppService.delete(id, UserContext.requireUserId(request));
         return Result.ok();
@@ -97,7 +93,6 @@ public class VideoCommentController {
      * @return 空结果
      */
     @PostMapping("/comment/{id}/like")
-    @RequirePermission("sys:video:comment:create")
     public Result<Void> like(@PathVariable Long id, HttpServletRequest request) {
         commentAppService.like(id, UserContext.requireUserId(request));
         return Result.ok();
@@ -114,7 +109,6 @@ public class VideoCommentController {
      * @return 空结果
      */
     @DeleteMapping("/comment/{id}/like")
-    @RequirePermission("sys:video:comment:create")
     public Result<Void> unlike(@PathVariable Long id, HttpServletRequest request) {
         commentAppService.unlike(id, UserContext.requireUserId(request));
         return Result.ok();

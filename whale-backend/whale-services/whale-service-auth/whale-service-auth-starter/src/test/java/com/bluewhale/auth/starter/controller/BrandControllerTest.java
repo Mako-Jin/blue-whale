@@ -4,7 +4,6 @@ import com.bluewhale.auth.application.model.query.BrandResolveQuery;
 import com.bluewhale.auth.application.model.vo.BrandConfigVO;
 import com.bluewhale.auth.application.service.BrandAppService;
 import com.bluewhale.auth.interfaces.dto.request.BrandConfigSaveRequest;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.starter.assemble.BrandAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.core.exception.ErrorCode;
@@ -128,23 +127,8 @@ class BrandControllerTest {
     }
 
     @Test
-    @DisplayName("权限与审计契约：管理端点声明 sys:brand:* 且写操作留痕")
-    void shouldDeclarePermissionAndAuditContract() throws NoSuchMethodException {
-        RequirePermission list = BrandController.class.getMethod("page",
-                com.bluewhale.common.core.query.PageQuery.class, String.class, String.class, Integer.class)
-                .getAnnotation(RequirePermission.class);
-        RequirePermission add = BrandController.class.getMethod("create", BrandConfigSaveRequest.class)
-                .getAnnotation(RequirePermission.class);
-        RequirePermission edit = BrandController.class.getMethod("update", Long.class,
-                BrandConfigSaveRequest.class).getAnnotation(RequirePermission.class);
-        RequirePermission delete = BrandController.class.getMethod("delete", Long.class)
-                .getAnnotation(RequirePermission.class);
-
-        assertThat(list.value()).isEqualTo("sys:brand:list");
-        assertThat(add.value()).isEqualTo("sys:brand:add");
-        assertThat(edit.value()).isEqualTo("sys:brand:edit");
-        assertThat(delete.value()).isEqualTo("sys:brand:delete");
-
+    @DisplayName("审计契约：品牌配置写操作留痕")
+    void shouldDeclareAuditContract() throws NoSuchMethodException {
         AuditLog audit = BrandController.class.getMethod("create", BrandConfigSaveRequest.class)
                 .getAnnotation(AuditLog.class);
         assertThat(audit).isNotNull();

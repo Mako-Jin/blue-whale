@@ -1,11 +1,9 @@
 package com.bluewhale.crm.marketing.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.interfaces.support.CrmActorContext;
 import com.bluewhale.crm.interfaces.support.PageParams;
 import com.bluewhale.crm.marketing.application.command.AudienceLockCommand;
@@ -60,7 +58,6 @@ public class CrmCampaignController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(CrmPermissions.CAMPAIGN_LIST)
     public Result<PageResult<CampaignView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "status", required = false) String status,
@@ -93,7 +90,6 @@ public class CrmCampaignController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(CrmPermissions.CAMPAIGN_LIST)
     public Result<CampaignView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(campaignAppService.detail(id, CrmActorContext.from(request)));
     }
@@ -106,7 +102,6 @@ public class CrmCampaignController {
      * @return 视图
      */
     @PostMapping
-    @RequirePermission(CrmPermissions.CAMPAIGN_MANAGE)
     @AuditLog(operation = "新建营销活动", type = OperateType.CREATE, targetType = "crm_campaign")
     public Result<CampaignView> create(@Valid @RequestBody CampaignCreateCommand command,
                                        HttpServletRequest request) {
@@ -122,7 +117,6 @@ public class CrmCampaignController {
      * @return 视图
      */
     @PutMapping("/{id}")
-    @RequirePermission(CrmPermissions.CAMPAIGN_MANAGE)
     @AuditLog(operation = "编辑营销活动", type = OperateType.UPDATE, targetType = "crm_campaign", targetId = "#id")
     public Result<CampaignView> update(@PathVariable("id") Long id,
                                        @Valid @RequestBody CampaignUpdateCommand command,
@@ -139,7 +133,6 @@ public class CrmCampaignController {
      * @return 视图
      */
     @PostMapping("/{id}/roi")
-    @RequirePermission(CrmPermissions.CAMPAIGN_MANAGE)
     @AuditLog(operation = "回填营销活动 ROI", type = OperateType.UPDATE, targetType = "crm_campaign", targetId = "#id")
     public Result<CampaignView> roi(@PathVariable("id") Long id,
                                     @Valid @RequestBody CampaignRoiCommand command,
@@ -156,7 +149,6 @@ public class CrmCampaignController {
      * @return 预览视图
      */
     @PostMapping("/{id}/audience/preview")
-    @RequirePermission(CrmPermissions.CAMPAIGN_AUDIENCE)
     public Result<AudiencePreviewView> previewAudience(@PathVariable("id") Long id,
                                                        @RequestBody(required = false) AudiencePreviewCommand command,
                                                        HttpServletRequest request) {
@@ -172,7 +164,6 @@ public class CrmCampaignController {
      * @return 人群快照视图
      */
     @PostMapping("/{id}/audience/lock")
-    @RequirePermission(CrmPermissions.CAMPAIGN_AUDIENCE)
     @AuditLog(operation = "锁定活动人群", type = OperateType.UPDATE, targetType = "crm_campaign", targetId = "#id")
     public Result<CampaignAudienceView> lockAudience(@PathVariable("id") Long id,
                                                      @RequestBody(required = false) AudienceLockCommand command,
@@ -189,7 +180,6 @@ public class CrmCampaignController {
      * @return 视图
      */
     @PostMapping("/{id}/status")
-    @RequirePermission(CrmPermissions.CAMPAIGN_STATUS)
     @AuditLog(operation = "变更营销活动状态", type = OperateType.UPDATE, targetType = "crm_campaign", targetId = "#id")
     public Result<CampaignView> changeStatus(@PathVariable("id") Long id,
                                              @Valid @RequestBody CampaignStatusCommand command,

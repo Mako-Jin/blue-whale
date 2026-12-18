@@ -7,7 +7,6 @@ import com.bluewhale.agent.service.AgentConversationService;
 import com.bluewhale.agent.service.ChatService;
 import com.bluewhale.agent.service.LangchainChatService;
 import com.bluewhale.agent.support.web.UserContext;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -56,7 +55,6 @@ public class AgentChatController {
      * @return SSE 发射器
      */
     @PostMapping("/chat")
-    @RequirePermission("sys:agent:chat")
     @AuditLog(operation = "知识问答", type = OperateType.QUERY, targetType = "agent_conversation")
     public SseEmitter chat(@Valid @RequestBody ChatRequest request, HttpServletRequest httpRequest) {
         Long userId = UserContext.requireUserId(httpRequest);

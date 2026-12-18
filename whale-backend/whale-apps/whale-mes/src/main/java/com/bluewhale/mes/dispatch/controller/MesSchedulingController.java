@@ -1,6 +1,5 @@
 package com.bluewhale.mes.dispatch.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -45,7 +44,6 @@ public class MesSchedulingController {
      * @return 生成结果
      */
     @PostMapping("/generate")
-    @RequirePermission("sys:mes:scheduling:manage")
     @AuditLog(operation = "MES 有限产能排程生成", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<MesScheduleGenerateVO> generate(@Valid @RequestBody MesScheduleGenerateRequest request) {
         return Result.ok(schedulingService.generate(request));
@@ -58,7 +56,6 @@ public class MesSchedulingController {
      * @return 分页结果
      */
     @GetMapping("/plan/page")
-    @RequirePermission("sys:mes:scheduling:list")
     public Result<PageResult<MesSchedulePlanVO>> page(MesScheduleQueryRequest request) {
         return Result.ok(schedulingService.page(request));
     }
@@ -70,7 +67,6 @@ public class MesSchedulingController {
      * @return 计划视图
      */
     @GetMapping("/plan/{id}")
-    @RequirePermission("sys:mes:scheduling:list")
     public Result<MesSchedulePlanVO> detail(@PathVariable Long id) {
         return Result.ok(schedulingService.detail(id));
     }
@@ -83,7 +79,6 @@ public class MesSchedulingController {
      * @return 计划视图
      */
     @PostMapping("/plan/{id}/lock")
-    @RequirePermission("sys:mes:scheduling:manage")
     @AuditLog(operation = "MES 排程锁定", type = OperateType.UPDATE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesSchedulePlanVO> lock(@PathVariable Long id,
@@ -99,7 +94,6 @@ public class MesSchedulingController {
      * @return 计划视图
      */
     @PostMapping("/plan/{id}/cancel")
-    @RequirePermission("sys:mes:scheduling:manage")
     @AuditLog(operation = "MES 排程取消", type = OperateType.UPDATE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesSchedulePlanVO> cancel(@PathVariable Long id,

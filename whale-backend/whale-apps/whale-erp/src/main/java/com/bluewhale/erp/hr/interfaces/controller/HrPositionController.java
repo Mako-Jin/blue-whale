@@ -1,6 +1,5 @@
 package com.bluewhale.erp.hr.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -47,7 +46,6 @@ public class HrPositionController {
      * @return 岗位分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:hr:position:list")
     public Result<PageResult<PositionView>> page(
             @ModelAttribute HrQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -66,7 +64,6 @@ public class HrPositionController {
      * @return 岗位视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:hr:position:edit")
     @AuditLog(operation = "岗位建档", targetType = "erp_hr_position", type = OperateType.CREATE)
     public Result<PositionView> create(@Valid @RequestBody PositionCreateCommand command) {
         return Result.ok(positionAppService.create(command));
@@ -80,7 +77,6 @@ public class HrPositionController {
      * @return 岗位视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:erp:hr:position:edit")
     @AuditLog(operation = "岗位调整", targetType = "erp_hr_position", type = OperateType.UPDATE)
     public Result<PositionView> update(@PathVariable("id") Long id,
                                        @Valid @RequestBody PositionUpdateCommand command) {
@@ -95,7 +91,6 @@ public class HrPositionController {
      * @return 岗位视图
      */
     @PostMapping("/{id}/status")
-    @RequirePermission("sys:erp:hr:position:edit")
     @AuditLog(operation = "岗位启停", targetType = "erp_hr_position", type = OperateType.UPDATE)
     public Result<PositionView> changeStatus(@PathVariable("id") Long id,
                                              @Valid @RequestBody PositionStatusCommand command) {

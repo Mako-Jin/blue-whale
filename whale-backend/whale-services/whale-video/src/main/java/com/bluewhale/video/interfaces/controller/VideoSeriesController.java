@@ -1,6 +1,5 @@
 package com.bluewhale.video.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.video.application.command.SeriesQueryCommand;
@@ -41,7 +40,6 @@ public class VideoSeriesController {
      * @return 系列分页结果
      */
     @GetMapping("/series/page")
-    @RequirePermission("sys:video:browse")
     public Result<PageResult<SeriesView>> page(
             @ModelAttribute SeriesQueryCommand command,
             @RequestParam(value = "current", required = false) Long current,
@@ -60,7 +58,6 @@ public class VideoSeriesController {
      * @return 系列详情视图
      */
     @GetMapping("/series/{id}")
-    @RequirePermission("sys:video:browse")
     public Result<SeriesDetailView> detail(@PathVariable Long id) {
         return Result.ok(seriesAppService.detail(id));
     }

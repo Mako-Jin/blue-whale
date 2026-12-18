@@ -1,6 +1,5 @@
 package com.bluewhale.pdm.document.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -46,7 +45,6 @@ public class PdmDocAclController {
      * @return 规则列表
      */
     @GetMapping
-    @RequirePermission("sys:pdm:doc:acl:list")
     public Result<List<PdmDocAclVO>> list(@RequestParam String resourceType,
                                           @RequestParam Long resourceId,
                                           HttpServletRequest servletRequest) {
@@ -61,7 +59,6 @@ public class PdmDocAclController {
      * @return 规则视图
      */
     @PutMapping
-    @RequirePermission("sys:pdm:doc:acl:manage")
     @AuditLog(module = "PDM 图文档", type = OperateType.UPDATE, operation = "维护图文档权限")
     public Result<PdmDocAclVO> save(@Valid @RequestBody PdmDocAclSaveRequest request,
                                     HttpServletRequest servletRequest) {
@@ -76,7 +73,6 @@ public class PdmDocAclController {
      * @return 空响应
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:pdm:doc:acl:manage")
     @AuditLog(module = "PDM 图文档", type = OperateType.DELETE, operation = "删除图文档权限")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest servletRequest) {
         aclService.delete(id, PdmDocViewer.of(servletRequest));

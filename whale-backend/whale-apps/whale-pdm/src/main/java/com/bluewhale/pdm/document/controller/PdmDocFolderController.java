@@ -1,6 +1,5 @@
 package com.bluewhale.pdm.document.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -38,7 +37,6 @@ public class PdmDocFolderController {
      * @return 目录树
      */
     @GetMapping("/tree")
-    @RequirePermission("sys:pdm:doc:list")
     public Result<List<PdmDocFolderVO>> tree() {
         return Result.ok(folderService.tree());
     }
@@ -50,7 +48,6 @@ public class PdmDocFolderController {
      * @return 目录视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:pdm:doc:list")
     public Result<PdmDocFolderVO> get(@PathVariable Long id) {
         return Result.ok(folderService.get(id));
     }
@@ -62,7 +59,6 @@ public class PdmDocFolderController {
      * @return 目录视图
      */
     @PostMapping
-    @RequirePermission("sys:pdm:folder:manage")
     @AuditLog(module = "PDM 图文档", type = OperateType.CREATE, operation = "新建图文档目录")
     public Result<PdmDocFolderVO> create(@Valid @RequestBody PdmDocFolderSaveRequest request) {
         return Result.ok(folderService.create(request));
@@ -76,7 +72,6 @@ public class PdmDocFolderController {
      * @return 目录视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:pdm:folder:manage")
     @AuditLog(module = "PDM 图文档", type = OperateType.UPDATE, operation = "更新图文档目录")
     public Result<PdmDocFolderVO> update(@PathVariable Long id,
                                          @Valid @RequestBody PdmDocFolderSaveRequest request) {
@@ -90,7 +85,6 @@ public class PdmDocFolderController {
      * @return 空响应
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:pdm:folder:manage")
     @AuditLog(module = "PDM 图文档", type = OperateType.DELETE, operation = "删除图文档目录")
     public Result<Void> delete(@PathVariable Long id) {
         folderService.delete(id);

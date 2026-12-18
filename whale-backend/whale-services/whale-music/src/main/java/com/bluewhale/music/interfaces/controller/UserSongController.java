@@ -1,6 +1,5 @@
 package com.bluewhale.music.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -47,7 +46,6 @@ public class UserSongController {
      * @return 用户侧歌曲视图
      */
     @PostMapping("/user/song")
-    @RequirePermission("sys:music:upload")
     @AuditLog(operation = "上传歌曲", type = OperateType.CREATE, targetType = "mu_song", recordParams = false)
     public Result<PublicSongView> upload(@Valid @RequestBody SongSaveCommand command, HttpServletRequest request) {
         return Result.ok(userSongAppService.upload(command, UserContext.requireUserId(request)));
@@ -62,7 +60,6 @@ public class UserSongController {
      * @return 用户侧歌曲视图
      */
     @PutMapping("/user/song/{id}")
-    @RequirePermission("sys:music:upload")
     @AuditLog(operation = "编辑我的作品", type = OperateType.UPDATE, targetType = "mu_song",
             targetId = "#id", recordParams = false)
     public Result<PublicSongView> update(@PathVariable Long id, @Valid @RequestBody SongSaveCommand command,
@@ -78,7 +75,6 @@ public class UserSongController {
      * @return 空响应
      */
     @DeleteMapping("/user/song/{id}")
-    @RequirePermission("sys:music:upload")
     @AuditLog(operation = "删除我的作品", type = OperateType.DELETE, targetType = "mu_song", targetId = "#id")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
         userSongAppService.delete(id, UserContext.requireUserId(request));
@@ -93,7 +89,6 @@ public class UserSongController {
      * @return 歌曲分页结果
      */
     @GetMapping("/my/songs")
-    @RequirePermission("sys:music:upload")
     public Result<PageResult<SongView>> mySongs(@ModelAttribute SongQueryCommand command,
                                                HttpServletRequest request) {
         return Result.ok(userSongAppService.mySongs(command, UserContext.requireUserId(request)));
@@ -106,7 +101,6 @@ public class UserSongController {
      * @return 用户侧歌曲分页结果
      */
     @GetMapping("/public/song/page")
-    @RequirePermission("sys:music:browse")
     public Result<PageResult<PublicSongView>> publicPage(@ModelAttribute SongQueryCommand command) {
         return Result.ok(userSongAppService.publicPage(command));
     }
@@ -119,7 +113,6 @@ public class UserSongController {
      * @return 用户侧歌曲视图
      */
     @GetMapping("/public/song/{id}")
-    @RequirePermission("sys:music:browse")
     public Result<PublicSongView> publicDetail(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(userSongAppService.publicDetail(id, UserContext.requireUserId(request)));
     }

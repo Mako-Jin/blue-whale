@@ -6,7 +6,6 @@ import com.bluewhale.auth.application.service.GatewayWhitelistAppService;
 import com.bluewhale.auth.interfaces.api.GatewayWhitelistApi;
 import com.bluewhale.auth.interfaces.dto.request.GatewayAccessRuleRequest;
 import com.bluewhale.auth.interfaces.dto.response.GatewayAccessRuleResponse;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.starter.assemble.GatewayAccessRuleAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
@@ -40,7 +39,6 @@ public class GatewayWhitelistController implements GatewayWhitelistApi {
      * @return 白名单条目列表
      */
     @Override
-    @RequirePermission("sys:gateway:whitelist:list")
     public Result<List<GatewayAccessRuleResponse>> list(@RequestParam(required = false) Integer status) {
         List<GatewayAccessRuleVO> gatewayAccessRuleVOList = gatewayWhitelistAppService.list(status);
         return Result.ok(gatewayAccessRuleAssembler.toResponses(gatewayAccessRuleVOList));
@@ -53,7 +51,6 @@ public class GatewayWhitelistController implements GatewayWhitelistApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:gateway:whitelist:add")
     @AuditLog(operation = "新增网关白名单", type = OperateType.CREATE, targetType = "sys_gateway_whitelist")
     public Result<Void> create(@Valid @RequestBody GatewayAccessRuleRequest request) {
         gatewayWhitelistAppService.create(toCommand(request));
@@ -68,7 +65,6 @@ public class GatewayWhitelistController implements GatewayWhitelistApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:gateway:whitelist:edit")
     @AuditLog(
         operation = "更新网关白名单",
         type = OperateType.UPDATE,
@@ -87,7 +83,6 @@ public class GatewayWhitelistController implements GatewayWhitelistApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:gateway:whitelist:delete")
     @AuditLog(
         operation = "删除网关白名单",
         type = OperateType.DELETE,

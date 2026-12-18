@@ -1,6 +1,5 @@
 package com.bluewhale.lms.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.i18n.ResultMessages;
 import com.bluewhale.lms.config.LmsProperties;
@@ -33,7 +32,6 @@ public class LmsMetaController {
      * @return 门禁状态与后续里程碑
      */
     @GetMapping("/meta")
-    @RequirePermission("sys:lms:browse")
     public Result<LmsMetaView> meta() {
         LmsMetaView view = new LmsMetaView();
         view.setDemandGatePassed(lmsProperties.isDemandGatePassed());

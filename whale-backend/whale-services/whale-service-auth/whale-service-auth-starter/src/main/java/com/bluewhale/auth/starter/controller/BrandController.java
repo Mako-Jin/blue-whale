@@ -9,7 +9,6 @@ import com.bluewhale.auth.interfaces.api.BrandApi;
 import com.bluewhale.auth.interfaces.dto.request.BrandConfigSaveRequest;
 import com.bluewhale.auth.interfaces.dto.response.BrandConfigResponse;
 import com.bluewhale.auth.interfaces.dto.response.BrandResolveResponse;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.starter.assemble.BrandAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
@@ -64,7 +63,6 @@ public class BrandController implements BrandApi {
      * @return 品牌分页结果
      */
     @Override
-    @RequirePermission("sys:brand:list")
     public Result<PageResult<BrandConfigResponse>> page(
         PageQuery pageQuery,
         @RequestParam(required = false) String keyword,
@@ -82,7 +80,6 @@ public class BrandController implements BrandApi {
      * @return 新建品牌
      */
     @Override
-    @RequirePermission("sys:brand:add")
     @AuditLog(operation = "新增品牌配置", type = OperateType.CREATE, targetType = "sys_brand_config")
     public Result<BrandConfigResponse> create(@Valid @RequestBody BrandConfigSaveRequest request) {
         SaveBrandConfigCommand command = brandAssembler.toCommand(request);
@@ -97,7 +94,6 @@ public class BrandController implements BrandApi {
      * @return 更新后的品牌
      */
     @Override
-    @RequirePermission("sys:brand:edit")
     @AuditLog(
         operation = "编辑品牌配置",
         type = OperateType.UPDATE,
@@ -119,7 +115,6 @@ public class BrandController implements BrandApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:brand:delete")
     @AuditLog(
         operation = "删除品牌配置",
         type = OperateType.DELETE,

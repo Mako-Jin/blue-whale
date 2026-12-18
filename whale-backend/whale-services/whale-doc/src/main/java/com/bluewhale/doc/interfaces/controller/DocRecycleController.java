@@ -1,6 +1,5 @@
 package com.bluewhale.doc.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -46,7 +45,6 @@ public class DocRecycleController {
      * @return 回收站分页
      */
     @GetMapping("/space/{spaceId}/recycle/page")
-    @RequirePermission("sys:doc:page:list")
     public Result<PageResult<DocRecycleItemVO>> page(@PathVariable Long spaceId,
                                                      @RequestParam(defaultValue = "1") long current,
                                                      @RequestParam(defaultValue = "20") long size,
@@ -62,7 +60,6 @@ public class DocRecycleController {
      * @return 空响应体
      */
     @PostMapping("/page/{id}/trash/restore")
-    @RequirePermission("sys:doc:page:edit")
     @AuditLog(operation = "恢复回收站页面", type = OperateType.UPDATE, targetType = TARGET_TYPE,
             targetId = "#id")
     public Result<Void> restore(@PathVariable Long id, HttpServletRequest httpRequest) {
@@ -78,7 +75,6 @@ public class DocRecycleController {
      * @return 空响应体
      */
     @DeleteMapping("/page/{id}/purge")
-    @RequirePermission("sys:doc:page:delete")
     @AuditLog(operation = "彻底删除回收站页面", type = OperateType.DELETE, targetType = TARGET_TYPE,
             targetId = "#id", recordParams = false)
     public Result<Void> purge(@PathVariable Long id, HttpServletRequest httpRequest) {
@@ -94,7 +90,6 @@ public class DocRecycleController {
      * @return 空响应体
      */
     @DeleteMapping("/space/{spaceId}/recycle")
-    @RequirePermission("sys:doc:page:delete")
     @AuditLog(operation = "清空文档回收站", type = OperateType.DELETE, targetType = TARGET_TYPE,
             targetId = "#spaceId", recordParams = false)
     public Result<Void> clear(@PathVariable Long spaceId, HttpServletRequest httpRequest) {

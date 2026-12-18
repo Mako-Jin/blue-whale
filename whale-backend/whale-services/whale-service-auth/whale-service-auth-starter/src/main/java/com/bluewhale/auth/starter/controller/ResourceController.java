@@ -24,7 +24,6 @@ import com.bluewhale.auth.interfaces.dto.response.OpenApiServiceResponse;
 import com.bluewhale.auth.interfaces.dto.response.ResourceDiffResponse;
 import com.bluewhale.auth.interfaces.dto.response.ResourceResponse;
 import com.bluewhale.auth.interfaces.dto.response.ResourceStatsResponse;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.starter.assemble.ResourceAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
@@ -68,7 +67,6 @@ public class ResourceController implements ResourceApi {
      * @return 资源分页结果
      */
     @Override
-    @RequirePermission("sys:auth:resource:list")
     public Result<PageResult<ResourceResponse>> page(
         PageQuery pageQuery,
         @RequestParam(required = false) String serviceName,
@@ -100,7 +98,6 @@ public class ResourceController implements ResourceApi {
      * @return 统计结果
      */
     @Override
-    @RequirePermission("sys:auth:resource:list")
     public Result<ResourceStatsResponse> stats() {
         ResourceStatsVO vo = resourceAppService.stats();
         ResourceStatsResponse resourceStatsResponse = new ResourceStatsResponse(
@@ -115,7 +112,6 @@ public class ResourceController implements ResourceApi {
      * @return 差异统计结果
      */
     @Override
-    @RequirePermission("sys:auth:resource:list")
     public Result<ResourceDiffResponse> diff() {
         ResourceDiffVO vo = resourceAppService.diff();
         ResourceDiffResponse resourceDiffResponse = new ResourceDiffResponse(vo.total(), vo.ungoverned(), vo.neverReported());
@@ -128,7 +124,6 @@ public class ResourceController implements ResourceApi {
      * @return 文档设置
      */
     @Override
-    @RequirePermission("sys:auth:resource:list")
     public Result<ApiDocSettingResponse> getDocSetting() {
         ApiDocSettingVO vo = resourceAppService.getDocSetting();
         ApiDocSettingResponse apiDocSettingResponse = new ApiDocSettingResponse(vo.docMode(), vo.effectiveMode());
@@ -142,7 +137,6 @@ public class ResourceController implements ResourceApi {
      * @return 更新后的文档设置
      */
     @Override
-    @RequirePermission("sys:auth:resource:sync")
     @AuditLog(operation = "更新接口文档设置", type = OperateType.UPDATE, targetType = "sys_api_doc_setting")
     public Result<ApiDocSettingResponse> updateDocSetting(@Valid @RequestBody UpdateApiDocSettingRequest request) {
         UpdateApiDocSettingCommand updateApiDocSettingCommand = new UpdateApiDocSettingCommand(request.getDocMode());
@@ -157,7 +151,6 @@ public class ResourceController implements ResourceApi {
      * @return 差异统计结果
      */
     @Override
-    @RequirePermission("sys:auth:resource:sync")
     public Result<ResourceDiffResponse> sync() {
         ResourceDiffVO vo = resourceAppService.diff();
         ResourceDiffResponse resourceDiffResponse = new ResourceDiffResponse(vo.total(), vo.ungoverned(), vo.neverReported());
@@ -171,7 +164,6 @@ public class ResourceController implements ResourceApi {
      * @return 资源详情
      */
     @Override
-    @RequirePermission("sys:auth:resource:list")
     public Result<ResourceResponse> detail(@PathVariable Long id) {
         ResourceVO resourceVO = resourceAppService.detail(id);
         return Result.ok(resourceAssembler.toResponse(resourceVO));
@@ -185,7 +177,6 @@ public class ResourceController implements ResourceApi {
      * @return 更新后的资源
      */
     @Override
-    @RequirePermission("sys:auth:resource:edit")
     @AuditLog(
         operation = "替换资源绑定权限",
         type = OperateType.UPDATE,
@@ -208,7 +199,6 @@ public class ResourceController implements ResourceApi {
      * @return 更新后的资源
      */
     @Override
-    @RequirePermission("sys:auth:resource:edit")
     @AuditLog(
         operation = "变更资源治理状态",
         type = OperateType.UPDATE,
@@ -232,7 +222,6 @@ public class ResourceController implements ResourceApi {
      * @return 更新后的资源
      */
     @Override
-    @RequirePermission("sys:auth:resource:whitelist")
     @AuditLog(
         operation = "接口资源加入白名单",
         type = OperateType.CREATE,
@@ -256,7 +245,6 @@ public class ResourceController implements ResourceApi {
      * @return 更新后的资源
      */
     @Override
-    @RequirePermission("sys:auth:resource:edit")
     @AuditLog(
         operation = "变更资源可见级别",
         type = OperateType.UPDATE,
@@ -278,7 +266,6 @@ public class ResourceController implements ResourceApi {
      * @return 服务列表
      */
     @Override
-    @RequirePermission("sys:auth:resource:list")
     public Result<List<OpenApiServiceResponse>> openApiServices() {
         List<OpenApiServiceResponse> responses = openApiDocAppService.listServices().stream()
                 .map(vo -> new OpenApiServiceResponse(vo.serviceName(), vo.apiCount()))
@@ -293,7 +280,6 @@ public class ResourceController implements ResourceApi {
      * @return 聚合文档
      */
     @Override
-    @RequirePermission("sys:auth:resource:list")
     public Result<OpenApiDocResponse> openApiDoc(@PathVariable String serviceName) {
         OpenApiDocVO vo = openApiDocAppService.getDoc(serviceName);
         return Result.ok(new OpenApiDocResponse(vo.serviceName(), vo.effectiveMode(), vo.document()));

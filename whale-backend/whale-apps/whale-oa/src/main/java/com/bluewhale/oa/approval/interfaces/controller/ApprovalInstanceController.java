@@ -1,6 +1,5 @@
 package com.bluewhale.oa.approval.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -45,7 +44,6 @@ public class ApprovalInstanceController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:oa:approval:list")
     public Result<PageResult<ApprovalInstanceView>> page(ApprovalInstanceQuery query) {
         return Result.ok(approvalInstanceAppService.page(query));
     }
@@ -57,7 +55,6 @@ public class ApprovalInstanceController {
      * @return 审批实例详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:oa:approval:view")
     public Result<ApprovalInstanceView> detail(@PathVariable Long id) {
         return Result.ok(approvalInstanceAppService.detail(id));
     }
@@ -70,7 +67,6 @@ public class ApprovalInstanceController {
      * @return 审批实例详情
      */
     @GetMapping("/by-business")
-    @RequirePermission("sys:oa:approval:view")
     public Result<ApprovalInstanceView> findByBusiness(@RequestParam String businessType,
                                                        @RequestParam Long businessId) {
         return Result.ok(approvalInstanceAppService.findByBusiness(businessType, businessId));
@@ -83,7 +79,6 @@ public class ApprovalInstanceController {
      * @return 审批实例详情
      */
     @PostMapping
-    @RequirePermission("sys:oa:approval:register")
     @AuditLog(operation = "登记审批实例", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<ApprovalInstanceView> register(@Valid @RequestBody ApprovalInstanceRegisterCommand command) {
         return Result.ok(approvalInstanceAppService.register(command));
@@ -97,7 +92,6 @@ public class ApprovalInstanceController {
      * @return 审批实例详情
      */
     @PutMapping("/{id}/workflow")
-    @RequirePermission("sys:oa:approval:register")
     @AuditLog(operation = "绑定流程实例", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<ApprovalInstanceView> attachWorkflow(@PathVariable Long id,
                                                        @RequestParam Long workflowInstanceId) {
@@ -112,7 +106,6 @@ public class ApprovalInstanceController {
      * @return 审批实例详情
      */
     @PutMapping("/{id}/result")
-    @RequirePermission("sys:oa:approval:result")
     @AuditLog(operation = "同步审批结果", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<ApprovalInstanceView> syncResult(@PathVariable Long id,
                                                    @Valid @RequestBody ApprovalResultCommand command) {

@@ -1,6 +1,5 @@
 package com.bluewhale.pdm.part.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -41,7 +40,6 @@ public class PdmPartCategoryController {
      * @return 分类树
      */
     @GetMapping("/tree")
-    @RequirePermission("sys:pdm:part:list")
     public Result<List<PdmPartCategoryVO>> tree() {
         return Result.ok(categoryService.tree());
     }
@@ -53,7 +51,6 @@ public class PdmPartCategoryController {
      * @return 分类详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:pdm:part:list")
     public Result<PdmPartCategoryVO> detail(@PathVariable Long id) {
         return Result.ok(categoryService.get(id));
     }
@@ -65,7 +62,6 @@ public class PdmPartCategoryController {
      * @return 分类视图
      */
     @PostMapping
-    @RequirePermission("sys:pdm:part:category:manage")
     @AuditLog(operation = "新增物料分类", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<PdmPartCategoryVO> create(@Valid @RequestBody PdmPartCategorySaveRequest request) {
         return Result.ok(categoryService.create(request));
@@ -79,7 +75,6 @@ public class PdmPartCategoryController {
      * @return 分类视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:pdm:part:category:manage")
     @AuditLog(operation = "更新物料分类", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmPartCategoryVO> update(@PathVariable Long id,
                                             @Valid @RequestBody PdmPartCategorySaveRequest request) {
@@ -93,7 +88,6 @@ public class PdmPartCategoryController {
      * @return 空响应体
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:pdm:part:category:manage")
     @AuditLog(operation = "删除物料分类", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         categoryService.delete(id);

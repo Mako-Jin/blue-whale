@@ -1,11 +1,9 @@
 package com.bluewhale.crm.commerce.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.commerce.application.service.ArReconcileAppService;
 import com.bluewhale.crm.commerce.application.view.ArSnapshotView;
 import com.bluewhale.crm.commerce.application.view.ArSyncResultView;
@@ -49,7 +47,6 @@ public class CrmArController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(CrmPermissions.AR_RECONCILE)
     public Result<PageResult<ArSnapshotView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "customerId", required = false) Long customerId,
@@ -76,7 +73,6 @@ public class CrmArController {
      * @return 同步结果
      */
     @PostMapping("/sync")
-    @RequirePermission(CrmPermissions.AR_RECONCILE)
     @AuditLog(operation = "同步客户应收对账", type = OperateType.OTHER, targetType = "crm_ar_snapshot")
     public Result<ArSyncResultView> sync(HttpServletRequest request) {
         return Result.ok(arReconcileAppService.sync(CrmActorContext.from(request)));

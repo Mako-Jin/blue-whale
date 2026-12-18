@@ -1,6 +1,5 @@
 package com.bluewhale.mes.quality.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -40,7 +39,6 @@ public class MesDispositionController {
      * @return 处置视图
      */
     @PostMapping
-    @RequirePermission("sys:mes:quality:disposition")
     @AuditLog(operation = "MES 不合格品处置创建", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<MesDispositionVO> create(@Valid @RequestBody MesDispositionCreateRequest request) {
         return Result.ok(ncrService.createDisposition(request));
@@ -53,7 +51,6 @@ public class MesDispositionController {
      * @return 处置视图
      */
     @PostMapping("/{id}/execute")
-    @RequirePermission("sys:mes:quality:disposition")
     @AuditLog(operation = "MES 不合格品处置执行", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesDispositionVO> execute(@PathVariable Long id) {
         return Result.ok(ncrService.executeDisposition(id));
@@ -66,7 +63,6 @@ public class MesDispositionController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:mes:quality:list")
     public Result<PageResult<MesDispositionVO>> page(MesDispositionQueryRequest request) {
         return Result.ok(ncrService.pageDispositions(request));
     }

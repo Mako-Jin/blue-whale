@@ -1,6 +1,5 @@
 package com.bluewhale.pm.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -42,7 +41,6 @@ public class ProjectWorkflowController {
      * @return 更新后的状态
      */
     @PutMapping("/status/{id}")
-    @RequirePermission("sys:pm:status:edit")
     @AuditLog(operation = "更新项目状态", type = OperateType.UPDATE, targetType = TARGET_STATUS)
     public Result<StatusVO> updateStatus(@PathVariable Long id, @Valid @RequestBody StatusSaveRequest request) {
         return Result.ok(workflowAppService.updateStatus(id, request));
@@ -55,7 +53,6 @@ public class ProjectWorkflowController {
      * @return 空结果
      */
     @DeleteMapping("/status/{id}")
-    @RequirePermission("sys:pm:status:delete")
     @AuditLog(operation = "删除项目状态", type = OperateType.DELETE, targetType = TARGET_STATUS)
     public Result<Void> deleteStatus(@PathVariable Long id) {
         workflowAppService.deleteStatus(id);
@@ -69,7 +66,6 @@ public class ProjectWorkflowController {
      * @return 空结果
      */
     @DeleteMapping("/transition/{id}")
-    @RequirePermission("sys:pm:transition:delete")
     @AuditLog(operation = "删除状态流转", type = OperateType.DELETE, targetType = TARGET_TRANSITION)
     public Result<Void> deleteTransition(@PathVariable Long id) {
         workflowAppService.deleteTransition(id);

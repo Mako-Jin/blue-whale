@@ -1,6 +1,5 @@
 package com.bluewhale.twin.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -40,7 +39,6 @@ public class TwinMarkerController {
      * @return 视图对象
      */
     @PostMapping
-    @RequirePermission("sys:twin:scene")
     @AuditLog(operation = "创建孪生标注", type = OperateType.CREATE, targetType = "twin_marker")
     public Result<MarkerVO> create(@PathVariable("sceneId") Long sceneId,
                                    @Valid @RequestBody MarkerSaveRequest request) {
@@ -54,7 +52,6 @@ public class TwinMarkerController {
      * @return 标注视图列表
      */
     @GetMapping
-    @RequirePermission("sys:twin:scene")
     public Result<List<MarkerVO>> list(@PathVariable("sceneId") Long sceneId) {
         return Result.ok(markerService.list(sceneId));
     }
@@ -67,7 +64,6 @@ public class TwinMarkerController {
      * @return 视图对象
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:twin:scene")
     public Result<MarkerVO> get(@PathVariable("sceneId") Long sceneId,
                                 @PathVariable("id") Long id) {
         return Result.ok(markerService.get(sceneId, id));
@@ -82,7 +78,6 @@ public class TwinMarkerController {
      * @return 视图对象
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:twin:scene")
     @AuditLog(operation = "更新孪生标注", type = OperateType.UPDATE, targetType = "twin_marker")
     public Result<MarkerVO> update(@PathVariable("sceneId") Long sceneId,
                                    @PathVariable("id") Long id,
@@ -98,7 +93,6 @@ public class TwinMarkerController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:twin:scene")
     @AuditLog(operation = "删除孪生标注", type = OperateType.DELETE, targetType = "twin_marker")
     public Result<Void> delete(@PathVariable("sceneId") Long sceneId,
                                @PathVariable("id") Long id) {

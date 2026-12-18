@@ -1,6 +1,5 @@
 package com.bluewhale.mes.quality.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -40,7 +39,6 @@ public class MesReworkController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:mes:quality:list")
     public Result<PageResult<MesReworkOrderVO>> page(MesReworkQueryRequest request) {
         return Result.ok(reworkService.page(request));
     }
@@ -53,7 +51,6 @@ public class MesReworkController {
      * @return 返工单视图
      */
     @PostMapping("/{id}/start")
-    @RequirePermission("sys:mes:quality:rework")
     @AuditLog(operation = "MES 返工开工", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesReworkOrderVO> start(@PathVariable Long id,
                                           @Valid @RequestBody(required = false) MesReworkActionRequest request) {
@@ -68,7 +65,6 @@ public class MesReworkController {
      * @return 返工单视图
      */
     @PostMapping("/{id}/complete")
-    @RequirePermission("sys:mes:quality:rework")
     @AuditLog(operation = "MES 返工完工", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesReworkOrderVO> complete(@PathVariable Long id,
                                              @Valid @RequestBody(required = false) MesReworkActionRequest request) {

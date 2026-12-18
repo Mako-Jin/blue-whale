@@ -1,6 +1,5 @@
 package com.bluewhale.bi.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.bi.application.command.ScopeMemberSaveCommand;
 import com.bluewhale.bi.application.service.BiScopeMemberService;
 import com.bluewhale.bi.application.view.ScopeMemberView;
@@ -44,7 +43,6 @@ public class BiScopeMemberController {
      * @return 映射列表
      */
     @GetMapping
-    @RequirePermission("sys:bi:dataset:list")
     public Result<List<ScopeMemberView>> list(@RequestParam Long datasetId) {
         return Result.ok(scopeMemberService.list(datasetId));
     }
@@ -56,7 +54,6 @@ public class BiScopeMemberController {
      * @return 新建的映射
      */
     @PostMapping
-    @RequirePermission("sys:bi:dataset:manage")
     @AuditLog(operation = "新增 BI 范围映射", type = OperateType.CREATE, targetType = "bi_scope_member")
     public Result<ScopeMemberView> create(@Valid @RequestBody ScopeMemberSaveCommand command) {
         return Result.ok(scopeMemberService.create(command));
@@ -70,7 +67,6 @@ public class BiScopeMemberController {
      * @return 更新后的映射
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:bi:dataset:manage")
     @AuditLog(operation = "编辑 BI 范围映射", type = OperateType.UPDATE,
             targetType = "bi_scope_member", targetId = "#id")
     public Result<ScopeMemberView> update(@PathVariable Long id,
@@ -85,7 +81,6 @@ public class BiScopeMemberController {
      * @return 成功响应
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:bi:dataset:manage")
     @AuditLog(operation = "删除 BI 范围映射", type = OperateType.DELETE,
             targetType = "bi_scope_member", targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {

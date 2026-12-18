@@ -1,6 +1,5 @@
 package com.bluewhale.pm.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.web.WebHeaders;
 import com.bluewhale.pm.application.service.ReportAppService;
@@ -42,7 +41,6 @@ public class ReportController {
      * @return 燃尽图数据
      */
     @GetMapping("/burndown")
-    @RequirePermission(PERMISSION_VIEW)
     public Result<BurndownVO> burndown(@RequestParam Long projectId,
             @RequestParam(required = false) Long sprintId,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
@@ -58,7 +56,6 @@ public class ReportController {
      * @return 速率图数据
      */
     @GetMapping("/velocity")
-    @RequirePermission(PERMISSION_VIEW)
     public Result<VelocityVO> velocity(@RequestParam Long projectId,
             @RequestParam(required = false) Integer limit,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
@@ -76,7 +73,6 @@ public class ReportController {
      * @return 累积流图数据
      */
     @GetMapping("/cumulative-flow")
-    @RequirePermission(PERMISSION_VIEW)
     public Result<CumulativeFlowVO> cumulativeFlow(@RequestParam Long projectId,
             @RequestParam(required = false) Long sprintId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
@@ -94,7 +90,6 @@ public class ReportController {
      * @return 成员负载数据
      */
     @GetMapping("/workload")
-    @RequirePermission(PERMISSION_VIEW)
     public Result<WorkloadVO> workload(@RequestParam Long projectId,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
         return Result.ok(reportAppService.workload(projectId, operatorId(userHeader)));

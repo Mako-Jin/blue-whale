@@ -1,6 +1,5 @@
 package com.bluewhale.erp.scm.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -47,7 +46,6 @@ public class PurchaseOrderController {
      * @return 订单分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:purchase:list")
     public Result<PageResult<PurchaseOrderView>> page(
             @ModelAttribute ScmQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -66,7 +64,6 @@ public class PurchaseOrderController {
      * @return 订单视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:erp:purchase:list")
     public Result<PurchaseOrderView> detail(@PathVariable Long id) {
         return Result.ok(purchaseAppService.detail(id));
     }
@@ -78,7 +75,6 @@ public class PurchaseOrderController {
      * @return 订单视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:purchase:add")
     @AuditLog(operation = "新增采购订单", targetType = "erp_scm_purchase_order", type = OperateType.CREATE)
     public Result<PurchaseOrderView> create(@Valid @RequestBody PurchaseOrderCreateCommand command) {
         return Result.ok(purchaseAppService.create(command));
@@ -91,7 +87,6 @@ public class PurchaseOrderController {
      * @return 订单视图
      */
     @PostMapping("/{id}/approve")
-    @RequirePermission("sys:erp:purchase:approve")
     @AuditLog(operation = "审核采购订单", targetType = "erp_scm_purchase_order", type = OperateType.UPDATE)
     public Result<PurchaseOrderView> approve(@PathVariable Long id) {
         return Result.ok(purchaseAppService.approve(id));
@@ -106,7 +101,6 @@ public class PurchaseOrderController {
      * @return 订单视图
      */
     @PostMapping("/{id}/receive")
-    @RequirePermission("sys:erp:purchase:receive")
     @AuditLog(operation = "采购收货", targetType = "erp_scm_purchase_order", type = OperateType.UPDATE)
     public Result<PurchaseOrderView> receive(@PathVariable Long id, @Valid @RequestBody ReceiveCommand command,
                                              HttpServletRequest request) {
@@ -120,7 +114,6 @@ public class PurchaseOrderController {
      * @return 订单视图
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission("sys:erp:purchase:cancel")
     @AuditLog(operation = "取消采购订单", targetType = "erp_scm_purchase_order", type = OperateType.UPDATE)
     public Result<PurchaseOrderView> cancel(@PathVariable Long id) {
         return Result.ok(purchaseAppService.cancel(id));

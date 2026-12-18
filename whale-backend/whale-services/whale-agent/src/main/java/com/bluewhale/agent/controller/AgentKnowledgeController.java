@@ -9,7 +9,6 @@ import com.bluewhale.agent.service.AgentKnowledgeFileService;
 import com.bluewhale.agent.service.DocKnowledgeSyncService;
 import com.bluewhale.agent.service.FileKnowledgeSyncService;
 import com.bluewhale.agent.support.knowledge.KnowledgeConstants;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -61,7 +60,6 @@ public class AgentKnowledgeController {
      * @return 分页结果
      */
     @GetMapping("/files/page")
-    @RequirePermission("sys:agent:knowledge:list")
     public Result<PageResult<AgentKnowledgeFileVO>> page(@RequestParam(required = false) String keyword,
                                                          @RequestParam(required = false) String status,
                                                          @RequestParam(required = false) String source,
@@ -78,7 +76,6 @@ public class AgentKnowledgeController {
      * @return 重建成功返回 {@code true}
      */
     @PostMapping("/files/{fileId}/reindex")
-    @RequirePermission("sys:agent:knowledge:manage")
     @AuditLog(operation = "重建文件知识索引", type = OperateType.UPDATE,
             targetType = TARGET_TYPE, targetId = "#fileId")
     public Result<Boolean> reindex(@PathVariable Long fileId) {
@@ -93,7 +90,6 @@ public class AgentKnowledgeController {
      * @return 空结果
      */
     @PutMapping("/files/{fileId}/enabled")
-    @RequirePermission("sys:agent:knowledge:manage")
     @AuditLog(operation = "启停文件知识", type = OperateType.UPDATE,
             targetType = TARGET_TYPE, targetId = "#fileId")
     public Result<Void> setEnabled(@PathVariable Long fileId,
@@ -108,7 +104,6 @@ public class AgentKnowledgeController {
      * @return 受理返回 {@code true}；已有任务执行返回 {@code false}
      */
     @PostMapping("/rebuild")
-    @RequirePermission("sys:agent:knowledge:manage")
     @AuditLog(operation = "全量重建文件知识库", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<Boolean> rebuild() {
         return Result.ok(syncService.rebuildAsync());
@@ -120,7 +115,6 @@ public class AgentKnowledgeController {
      * @return 统计结果
      */
     @GetMapping("/stats")
-    @RequirePermission("sys:agent:knowledge:list")
     public Result<AgentKnowledgeStatsVO> stats() {
         AgentKnowledgeStatsVO stats = new AgentKnowledgeStatsVO();
         long pending = fileService.countByStatus(KnowledgeConstants.STATUS_PENDING);
@@ -152,7 +146,6 @@ public class AgentKnowledgeController {
      * @return 分页结果
      */
     @GetMapping("/doc/page")
-    @RequirePermission("sys:agent:knowledge:list")
     public Result<PageResult<AgentKnowledgeDocVO>> docPage(@RequestParam(required = false) String keyword,
                                                            @RequestParam(required = false) String status,
                                                            @RequestParam(defaultValue = "1") long current,
@@ -166,7 +159,6 @@ public class AgentKnowledgeController {
      * @return 同步结果
      */
     @PostMapping("/doc/sync")
-    @RequirePermission("sys:agent:knowledge:manage")
     @AuditLog(operation = "同步文档知识库", type = OperateType.UPDATE, targetType = TARGET_TYPE_DOC)
     public Result<KnowledgeSyncResultVO> docSync() {
         return Result.ok(docSyncService.runOnce());
@@ -179,7 +171,6 @@ public class AgentKnowledgeController {
      * @return 重建成功返回 {@code true}
      */
     @PostMapping("/doc/{pageId}/reindex")
-    @RequirePermission("sys:agent:knowledge:manage")
     @AuditLog(operation = "重建文档知识索引", type = OperateType.UPDATE,
             targetType = TARGET_TYPE_DOC, targetId = "#pageId")
     public Result<Boolean> docReindex(@PathVariable Long pageId) {
@@ -194,7 +185,6 @@ public class AgentKnowledgeController {
      * @return 空结果
      */
     @PutMapping("/doc/{pageId}/enabled")
-    @RequirePermission("sys:agent:knowledge:manage")
     @AuditLog(operation = "启停文档知识", type = OperateType.UPDATE,
             targetType = TARGET_TYPE_DOC, targetId = "#pageId")
     public Result<Void> docSetEnabled(@PathVariable Long pageId,
@@ -209,7 +199,6 @@ public class AgentKnowledgeController {
      * @return 受理返回 {@code true}；已有任务执行返回 {@code false}
      */
     @PostMapping("/doc/rebuild")
-    @RequirePermission("sys:agent:knowledge:manage")
     @AuditLog(operation = "全量重建文档知识库", type = OperateType.UPDATE, targetType = TARGET_TYPE_DOC)
     public Result<Boolean> docRebuild() {
         return Result.ok(docSyncService.rebuildAsync());

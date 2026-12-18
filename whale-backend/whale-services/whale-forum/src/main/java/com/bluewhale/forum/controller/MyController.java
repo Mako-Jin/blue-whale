@@ -1,10 +1,8 @@
 package com.bluewhale.forum.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.forum.common.ForumActor;
-import com.bluewhale.forum.common.ForumPermissions;
 import com.bluewhale.forum.dto.MyPostVO;
 import com.bluewhale.forum.dto.ThreadListItemVO;
 import com.bluewhale.forum.service.PostService;
@@ -42,7 +40,6 @@ public class MyController {
      * @return 帖子分页
      */
     @GetMapping("/threads")
-    @RequirePermission(ForumPermissions.BROWSE)
     public Result<PageResult<ThreadListItemVO>> threads(
             @RequestParam(value = "current", defaultValue = "1") Long current,
             @RequestParam(value = "size", defaultValue = "20") Long size,
@@ -59,7 +56,6 @@ public class MyController {
      * @return 回复分页
      */
     @GetMapping("/posts")
-    @RequirePermission(ForumPermissions.BROWSE)
     public Result<PageResult<MyPostVO>> posts(
             @RequestParam(value = "current", defaultValue = "1") Long current,
             @RequestParam(value = "size", defaultValue = "20") Long size,
@@ -77,7 +73,6 @@ public class MyController {
      * @return 帖子分页
      */
     @GetMapping("/feed")
-    @RequirePermission(ForumPermissions.BROWSE)
     public Result<PageResult<ThreadListItemVO>> feed(
             @RequestParam(value = "boardId", required = false) Long boardId,
             @RequestParam(value = "current", defaultValue = "1") Long current,

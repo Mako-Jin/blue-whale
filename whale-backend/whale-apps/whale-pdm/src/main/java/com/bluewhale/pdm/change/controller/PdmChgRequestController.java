@@ -1,6 +1,5 @@
 package com.bluewhale.pdm.change.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -45,7 +44,6 @@ public class PdmChgRequestController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:pdm:change:list")
     public Result<PageResult<PdmChgRequestVO>> page(PdmChgRequestQueryRequest request) {
         return Result.ok(chgRequestService.page(request));
     }
@@ -57,7 +55,6 @@ public class PdmChgRequestController {
      * @return 申请详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:pdm:change:list")
     public Result<PdmChgRequestVO> detail(@PathVariable Long id) {
         return Result.ok(chgRequestService.detail(id));
     }
@@ -70,7 +67,6 @@ public class PdmChgRequestController {
      * @return 申请详情
      */
     @PostMapping
-    @RequirePermission("sys:pdm:change:add")
     @AuditLog(operation = "新建变更申请", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<PdmChgRequestVO> create(@Valid @RequestBody PdmChgRequestSaveRequest request,
                                           HttpServletRequest httpRequest) {
@@ -86,7 +82,6 @@ public class PdmChgRequestController {
      * @return 申请详情
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:pdm:change:edit")
     @AuditLog(operation = "修改变更申请", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmChgRequestVO> update(@PathVariable Long id,
                                           @Valid @RequestBody PdmChgRequestSaveRequest request) {
@@ -100,7 +95,6 @@ public class PdmChgRequestController {
      * @return 空响应体
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:pdm:change:delete")
     @AuditLog(operation = "删除变更申请", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         chgRequestService.delete(id);
@@ -114,7 +108,6 @@ public class PdmChgRequestController {
      * @return 申请详情
      */
     @PostMapping("/{id}/submit")
-    @RequirePermission("sys:pdm:change:submit")
     @AuditLog(operation = "提交变更申请", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmChgRequestVO> submit(@PathVariable Long id) {
         return Result.ok(chgRequestService.submit(id));
@@ -129,7 +122,6 @@ public class PdmChgRequestController {
      * @return 申请详情
      */
     @PostMapping("/{id}/approve")
-    @RequirePermission("sys:pdm:change:approve")
     @AuditLog(operation = "审批通过变更申请", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmChgRequestVO> approve(@PathVariable Long id,
                                            @RequestBody(required = false) PdmChgApproveRequest request,
@@ -147,7 +139,6 @@ public class PdmChgRequestController {
      * @return 申请详情
      */
     @PostMapping("/{id}/reject")
-    @RequirePermission("sys:pdm:change:approve")
     @AuditLog(operation = "驳回变更申请", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmChgRequestVO> reject(@PathVariable Long id,
                                           @RequestBody(required = false) PdmChgApproveRequest request,
@@ -163,7 +154,6 @@ public class PdmChgRequestController {
      * @return 申请详情
      */
     @PostMapping("/{id}/close")
-    @RequirePermission("sys:pdm:change:edit")
     @AuditLog(operation = "关闭变更申请", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmChgRequestVO> close(@PathVariable Long id) {
         return Result.ok(chgRequestService.close(id));

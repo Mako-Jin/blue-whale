@@ -1,6 +1,5 @@
 package com.bluewhale.crm.analytics.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -13,7 +12,6 @@ import com.bluewhale.crm.analytics.domain.model.FunnelViewData;
 import com.bluewhale.crm.analytics.domain.model.MetricSnapshot;
 import com.bluewhale.crm.analytics.domain.model.MetricSnapshotQuery;
 import com.bluewhale.crm.analytics.domain.model.RankingRow;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.interfaces.support.CrmActorContext;
 import com.bluewhale.crm.interfaces.support.PageParams;
 import jakarta.servlet.http.HttpServletRequest;
@@ -47,7 +45,6 @@ public class CrmAnalyticsController {
      * @return 看板数据
      */
     @GetMapping("/dashboard")
-    @RequirePermission(CrmPermissions.ANALYTICS_DASHBOARD)
     public Result<DashboardData> dashboard(HttpServletRequest request) {
         return Result.ok(analyticsAppService.dashboard(CrmActorContext.from(request)));
     }
@@ -61,7 +58,6 @@ public class CrmAnalyticsController {
      * @return 漏斗数据
      */
     @GetMapping("/funnel")
-    @RequirePermission(CrmPermissions.ANALYTICS_FUNNEL)
     public Result<FunnelViewData> funnel(
             @RequestParam(value = "startDate", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
@@ -79,7 +75,6 @@ public class CrmAnalyticsController {
      * @return 客户分析数据
      */
     @GetMapping("/customer")
-    @RequirePermission(CrmPermissions.ANALYTICS_CUSTOMER)
     public Result<CustomerAnalysisData> customer(
             @RequestParam(value = "statDate", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate statDate,
@@ -96,7 +91,6 @@ public class CrmAnalyticsController {
      * @return 排行
      */
     @GetMapping("/ranking")
-    @RequirePermission(CrmPermissions.ANALYTICS_RANKING)
     public Result<List<RankingRow>> ranking(
             @RequestParam(value = "startDate", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
@@ -114,7 +108,6 @@ public class CrmAnalyticsController {
      * @return 回款分析数据
      */
     @GetMapping("/collection")
-    @RequirePermission(CrmPermissions.ANALYTICS_COLLECTION)
     public Result<CollectionAnalysisData> collection(
             @RequestParam(value = "statDate", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate statDate,
@@ -130,7 +123,6 @@ public class CrmAnalyticsController {
      * @return 生成条数
      */
     @PostMapping("/snapshot")
-    @RequirePermission(CrmPermissions.ANALYTICS_DASHBOARD)
     @AuditLog(operation = "生成指标快照", type = OperateType.CREATE, targetType = "crm_metric_snapshot")
     public Result<Integer> generateSnapshot(
             @RequestParam(value = "statDate", required = false)
@@ -155,7 +147,6 @@ public class CrmAnalyticsController {
      * @return 分页结果
      */
     @GetMapping("/snapshot/page")
-    @RequirePermission(CrmPermissions.ANALYTICS_DASHBOARD)
     public Result<PageResult<MetricSnapshot>> snapshotPage(
             @RequestParam(value = "metricCode", required = false) String metricCode,
             @RequestParam(value = "startDate", required = false)

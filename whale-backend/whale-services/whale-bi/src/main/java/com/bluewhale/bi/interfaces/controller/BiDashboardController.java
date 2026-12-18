@@ -1,6 +1,5 @@
 package com.bluewhale.bi.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.bi.application.command.DashboardCopyCommand;
 import com.bluewhale.bi.application.command.DashboardLayoutCommand;
 import com.bluewhale.bi.application.command.DashboardPublishCommand;
@@ -57,7 +56,6 @@ public class BiDashboardController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:bi:dashboard:list")
     public Result<PageResult<DashboardView>> page(@RequestParam(defaultValue = "1") int current,
                                                   @RequestParam(defaultValue = "20") int size,
                                                   @RequestParam(required = false) String keyword,
@@ -74,7 +72,6 @@ public class BiDashboardController {
      * @return 已发布大屏视图
      */
     @GetMapping("/published/{code}")
-    @RequirePermission("sys:bi:dashboard:list")
     public Result<PublishedDashboardView> published(@PathVariable String code,
                                                     @RequestParam(required = false) Integer versionNo) {
         return Result.ok(dashboardService.published(code, versionNo));
@@ -88,7 +85,6 @@ public class BiDashboardController {
      * @return 组件数据
      */
     @PostMapping("/published/{code}/data")
-    @RequirePermission("sys:bi:dashboard:list")
     public Result<DashboardDataView> publishedData(@PathVariable String code,
                                                    @RequestParam(required = false) Integer versionNo) {
         return Result.ok(dashboardService.publishedData(code, versionNo));
@@ -101,7 +97,6 @@ public class BiDashboardController {
      * @return 大屏视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:bi:dashboard:list")
     public Result<DashboardView> detail(@PathVariable Long id) {
         return Result.ok(dashboardService.detail(id));
     }
@@ -113,7 +108,6 @@ public class BiDashboardController {
      * @return 新建的大屏
      */
     @PostMapping
-    @RequirePermission("sys:bi:dashboard:manage")
     @AuditLog(operation = "新增大屏", type = OperateType.CREATE, targetType = "bi_dashboard")
     public Result<DashboardView> create(@Valid @RequestBody DashboardSaveCommand command) {
         return Result.ok(dashboardService.create(command));
@@ -127,7 +121,6 @@ public class BiDashboardController {
      * @return 更新后的大屏
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:bi:dashboard:manage")
     @AuditLog(operation = "编辑大屏", type = OperateType.UPDATE,
             targetType = "bi_dashboard", targetId = "#id")
     public Result<DashboardView> update(@PathVariable Long id,
@@ -143,7 +136,6 @@ public class BiDashboardController {
      * @return 更新后的大屏
      */
     @PutMapping("/{id}/save-layout")
-    @RequirePermission("sys:bi:dashboard:manage")
     @AuditLog(operation = "保存大屏布局", type = OperateType.UPDATE,
             targetType = "bi_dashboard", targetId = "#id")
     public Result<DashboardView> saveLayout(@PathVariable Long id,
@@ -158,7 +150,6 @@ public class BiDashboardController {
      * @return 成功响应
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:bi:dashboard:manage")
     @AuditLog(operation = "删除大屏", type = OperateType.DELETE,
             targetType = "bi_dashboard", targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
@@ -174,7 +165,6 @@ public class BiDashboardController {
      * @return 新版本
      */
     @PostMapping("/{id}/publish")
-    @RequirePermission("sys:bi:dashboard:publish")
     @AuditLog(operation = "发布大屏", type = OperateType.UPDATE,
             targetType = "bi_dashboard", targetId = "#id")
     public Result<DashboardVersionView> publish(@PathVariable Long id,
@@ -190,7 +180,6 @@ public class BiDashboardController {
      * @return 版本列表
      */
     @GetMapping("/{id}/versions")
-    @RequirePermission("sys:bi:dashboard:list")
     public Result<List<DashboardVersionView>> versions(@PathVariable Long id) {
         return Result.ok(dashboardService.versions(id));
     }
@@ -203,7 +192,6 @@ public class BiDashboardController {
      * @return 新版本
      */
     @PostMapping("/{id}/rollback")
-    @RequirePermission("sys:bi:dashboard:publish")
     @AuditLog(operation = "回滚大屏", type = OperateType.UPDATE,
             targetType = "bi_dashboard", targetId = "#id")
     public Result<DashboardVersionView> rollback(@PathVariable Long id,
@@ -219,7 +207,6 @@ public class BiDashboardController {
      * @return 新大屏
      */
     @PostMapping("/{id}/copy")
-    @RequirePermission("sys:bi:dashboard:manage")
     @AuditLog(operation = "复制大屏", type = OperateType.CREATE,
             targetType = "bi_dashboard", targetId = "#id")
     public Result<DashboardView> copy(@PathVariable Long id,

@@ -1,12 +1,10 @@
 package com.bluewhale.party.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.party.common.PartyActor;
-import com.bluewhale.party.common.PartyPermissions;
 import com.bluewhale.party.interfaces.support.PageParams;
 import com.bluewhale.party.interfaces.support.PartyActorContext;
 import com.bluewhale.party.union.application.command.ProposalFeedbackCommand;
@@ -55,7 +53,6 @@ public class PartyUnionProposalController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(PartyPermissions.UNION_PROPOSAL_LIST)
     public Result<PageResult<UnionProposalView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "status", required = false) String status,
@@ -81,7 +78,6 @@ public class PartyUnionProposalController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(PartyPermissions.UNION_PROPOSAL_LIST)
     public Result<UnionProposalView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(unionProposalAppService.detail(id, actor(request)));
     }
@@ -95,7 +91,6 @@ public class PartyUnionProposalController {
      * @return 视图
      */
     @PostMapping("/{id}/file")
-    @RequirePermission(PartyPermissions.UNION_PROPOSAL_MANAGE)
     @AuditLog(operation = "职代会提案立案", type = OperateType.UPDATE, targetType = "pty_union_proposal")
     public Result<UnionProposalView> file(@PathVariable("id") Long id,
                                           @RequestBody(required = false) ProposalHandleCommand command,
@@ -112,7 +107,6 @@ public class PartyUnionProposalController {
      * @return 视图
      */
     @PostMapping("/{id}/handle")
-    @RequirePermission(PartyPermissions.UNION_PROPOSAL_MANAGE)
     @AuditLog(operation = "职代会提案办理", type = OperateType.UPDATE, targetType = "pty_union_proposal")
     public Result<UnionProposalView> handle(@PathVariable("id") Long id,
                                             @Valid @RequestBody ProposalHandleCommand command,
@@ -129,7 +123,6 @@ public class PartyUnionProposalController {
      * @return 视图
      */
     @PostMapping("/{id}/feedback")
-    @RequirePermission(PartyPermissions.UNION_PROPOSAL_MANAGE)
     @AuditLog(operation = "职代会提案反馈", type = OperateType.UPDATE, targetType = "pty_union_proposal")
     public Result<UnionProposalView> feedback(@PathVariable("id") Long id,
                                               @Valid @RequestBody ProposalFeedbackCommand command,
@@ -145,7 +138,6 @@ public class PartyUnionProposalController {
      * @return 视图
      */
     @PostMapping
-    @RequirePermission(PartyPermissions.UNION_BROWSE)
     @AuditLog(operation = "提交职代会提案", type = OperateType.CREATE, targetType = "pty_union_proposal")
     public Result<UnionProposalView> create(@Valid @RequestBody ProposalSaveCommand command,
                                             HttpServletRequest request) {
@@ -165,7 +157,6 @@ public class PartyUnionProposalController {
      * @return 分页结果
      */
     @GetMapping("/portal/page")
-    @RequirePermission(PartyPermissions.UNION_BROWSE)
     public Result<PageResult<UnionProposalView>> portalPage(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "status", required = false) String status,
@@ -191,7 +182,6 @@ public class PartyUnionProposalController {
      * @return 视图
      */
     @GetMapping("/portal/{id}")
-    @RequirePermission(PartyPermissions.UNION_BROWSE)
     public Result<UnionProposalView> portalDetail(@PathVariable("id") Long id,
                                                   HttpServletRequest request) {
         return Result.ok(unionProposalAppService.portalDetail(id, actor(request)));
@@ -206,7 +196,6 @@ public class PartyUnionProposalController {
      * @return 视图
      */
     @PostMapping("/{id}/rate")
-    @RequirePermission(PartyPermissions.UNION_BROWSE)
     @AuditLog(operation = "评价职代会提案", type = OperateType.UPDATE, targetType = "pty_union_proposal")
     public Result<UnionProposalView> rate(@PathVariable("id") Long id,
                                           @Valid @RequestBody ProposalRateCommand command,

@@ -2,7 +2,6 @@ package com.bluewhale.agent.controller;
 
 import com.bluewhale.agent.dto.DataQueryToolRequest;
 import com.bluewhale.agent.service.DataQueryService;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -25,7 +24,6 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping(path = "/agent/v{version}/tools", version = "1")
-@RequirePermission("sys:ai:data:read")
 @RequiredArgsConstructor
 public class AgentDataToolController {
 

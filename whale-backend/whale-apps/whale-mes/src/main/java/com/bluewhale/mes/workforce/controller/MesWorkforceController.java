@@ -1,6 +1,5 @@
 package com.bluewhale.mes.workforce.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -88,7 +87,6 @@ public class MesWorkforceController {
      * @return 成员视图
      */
     @PostMapping("/team-member")
-    @RequirePermission(PERM_TEAM)
     @AuditLog(operation = "MES 班组成员保存", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#request.id")
     public Result<MesTeamMemberVO> saveTeamMember(@Valid @RequestBody MesTeamMemberSaveRequest request) {
         return Result.ok(workforceService.saveTeamMember(request));
@@ -101,7 +99,6 @@ public class MesWorkforceController {
      * @return 分页结果
      */
     @GetMapping("/team-member/page")
-    @RequirePermission(PERM_LIST)
     public Result<PageResult<MesTeamMemberVO>> pageTeamMembers(MesTeamMemberQueryRequest request) {
         return Result.ok(workforceService.pageTeamMembers(request));
     }
@@ -114,7 +111,6 @@ public class MesWorkforceController {
      * @return 成员视图
      */
     @PostMapping("/team-member/{id}/status")
-    @RequirePermission(PERM_TEAM)
     @AuditLog(operation = "MES 班组成员启停", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesTeamMemberVO> changeTeamMemberStatus(@PathVariable Long id,
                                                          @Valid @RequestBody
@@ -129,7 +125,6 @@ public class MesWorkforceController {
      * @return 排班视图
      */
     @PostMapping("/shift-assignment")
-    @RequirePermission(PERM_SHIFT)
     @AuditLog(operation = "MES 排班分配保存", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#request.id")
     public Result<MesShiftAssignmentVO> saveShiftAssignment(
             @Valid @RequestBody MesShiftAssignmentSaveRequest request) {
@@ -143,7 +138,6 @@ public class MesWorkforceController {
      * @return 分页结果
      */
     @GetMapping("/shift-assignment/page")
-    @RequirePermission(PERM_LIST)
     public Result<PageResult<MesShiftAssignmentVO>> pageShiftAssignments(
             MesShiftAssignmentQueryRequest request) {
         return Result.ok(workforceService.pageShiftAssignments(request));
@@ -156,7 +150,6 @@ public class MesWorkforceController {
      * @return 排班视图
      */
     @PostMapping("/shift-assignment/{id}/cancel")
-    @RequirePermission(PERM_SHIFT)
     @AuditLog(operation = "MES 排班分配取消", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesShiftAssignmentVO> cancelShiftAssignment(@PathVariable Long id) {
         return Result.ok(workforceService.cancelShiftAssignment(id));
@@ -169,7 +162,6 @@ public class MesWorkforceController {
      * @return 交接班视图
      */
     @PostMapping("/handover")
-    @RequirePermission(PERM_HANDOVER)
     @AuditLog(operation = "MES 交接班新建", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<MesHandoverVO> createHandover(@Valid @RequestBody MesHandoverSaveRequest request) {
         return Result.ok(workforceService.createHandover(request));
@@ -182,7 +174,6 @@ public class MesWorkforceController {
      * @return 分页结果
      */
     @GetMapping("/handover/page")
-    @RequirePermission(PERM_LIST)
     public Result<PageResult<MesHandoverVO>> pageHandovers(MesHandoverQueryRequest request) {
         return Result.ok(workforceService.pageHandovers(request));
     }
@@ -195,7 +186,6 @@ public class MesWorkforceController {
      * @return 交接班视图
      */
     @PostMapping("/handover/{id}/confirm")
-    @RequirePermission(PERM_HANDOVER)
     @AuditLog(operation = "MES 交接班确认", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesHandoverVO> confirmHandover(@PathVariable Long id,
                                                  @Valid @RequestBody MesHandoverConfirmRequest request) {
@@ -209,7 +199,6 @@ public class MesWorkforceController {
      * @return 工时视图
      */
     @PostMapping("/work-hour")
-    @RequirePermission(PERM_WORK_HOUR)
     @AuditLog(operation = "MES 工时登记", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<MesWorkHourVO> registerWorkHour(@Valid @RequestBody MesWorkHourSaveRequest request) {
         return Result.ok(workforceService.registerWorkHour(request));
@@ -222,7 +211,6 @@ public class MesWorkforceController {
      * @return 分页结果
      */
     @GetMapping("/work-hour/page")
-    @RequirePermission(PERM_LIST)
     public Result<PageResult<MesWorkHourVO>> pageWorkHours(MesWorkHourQueryRequest request) {
         return Result.ok(workforceService.pageWorkHours(request));
     }
@@ -234,7 +222,6 @@ public class MesWorkforceController {
      * @return 工时视图
      */
     @PostMapping("/work-hour/{id}/void")
-    @RequirePermission(PERM_WORK_HOUR)
     @AuditLog(operation = "MES 工时作废", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesWorkHourVO> voidWorkHour(@PathVariable Long id) {
         return Result.ok(workforceService.voidWorkHour(id));
@@ -247,7 +234,6 @@ public class MesWorkforceController {
      * @return 分页结果
      */
     @GetMapping("/performance/page")
-    @RequirePermission(PERM_LIST)
     public Result<PageResult<MesPerformanceStatVO>> pagePerformance(MesPerformanceQueryRequest request) {
         return Result.ok(workforceService.pagePerformance(request));
     }
@@ -259,7 +245,6 @@ public class MesWorkforceController {
      * @return 绩效统计列表
      */
     @PostMapping("/performance/aggregate")
-    @RequirePermission(PERM_PERFORMANCE)
     @AuditLog(operation = "MES 绩效统计汇总", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<List<MesPerformanceStatVO>> aggregatePerformance(
             @Valid @RequestBody MesPerformanceAggregateRequest request) {
@@ -273,7 +258,6 @@ public class MesWorkforceController {
      * @return 锁定结果
      */
     @PostMapping("/performance/lock")
-    @RequirePermission(PERM_LOCK)
     @AuditLog(operation = "MES 月度绩效锁定", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<MesPerformanceLockVO> lockPerformance(@Valid @RequestBody MesPerformanceLockRequest request) {
         return Result.ok(workforceService.lockPerformance(request));
@@ -286,7 +270,6 @@ public class MesWorkforceController {
      * @return 技能视图
      */
     @PostMapping("/skill")
-    @RequirePermission(PERM_SKILL)
     @AuditLog(operation = "MES 技能矩阵保存", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#request.id")
     public Result<MesSkillMatrixVO> saveSkill(@Valid @RequestBody MesSkillMatrixSaveRequest request) {
         return Result.ok(workforceService.saveSkill(request));
@@ -299,7 +282,6 @@ public class MesWorkforceController {
      * @return 分页结果
      */
     @GetMapping("/skill/page")
-    @RequirePermission(PERM_LIST)
     public Result<PageResult<MesSkillMatrixVO>> pageSkills(MesSkillMatrixQueryRequest request) {
         return Result.ok(workforceService.pageSkills(request));
     }

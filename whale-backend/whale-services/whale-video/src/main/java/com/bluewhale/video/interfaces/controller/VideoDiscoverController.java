@@ -1,6 +1,5 @@
 package com.bluewhale.video.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.video.application.service.DiscoverAppService;
@@ -37,7 +36,6 @@ public class VideoDiscoverController {
      * @return 首页视图
      */
     @GetMapping("/home")
-    @RequirePermission("sys:video:browse")
     public Result<HomeView> home(HttpServletRequest request) {
         return Result.ok(discoverAppService.home(UserContext.optionalUserId(request)));
     }
@@ -55,7 +53,6 @@ public class VideoDiscoverController {
      * @return 用户侧分页
      */
     @GetMapping("/search")
-    @RequirePermission("sys:video:browse")
     public Result<PageResult<PublicContentView>> search(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "contentType", required = false) String contentType,
@@ -79,7 +76,6 @@ public class VideoDiscoverController {
      * @return 榜单视图
      */
     @GetMapping("/rankings")
-    @RequirePermission("sys:video:browse")
     public Result<RankingView> rankings(@RequestParam(value = "type", required = false) String type,
                                         @RequestParam(value = "size", required = false) Long size,
                                         HttpServletRequest request) {

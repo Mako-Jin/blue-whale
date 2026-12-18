@@ -1,12 +1,10 @@
 package com.bluewhale.lms.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.lms.common.LmsActor;
-import com.bluewhale.lms.common.LmsPermissions;
 import com.bluewhale.lms.exam.application.command.AttemptSaveCommand;
 import com.bluewhale.lms.exam.application.service.AttemptAppService;
 import com.bluewhale.lms.exam.application.view.AttemptPaperView;
@@ -51,7 +49,6 @@ public class AttemptController {
      * @return 作答记录 ID
      */
     @PostMapping("/start/{examId}")
-    @RequirePermission(LmsPermissions.ATTEMPT_START)
     @AuditLog(operation = "开始考试作答", type = OperateType.CREATE, targetType = "lr_exam_attempt")
     public Result<Long> start(@PathVariable Long examId, HttpServletRequest request) {
         return Result.ok(attemptAppService.start(examId, actor(request)));
@@ -65,7 +62,6 @@ public class AttemptController {
      * @return 卷面
      */
     @GetMapping("/{attemptId}/paper")
-    @RequirePermission(LmsPermissions.ATTEMPT_START)
     public Result<AttemptPaperView> paper(@PathVariable Long attemptId, HttpServletRequest request) {
         return Result.ok(attemptAppService.paper(attemptId, actor(request)));
     }
@@ -79,7 +75,6 @@ public class AttemptController {
      * @return 本次落库题数
      */
     @PutMapping("/{attemptId}/answers")
-    @RequirePermission(LmsPermissions.ATTEMPT_SAVE)
     @AuditLog(operation = "保存考试作答", type = OperateType.UPDATE, targetType = "lr_exam_answer")
     public Result<Integer> save(@PathVariable Long attemptId,
                                 @Valid @RequestBody AttemptSaveCommand command,
@@ -95,7 +90,6 @@ public class AttemptController {
      * @return 交卷结果
      */
     @PostMapping("/{attemptId}/submit")
-    @RequirePermission(LmsPermissions.ATTEMPT_SUBMIT)
     @AuditLog(operation = "交卷", type = OperateType.UPDATE, targetType = "lr_exam_attempt")
     public Result<AttemptResultView> submit(@PathVariable Long attemptId, HttpServletRequest request) {
         return Result.ok(attemptAppService.submit(attemptId, actor(request)));
@@ -114,7 +108,6 @@ public class AttemptController {
      * @return 分页结果
      */
     @GetMapping("/mine")
-    @RequirePermission(LmsPermissions.ATTEMPT_SUBMIT)
     public Result<PageResult<AttemptView>> mine(
             @RequestParam(value = "examId", required = false) Long examId,
             @RequestParam(value = "status", required = false) String status,
@@ -142,7 +135,6 @@ public class AttemptController {
      * @return 分页结果
      */
     @GetMapping("/scores/mine")
-    @RequirePermission(LmsPermissions.ATTEMPT_SUBMIT)
     public Result<PageResult<ScoreView>> myScores(
             @RequestParam(value = "current", required = false) Long current,
             @RequestParam(value = "pageNum", required = false) Long pageNum,
@@ -161,7 +153,6 @@ public class AttemptController {
      * @return 结果
      */
     @GetMapping("/{attemptId}/result")
-    @RequirePermission(LmsPermissions.ATTEMPT_SUBMIT)
     public Result<AttemptResultView> result(@PathVariable Long attemptId, HttpServletRequest request) {
         return Result.ok(attemptAppService.result(attemptId, actor(request)));
     }

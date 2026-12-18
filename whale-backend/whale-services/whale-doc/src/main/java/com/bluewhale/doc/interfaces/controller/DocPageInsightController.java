@@ -1,6 +1,5 @@
 package com.bluewhale.doc.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.doc.application.service.DocPageActivityService;
@@ -49,7 +48,6 @@ public class DocPageInsightController {
      * @return 动态分页
      */
     @GetMapping("/page/{pageId}/activity")
-    @RequirePermission("sys:doc:page:read")
     public Result<PageResult<DocActivityVO>> activity(@PathVariable Long pageId,
                                                       @RequestParam(defaultValue = "1") long current,
                                                       @RequestParam(defaultValue = "20") long size,
@@ -67,7 +65,6 @@ public class DocPageInsightController {
      * @return 反向链接列表
      */
     @GetMapping("/page/{pageId}/backlink")
-    @RequirePermission("sys:doc:page:read")
     public Result<List<DocBacklinkVO>> backlinks(@PathVariable Long pageId, HttpServletRequest httpRequest) {
         Long userId = UserContext.requireUserId(httpRequest);
         accessGuard.requirePageRead(pageId, userId);
@@ -82,7 +79,6 @@ public class DocPageInsightController {
      * @return 最近访问列表
      */
     @GetMapping("/recent")
-    @RequirePermission("sys:doc:page:read")
     public Result<List<DocRecentVO>> recent(@RequestParam(required = false) Integer limit,
                                             HttpServletRequest httpRequest) {
         return Result.ok(recentService.recent(UserContext.requireUserId(httpRequest), limit));

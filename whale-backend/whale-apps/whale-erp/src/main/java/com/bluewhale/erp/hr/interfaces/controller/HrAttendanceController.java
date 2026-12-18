@@ -1,6 +1,5 @@
 package com.bluewhale.erp.hr.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -57,7 +56,6 @@ public class HrAttendanceController {
      * @return 考勤分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:hr:attendance:list")
     public Result<PageResult<AttendanceView>> page(
             @ModelAttribute HrQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -76,7 +74,6 @@ public class HrAttendanceController {
      * @return 考勤视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:hr:attendance:save")
     @AuditLog(operation = "登记考勤汇总", targetType = "erp_hr_attendance_summary", type = OperateType.UPDATE)
     public Result<AttendanceView> save(@Valid @RequestBody AttendanceSaveCommand command) {
         return Result.ok(attendanceAppService.save(command));
@@ -93,7 +90,6 @@ public class HrAttendanceController {
      * @return 打卡明细分页
      */
     @GetMapping("/punch/page")
-    @RequirePermission("sys:erp:hr:attendance:list")
     public Result<PageResult<AttendancePunchView>> punchPage(
             @ModelAttribute HrQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -112,7 +108,6 @@ public class HrAttendanceController {
      * @return 打卡明细
      */
     @PostMapping("/punch")
-    @RequirePermission("sys:erp:hr:attendance:save")
     @AuditLog(operation = "考勤打卡登记", targetType = "erp_hr_attendance_punch", type = OperateType.CREATE)
     public Result<AttendancePunchView> savePunch(@Valid @RequestBody AttendancePunchSaveCommand command) {
         return Result.ok(attendanceAppService.savePunch(command));
@@ -129,7 +124,6 @@ public class HrAttendanceController {
      * @return 班次分页
      */
     @GetMapping("/shift/page")
-    @RequirePermission("sys:erp:hr:shift:list")
     public Result<PageResult<ShiftView>> pageShifts(
             @ModelAttribute HrQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -148,7 +142,6 @@ public class HrAttendanceController {
      * @return 班次视图
      */
     @PostMapping("/shift")
-    @RequirePermission("sys:erp:hr:shift:edit")
     @AuditLog(operation = "考勤班次建档", targetType = "erp_hr_shift", type = OperateType.CREATE)
     public Result<ShiftView> createShift(@Valid @RequestBody ShiftCreateCommand command) {
         return Result.ok(shiftAppService.create(command));
@@ -162,7 +155,6 @@ public class HrAttendanceController {
      * @return 班次视图
      */
     @PostMapping("/shift/{id}/status")
-    @RequirePermission("sys:erp:hr:shift:edit")
     @AuditLog(operation = "考勤班次启停", targetType = "erp_hr_shift", type = OperateType.UPDATE)
     public Result<ShiftView> changeShiftStatus(@PathVariable("id") Long id,
                                                @Valid @RequestBody ShiftStatusCommand command) {
@@ -180,7 +172,6 @@ public class HrAttendanceController {
      * @return 排班分页
      */
     @GetMapping("/schedule/page")
-    @RequirePermission("sys:erp:hr:shift:list")
     public Result<PageResult<ScheduleView>> pageSchedules(
             @ModelAttribute HrQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -199,7 +190,6 @@ public class HrAttendanceController {
      * @return 排班视图
      */
     @PostMapping("/schedule")
-    @RequirePermission("sys:erp:hr:shift:edit")
     @AuditLog(operation = "考勤排班登记", targetType = "erp_hr_schedule", type = OperateType.UPDATE)
     public Result<ScheduleView> saveSchedule(@Valid @RequestBody ScheduleSaveCommand command) {
         return Result.ok(scheduleAppService.save(command));

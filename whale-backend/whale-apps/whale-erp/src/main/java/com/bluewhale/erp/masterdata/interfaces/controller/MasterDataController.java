@@ -1,6 +1,5 @@
 package com.bluewhale.erp.masterdata.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -56,7 +55,6 @@ public class MasterDataController {
      * @return 科目分页
      */
     @GetMapping("/account/page")
-    @RequirePermission("sys:erp:account:list")
     public Result<PageResult<AccountView>> accountPage(
             @ModelAttribute MasterDataQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -75,7 +73,6 @@ public class MasterDataController {
      * @return 科目视图
      */
     @PostMapping("/account")
-    @RequirePermission("sys:erp:account:add")
     @AuditLog(operation = "新增会计科目", type = OperateType.CREATE, targetType = "erp_account")
     public Result<AccountView> createAccount(@Valid @RequestBody AccountSaveCommand command) {
         return Result.ok(masterDataAppService.createAccount(command));
@@ -89,7 +86,6 @@ public class MasterDataController {
      * @return 科目视图
      */
     @PutMapping("/account/{id}")
-    @RequirePermission("sys:erp:account:edit")
     @AuditLog(operation = "编辑会计科目", type = OperateType.UPDATE, targetType = "erp_account", targetId = "#id")
     public Result<AccountView> updateAccount(@PathVariable Long id,
                                              @Valid @RequestBody AccountSaveCommand command) {
@@ -107,7 +103,6 @@ public class MasterDataController {
      * @return 期间分页
      */
     @GetMapping("/period/page")
-    @RequirePermission("sys:erp:period:list")
     public Result<PageResult<PeriodView>> periodPage(
             @ModelAttribute MasterDataQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -127,7 +122,6 @@ public class MasterDataController {
      * @return 期间视图
      */
     @PostMapping("/period/{id}/close")
-    @RequirePermission("sys:erp:period:close")
     @AuditLog(operation = "会计期间关账", type = OperateType.UPDATE, targetType = "erp_accounting_period",
             targetId = "#id")
     public Result<PeriodView> closePeriod(@PathVariable Long id, HttpServletRequest request) {
@@ -141,7 +135,6 @@ public class MasterDataController {
      * @return 期间视图
      */
     @PostMapping("/period/{id}/reopen")
-    @RequirePermission("sys:erp:period:reopen")
     @AuditLog(operation = "会计期间反结账", type = OperateType.UPDATE, targetType = "erp_accounting_period",
             targetId = "#id")
     public Result<PeriodView> reopenPeriod(@PathVariable Long id) {
@@ -159,7 +152,6 @@ public class MasterDataController {
      * @return 客户分页
      */
     @GetMapping("/customer/page")
-    @RequirePermission("sys:erp:customer:list")
     public Result<PageResult<CustomerView>> customerPage(
             @ModelAttribute MasterDataQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -178,7 +170,6 @@ public class MasterDataController {
      * @return 客户视图
      */
     @PostMapping("/customer")
-    @RequirePermission("sys:erp:customer:add")
     @AuditLog(operation = "新增客户主数据", type = OperateType.CREATE, targetType = "erp_customer")
     public Result<CustomerView> createCustomer(@Valid @RequestBody CustomerSaveCommand command) {
         return Result.ok(masterDataAppService.createCustomer(command));
@@ -192,7 +183,6 @@ public class MasterDataController {
      * @return 客户视图
      */
     @PutMapping("/customer/{id}")
-    @RequirePermission("sys:erp:customer:edit")
     @AuditLog(operation = "编辑客户主数据", type = OperateType.UPDATE, targetType = "erp_customer", targetId = "#id")
     public Result<CustomerView> updateCustomer(@PathVariable Long id,
                                                @Valid @RequestBody CustomerSaveCommand command) {
@@ -210,7 +200,6 @@ public class MasterDataController {
      * @return 仓库分页
      */
     @GetMapping("/warehouse/page")
-    @RequirePermission("sys:erp:warehouse:list")
     public Result<PageResult<WarehouseView>> warehousePage(
             @ModelAttribute MasterDataQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -229,7 +218,6 @@ public class MasterDataController {
      * @return 仓库视图
      */
     @PostMapping("/warehouse")
-    @RequirePermission("sys:erp:warehouse:add")
     @AuditLog(operation = "新增仓库", type = OperateType.CREATE, targetType = "erp_warehouse")
     public Result<WarehouseView> createWarehouse(@Valid @RequestBody WarehouseSaveCommand command) {
         return Result.ok(masterDataAppService.createWarehouse(command));
@@ -243,7 +231,6 @@ public class MasterDataController {
      * @return 仓库视图
      */
     @PutMapping("/warehouse/{id}")
-    @RequirePermission("sys:erp:warehouse:edit")
     @AuditLog(operation = "编辑仓库", type = OperateType.UPDATE, targetType = "erp_warehouse", targetId = "#id")
     public Result<WarehouseView> updateWarehouse(@PathVariable Long id,
                                                  @Valid @RequestBody WarehouseSaveCommand command) {
@@ -256,7 +243,6 @@ public class MasterDataController {
      * @return 参考数据
      */
     @GetMapping("/reference")
-    @RequirePermission("sys:erp:reference:list")
     public Result<ReferenceDataView> reference() {
         return Result.ok(masterDataAppService.referenceData());
     }

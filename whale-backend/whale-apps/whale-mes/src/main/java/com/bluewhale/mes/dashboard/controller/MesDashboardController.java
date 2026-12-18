@@ -1,6 +1,5 @@
 package com.bluewhale.mes.dashboard.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.mes.dashboard.dto.MesDashboardStreamRequest;
 import com.bluewhale.mes.dashboard.service.MesDashboardService;
@@ -51,7 +50,6 @@ public class MesDashboardController {
      * @return 四域聚合视图
      */
     @GetMapping
-    @RequirePermission("sys:mes:dashboard:view")
     public Result<MesDashboardVO> dashboard(@RequestParam(required = false) Long lineId,
                                             @RequestParam(required = false) Long teamId,
                                             @RequestParam(required = false) String boardDate) {
@@ -68,7 +66,6 @@ public class MesDashboardController {
      * @return SSE 发射器
      */
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    @RequirePermission("sys:mes:dashboard:view")
     public SseEmitter stream(@RequestBody(required = false) MesDashboardStreamRequest request) {
         return streamService.subscribe(request == null ? new MesDashboardStreamRequest() : request);
     }
@@ -82,7 +79,6 @@ public class MesDashboardController {
      * @return CSV 附件（UTF-8 带 BOM，便于 Excel 直接打开）
      */
     @GetMapping("/export")
-    @RequirePermission("sys:mes:dashboard:export")
     public ResponseEntity<byte[]> export(@RequestParam(required = false) Long lineId,
                                          @RequestParam(required = false) Long teamId,
                                          @RequestParam(required = false) String boardDate) {

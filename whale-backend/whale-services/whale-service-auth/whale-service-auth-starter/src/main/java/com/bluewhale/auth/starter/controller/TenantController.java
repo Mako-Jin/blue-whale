@@ -23,7 +23,6 @@ import com.bluewhale.auth.interfaces.dto.request.TenantUpdateRequest;
 import com.bluewhale.auth.interfaces.dto.response.TenantAdminResponse;
 import com.bluewhale.auth.interfaces.dto.response.TenantMemberResponse;
 import com.bluewhale.auth.interfaces.dto.response.TenantPasswordPolicyResponse;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.sdk.annotation.RequireReauth;
 import com.bluewhale.auth.starter.assemble.TenantAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
@@ -72,7 +71,6 @@ public class TenantController implements TenantApi {
      * @return 成员列表
      */
     @Override
-    @RequirePermission("sys:tenant:member:list")
     public Result<List<TenantMemberResponse>> members() {
         List<TenantMemberVO> tenantMemberVOList = tenantMembershipAppService.listMembers();
         return Result.ok(tenantAssembler.toMemberResponses(tenantMemberVOList));
@@ -86,7 +84,6 @@ public class TenantController implements TenantApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:tenant:member:assign")
     @RequireReauth
     @AuditLog(
         operation = "分配租户成员角色",
@@ -111,7 +108,6 @@ public class TenantController implements TenantApi {
      * @return 租户分页结果
      */
     @Override
-    @RequirePermission("sys:tenant:list")
     public Result<PageResult<TenantAdminResponse>> page(
         PageQuery pageQuery,
         @RequestParam(required = false) String keyword,
@@ -128,7 +124,6 @@ public class TenantController implements TenantApi {
      * @return 租户响应
      */
     @Override
-    @RequirePermission("sys:tenant:list")
     public Result<TenantAdminResponse> detail(@PathVariable Long id) {
         return Result.ok(tenantAssembler.toResponse(tenantAppService.getDetail(id)));
     }
@@ -140,7 +135,6 @@ public class TenantController implements TenantApi {
      * @return 新租户响应
      */
     @Override
-    @RequirePermission("sys:tenant:add")
     @AuditLog(
         operation = "开通租户",
         type = OperateType.CREATE,
@@ -170,7 +164,6 @@ public class TenantController implements TenantApi {
      * @return 更新后的租户响应
      */
     @Override
-    @RequirePermission("sys:tenant:edit")
     @AuditLog(operation = "更新租户", type = OperateType.UPDATE, targetType = "sys_tenant", targetId = "#id")
     public Result<TenantAdminResponse> update(
         @PathVariable Long id,
@@ -188,7 +181,6 @@ public class TenantController implements TenantApi {
      * @return 变更后的租户响应
      */
     @Override
-    @RequirePermission("sys:tenant:status")
     @RequireReauth
     @AuditLog(operation = "启停租户", type = OperateType.UPDATE, targetType = "sys_tenant", targetId = "#id")
     public Result<TenantAdminResponse> changeStatus(
@@ -207,7 +199,6 @@ public class TenantController implements TenantApi {
      * @return 续期后的租户响应
      */
     @Override
-    @RequirePermission("sys:tenant:renew")
     @AuditLog(operation = "租户续期", type = OperateType.UPDATE, targetType = "sys_tenant", targetId = "#id")
     public Result<TenantAdminResponse> renew(
         @PathVariable Long id,
@@ -224,7 +215,6 @@ public class TenantController implements TenantApi {
      * @return 当前租户生效口令策略
      */
     @Override
-    @RequirePermission("sys:tenant:pwdpolicy:list")
     public Result<TenantPasswordPolicyResponse> passwordPolicy() {
         TenantPasswordPolicyVO tenantPasswordPolicyVO = tenantPasswordPolicyService.current();
         return Result.ok(tenantAssembler.toPasswordPolicyResponse(tenantPasswordPolicyVO));
@@ -237,7 +227,6 @@ public class TenantController implements TenantApi {
      * @return 更新后的生效口令策略
      */
     @Override
-    @RequirePermission("sys:tenant:pwdpolicy:edit")
     @AuditLog(
         operation = "配置租户口令策略",
         type = OperateType.UPDATE,

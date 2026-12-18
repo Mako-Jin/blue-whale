@@ -1,6 +1,5 @@
 package com.bluewhale.erp.finance.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.erp.finance.application.service.FinanceReportAppService;
 import com.bluewhale.erp.finance.application.view.AccountBalanceView;
@@ -38,7 +37,6 @@ public class FinanceReportController {
      * @return 明细账
      */
     @GetMapping("/ledger")
-    @RequirePermission("sys:erp:report:view")
     public Result<LedgerView> ledger(@RequestParam String accountCode,
                                      @RequestParam String fromPeriod,
                                      @RequestParam String toPeriod) {
@@ -52,7 +50,6 @@ public class FinanceReportController {
      * @return 科目余额列表
      */
     @GetMapping("/account-balance")
-    @RequirePermission("sys:erp:report:view")
     public Result<List<AccountBalanceView>> accountBalance(@RequestParam String period) {
         return Result.ok(financeReportAppService.accountBalances(period));
     }
@@ -64,7 +61,6 @@ public class FinanceReportController {
      * @return 资产负债表
      */
     @GetMapping("/balance-sheet")
-    @RequirePermission("sys:erp:report:view")
     public Result<FinancialReportView> balanceSheet(@RequestParam String period) {
         return Result.ok(financeReportAppService.balanceSheet(period));
     }
@@ -76,7 +72,6 @@ public class FinanceReportController {
      * @return 利润表
      */
     @GetMapping("/income-statement")
-    @RequirePermission("sys:erp:report:view")
     public Result<FinancialReportView> incomeStatement(@RequestParam String period) {
         return Result.ok(financeReportAppService.incomeStatement(period));
     }

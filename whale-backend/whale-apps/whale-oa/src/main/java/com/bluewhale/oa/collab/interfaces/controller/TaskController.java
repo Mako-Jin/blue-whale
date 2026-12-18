@@ -1,6 +1,5 @@
 package com.bluewhale.oa.collab.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -52,7 +51,6 @@ public class TaskController {
      * @return 任务分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:oa:task:list")
     public Result<PageResult<CollabViews.TaskView>> page(
             CollabQuery query, @RequestParam(defaultValue = "false") boolean mine,
             HttpServletRequest request) {
@@ -69,7 +67,6 @@ public class TaskController {
      * @return 任务视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:oa:task:list")
     public Result<CollabViews.TaskView> detail(@PathVariable Long id) {
         return Result.ok(taskAppService.taskDetail(id));
     }
@@ -82,7 +79,6 @@ public class TaskController {
      * @return 创建后的任务视图
      */
     @PostMapping
-    @RequirePermission("sys:oa:task:manage")
     @AuditLog(operation = "创建任务", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<CollabViews.TaskView> create(
             @Valid @RequestBody CollabCommands.TaskSaveCommand command, HttpServletRequest request) {
@@ -99,7 +95,6 @@ public class TaskController {
      * @return 更新后的任务视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:oa:task:manage")
     @AuditLog(operation = "编辑任务", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<CollabViews.TaskView> update(
             @PathVariable Long id, @Valid @RequestBody CollabCommands.TaskSaveCommand command) {
@@ -113,7 +108,6 @@ public class TaskController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:oa:task:manage")
     @AuditLog(operation = "删除任务", type = OperateType.DELETE, targetType = TARGET_TYPE)
     public Result<Void> delete(@PathVariable Long id) {
         taskAppService.deleteTask(id);
@@ -128,7 +122,6 @@ public class TaskController {
      * @return 状态是否实际发生变更
      */
     @PutMapping("/{id}/status")
-    @RequirePermission("sys:oa:task:manage")
     @AuditLog(operation = "变更任务状态", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<Boolean> changeStatus(
             @PathVariable Long id, @Valid @RequestBody CollabCommands.TaskStatusCommand command) {
@@ -142,7 +135,6 @@ public class TaskController {
      * @return 评论视图列表
      */
     @GetMapping("/{id}/comments")
-    @RequirePermission("sys:oa:task:list")
     public Result<List<CollabViews.CommentView>> comments(@PathVariable Long id) {
         return Result.ok(taskAppService.listComments(id));
     }
@@ -156,7 +148,6 @@ public class TaskController {
      * @return 新增的评论视图
      */
     @PostMapping("/{id}/comments")
-    @RequirePermission("sys:oa:task:comment")
     @AuditLog(operation = "新增任务评论", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<CollabViews.CommentView> addComment(
             @PathVariable Long id, @Valid @RequestBody CollabCommands.CommentSaveCommand command,
@@ -176,7 +167,6 @@ public class TaskController {
      * @return 空结果
      */
     @DeleteMapping("/{id}/comments/{commentId}")
-    @RequirePermission("sys:oa:task:comment")
     @AuditLog(operation = "删除任务评论", type = OperateType.DELETE, targetType = TARGET_TYPE)
     public Result<Void> deleteComment(@PathVariable Long id, @PathVariable Long commentId) {
         taskAppService.deleteComment(id, commentId);

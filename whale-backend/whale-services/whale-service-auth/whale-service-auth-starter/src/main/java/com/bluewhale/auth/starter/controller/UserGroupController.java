@@ -7,7 +7,6 @@ import com.bluewhale.auth.interfaces.api.UserGroupApi;
 import com.bluewhale.auth.interfaces.dto.request.UserGroupMembersSaveRequest;
 import com.bluewhale.auth.interfaces.dto.request.UserGroupSaveRequest;
 import com.bluewhale.auth.interfaces.dto.response.UserGroupResponse;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.starter.assemble.UserGroupAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
@@ -44,7 +43,6 @@ public class UserGroupController implements UserGroupApi {
      * @return 用户组分页结果
      */
     @Override
-    @RequirePermission("sys:user:group:list")
     public Result<PageResult<UserGroupResponse>> page(
         PageQuery pageQuery,
         @RequestParam(required = false) String keyword,
@@ -63,7 +61,6 @@ public class UserGroupController implements UserGroupApi {
      * @return 新建用户组
      */
     @Override
-    @RequirePermission("sys:user:group:add")
     @AuditLog(operation = "新增用户组", type = OperateType.CREATE, targetType = "sys_user_group")
     public Result<UserGroupResponse> create(@Valid @RequestBody UserGroupSaveRequest request) {
         SaveUserGroupCommand command = userGroupAssembler.toCommand(request);
@@ -78,7 +75,6 @@ public class UserGroupController implements UserGroupApi {
      * @return 更新后的用户组
      */
     @Override
-    @RequirePermission("sys:user:group:edit")
     @AuditLog(
         operation = "编辑用户组",
         type = OperateType.UPDATE,
@@ -100,7 +96,6 @@ public class UserGroupController implements UserGroupApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:user:group:delete")
     @AuditLog(
         operation = "删除用户组",
         type = OperateType.DELETE,
@@ -119,7 +114,6 @@ public class UserGroupController implements UserGroupApi {
      * @return 成员用户 ID 列表
      */
     @Override
-    @RequirePermission("sys:user:group:member")
     public Result<List<Long>> listMembers(@PathVariable Long id) {
         return Result.ok(userGroupAppService.listMemberUserIds(id));
     }
@@ -132,7 +126,6 @@ public class UserGroupController implements UserGroupApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:user:group:member")
     @AuditLog(
         operation = "替换用户组成员",
         type = OperateType.UPDATE,

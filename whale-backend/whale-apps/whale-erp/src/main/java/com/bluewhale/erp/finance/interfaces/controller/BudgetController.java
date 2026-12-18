@@ -1,6 +1,5 @@
 package com.bluewhale.erp.finance.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -46,7 +45,6 @@ public class BudgetController {
      * @return 预算分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:budget:list")
     public Result<PageResult<BudgetView>> page(
             @ModelAttribute BudgetQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -65,7 +63,6 @@ public class BudgetController {
      * @return 预算视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:budget:edit")
     @AuditLog(operation = "预算编制保存", type = OperateType.UPDATE, targetType = "erp_fin_budget")
     public Result<BudgetView> save(@Valid @RequestBody BudgetSaveCommand command) {
         return Result.ok(budgetAppService.save(command));
@@ -78,7 +75,6 @@ public class BudgetController {
      * @return 执行对比行
      */
     @GetMapping("/execution")
-    @RequirePermission("sys:erp:budget:execution")
     public Result<List<BudgetExecutionView>> execution(@RequestParam("periodCode") String periodCode) {
         return Result.ok(budgetAppService.execution(periodCode));
     }

@@ -1,6 +1,5 @@
 package com.bluewhale.mes.execution.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -40,7 +39,6 @@ public class MesExceptionController {
      * @return 异常视图
      */
     @PostMapping
-    @RequirePermission("sys:mes:execution:exception")
     @AuditLog(operation = "MES 异常上报", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<MesExceptionVO> raise(@Valid @RequestBody MesExceptionCreateRequest request) {
         return Result.ok(executionService.raiseException(request));
@@ -54,7 +52,6 @@ public class MesExceptionController {
      * @return 异常视图
      */
     @PostMapping("/{id}/action")
-    @RequirePermission("sys:mes:execution:exception")
     @AuditLog(operation = "MES 异常处理", type = OperateType.UPDATE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesExceptionVO> handle(@PathVariable Long id,

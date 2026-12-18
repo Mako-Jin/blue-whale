@@ -16,7 +16,6 @@ import com.bluewhale.auth.interfaces.dto.request.UpdateAttrsRequest;
 import com.bluewhale.auth.interfaces.dto.request.UserCreateRequest;
 import com.bluewhale.auth.interfaces.dto.request.UserStatusRequest;
 import com.bluewhale.auth.interfaces.dto.request.UserUpdateRequest;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.application.model.vo.ResetPasswordVO;
 import com.bluewhale.auth.application.model.vo.UserAttrVO;
 import com.bluewhale.auth.application.model.vo.UserVO;
@@ -24,7 +23,6 @@ import com.bluewhale.auth.starter.assemble.UserAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.handler.GlobalExceptionHandler;
-import com.bluewhale.common.core.query.PageQuery;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.idempotent.annotation.Idempotent;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,7 +38,6 @@ import org.springframework.web.accept.DefaultApiVersionStrategy;
 import org.springframework.web.accept.PathApiVersionResolver;
 import org.springframework.web.accept.SemanticApiVersionParser;
 
-import java.lang.reflect.Method;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -123,22 +120,6 @@ class UserControllerTest {
         vo.setAttrKey("dept");
         vo.setAttrValue("10");
         return vo;
-    }
-
-    /**
-     * 断言控制器方法声明了预期的权限码
-     *
-     * @param methodName 方法名
-     * @param permValue 期望的权限码
-     * @param parameterTypes 方法参数类型
-     * @throws NoSuchMethodException 方法不存在时抛出
-     */
-    private static void assertPermission(String methodName, String permValue, Class<?>... parameterTypes)
-            throws NoSuchMethodException {
-        Method method = UserController.class.getMethod(methodName, parameterTypes);
-        RequirePermission annotation = method.getAnnotation(RequirePermission.class);
-        assertThat(annotation).as("@RequirePermission 缺失: %s", methodName).isNotNull();
-        assertThat(annotation.value()).as("@RequirePermission value 不符: %s", methodName).isEqualTo(permValue);
     }
 
     /**
@@ -314,20 +295,8 @@ class UserControllerTest {
     }
 
     @Test
-    @DisplayName("权限契约：各端点 @RequirePermission / @AuditLog / @Idempotent 均就位")
-    void endpointsShouldDeclarePermissionAndAuditContract() throws Exception {
-        assertPermission("page", "sys:user:list", PageQuery.class, String.class);
-        assertPermission("detail", "sys:user:list", Long.class);
-        assertPermission("create", "sys:user:add", UserCreateRequest.class);
-        assertPermission("update", "sys:user:edit", Long.class, UserUpdateRequest.class);
-        assertPermission("delete", "sys:user:delete", Long.class);
-        assertPermission("resetPassword", "sys:user:resetpwd", Long.class);
-        assertPermission("changeStatus", "sys:user:status", Long.class, UserStatusRequest.class);
-        assertPermission("assignRoles", "sys:user:assign", Long.class, AssignRolesRequest.class);
-        assertPermission("roleIds", "sys:user:list", Long.class);
-        assertPermission("attrs", "sys:user:list", Long.class);
-        assertPermission("updateAttrs", "sys:user:edit", Long.class, UpdateAttrsRequest.class);
-
+    @DisplayName("审计与幂等契约：写操作 @AuditLog / @Idempotent 均就位")
+    void endpointsShouldDeclareAuditContract() throws Exception {
         assertAuditLog("create", UserCreateRequest.class);
         assertAuditLog("update", Long.class, UserUpdateRequest.class);
         assertAuditLog("delete", Long.class);

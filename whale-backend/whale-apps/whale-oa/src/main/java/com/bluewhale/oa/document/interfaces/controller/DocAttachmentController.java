@@ -1,6 +1,5 @@
 package com.bluewhale.oa.document.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.oa.document.application.service.DocReadAccessGuard;
 import com.bluewhale.oa.document.domain.gateway.DocumentFileGateway;
 import com.bluewhale.oa.document.domain.model.DocAttachment;
@@ -42,7 +41,6 @@ public class DocAttachmentController {
      * @return 文件流
      */
     @GetMapping("/{docType}/{docId}/{attachmentId}/download")
-    @RequirePermission("sys:oa:document:download")
     public ResponseEntity<byte[]> download(@PathVariable String docType,
                                            @PathVariable Long docId,
                                            @PathVariable Long attachmentId) {

@@ -1,6 +1,5 @@
 package com.bluewhale.erp.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -45,7 +44,6 @@ public class ErpItemController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:item:list")
     public Result<PageResult<ErpItemVO>> page(ErpItemQueryRequest request) {
         return Result.ok(erpItemService.page(request));
     }
@@ -57,7 +55,6 @@ public class ErpItemController {
      * @return 物料详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:erp:item:list")
     public Result<ErpItemVO> detail(@PathVariable Long id) {
         return Result.ok(erpItemService.getDetail(id));
     }
@@ -69,7 +66,6 @@ public class ErpItemController {
      * @return 新增后的物料
      */
     @PostMapping
-    @RequirePermission("sys:erp:item:add")
     @AuditLog(operation = "新增物料", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<ErpItemVO> create(@Valid @RequestBody ErpItemSaveRequest request) {
         return Result.ok(erpItemService.create(request));
@@ -83,7 +79,6 @@ public class ErpItemController {
      * @return 更新后的物料
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:erp:item:edit")
     @AuditLog(operation = "更新物料", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<ErpItemVO> update(@PathVariable Long id, @Valid @RequestBody ErpItemSaveRequest request) {
         return Result.ok(erpItemService.update(id, request));
@@ -96,7 +91,6 @@ public class ErpItemController {
      * @return 空响应体
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:erp:item:delete")
     @AuditLog(operation = "删除物料", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         erpItemService.delete(id);

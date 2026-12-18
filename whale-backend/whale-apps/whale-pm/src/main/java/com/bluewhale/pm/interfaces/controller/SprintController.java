@@ -1,6 +1,5 @@
 package com.bluewhale.pm.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -49,7 +48,6 @@ public class SprintController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:pm:sprint:list")
     public Result<PageResult<SprintVO>> page(@Valid SprintQueryRequest request,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
         return Result.ok(sprintAppService.page(request, operatorId(userHeader)));
@@ -63,7 +61,6 @@ public class SprintController {
      * @return 迭代详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:pm:sprint:list")
     public Result<SprintVO> detail(@PathVariable Long id,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
         return Result.ok(sprintAppService.getDetail(id, operatorId(userHeader)));
@@ -77,7 +74,6 @@ public class SprintController {
      * @return 创建后的迭代
      */
     @PostMapping
-    @RequirePermission("sys:pm:sprint:manage")
     @AuditLog(operation = "创建迭代", type = OperateType.CREATE, targetType = TARGET_SPRINT)
     public Result<SprintVO> create(@Valid @RequestBody SprintSaveRequest request,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
@@ -93,7 +89,6 @@ public class SprintController {
      * @return 更新后的迭代
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:pm:sprint:manage")
     @AuditLog(operation = "更新迭代", type = OperateType.UPDATE, targetType = TARGET_SPRINT)
     public Result<SprintVO> update(@PathVariable Long id, @Valid @RequestBody SprintSaveRequest request,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
@@ -108,7 +103,6 @@ public class SprintController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:pm:sprint:manage")
     @AuditLog(operation = "删除迭代", type = OperateType.DELETE, targetType = TARGET_SPRINT)
     public Result<Void> delete(@PathVariable Long id,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
@@ -124,7 +118,6 @@ public class SprintController {
      * @return 启动后的迭代
      */
     @PutMapping("/{id}/start")
-    @RequirePermission("sys:pm:sprint:manage")
     @AuditLog(operation = "启动迭代", type = OperateType.UPDATE, targetType = TARGET_SPRINT)
     public Result<SprintVO> start(@PathVariable Long id,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
@@ -139,7 +132,6 @@ public class SprintController {
      * @return 关闭后的迭代
      */
     @PutMapping("/{id}/close")
-    @RequirePermission("sys:pm:sprint:manage")
     @AuditLog(operation = "关闭迭代", type = OperateType.UPDATE, targetType = TARGET_SPRINT)
     public Result<SprintVO> close(@PathVariable Long id,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
@@ -154,7 +146,6 @@ public class SprintController {
      * @return 工作项列表
      */
     @GetMapping("/{id}/item")
-    @RequirePermission("sys:pm:sprint:list")
     public Result<List<WorkItemVO>> listItems(@PathVariable Long id,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
         return Result.ok(sprintAppService.listItems(id, operatorId(userHeader)));
@@ -169,7 +160,6 @@ public class SprintController {
      * @return 成功加入数量
      */
     @PostMapping("/{id}/item")
-    @RequirePermission("sys:pm:sprint:manage")
     @AuditLog(operation = "迭代加入工作项", type = OperateType.UPDATE, targetType = TARGET_SPRINT)
     public Result<Integer> addItems(@PathVariable Long id, @Valid @RequestBody SprintItemRequest request,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
@@ -185,7 +175,6 @@ public class SprintController {
      * @return 空结果
      */
     @DeleteMapping("/{id}/item/{itemId}")
-    @RequirePermission("sys:pm:sprint:manage")
     @AuditLog(operation = "迭代移出工作项", type = OperateType.UPDATE, targetType = TARGET_SPRINT)
     public Result<Void> removeItem(@PathVariable Long id, @PathVariable Long itemId,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {

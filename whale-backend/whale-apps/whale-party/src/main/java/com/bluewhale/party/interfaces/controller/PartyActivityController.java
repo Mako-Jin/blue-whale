@@ -1,6 +1,5 @@
 package com.bluewhale.party.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -11,7 +10,6 @@ import com.bluewhale.party.activity.application.service.ActivityAppService;
 import com.bluewhale.party.activity.application.view.ActivityView;
 import com.bluewhale.party.activity.domain.model.PartyActivityQuery;
 import com.bluewhale.party.common.PartyActor;
-import com.bluewhale.party.common.PartyPermissions;
 import com.bluewhale.party.interfaces.support.PageParams;
 import com.bluewhale.party.interfaces.support.PartyActorContext;
 import jakarta.servlet.http.HttpServletRequest;
@@ -58,7 +56,6 @@ public class PartyActivityController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(PartyPermissions.ACTIVITY_LIST)
     public Result<PageResult<ActivityView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "branchId", required = false) Long branchId,
@@ -93,7 +90,6 @@ public class PartyActivityController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(PartyPermissions.ACTIVITY_LIST)
     public Result<ActivityView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(activityAppService.detail(id, actor(request)));
     }
@@ -106,7 +102,6 @@ public class PartyActivityController {
      * @return 视图
      */
     @PostMapping
-    @RequirePermission(PartyPermissions.ACTIVITY_MANAGE)
     @AuditLog(operation = "新建组织生活", type = OperateType.CREATE, targetType = "pty_activity")
     public Result<ActivityView> create(@Valid @RequestBody ActivitySaveCommand command,
                                        HttpServletRequest request) {
@@ -122,7 +117,6 @@ public class PartyActivityController {
      * @return 视图
      */
     @PutMapping("/{id}")
-    @RequirePermission(PartyPermissions.ACTIVITY_MANAGE)
     @AuditLog(operation = "编辑组织生活", type = OperateType.UPDATE, targetType = "pty_activity")
     public Result<ActivityView> update(@PathVariable("id") Long id,
                                        @Valid @RequestBody ActivitySaveCommand command,
@@ -140,7 +134,6 @@ public class PartyActivityController {
      * @return 视图
      */
     @PostMapping("/{id}/complete")
-    @RequirePermission(PartyPermissions.ACTIVITY_MANAGE)
     @AuditLog(operation = "标记组织生活完成", type = OperateType.UPDATE, targetType = "pty_activity")
     public Result<ActivityView> complete(
             @PathVariable("id") Long id,
@@ -159,7 +152,6 @@ public class PartyActivityController {
      * @return 视图
      */
     @PostMapping("/{id}/archive")
-    @RequirePermission(PartyPermissions.ACTIVITY_MANAGE)
     @AuditLog(operation = "归档组织生活", type = OperateType.UPDATE, targetType = "pty_activity")
     public Result<ActivityView> archive(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(activityAppService.archive(id, actor(request)));
@@ -174,7 +166,6 @@ public class PartyActivityController {
      * @return 视图（含签到明细）
      */
     @PostMapping("/{id}/signin")
-    @RequirePermission(PartyPermissions.ACTIVITY_MANAGE)
     @AuditLog(operation = "组织生活签到", type = OperateType.UPDATE, targetType = "pty_activity_signin")
     public Result<ActivityView> signin(@PathVariable("id") Long id,
                                        @Valid @RequestBody ActivitySigninCommand command,

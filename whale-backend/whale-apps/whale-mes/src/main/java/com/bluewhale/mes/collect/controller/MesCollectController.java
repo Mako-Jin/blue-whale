@@ -1,6 +1,5 @@
 package com.bluewhale.mes.collect.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -54,7 +53,6 @@ public class MesCollectController {
      * @return 采集设备视图
      */
     @PostMapping("/device")
-    @RequirePermission("sys:mes:collect:manage")
     @AuditLog(operation = "MES 采集设备保存", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<MesCollectDeviceVO> saveDevice(@Valid @RequestBody MesCollectDeviceSaveRequest request) {
         return Result.ok(collectService.saveDevice(request));
@@ -67,7 +65,6 @@ public class MesCollectController {
      * @return 分页结果
      */
     @GetMapping("/device/page")
-    @RequirePermission("sys:mes:equipment:list")
     public Result<PageResult<MesCollectDeviceVO>> pageDevices(MesCollectDeviceQueryRequest request) {
         return Result.ok(collectService.pageDevices(request));
     }
@@ -79,7 +76,6 @@ public class MesCollectController {
      * @return 采集设备视图
      */
     @PostMapping("/device/{deviceCode}/heartbeat")
-    @RequirePermission("sys:mes:collect:manage")
     @AuditLog(operation = "MES 采集设备心跳", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<MesCollectDeviceVO> heartbeat(@PathVariable String deviceCode) {
         return Result.ok(collectService.heartbeat(deviceCode));
@@ -92,7 +88,6 @@ public class MesCollectController {
      * @return 采集点视图
      */
     @PostMapping("/point")
-    @RequirePermission("sys:mes:collect:manage")
     @AuditLog(operation = "MES 采集点保存", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<MesCollectPointVO> savePoint(@Valid @RequestBody MesCollectPointSaveRequest request) {
         return Result.ok(collectService.savePoint(request));
@@ -105,7 +100,6 @@ public class MesCollectController {
      * @return 分页结果
      */
     @GetMapping("/point/page")
-    @RequirePermission("sys:mes:equipment:list")
     public Result<PageResult<MesCollectPointVO>> pagePoints(MesCollectPointQueryRequest request) {
         return Result.ok(collectService.pagePoints(request));
     }
@@ -117,7 +111,6 @@ public class MesCollectController {
      * @return 分页结果
      */
     @GetMapping("/sample/page")
-    @RequirePermission("sys:mes:equipment:list")
     public Result<PageResult<MesMetricSampleVO>> pageSamples(MesMetricSampleQueryRequest request) {
         return Result.ok(collectService.pageSamples(request));
     }
@@ -129,7 +122,6 @@ public class MesCollectController {
      * @return 看板视图
      */
     @PostMapping("/board")
-    @RequirePermission("sys:mes:collect:manage")
     @AuditLog(operation = "MES 看板配置保存", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<MesCollectBoardVO> saveBoard(@Valid @RequestBody MesCollectBoardSaveRequest request) {
         return Result.ok(collectService.saveBoard(request));
@@ -142,7 +134,6 @@ public class MesCollectController {
      * @return 分页结果
      */
     @GetMapping("/board/page")
-    @RequirePermission("sys:mes:equipment:list")
     public Result<PageResult<MesCollectBoardVO>> pageBoards(MesCollectBoardQueryRequest request) {
         return Result.ok(collectService.pageBoards(request));
     }
@@ -154,7 +145,6 @@ public class MesCollectController {
      * @return 看板数据
      */
     @GetMapping("/board/{boardCode}/data")
-    @RequirePermission("sys:mes:equipment:list")
     public Result<MesCollectBoardDataVO> boardData(@PathVariable String boardCode) {
         return Result.ok(collectService.boardData(boardCode));
     }
@@ -166,7 +156,6 @@ public class MesCollectController {
      * @return 归档策略视图
      */
     @PostMapping("/archive")
-    @RequirePermission("sys:mes:collect:manage")
     @AuditLog(operation = "MES 归档策略保存", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<MesArchivePolicyVO> saveArchivePolicy(@Valid @RequestBody MesArchivePolicySaveRequest request) {
         return Result.ok(collectService.saveArchivePolicy(request));
@@ -179,7 +168,6 @@ public class MesCollectController {
      * @return 分页结果
      */
     @GetMapping("/archive/page")
-    @RequirePermission("sys:mes:equipment:list")
     public Result<PageResult<MesArchivePolicyVO>> pageArchivePolicies(MesArchivePolicyQueryRequest request) {
         return Result.ok(collectService.pageArchivePolicies(request));
     }
@@ -191,7 +179,6 @@ public class MesCollectController {
      * @return 归档策略视图
      */
     @PostMapping("/archive/{id}/run")
-    @RequirePermission("sys:mes:collect:manage")
     @AuditLog(operation = "MES 归档执行", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesArchivePolicyVO> runArchive(@PathVariable Long id) {
         return Result.ok(collectService.runArchive(id));

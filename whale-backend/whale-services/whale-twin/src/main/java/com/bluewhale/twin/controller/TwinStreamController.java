@@ -1,6 +1,5 @@
 package com.bluewhale.twin.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.twin.service.TwinStreamService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -29,7 +28,6 @@ public class TwinStreamController {
      * @return SSE 发射器
      */
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    @RequirePermission("sys:twin:scene")
     public SseEmitter stream(@PathVariable("sceneId") Long sceneId) {
         return streamService.subscribe(sceneId);
     }

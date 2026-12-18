@@ -1,6 +1,5 @@
 package com.bluewhale.doc.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.web.WebHeaders;
 import com.bluewhale.doc.application.service.DocCollabService;
@@ -38,7 +37,6 @@ public class DocCollabController {
      * @return ticket 与有效期
      */
     @PostMapping("/ws-ticket")
-    @RequirePermission("sys:doc:page:edit")
     public Result<DocWsTicketVO> ticket(@Valid @RequestBody DocWsTicketRequest request,
                                         HttpServletRequest httpRequest) {
         Long userId = UserContext.requireUserId(httpRequest);

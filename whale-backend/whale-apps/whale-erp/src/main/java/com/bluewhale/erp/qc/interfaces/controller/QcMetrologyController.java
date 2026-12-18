@@ -1,6 +1,5 @@
 package com.bluewhale.erp.qc.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -55,7 +54,6 @@ public class QcMetrologyController {
      * @return 量具分页
      */
     @GetMapping("/tool/page")
-    @RequirePermission("sys:erp:qc:metrology:list")
     public Result<PageResult<MeasuringToolView>> pageTools(
             @ModelAttribute QcQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -74,7 +72,6 @@ public class QcMetrologyController {
      * @return 到期量具列表
      */
     @GetMapping("/tool/expiring")
-    @RequirePermission("sys:erp:qc:metrology:list")
     public Result<List<CalibrationDueView>> listExpiringTools(
             @RequestParam(value = "days", required = false) Integer days) {
         return Result.ok(metrologyAppService.listCalibrationDue(days));
@@ -86,7 +83,6 @@ public class QcMetrologyController {
      * @return 冻结数量
      */
     @PostMapping("/tool/freeze-overdue")
-    @RequirePermission("sys:erp:qc:metrology:update")
     @AuditLog(operation = "冻结超期量具", targetType = "erp_qc_measuring_tool", type = OperateType.UPDATE)
     public Result<Integer> freezeOverdueTools() {
         return Result.ok(metrologyAppService.freezeOverdueTools());
@@ -99,7 +95,6 @@ public class QcMetrologyController {
      * @return 量具
      */
     @PostMapping("/tool")
-    @RequirePermission("sys:erp:qc:metrology:add")
     @AuditLog(operation = "新增计量器具", targetType = "erp_qc_measuring_tool", type = OperateType.CREATE)
     public Result<MeasuringToolView> createTool(@Valid @RequestBody MeasuringToolSaveCommand command) {
         return Result.ok(metrologyAppService.createTool(command));
@@ -113,7 +108,6 @@ public class QcMetrologyController {
      * @return 量具
      */
     @PutMapping("/tool/{toolNo}")
-    @RequirePermission("sys:erp:qc:metrology:update")
     @AuditLog(operation = "编辑计量器具", targetType = "erp_qc_measuring_tool", type = OperateType.UPDATE)
     public Result<MeasuringToolView> updateTool(@PathVariable String toolNo,
                                                 @Valid @RequestBody MeasuringToolSaveCommand command) {
@@ -131,7 +125,6 @@ public class QcMetrologyController {
      * @return 校准计划分页
      */
     @GetMapping("/plan/page")
-    @RequirePermission("sys:erp:qc:metrology:list")
     public Result<PageResult<CalibrationPlanView>> pagePlans(
             @ModelAttribute QcQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -150,7 +143,6 @@ public class QcMetrologyController {
      * @return 校准计划
      */
     @PostMapping("/plan")
-    @RequirePermission("sys:erp:qc:metrology:add")
     @AuditLog(operation = "新增校准计划", targetType = "erp_qc_calibration_plan", type = OperateType.CREATE)
     public Result<CalibrationPlanView> createPlan(@Valid @RequestBody CalibrationPlanSaveCommand command) {
         return Result.ok(metrologyAppService.createPlan(command));
@@ -164,7 +156,6 @@ public class QcMetrologyController {
      * @return 校准计划
      */
     @PutMapping("/plan/{id}")
-    @RequirePermission("sys:erp:qc:metrology:update")
     @AuditLog(operation = "编辑校准计划", targetType = "erp_qc_calibration_plan", type = OperateType.UPDATE)
     public Result<CalibrationPlanView> updatePlan(@PathVariable Long id,
                                                   @Valid @RequestBody CalibrationPlanSaveCommand command) {
@@ -182,7 +173,6 @@ public class QcMetrologyController {
      * @return 校准记录分页
      */
     @GetMapping("/record/page")
-    @RequirePermission("sys:erp:qc:metrology:list")
     public Result<PageResult<CalibrationRecordView>> pageRecords(
             @ModelAttribute QcQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -201,7 +191,6 @@ public class QcMetrologyController {
      * @return 校准记录
      */
     @PostMapping("/record")
-    @RequirePermission("sys:erp:qc:metrology:calibrate")
     @AuditLog(operation = "登记量具校准", targetType = "erp_qc_calibration_record", type = OperateType.CREATE)
     public Result<CalibrationRecordView> calibrate(@Valid @RequestBody CalibrationRecordCommand command) {
         return Result.ok(metrologyAppService.calibrate(command));
@@ -218,7 +207,6 @@ public class QcMetrologyController {
      * @return 借还记录分页
      */
     @GetMapping("/loan/page")
-    @RequirePermission("sys:erp:qc:metrology:list")
     public Result<PageResult<ToolLoanView>> pageLoans(
             @ModelAttribute QcQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -237,7 +225,6 @@ public class QcMetrologyController {
      * @return 借还记录
      */
     @PostMapping("/loan")
-    @RequirePermission("sys:erp:qc:metrology:add")
     @AuditLog(operation = "量具借出登记", targetType = "erp_qc_tool_loan", type = OperateType.CREATE)
     public Result<ToolLoanView> createLoan(@Valid @RequestBody ToolLoanSaveCommand command) {
         return Result.ok(metrologyAppService.createLoan(command));
@@ -251,7 +238,6 @@ public class QcMetrologyController {
      * @return 借还记录
      */
     @PostMapping("/loan/{id}/return")
-    @RequirePermission("sys:erp:qc:metrology:update")
     @AuditLog(operation = "量具归还登记", targetType = "erp_qc_tool_loan", type = OperateType.UPDATE)
     public Result<ToolLoanView> returnLoan(@PathVariable Long id,
                                            @Valid @RequestBody ToolLoanReturnCommand command) {

@@ -1,6 +1,5 @@
 package com.bluewhale.erp.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -45,7 +44,6 @@ public class ErpSupplierController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:supplier:list")
     public Result<PageResult<ErpSupplierVO>> page(ErpSupplierQueryRequest request) {
         return Result.ok(erpSupplierService.page(request));
     }
@@ -57,7 +55,6 @@ public class ErpSupplierController {
      * @return 供应商详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:erp:supplier:list")
     public Result<ErpSupplierVO> detail(@PathVariable Long id) {
         return Result.ok(erpSupplierService.getDetail(id));
     }
@@ -69,7 +66,6 @@ public class ErpSupplierController {
      * @return 新增后的供应商
      */
     @PostMapping
-    @RequirePermission("sys:erp:supplier:add")
     @AuditLog(operation = "新增供应商", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<ErpSupplierVO> create(@Valid @RequestBody ErpSupplierSaveRequest request) {
         return Result.ok(erpSupplierService.create(request));
@@ -83,7 +79,6 @@ public class ErpSupplierController {
      * @return 更新后的供应商
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:erp:supplier:edit")
     @AuditLog(operation = "更新供应商", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<ErpSupplierVO> update(@PathVariable Long id, @Valid @RequestBody ErpSupplierSaveRequest request) {
         return Result.ok(erpSupplierService.update(id, request));
@@ -96,7 +91,6 @@ public class ErpSupplierController {
      * @return 空响应体
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:erp:supplier:delete")
     @AuditLog(operation = "删除供应商", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         erpSupplierService.delete(id);

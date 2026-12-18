@@ -1,6 +1,5 @@
 package com.bluewhale.video.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.video.application.service.CatalogAppService;
 import com.bluewhale.video.application.view.CategoryView;
@@ -32,7 +31,6 @@ public class VideoCatalogController {
      * @return 分类列表
      */
     @GetMapping("/categories")
-    @RequirePermission("sys:video:browse")
     public Result<List<CategoryView>> categories() {
         return Result.ok(catalogAppService.categories());
     }
@@ -43,7 +41,6 @@ public class VideoCatalogController {
      * @return 标签列表
      */
     @GetMapping("/tags")
-    @RequirePermission("sys:video:browse")
     public Result<List<TagView>> tags() {
         return Result.ok(catalogAppService.tags());
     }
@@ -55,7 +52,6 @@ public class VideoCatalogController {
      * @return 创作者视图
      */
     @GetMapping("/creator/{id}")
-    @RequirePermission("sys:video:browse")
     public Result<CreatorView> creator(@PathVariable Long id) {
         return Result.ok(catalogAppService.creator(id));
     }

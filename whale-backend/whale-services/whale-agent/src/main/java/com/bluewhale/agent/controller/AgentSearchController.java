@@ -4,7 +4,6 @@ import com.bluewhale.agent.dto.SearchHitVO;
 import com.bluewhale.agent.service.AgentSearchService;
 import com.bluewhale.agent.support.index.SearchHit;
 import com.bluewhale.agent.support.knowledge.KnowledgePermissionContext;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -44,7 +43,6 @@ public class AgentSearchController {
      * @return 命中结果列表
      */
     @GetMapping("/search")
-    @RequirePermission("sys:agent:search")
     @AuditLog(operation = "知识检索", type = OperateType.QUERY, targetType = "agent_index")
     public Result<List<SearchHitVO>> search(@RequestParam("q") String q,
                                             @RequestParam(value = "topK", required = false) Integer topK,

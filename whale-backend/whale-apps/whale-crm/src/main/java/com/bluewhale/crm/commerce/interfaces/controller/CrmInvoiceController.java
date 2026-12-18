@@ -1,11 +1,9 @@
 package com.bluewhale.crm.commerce.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.commerce.application.command.InvoiceIssueCommand;
 import com.bluewhale.crm.commerce.application.command.InvoiceRedFlushCommand;
 import com.bluewhale.crm.commerce.application.command.InvoiceSaveCommand;
@@ -55,7 +53,6 @@ public class CrmInvoiceController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(CrmPermissions.INVOICE_LIST)
     public Result<PageResult<InvoiceView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "customerId", required = false) Long customerId,
@@ -86,7 +83,6 @@ public class CrmInvoiceController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(CrmPermissions.INVOICE_LIST)
     public Result<InvoiceView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(invoiceAppService.detail(id, CrmActorContext.from(request)));
     }
@@ -99,7 +95,6 @@ public class CrmInvoiceController {
      * @return 视图
      */
     @PostMapping
-    @RequirePermission(CrmPermissions.INVOICE_CREATE)
     @AuditLog(operation = "新建开票申请", type = OperateType.CREATE, targetType = "crm_invoice_request")
     public Result<InvoiceView> create(@Valid @RequestBody InvoiceSaveCommand command,
                                       HttpServletRequest request) {
@@ -115,7 +110,6 @@ public class CrmInvoiceController {
      * @return 视图
      */
     @PutMapping("/{id}")
-    @RequirePermission(CrmPermissions.INVOICE_CREATE)
     @AuditLog(operation = "编辑开票申请", type = OperateType.UPDATE, targetType = "crm_invoice_request",
             targetId = "#id")
     public Result<InvoiceView> update(@PathVariable("id") Long id,
@@ -132,7 +126,6 @@ public class CrmInvoiceController {
      * @return 视图
      */
     @PostMapping("/{id}/submit")
-    @RequirePermission(CrmPermissions.INVOICE_SUBMIT)
     @AuditLog(operation = "提交开票审批", type = OperateType.UPDATE, targetType = "crm_invoice_request",
             targetId = "#id")
     public Result<InvoiceView> submit(@PathVariable("id") Long id, HttpServletRequest request) {
@@ -148,7 +141,6 @@ public class CrmInvoiceController {
      * @return 视图
      */
     @PostMapping("/{id}/issue")
-    @RequirePermission(CrmPermissions.INVOICE_ISSUE)
     @AuditLog(operation = "登记开票记录", type = OperateType.UPDATE, targetType = "crm_invoice_request",
             targetId = "#id")
     public Result<InvoiceView> issue(@PathVariable("id") Long id,
@@ -166,7 +158,6 @@ public class CrmInvoiceController {
      * @return 视图
      */
     @PostMapping("/{id}/send")
-    @RequirePermission(CrmPermissions.INVOICE_SEND)
     @AuditLog(operation = "登记发票寄送", type = OperateType.UPDATE, targetType = "crm_invoice_request",
             targetId = "#id")
     public Result<InvoiceView> send(@PathVariable("id") Long id,
@@ -184,7 +175,6 @@ public class CrmInvoiceController {
      * @return 红冲单据视图
      */
     @PostMapping("/{id}/red-flush")
-    @RequirePermission(CrmPermissions.INVOICE_RED_FLUSH)
     @AuditLog(operation = "发票红冲", type = OperateType.CREATE, targetType = "crm_invoice_request",
             targetId = "#id")
     public Result<InvoiceView> redFlush(@PathVariable("id") Long id,
@@ -201,7 +191,6 @@ public class CrmInvoiceController {
      * @return 视图
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission(CrmPermissions.INVOICE_CREATE)
     @AuditLog(operation = "取消开票申请", type = OperateType.UPDATE, targetType = "crm_invoice_request",
             targetId = "#id")
     public Result<InvoiceView> cancel(@PathVariable("id") Long id, HttpServletRequest request) {

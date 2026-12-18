@@ -1,6 +1,5 @@
 package com.bluewhale.oa.approval.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -45,7 +44,6 @@ public class ApprovalRouteRuleController {
      * @return 规则列表
      */
     @GetMapping("/list")
-    @RequirePermission("sys:oa:approval:rule:list")
     public Result<List<ApprovalRouteRuleView>> list(@RequestParam String businessType) {
         return Result.ok(approvalRouteRuleAppService.list(businessType));
     }
@@ -57,7 +55,6 @@ public class ApprovalRouteRuleController {
      * @return 规则详情
      */
     @PostMapping
-    @RequirePermission("sys:oa:approval:rule:edit")
     @AuditLog(operation = "保存审批人规则", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<ApprovalRouteRuleView> save(@Valid @RequestBody ApprovalRouteRuleSaveCommand command) {
         return Result.ok(approvalRouteRuleAppService.save(command));
@@ -70,7 +67,6 @@ public class ApprovalRouteRuleController {
      * @return 空响应体
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:oa:approval:rule:edit")
     @AuditLog(operation = "删除审批人规则", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         approvalRouteRuleAppService.delete(id);

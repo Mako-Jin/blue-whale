@@ -1,6 +1,5 @@
 package com.bluewhale.music.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -46,7 +45,6 @@ public class SongController {
      * @return 歌曲视图
      */
     @PostMapping("/song")
-    @RequirePermission("sys:music:song:add")
     @AuditLog(operation = "新增歌曲", type = OperateType.CREATE, targetType = "mu_song", recordParams = false)
     public Result<SongView> create(@Valid @RequestBody SongSaveCommand command, HttpServletRequest request) {
         return Result.ok(songAppService.create(command, UserContext.requireUserId(request)));
@@ -60,7 +58,6 @@ public class SongController {
      * @return 歌曲视图
      */
     @PutMapping("/song/{id}")
-    @RequirePermission("sys:music:song:edit")
     @AuditLog(operation = "更新歌曲", type = OperateType.UPDATE, targetType = "mu_song",
             targetId = "#id", recordParams = false)
     public Result<SongView> update(@PathVariable Long id, @Valid @RequestBody SongSaveCommand command) {
@@ -74,7 +71,6 @@ public class SongController {
      * @return 空响应
      */
     @DeleteMapping("/song/{id}")
-    @RequirePermission("sys:music:song:delete")
     @AuditLog(operation = "删除歌曲", type = OperateType.DELETE, targetType = "mu_song", targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         songAppService.delete(id);
@@ -88,7 +84,6 @@ public class SongController {
      * @return 歌曲视图
      */
     @PostMapping("/song/{id}/publish")
-    @RequirePermission("sys:music:song:publish")
     @AuditLog(operation = "上架歌曲", type = OperateType.UPDATE, targetType = "mu_song", targetId = "#id")
     public Result<SongView> publish(@PathVariable Long id) {
         return Result.ok(songAppService.publish(id));
@@ -101,7 +96,6 @@ public class SongController {
      * @return 歌曲视图
      */
     @PostMapping("/song/{id}/offline")
-    @RequirePermission("sys:music:song:publish")
     @AuditLog(operation = "下架歌曲", type = OperateType.UPDATE, targetType = "mu_song", targetId = "#id")
     public Result<SongView> offline(@PathVariable Long id) {
         return Result.ok(songAppService.offline(id));
@@ -115,7 +109,6 @@ public class SongController {
      * @return 歌曲视图
      */
     @PostMapping("/song/{id}/takedown")
-    @RequirePermission("sys:music:song:publish")
     @AuditLog(operation = "版权下架歌曲", type = OperateType.UPDATE, targetType = "mu_song", targetId = "#id")
     public Result<SongView> takedown(@PathVariable Long id, @Valid @RequestBody TakedownCommand command) {
         return Result.ok(songAppService.takedown(id, command.getReason()));
@@ -128,7 +121,6 @@ public class SongController {
      * @return 歌曲分页结果
      */
     @GetMapping("/song/page")
-    @RequirePermission("sys:music:song:list")
     public Result<PageResult<SongView>> page(@ModelAttribute SongQueryCommand command) {
         return Result.ok(songAppService.page(command));
     }
@@ -140,7 +132,6 @@ public class SongController {
      * @return 歌曲视图
      */
     @GetMapping("/song/{id}")
-    @RequirePermission("sys:music:song:list")
     public Result<SongView> detail(@PathVariable Long id) {
         return Result.ok(songAppService.detail(id));
     }

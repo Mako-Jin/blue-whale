@@ -1,6 +1,5 @@
 package com.bluewhale.crm.analytics.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -10,7 +9,6 @@ import com.bluewhale.crm.analytics.application.service.ActionPlanAppService;
 import com.bluewhale.crm.analytics.domain.model.ActionItem;
 import com.bluewhale.crm.analytics.domain.model.ActionItemQuery;
 import com.bluewhale.crm.analytics.domain.model.ActionRule;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.interfaces.support.CrmActorContext;
 import com.bluewhale.crm.interfaces.support.PageParams;
 import jakarta.servlet.http.HttpServletRequest;
@@ -55,7 +53,6 @@ public class CrmActionPlanController {
      * @return 分页结果
      */
     @GetMapping("/action-plan/page")
-    @RequirePermission(CrmPermissions.ACTION_PLAN)
     public Result<PageResult<ActionItem>> page(
             @RequestParam(value = "ruleCode", required = false) String ruleCode,
             @RequestParam(value = "status", required = false) String status,
@@ -87,7 +84,6 @@ public class CrmActionPlanController {
      * @return 新增条数
      */
     @PostMapping("/action-plan/generate")
-    @RequirePermission(CrmPermissions.ACTION_PLAN)
     @AuditLog(operation = "生成行动计划", type = OperateType.CREATE, targetType = "crm_action_item")
     public Result<Integer> generate(HttpServletRequest request) {
         return Result.ok(actionPlanAppService.generate(CrmActorContext.from(request)));
@@ -102,7 +98,6 @@ public class CrmActionPlanController {
      * @return 更新后的行动项
      */
     @PostMapping("/action-plan/{id}/close")
-    @RequirePermission(CrmPermissions.ACTION_PLAN)
     @AuditLog(operation = "关闭行动项", type = OperateType.UPDATE, targetType = "crm_action_item")
     public Result<ActionItem> closeItem(@PathVariable("id") Long id,
                                         @Valid @RequestBody ActionItemCloseCommand command,
@@ -118,7 +113,6 @@ public class CrmActionPlanController {
      * @return 规则列表
      */
     @GetMapping("/action-rule")
-    @RequirePermission(CrmPermissions.ACTION_PLAN)
     public Result<List<ActionRule>> listRules(HttpServletRequest request) {
         return Result.ok(actionPlanAppService.listRules(CrmActorContext.from(request)));
     }
@@ -131,7 +125,6 @@ public class CrmActionPlanController {
      * @return 更新后的规则
      */
     @PostMapping("/action-rule/{id}/close")
-    @RequirePermission(CrmPermissions.ACTION_PLAN)
     @AuditLog(operation = "关闭行动规则", type = OperateType.UPDATE, targetType = "crm_action_rule")
     public Result<ActionRule> closeRule(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(actionPlanAppService.closeRule(id, CrmActorContext.from(request)));

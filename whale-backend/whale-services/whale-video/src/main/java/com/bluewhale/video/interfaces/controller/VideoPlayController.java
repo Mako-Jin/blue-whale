@@ -1,6 +1,5 @@
 package com.bluewhale.video.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.tenant.TenantContext;
@@ -49,7 +48,6 @@ public class VideoPlayController {
      * @return 票据视图
      */
     @PostMapping("/play/ticket")
-    @RequirePermission("sys:video:browse")
     public Result<PlayTicketView> ticket(@Valid @RequestBody PlayTicketRequest requestBody,
                                          HttpServletRequest request) {
         return Result.ok(playAppService.issueTicket(requestBody.getContentId(),
@@ -64,7 +62,6 @@ public class VideoPlayController {
      * @return 批量票据视图
      */
     @PostMapping("/play/tickets")
-    @RequirePermission("sys:video:browse")
     public Result<PlayTicketBatchView> tickets(@Valid @RequestBody PlayTicketBatchCommand command,
                                                HttpServletRequest request) {
         return Result.ok(playAppService.issueTickets(command.getContentIds(),
@@ -79,7 +76,6 @@ public class VideoPlayController {
      * @return 空结果
      */
     @PostMapping("/play/progress")
-    @RequirePermission("sys:video:browse")
     public Result<Void> progress(@Valid @RequestBody PlayProgressCommand command, HttpServletRequest request) {
         playAppService.reportProgress(command, UserContext.requireUserId(request));
         return Result.ok();
@@ -96,7 +92,6 @@ public class VideoPlayController {
      * @return 历史分页
      */
     @GetMapping("/history")
-    @RequirePermission("sys:video:browse")
     public Result<PageResult<WatchHistoryView>> history(
             @RequestParam(value = "current", required = false) Long current,
             @RequestParam(value = "pageNum", required = false) Long pageNum,
@@ -115,7 +110,6 @@ public class VideoPlayController {
      * @return 空结果
      */
     @DeleteMapping("/history/{contentId}")
-    @RequirePermission("sys:video:browse")
     public Result<Void> deleteHistory(@PathVariable Long contentId, HttpServletRequest request) {
         playAppService.removeHistory(contentId, UserContext.requireUserId(request));
         return Result.ok();
@@ -129,7 +123,6 @@ public class VideoPlayController {
      * @return 空结果
      */
     @PostMapping("/content/{id}/like")
-    @RequirePermission("sys:video:like")
     public Result<Void> like(@PathVariable Long id, HttpServletRequest request) {
         playAppService.like(id, UserContext.requireUserId(request));
         return Result.ok();
@@ -143,7 +136,6 @@ public class VideoPlayController {
      * @return 空结果
      */
     @DeleteMapping("/content/{id}/like")
-    @RequirePermission("sys:video:like")
     public Result<Void> unlike(@PathVariable Long id, HttpServletRequest request) {
         playAppService.unlike(id, UserContext.requireUserId(request));
         return Result.ok();
@@ -157,7 +149,6 @@ public class VideoPlayController {
      * @return 空结果
      */
     @PostMapping("/content/{id}/favorite")
-    @RequirePermission("sys:video:favorite")
     public Result<Void> favorite(@PathVariable Long id, HttpServletRequest request) {
         playAppService.favorite(id, UserContext.requireUserId(request));
         return Result.ok();
@@ -171,7 +162,6 @@ public class VideoPlayController {
      * @return 空结果
      */
     @DeleteMapping("/content/{id}/favorite")
-    @RequirePermission("sys:video:favorite")
     public Result<Void> unfavorite(@PathVariable Long id, HttpServletRequest request) {
         playAppService.unfavorite(id, UserContext.requireUserId(request));
         return Result.ok();
@@ -188,7 +178,6 @@ public class VideoPlayController {
      * @return 用户侧分页
      */
     @GetMapping("/my/likes")
-    @RequirePermission("sys:video:like")
     public Result<PageResult<PublicContentView>> myLikes(
             @RequestParam(value = "current", required = false) Long current,
             @RequestParam(value = "pageNum", required = false) Long pageNum,
@@ -210,7 +199,6 @@ public class VideoPlayController {
      * @return 用户侧分页
      */
     @GetMapping("/my/favorites")
-    @RequirePermission("sys:video:favorite")
     public Result<PageResult<PublicContentView>> myFavorites(
             @RequestParam(value = "current", required = false) Long current,
             @RequestParam(value = "pageNum", required = false) Long pageNum,

@@ -1,6 +1,5 @@
 package com.bluewhale.erp.qc.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -58,7 +57,6 @@ public class QcInspectionController {
      * @return 检验单分页
      */
     @GetMapping("/inspection/page")
-    @RequirePermission("sys:erp:qc:inspection:list")
     public Result<PageResult<InspectionView>> pageInspections(
             @ModelAttribute QcQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -78,7 +76,6 @@ public class QcInspectionController {
      * @return 供应商绩效列表，合格率升序
      */
     @GetMapping("/supplier-quality/performance")
-    @RequirePermission("sys:erp:qc:inspection:list")
     public Result<List<SupplierQualityView>> listSupplierQuality(
             @RequestParam(value = "fromDate", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
@@ -94,7 +91,6 @@ public class QcInspectionController {
      * @return 检验单
      */
     @GetMapping("/inspection/{id}")
-    @RequirePermission("sys:erp:qc:inspection:list")
     public Result<InspectionView> detailInspection(@PathVariable Long id) {
         return Result.ok(qualityInspectionAppService.detailInspection(id));
     }
@@ -106,7 +102,6 @@ public class QcInspectionController {
      * @return 检验单
      */
     @PostMapping("/inspection")
-    @RequirePermission("sys:erp:qc:inspection:add")
     @AuditLog(operation = "新增质量检验单", targetType = "erp_qc_inspection_order", type = OperateType.CREATE)
     public Result<InspectionView> createInspection(@Valid @RequestBody InspectionCreateCommand command) {
         return Result.ok(qualityInspectionAppService.createInspection(command));
@@ -120,7 +115,6 @@ public class QcInspectionController {
      * @return 检验单
      */
     @PostMapping("/inspection/{id}/record")
-    @RequirePermission("sys:erp:qc:inspection:record")
     @AuditLog(operation = "录入质量检验项", targetType = "erp_qc_inspection_order", type = OperateType.UPDATE)
     public Result<InspectionView> recordInspection(@PathVariable Long id,
                                                    @Valid @RequestBody InspectionRecordCommand command) {
@@ -134,7 +128,6 @@ public class QcInspectionController {
      * @return 检验单
      */
     @PostMapping("/inspection/{id}/judge")
-    @RequirePermission("sys:erp:qc:inspection:judge")
     @AuditLog(operation = "判定质量检验单", targetType = "erp_qc_inspection_order", type = OperateType.UPDATE)
     public Result<InspectionView> judgeInspection(@PathVariable Long id) {
         return Result.ok(qualityInspectionAppService.judgeInspection(id));
@@ -151,7 +144,6 @@ public class QcInspectionController {
      * @return 不合格品单分页
      */
     @GetMapping("/ncr/page")
-    @RequirePermission("sys:erp:qc:ncr:list")
     public Result<PageResult<NcrView>> pageNcr(
             @ModelAttribute QcQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -170,7 +162,6 @@ public class QcInspectionController {
      * @return 不合格品单
      */
     @PostMapping("/ncr")
-    @RequirePermission("sys:erp:qc:ncr:dispose")
     @AuditLog(operation = "登记不合格品单", targetType = "erp_qc_ncr", type = OperateType.CREATE)
     public Result<NcrView> createNcr(@Valid @RequestBody NcrCreateCommand command) {
         return Result.ok(qualityInspectionAppService.createNcr(command));
@@ -184,7 +175,6 @@ public class QcInspectionController {
      * @return 不合格品单
      */
     @PostMapping("/ncr/{id}/dispose")
-    @RequirePermission("sys:erp:qc:ncr:dispose")
     @AuditLog(operation = "处置不合格品单", targetType = "erp_qc_ncr", type = OperateType.UPDATE)
     public Result<NcrView> disposeNcr(@PathVariable Long id, @Valid @RequestBody NcrDisposeCommand command) {
         return Result.ok(qualityInspectionAppService.disposeNcr(id, command));
@@ -198,7 +188,6 @@ public class QcInspectionController {
      * @return 不合格品单
      */
     @PostMapping("/ncr/{id}/close")
-    @RequirePermission("sys:erp:qc:ncr:close")
     @AuditLog(operation = "关闭不合格品单", targetType = "erp_qc_ncr", type = OperateType.UPDATE)
     public Result<NcrView> closeNcr(@PathVariable Long id, @Valid @RequestBody NcrCloseCommand command) {
         return Result.ok(qualityInspectionAppService.closeNcr(id, command));
@@ -212,7 +201,6 @@ public class QcInspectionController {
      * @return 不合格品单
      */
     @PostMapping("/ncr/{id}/close-request")
-    @RequirePermission("sys:erp:qc:ncr:close")
     @AuditLog(operation = "提交不合格品关闭审批", targetType = "erp_qc_ncr", type = OperateType.UPDATE)
     public Result<NcrView> requestNcrClose(@PathVariable Long id,
                                            @Valid @RequestBody NcrCloseRequestCommand command) {
@@ -227,7 +215,6 @@ public class QcInspectionController {
      * @return 不合格品单
      */
     @PostMapping("/ncr/{id}/close-approve")
-    @RequirePermission("sys:erp:qc:ncr:dispose")
     @AuditLog(operation = "审批通过不合格品关闭", targetType = "erp_qc_ncr", type = OperateType.UPDATE)
     public Result<NcrView> approveNcrClose(@PathVariable Long id,
                                            @Valid @RequestBody NcrCloseApprovalCommand command) {
@@ -242,7 +229,6 @@ public class QcInspectionController {
      * @return 不合格品单
      */
     @PostMapping("/ncr/{id}/close-reject")
-    @RequirePermission("sys:erp:qc:ncr:dispose")
     @AuditLog(operation = "驳回不合格品关闭", targetType = "erp_qc_ncr", type = OperateType.UPDATE)
     public Result<NcrView> rejectNcrClose(@PathVariable Long id,
                                           @Valid @RequestBody NcrCloseApprovalCommand command) {
@@ -256,7 +242,6 @@ public class QcInspectionController {
      * @return 追溯视图
      */
     @GetMapping("/traceability")
-    @RequirePermission("sys:erp:qc:inspection:list")
     public Result<TraceabilityView> traceLot(@RequestParam("lotNo") String lotNo) {
         return Result.ok(qualityInspectionAppService.traceLot(lotNo));
     }
@@ -272,7 +257,6 @@ public class QcInspectionController {
      * @return 质量成本分页
      */
     @GetMapping("/quality-cost/page")
-    @RequirePermission("sys:erp:qc:quality-cost:list")
     public Result<PageResult<QualityCostView>> pageQualityCost(
             @ModelAttribute QcQuery query,
             @RequestParam(value = "current", required = false) Long current,

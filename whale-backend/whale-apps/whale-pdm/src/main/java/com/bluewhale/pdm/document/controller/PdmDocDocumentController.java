@@ -1,6 +1,5 @@
 package com.bluewhale.pdm.document.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.exception.BizException;
@@ -71,7 +70,6 @@ public class PdmDocDocumentController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:pdm:doc:list")
     public Result<PageResult<PdmDocDocumentVO>> page(PdmDocDocumentQueryRequest request,
                                                      HttpServletRequest servletRequest) {
         return Result.ok(documentService.page(request, PdmDocViewer.of(servletRequest)));
@@ -87,7 +85,6 @@ public class PdmDocDocumentController {
      * @return CSV 文件流
      */
     @GetMapping("/export")
-    @RequirePermission("sys:pdm:doc:export")
     @AuditLog(module = "PDM 图文档", type = OperateType.EXPORT, operation = "导出图文档列表")
     public ResponseEntity<byte[]> export(PdmDocDocumentQueryRequest request, HttpServletRequest servletRequest) {
         PdmDocExport export = documentService.export(request, PdmDocViewer.of(servletRequest));
@@ -109,7 +106,6 @@ public class PdmDocDocumentController {
      * @return 文档视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:pdm:doc:list")
     public Result<PdmDocDocumentVO> detail(@PathVariable Long id, HttpServletRequest servletRequest) {
         return Result.ok(documentService.detail(id, PdmDocViewer.of(servletRequest)));
     }
@@ -122,7 +118,6 @@ public class PdmDocDocumentController {
      * @return 版本列表
      */
     @GetMapping("/{id}/versions")
-    @RequirePermission("sys:pdm:doc:list")
     public Result<List<PdmDocVersionVO>> versions(@PathVariable Long id,
                                                   HttpServletRequest servletRequest) {
         return Result.ok(documentService.versions(id, PdmDocViewer.of(servletRequest)));
@@ -136,7 +131,6 @@ public class PdmDocDocumentController {
      * @return 文档视图
      */
     @PostMapping
-    @RequirePermission("sys:pdm:doc:add")
     @AuditLog(module = "PDM 图文档", type = OperateType.CREATE, operation = "新建图文档")
     public Result<PdmDocDocumentVO> create(@Valid @RequestBody PdmDocDocumentSaveRequest request,
                                            HttpServletRequest servletRequest) {
@@ -154,7 +148,6 @@ public class PdmDocDocumentController {
      * @return 文档视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:pdm:doc:edit")
     @AuditLog(module = "PDM 图文档", type = OperateType.UPDATE, operation = "更新图文档")
     public Result<PdmDocDocumentVO> update(@PathVariable Long id,
                                            @Valid @RequestBody PdmDocDocumentSaveRequest request,
@@ -172,7 +165,6 @@ public class PdmDocDocumentController {
      * @return 空响应
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:pdm:doc:delete")
     @AuditLog(module = "PDM 图文档", type = OperateType.DELETE, operation = "删除图文档")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest servletRequest) {
         documentService.delete(id,
@@ -191,7 +183,6 @@ public class PdmDocDocumentController {
      * @return 版本视图
      */
     @PostMapping("/{id}/versions")
-    @RequirePermission("sys:pdm:doc:version")
     @AuditLog(module = "PDM 图文档", type = OperateType.UPDATE, operation = "上传图文档版本")
     public Result<PdmDocVersionVO> uploadVersion(@PathVariable Long id,
                                                  @RequestPart("file") MultipartFile file,
@@ -210,7 +201,6 @@ public class PdmDocDocumentController {
      * @return 文档视图
      */
     @PostMapping("/{id}/checkout")
-    @RequirePermission("sys:pdm:doc:checkout")
     @AuditLog(module = "PDM 图文档", type = OperateType.OTHER, operation = "检出图文档")
     public Result<PdmDocDocumentVO> checkOut(@PathVariable Long id, HttpServletRequest servletRequest) {
         return Result.ok(documentService.checkOut(id, PdmDocViewer.of(servletRequest)));
@@ -226,7 +216,6 @@ public class PdmDocDocumentController {
      * @return 版本视图
      */
     @PostMapping("/{id}/checkin")
-    @RequirePermission("sys:pdm:doc:version")
     @AuditLog(module = "PDM 图文档", type = OperateType.UPDATE, operation = "检入图文档")
     public Result<PdmDocVersionVO> checkIn(@PathVariable Long id,
                                            @RequestPart("file") MultipartFile file,
@@ -245,7 +234,6 @@ public class PdmDocDocumentController {
      * @return 版本视图
      */
     @PostMapping("/{id}/versions/{versionId}/release")
-    @RequirePermission("sys:pdm:doc:release")
     @AuditLog(module = "PDM 图文档", type = OperateType.UPDATE, operation = "发布图文档版本")
     public Result<PdmDocVersionVO> release(@PathVariable Long id,
                                            @PathVariable Long versionId,
@@ -264,7 +252,6 @@ public class PdmDocDocumentController {
      * @return 新版本视图
      */
     @PostMapping("/{id}/versions/{versionId}/rollback")
-    @RequirePermission("sys:pdm:doc:rollback")
     @AuditLog(module = "PDM 图文档", type = OperateType.UPDATE, operation = "回滚图文档版本")
     public Result<PdmDocVersionVO> rollback(@PathVariable Long id,
                                             @PathVariable Long versionId,
@@ -283,7 +270,6 @@ public class PdmDocDocumentController {
      * @return 下载票据
      */
     @PostMapping("/{id}/versions/{versionId}/download-ticket")
-    @RequirePermission("sys:pdm:doc:download")
     @AuditLog(module = "PDM 图文档", type = OperateType.OTHER, operation = "申请图文档下载票据")
     public Result<PdmDocDownloadTicketVO> downloadTicket(@PathVariable Long id, @PathVariable Long versionId,
                                                          HttpServletRequest request) {
@@ -299,7 +285,6 @@ public class PdmDocDocumentController {
      * @return 文件流
      */
     @GetMapping("/{id}/versions/{versionId}/content")
-    @RequirePermission("sys:pdm:doc:download")
     @AuditLog(module = "PDM 图文档", type = OperateType.OTHER, operation = "下载图文档")
     public ResponseEntity<byte[]> download(@PathVariable Long id, @PathVariable Long versionId,
                                            @RequestParam(value = "ticket", required = false) String ticket,

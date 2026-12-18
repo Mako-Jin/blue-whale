@@ -1,11 +1,9 @@
 package com.bluewhale.crm.commerce.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.commerce.application.command.QuoteSaveCommand;
 import com.bluewhale.crm.commerce.application.service.QuoteAppService;
 import com.bluewhale.crm.commerce.application.view.QuoteView;
@@ -52,7 +50,6 @@ public class QuoteController {
      * @return 报价分页
      */
     @GetMapping("/page")
-    @RequirePermission(CrmPermissions.QUOTE_LIST)
     public Result<PageResult<QuoteView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "opportunityId", required = false) Long opportunityId,
@@ -83,7 +80,6 @@ public class QuoteController {
      * @return 报价视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(CrmPermissions.QUOTE_LIST)
     public Result<QuoteView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(quoteAppService.detail(id, CrmActorContext.from(request)));
     }
@@ -96,7 +92,6 @@ public class QuoteController {
      * @return 报价视图
      */
     @PostMapping
-    @RequirePermission(CrmPermissions.QUOTE_CREATE)
     @AuditLog(operation = "新建报价", type = OperateType.CREATE, targetType = "crm_quote")
     public Result<QuoteView> create(@Valid @RequestBody QuoteSaveCommand command,
                                     HttpServletRequest request) {
@@ -112,7 +107,6 @@ public class QuoteController {
      * @return 报价视图
      */
     @PutMapping("/{id}")
-    @RequirePermission(CrmPermissions.QUOTE_UPDATE)
     @AuditLog(operation = "编辑报价", type = OperateType.UPDATE, targetType = "crm_quote", targetId = "#id")
     public Result<QuoteView> update(@PathVariable("id") Long id,
                                     @Valid @RequestBody QuoteSaveCommand command,
@@ -128,7 +122,6 @@ public class QuoteController {
      * @return 报价视图
      */
     @PostMapping("/{id}/submit")
-    @RequirePermission(CrmPermissions.QUOTE_SUBMIT)
     @AuditLog(operation = "提交报价审批", type = OperateType.UPDATE, targetType = "crm_quote", targetId = "#id")
     public Result<QuoteView> submit(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(quoteAppService.submit(id, CrmActorContext.from(request)));
@@ -142,7 +135,6 @@ public class QuoteController {
      * @return 新版本报价视图
      */
     @PostMapping("/{id}/revise")
-    @RequirePermission(CrmPermissions.QUOTE_REVISE)
     @AuditLog(operation = "报价改价新版本", type = OperateType.UPDATE, targetType = "crm_quote", targetId = "#id")
     public Result<QuoteView> revise(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(quoteAppService.revise(id, CrmActorContext.from(request)));

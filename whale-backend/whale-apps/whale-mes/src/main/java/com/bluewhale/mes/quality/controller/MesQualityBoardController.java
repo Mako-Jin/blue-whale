@@ -1,6 +1,5 @@
 package com.bluewhale.mes.quality.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.mes.quality.service.MesInspectionService;
 import com.bluewhale.mes.quality.vo.MesQualityBoardVO;
@@ -30,7 +29,6 @@ public class MesQualityBoardController {
      * @return 看板视图
      */
     @GetMapping
-    @RequirePermission("sys:mes:quality:list")
     public Result<MesQualityBoardVO> board(@RequestParam(required = false) String boardDate,
                                            @RequestParam(required = false) Long lineId) {
         return Result.ok(inspectionService.board(boardDate, lineId));

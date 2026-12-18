@@ -1,12 +1,10 @@
 package com.bluewhale.lms.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.lms.common.LmsActor;
-import com.bluewhale.lms.common.LmsPermissions;
 import com.bluewhale.lms.credit.application.command.CreditAccrueCommand;
 import com.bluewhale.lms.credit.application.service.CreditAppService;
 import com.bluewhale.lms.credit.application.view.CreditLedgerView;
@@ -47,7 +45,6 @@ public class CreditController {
      * @return 台账 ID
      */
     @PostMapping("/accrue")
-    @RequirePermission(LmsPermissions.CREDIT_MANAGE)
     @AuditLog(operation = "学分记账", type = OperateType.CREATE, targetType = "lr_credit_ledger")
     public Result<Long> accrue(@Valid @RequestBody CreditAccrueCommand command,
                                HttpServletRequest request) {
@@ -69,7 +66,6 @@ public class CreditController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(LmsPermissions.CREDIT_MANAGE)
     public Result<PageResult<CreditLedgerView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "userId", required = false) Long userId,
@@ -99,7 +95,6 @@ public class CreditController {
      * @return 汇总
      */
     @GetMapping("/summary")
-    @RequirePermission(LmsPermissions.CERT_MINE)
     public Result<CreditSummaryView> summary(
             @RequestParam(value = "userId", required = false) Long userId,
             @RequestParam(value = "periodYear", required = false) Integer periodYear,
@@ -120,7 +115,6 @@ public class CreditController {
      * @return 分页结果
      */
     @GetMapping("/mine")
-    @RequirePermission(LmsPermissions.CERT_MINE)
     public Result<PageResult<CreditLedgerView>> mine(
             @RequestParam(value = "sourceType", required = false) String sourceType,
             @RequestParam(value = "periodYear", required = false) Integer periodYear,

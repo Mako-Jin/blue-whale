@@ -1,6 +1,5 @@
 package com.bluewhale.video.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -47,7 +46,6 @@ public class VideoAdminCreatorController {
      * @return 创作者分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:video:creator:manage")
     public Result<PageResult<CreatorAdminView>> page(
             @ModelAttribute CreatorQueryCommand command,
             @RequestParam(value = "current", required = false) Long current,
@@ -67,7 +65,6 @@ public class VideoAdminCreatorController {
      * @return 创作者运营视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:video:creator:manage")
     @AuditLog(operation = "编辑视频创作者", type = OperateType.UPDATE,
             targetType = "vd_creator", targetId = "#id")
     public Result<CreatorAdminView> update(@PathVariable Long id,

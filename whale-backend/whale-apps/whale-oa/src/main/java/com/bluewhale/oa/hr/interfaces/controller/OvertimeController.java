@@ -1,6 +1,5 @@
 package com.bluewhale.oa.hr.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -46,7 +45,6 @@ public class OvertimeController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:oa:overtime:list")
     public Result<PageResult<OvertimeView>> page(OvertimeQuery query) {
         return Result.ok(overtimeAppService.page(query));
     }
@@ -58,7 +56,6 @@ public class OvertimeController {
      * @return 申请详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:oa:overtime:list")
     public Result<OvertimeView> detail(@PathVariable Long id) {
         return Result.ok(overtimeAppService.detail(id));
     }
@@ -70,7 +67,6 @@ public class OvertimeController {
      * @return 新增后的申请
      */
     @PostMapping
-    @RequirePermission("sys:oa:overtime:add")
     @AuditLog(operation = "新增加班申请", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<OvertimeView> create(@Valid @RequestBody OvertimeSaveCommand command) {
         return Result.ok(overtimeAppService.create(command));
@@ -84,7 +80,6 @@ public class OvertimeController {
      * @return 更新后的申请
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:oa:overtime:edit")
     @AuditLog(operation = "更新加班申请", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<OvertimeView> update(@PathVariable Long id, @Valid @RequestBody OvertimeSaveCommand command) {
         return Result.ok(overtimeAppService.update(id, command));
@@ -98,7 +93,6 @@ public class OvertimeController {
      * @return 空响应体
      */
     @PutMapping("/{id}/status")
-    @RequirePermission("sys:oa:overtime:edit")
     @AuditLog(operation = "审批加班申请", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> updateStatus(@PathVariable Long id, @Valid @RequestBody OvertimeStatusCommand command) {
         overtimeAppService.updateStatus(id, command);
@@ -112,7 +106,6 @@ public class OvertimeController {
      * @return 空响应体
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:oa:overtime:delete")
     @AuditLog(operation = "删除加班申请", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         overtimeAppService.delete(id);

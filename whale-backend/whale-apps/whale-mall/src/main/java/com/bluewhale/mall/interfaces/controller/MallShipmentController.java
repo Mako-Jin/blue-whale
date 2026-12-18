@@ -1,11 +1,9 @@
 package com.bluewhale.mall.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.mall.common.MallPermissions;
 import com.bluewhale.mall.interfaces.support.MallActorContext;
 import com.bluewhale.mall.interfaces.support.PageParams;
 import com.bluewhale.mall.shipment.application.command.ShipmentCancelCommand;
@@ -52,7 +50,6 @@ public class MallShipmentController {
      * @return 发货单视图
      */
     @PostMapping
-    @RequirePermission(MallPermissions.SHIPMENT_MANAGE)
     @AuditLog(operation = "建发货单并发货", type = OperateType.CREATE, targetType = "mall_shipment")
     public Result<ShipmentView> create(@Valid @RequestBody ShipmentCreateCommand command,
                                        HttpServletRequest request) {
@@ -73,7 +70,6 @@ public class MallShipmentController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(MallPermissions.SHIPMENT_LIST)
     public Result<PageResult<ShipmentView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "status", required = false) String status,
@@ -101,7 +97,6 @@ public class MallShipmentController {
      * @return 发货单列表
      */
     @GetMapping("/order/{orderNo}")
-    @RequirePermission(MallPermissions.ORDER_LIST)
     public Result<List<ShipmentView>> listByOrder(@PathVariable("orderNo") String orderNo,
                                                   HttpServletRequest request) {
         return Result.ok(shipmentAppService.listByOrderNo(orderNo, MallActorContext.from(request)));
@@ -115,7 +110,6 @@ public class MallShipmentController {
      * @return 发货单视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(MallPermissions.SHIPMENT_LIST)
     public Result<ShipmentView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(shipmentAppService.detail(id, MallActorContext.from(request)));
     }
@@ -128,7 +122,6 @@ public class MallShipmentController {
      * @return 空结果
      */
     @PostMapping("/{id}/delivered")
-    @RequirePermission(MallPermissions.SHIPMENT_MANAGE)
     @AuditLog(operation = "发货单手工签收", type = OperateType.UPDATE, targetType = "mall_shipment")
     public Result<Void> delivered(@PathVariable("id") Long id, HttpServletRequest request) {
         shipmentAppService.deliver(id, MallActorContext.from(request));
@@ -144,7 +137,6 @@ public class MallShipmentController {
      * @return 空结果
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission(MallPermissions.SHIPMENT_MANAGE)
     @AuditLog(operation = "作废发货单", type = OperateType.UPDATE, targetType = "mall_shipment")
     public Result<Void> cancel(@PathVariable("id") Long id,
                                @Valid @RequestBody(required = false) ShipmentCancelCommand command,

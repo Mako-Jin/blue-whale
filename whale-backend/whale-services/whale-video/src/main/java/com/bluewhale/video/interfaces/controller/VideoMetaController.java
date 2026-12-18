@@ -1,6 +1,5 @@
 package com.bluewhale.video.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.common.web.WebHeaders;
@@ -36,7 +35,6 @@ public class VideoMetaController {
      * @return 运行元信息
      */
     @GetMapping("/meta")
-    @RequirePermission("sys:video:browse")
     public Result<VideoMetaVO> meta(HttpServletRequest request) {
         VideoMetaVO meta = new VideoMetaVO();
         meta.setService("whale-video");

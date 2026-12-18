@@ -3,7 +3,6 @@ package com.bluewhale.agent.controller;
 import com.bluewhale.agent.dto.FactVO;
 import com.bluewhale.agent.service.FactStoreService;
 import com.bluewhale.agent.support.web.UserContext;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.exception.BizException;
@@ -51,7 +50,6 @@ public class AgentFactController {
      * @return 事实列表
      */
     @GetMapping("/facts")
-    @RequirePermission("sys:agent:search")
     @AuditLog(operation = "事实查询", type = OperateType.QUERY, targetType = "agent_fact")
     public Result<List<FactVO>> facts(@RequestParam(value = "type", required = false) String type,
                                       @RequestParam(value = "key", required = false) String key,

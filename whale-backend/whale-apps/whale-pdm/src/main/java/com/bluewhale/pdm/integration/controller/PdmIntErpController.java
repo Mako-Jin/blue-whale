@@ -1,6 +1,5 @@
 package com.bluewhale.pdm.integration.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -39,7 +38,6 @@ public class PdmIntErpController {
      * @return 同步结果
      */
     @PostMapping("/part/{partId}/sync")
-    @RequirePermission("sys:pdm:int:erp:sync")
     @AuditLog(module = MODULE, type = OperateType.UPDATE, operation = "推送零件到 ERP",
             targetType = "pdm_product")
     public Result<PdmIntErpPartResultVO> syncPart(@PathVariable Long partId,

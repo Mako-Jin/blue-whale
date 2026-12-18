@@ -1,6 +1,5 @@
 package com.bluewhale.doc.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.doc.application.service.DocStarService;
@@ -36,7 +35,6 @@ public class DocStarController {
      * @return 切换后的收藏状态
      */
     @PostMapping("/page/{id}/star")
-    @RequirePermission("sys:doc:page:read")
     public Result<DocStarToggleVO> toggle(@PathVariable Long id, HttpServletRequest httpRequest) {
         return Result.ok(starService.toggle(id, UserContext.requireUserId(httpRequest)));
     }
@@ -50,7 +48,6 @@ public class DocStarController {
      * @return 收藏分页
      */
     @GetMapping("/page/star/page")
-    @RequirePermission("sys:doc:page:read")
     public Result<PageResult<DocStarItemVO>> page(@RequestParam(defaultValue = "1") long current,
                                                   @RequestParam(defaultValue = "10") long size,
                                                   HttpServletRequest httpRequest) {

@@ -1,6 +1,5 @@
 package com.bluewhale.music.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.music.application.command.SearchCommand;
@@ -39,7 +38,6 @@ public class DiscoverController {
      * @return 首页聚合视图
      */
     @GetMapping("/home")
-    @RequirePermission("sys:music:browse")
     public Result<HomeView> home(HttpServletRequest request) {
         return Result.ok(discoverAppService.home(UserContext.requireUserId(request)));
     }
@@ -52,7 +50,6 @@ public class DiscoverController {
      * @return 歌曲分页结果
      */
     @GetMapping("/chart/hot")
-    @RequirePermission("sys:music:browse")
     public Result<PageResult<PublicSongView>> hotChart(
             @RequestParam(value = "current", defaultValue = "1") long current,
             @RequestParam(value = "size", defaultValue = "20") long size) {
@@ -67,7 +64,6 @@ public class DiscoverController {
      * @return 歌曲分页结果
      */
     @GetMapping("/chart/new")
-    @RequirePermission("sys:music:browse")
     public Result<PageResult<PublicSongView>> newChart(
             @RequestParam(value = "current", defaultValue = "1") long current,
             @RequestParam(value = "size", defaultValue = "20") long size) {
@@ -82,7 +78,6 @@ public class DiscoverController {
      * @return 搜索结果
      */
     @GetMapping("/search")
-    @RequirePermission("sys:music:browse")
     public Result<SearchResultView> search(@ModelAttribute SearchCommand command, HttpServletRequest request) {
         return Result.ok(discoverAppService.search(command, UserContext.requireUserId(request)));
     }

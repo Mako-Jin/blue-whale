@@ -1,6 +1,5 @@
 package com.bluewhale.music.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.audit.annotation.AuditLog;
@@ -42,7 +41,6 @@ public class CommentAuditController {
      * @return 评论分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:music:comment:audit")
     public Result<PageResult<CommentView>> page(
             @RequestParam(value = "songId", required = false) Long songId,
             @RequestParam(value = "status", required = false) String status,
@@ -65,7 +63,6 @@ public class CommentAuditController {
      * @return 评论视图
      */
     @PostMapping("/{id}/approve")
-    @RequirePermission("sys:music:comment:audit")
     @AuditLog(operation = "评论审核通过", type = OperateType.UPDATE, targetType = "mu_song_comment", targetId = "#id")
     public Result<CommentView> approve(@PathVariable Long id) {
         return Result.ok(commentAppService.approve(id));
@@ -78,7 +75,6 @@ public class CommentAuditController {
      * @return 评论视图
      */
     @PostMapping("/{id}/hide")
-    @RequirePermission("sys:music:comment:audit")
     @AuditLog(operation = "评论隐藏", type = OperateType.UPDATE, targetType = "mu_song_comment", targetId = "#id")
     public Result<CommentView> hide(@PathVariable Long id) {
         return Result.ok(commentAppService.hide(id));

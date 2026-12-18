@@ -1,6 +1,5 @@
 package com.bluewhale.oa.expense.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -43,7 +42,6 @@ public class ExpenseCategoryController {
      * @return 费用类别列表
      */
     @GetMapping
-    @RequirePermission("sys:oa:expense:category:list")
     public Result<List<ExpenseViews.CategoryView>> list() {
         return Result.ok(expenseCategoryAppService.listCategories());
     }
@@ -55,7 +53,6 @@ public class ExpenseCategoryController {
      * @return 费用类别
      */
     @PostMapping
-    @RequirePermission("sys:oa:expense:category:edit")
     @AuditLog(operation = "保存费用类别", type = OperateType.UPDATE, targetType = TARGET_TYPE,
             targetId = "#command.id")
     public Result<ExpenseViews.CategoryView> save(
@@ -70,7 +67,6 @@ public class ExpenseCategoryController {
      * @return 空响应体
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:oa:expense:category:edit")
     @AuditLog(operation = "删除费用类别", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         expenseCategoryAppService.deleteCategory(id);
@@ -84,7 +80,6 @@ public class ExpenseCategoryController {
      * @return 费用标准列表
      */
     @GetMapping("/{categoryId}/standards")
-    @RequirePermission("sys:oa:expense:category:list")
     public Result<List<ExpenseViews.StandardView>> standards(@PathVariable Long categoryId) {
         return Result.ok(expenseCategoryAppService.listStandards(categoryId));
     }
@@ -96,7 +91,6 @@ public class ExpenseCategoryController {
      * @return 费用标准
      */
     @PostMapping("/standards")
-    @RequirePermission("sys:oa:expense:category:edit")
     @AuditLog(operation = "保存费用标准", type = OperateType.UPDATE, targetType = TARGET_TYPE,
             targetId = "#command.id")
     public Result<ExpenseViews.StandardView> saveStandard(
@@ -111,7 +105,6 @@ public class ExpenseCategoryController {
      * @return 空响应体
      */
     @DeleteMapping("/standards/{id}")
-    @RequirePermission("sys:oa:expense:category:edit")
     @AuditLog(operation = "删除费用标准", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> deleteStandard(@PathVariable Long id) {
         expenseCategoryAppService.deleteStandard(id);

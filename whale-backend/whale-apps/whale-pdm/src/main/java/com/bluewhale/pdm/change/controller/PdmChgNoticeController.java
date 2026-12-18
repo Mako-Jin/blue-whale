@@ -1,6 +1,5 @@
 package com.bluewhale.pdm.change.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -46,7 +45,6 @@ public class PdmChgNoticeController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:pdm:change:notice:list")
     public Result<PageResult<PdmChgNoticeVO>> page(PdmChgNoticeQueryRequest request) {
         return Result.ok(noticeService.page(request));
     }
@@ -58,7 +56,6 @@ public class PdmChgNoticeController {
      * @return 通知视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:pdm:change:notice:list")
     public Result<PdmChgNoticeVO> detail(@PathVariable Long id) {
         return Result.ok(noticeService.detail(id));
     }
@@ -71,7 +68,6 @@ public class PdmChgNoticeController {
      * @return 通知视图
      */
     @PostMapping
-    @RequirePermission("sys:pdm:change:notice:add")
     @AuditLog(operation = "创建变更通知", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<PdmChgNoticeVO> create(@Valid @RequestBody PdmChgNoticeSaveRequest request,
                                          HttpServletRequest httpRequest) {
@@ -87,7 +83,6 @@ public class PdmChgNoticeController {
      * @return 通知视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:pdm:change:notice:edit")
     @AuditLog(operation = "修改变更通知", type = OperateType.UPDATE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmChgNoticeVO> update(@PathVariable Long id,
@@ -104,7 +99,6 @@ public class PdmChgNoticeController {
      * @return 空响应体
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:pdm:change:notice:edit")
     @AuditLog(operation = "删除变更通知", type = OperateType.DELETE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
@@ -120,7 +114,6 @@ public class PdmChgNoticeController {
      * @return 通知视图
      */
     @PostMapping("/{id}/notify")
-    @RequirePermission("sys:pdm:change:notice:notify")
     @AuditLog(operation = "发送变更通知", type = OperateType.UPDATE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmChgNoticeVO> notify(@PathVariable Long id, HttpServletRequest httpRequest) {
@@ -135,7 +128,6 @@ public class PdmChgNoticeController {
      * @return 通知视图
      */
     @PostMapping("/{id}/effective")
-    @RequirePermission("sys:pdm:change:notice:effective")
     @AuditLog(operation = "变更通知生效", type = OperateType.UPDATE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmChgNoticeVO> effective(@PathVariable Long id, HttpServletRequest httpRequest) {
@@ -150,7 +142,6 @@ public class PdmChgNoticeController {
      * @return 通知视图
      */
     @PostMapping("/{id}/close")
-    @RequirePermission("sys:pdm:change:notice:edit")
     @AuditLog(operation = "关闭变更通知", type = OperateType.UPDATE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmChgNoticeVO> close(@PathVariable Long id, HttpServletRequest httpRequest) {
@@ -165,7 +156,6 @@ public class PdmChgNoticeController {
      * @return 通知视图
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission("sys:pdm:change:notice:edit")
     @AuditLog(operation = "取消变更通知", type = OperateType.UPDATE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmChgNoticeVO> cancel(@PathVariable Long id, HttpServletRequest httpRequest) {
@@ -180,7 +170,6 @@ public class PdmChgNoticeController {
      * @return 通知视图
      */
     @PostMapping("/{id}/retry-notify")
-    @RequirePermission("sys:pdm:change:notice:notify")
     @AuditLog(operation = "重试变更通知", type = OperateType.UPDATE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmChgNoticeVO> retryNotify(@PathVariable Long id, HttpServletRequest httpRequest) {
@@ -196,7 +185,6 @@ public class PdmChgNoticeController {
      * @return 分页结果
      */
     @GetMapping("/{id}/notify-logs")
-    @RequirePermission("sys:pdm:change:notice:log")
     public Result<PageResult<PdmChgNotifyLogVO>> notifyLogs(@PathVariable Long id,
                                                             @RequestParam(defaultValue = "1") Long current,
                                                             @RequestParam(defaultValue = "20") Long size) {

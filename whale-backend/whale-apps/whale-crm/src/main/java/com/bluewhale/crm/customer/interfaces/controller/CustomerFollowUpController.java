@@ -1,12 +1,10 @@
 package com.bluewhale.crm.customer.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.query.PageQuery;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.customer.application.command.FollowUpCreateCommand;
 import com.bluewhale.crm.customer.application.service.CustomerFollowUpAppService;
 import com.bluewhale.crm.customer.application.view.FollowUpView;
@@ -46,7 +44,6 @@ public class CustomerFollowUpController {
      * @return 跟进记录分页
      */
     @GetMapping("/page")
-    @RequirePermission(CrmPermissions.FOLLOW_UP_LIST)
     public Result<PageResult<FollowUpView>> page(
             @RequestParam("customerId") Long customerId,
             @RequestParam(value = "current", required = false) Long current,
@@ -69,7 +66,6 @@ public class CustomerFollowUpController {
      * @return 跟进视图
      */
     @PostMapping
-    @RequirePermission(CrmPermissions.FOLLOW_UP_CREATE)
     @AuditLog(operation = "新增客户跟进", type = OperateType.CREATE,
             targetType = "crm_follow_up", targetId = "#command.customerId")
     public Result<FollowUpView> create(@Valid @RequestBody FollowUpCreateCommand command,

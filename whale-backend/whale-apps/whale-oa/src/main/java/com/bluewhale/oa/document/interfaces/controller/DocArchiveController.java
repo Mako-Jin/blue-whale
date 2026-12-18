@@ -1,6 +1,5 @@
 package com.bluewhale.oa.document.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -36,7 +35,6 @@ public class DocArchiveController {
      * @return 分页结果
      */
     @GetMapping("/refs/page")
-    @RequirePermission("sys:oa:document:list")
     public Result<PageResult<DocumentViews.ArchiveRef>> page(DocQuery query) {
         return Result.ok(archiveAppService.page(query));
     }
@@ -48,7 +46,6 @@ public class DocArchiveController {
      * @return 归档映射
      */
     @PostMapping("/refs/{id}/retry")
-    @RequirePermission("sys:oa:document:archive")
     @AuditLog(operation = "重试公文归档", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<DocumentViews.ArchiveRef> retry(@PathVariable Long id) {
         return Result.ok(archiveAppService.retry(id));

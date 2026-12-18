@@ -1,6 +1,5 @@
 package com.bluewhale.erp.analytics.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -51,7 +50,6 @@ public class AnalyticsAlertController {
      * @return 分页结果
      */
     @GetMapping("/rule/page")
-    @RequirePermission("sys:erp:bi:alert:list")
     public Result<PageResult<AlertRuleView>> pageRules(
             @ModelAttribute AnalyticsQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -70,7 +68,6 @@ public class AnalyticsAlertController {
      * @return 规则
      */
     @PostMapping("/rule")
-    @RequirePermission("sys:erp:bi:alert:save")
     @AuditLog(operation = "新增预警规则", targetType = "erp_bi_alert_rule", type = OperateType.CREATE)
     public Result<AlertRuleView> createRule(@RequestBody AlertRuleSaveCommand command) {
         return Result.ok(alertAppService.createRule(command));
@@ -84,7 +81,6 @@ public class AnalyticsAlertController {
      * @return 规则
      */
     @PutMapping("/rule/{ruleNo}")
-    @RequirePermission("sys:erp:bi:alert:save")
     @AuditLog(operation = "编辑预警规则", targetType = "erp_bi_alert_rule", type = OperateType.UPDATE)
     public Result<AlertRuleView> updateRule(@PathVariable String ruleNo,
                                             @RequestBody AlertRuleSaveCommand command) {
@@ -102,7 +98,6 @@ public class AnalyticsAlertController {
      * @return 分页结果
      */
     @GetMapping("/event/page")
-    @RequirePermission("sys:erp:bi:alert:list")
     public Result<PageResult<AlertEventView>> pageEvents(
             @ModelAttribute AnalyticsQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -122,7 +117,6 @@ public class AnalyticsAlertController {
      * @return 评估结果
      */
     @PostMapping("/evaluate")
-    @RequirePermission("sys:erp:bi:alert:evaluate")
     @AuditLog(operation = "评估预警规则", targetType = "erp_bi_alert_event", type = OperateType.UPDATE)
     public Result<AlertEvaluationView> evaluate(
             @RequestParam(value = "ruleNo", required = false) String ruleNo,
@@ -138,7 +132,6 @@ public class AnalyticsAlertController {
      * @return 事件
      */
     @PostMapping("/event/{id}/assign")
-    @RequirePermission("sys:erp:bi:alert:handle")
     @AuditLog(operation = "指派预警事件", targetType = "erp_bi_alert_event", type = OperateType.UPDATE)
     public Result<AlertEventView> assign(@PathVariable Long id,
                                          @RequestBody AlertAssignCommand command) {
@@ -153,7 +146,6 @@ public class AnalyticsAlertController {
      * @return 事件
      */
     @PostMapping("/event/{id}/acknowledge")
-    @RequirePermission("sys:erp:bi:alert:handle")
     @AuditLog(operation = "确认预警事件", targetType = "erp_bi_alert_event", type = OperateType.UPDATE)
     public Result<AlertEventView> acknowledge(@PathVariable Long id,
                                              @RequestBody(required = false) AlertHandleCommand command) {
@@ -168,7 +160,6 @@ public class AnalyticsAlertController {
      * @return 事件
      */
     @PostMapping("/event/{id}/close")
-    @RequirePermission("sys:erp:bi:alert:handle")
     @AuditLog(operation = "关闭预警事件", targetType = "erp_bi_alert_event", type = OperateType.UPDATE)
     public Result<AlertEventView> close(@PathVariable Long id,
                                         @RequestBody(required = false) AlertHandleCommand command) {
@@ -186,7 +177,6 @@ public class AnalyticsAlertController {
      * @return 分页结果
      */
     @GetMapping("/plan/page")
-    @RequirePermission("sys:erp:bi:alert:list")
     public Result<PageResult<AlertPlanView>> pagePlans(
             @ModelAttribute AnalyticsQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -206,7 +196,6 @@ public class AnalyticsAlertController {
      * @return 计划建议
      */
     @PostMapping("/event/{id}/plan")
-    @RequirePermission("sys:erp:bi:alert:handle")
     @AuditLog(operation = "预警转计划建议", targetType = "erp_bi_alert_plan", type = OperateType.CREATE)
     public Result<AlertPlanView> createPlan(@PathVariable Long id,
                                             @RequestBody(required = false) AlertPlanCreateCommand command) {
@@ -222,7 +211,6 @@ public class AnalyticsAlertController {
      * @return 计划建议
      */
     @PostMapping("/plan/{id}/confirm")
-    @RequirePermission("sys:erp:bi:alert:handle")
     @AuditLog(operation = "确认预警计划建议", targetType = "erp_bi_alert_plan", type = OperateType.UPDATE)
     public Result<AlertPlanView> confirmPlan(@PathVariable Long id,
                                              @RequestBody(required = false) AlertPlanHandleCommand command) {
@@ -238,7 +226,6 @@ public class AnalyticsAlertController {
      * @return 计划建议
      */
     @PostMapping("/plan/{id}/cancel")
-    @RequirePermission("sys:erp:bi:alert:handle")
     @AuditLog(operation = "取消预警计划建议", targetType = "erp_bi_alert_plan", type = OperateType.UPDATE)
     public Result<AlertPlanView> cancelPlan(@PathVariable Long id,
                                             @RequestBody(required = false) AlertPlanHandleCommand command) {

@@ -1,6 +1,5 @@
 package com.bluewhale.erp.hr.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -51,7 +50,6 @@ public class HrEmployeeController {
      * @return 员工分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:hr:employee:list")
     public Result<PageResult<EmployeeView>> page(
             @ModelAttribute HrQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -70,7 +68,6 @@ public class HrEmployeeController {
      * @return 员工视图
      */
     @GetMapping("/{employeeNo}")
-    @RequirePermission("sys:erp:hr:employee:list")
     public Result<EmployeeView> detail(@PathVariable String employeeNo) {
         return Result.ok(employeeAppService.detail(employeeNo));
     }
@@ -82,7 +79,6 @@ public class HrEmployeeController {
      * @return 员工视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:hr:employee:add")
     @AuditLog(operation = "新增员工档案", targetType = "erp_hr_employee", type = OperateType.CREATE)
     public Result<EmployeeView> create(@Valid @RequestBody EmployeeCreateCommand command) {
         return Result.ok(employeeAppService.create(command));
@@ -96,7 +92,6 @@ public class HrEmployeeController {
      * @return 员工视图
      */
     @PutMapping("/{employeeNo}")
-    @RequirePermission("sys:erp:hr:employee:update")
     @AuditLog(operation = "编辑员工档案", targetType = "erp_hr_employee", type = OperateType.UPDATE)
     public Result<EmployeeView> update(@PathVariable String employeeNo,
                                        @Valid @RequestBody EmployeeUpdateCommand command) {
@@ -114,7 +109,6 @@ public class HrEmployeeController {
      * @return 异动单分页
      */
     @GetMapping("/change/page")
-    @RequirePermission("sys:erp:hr:employee:list")
     public Result<PageResult<EmploymentChangeView>> pageChanges(
             @ModelAttribute HrQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -133,7 +127,6 @@ public class HrEmployeeController {
      * @return 异动单视图
      */
     @PostMapping("/change")
-    @RequirePermission("sys:erp:hr:employee:change")
     @AuditLog(operation = "新增员工异动", targetType = "erp_hr_employment_change", type = OperateType.CREATE)
     public Result<EmploymentChangeView> createChange(@Valid @RequestBody EmploymentChangeCreateCommand command) {
         return Result.ok(employeeAppService.createChange(command));
@@ -146,7 +139,6 @@ public class HrEmployeeController {
      * @return 异动单视图
      */
     @PostMapping("/change/{id}/effective")
-    @RequirePermission("sys:erp:hr:employee:change")
     @AuditLog(operation = "员工异动生效", targetType = "erp_hr_employment_change", type = OperateType.UPDATE)
     public Result<EmploymentChangeView> effective(@PathVariable Long id) {
         return Result.ok(employeeAppService.effectiveChange(id));
@@ -159,7 +151,6 @@ public class HrEmployeeController {
      * @return 员工列表
      */
     @GetMapping("/probation")
-    @RequirePermission("sys:erp:hr:employee:list")
     public Result<List<EmployeeView>> probation(@RequestParam(value = "days", defaultValue = "30") int days) {
         return Result.ok(employeeAppService.probationTracking(days));
     }
@@ -172,7 +163,6 @@ public class HrEmployeeController {
      * @return 员工视图
      */
     @PostMapping("/{employeeNo}/regularize")
-    @RequirePermission("sys:erp:hr:employee:update")
     @AuditLog(operation = "员工转正", targetType = "erp_hr_employee", type = OperateType.UPDATE)
     public Result<EmployeeView> regularize(@PathVariable String employeeNo,
                                            @Valid @RequestBody ProbationRegularizeCommand command) {

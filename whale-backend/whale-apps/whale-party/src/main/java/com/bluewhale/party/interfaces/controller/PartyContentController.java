@@ -1,12 +1,10 @@
 package com.bluewhale.party.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.party.common.PartyActor;
-import com.bluewhale.party.common.PartyPermissions;
 import com.bluewhale.party.content.application.command.ContentRejectCommand;
 import com.bluewhale.party.content.application.command.ContentSaveCommand;
 import com.bluewhale.party.content.application.service.ContentAppService;
@@ -61,7 +59,6 @@ public class PartyContentController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(PartyPermissions.CONTENT_LIST)
     public Result<PageResult<ContentView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "category", required = false) String category,
@@ -90,7 +87,6 @@ public class PartyContentController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(PartyPermissions.CONTENT_LIST)
     public Result<ContentView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(contentAppService.detail(id, actor(request)));
     }
@@ -103,7 +99,6 @@ public class PartyContentController {
      * @return 视图
      */
     @PostMapping
-    @RequirePermission(PartyPermissions.CONTENT_MANAGE)
     @AuditLog(operation = "新建党建内容", type = OperateType.CREATE, targetType = "pty_content")
     public Result<ContentView> create(@Valid @RequestBody ContentSaveCommand command,
                                       HttpServletRequest request) {
@@ -119,7 +114,6 @@ public class PartyContentController {
      * @return 视图
      */
     @PutMapping("/{id}")
-    @RequirePermission(PartyPermissions.CONTENT_MANAGE)
     @AuditLog(operation = "编辑党建内容", type = OperateType.UPDATE, targetType = "pty_content")
     public Result<ContentView> update(@PathVariable("id") Long id,
                                       @Valid @RequestBody ContentSaveCommand command,
@@ -135,7 +129,6 @@ public class PartyContentController {
      * @return 视图
      */
     @PostMapping("/{id}/submit")
-    @RequirePermission(PartyPermissions.CONTENT_MANAGE)
     @AuditLog(operation = "提交党建内容审核", type = OperateType.UPDATE, targetType = "pty_content")
     public Result<ContentView> submit(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(contentAppService.submit(id, actor(request)));
@@ -149,7 +142,6 @@ public class PartyContentController {
      * @return 视图
      */
     @PostMapping("/{id}/approve")
-    @RequirePermission(PartyPermissions.CONTENT_AUDIT)
     @AuditLog(operation = "审核通过党建内容", type = OperateType.UPDATE, targetType = "pty_content")
     public Result<ContentView> approve(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(contentAppService.approve(id, actor(request)));
@@ -164,7 +156,6 @@ public class PartyContentController {
      * @return 视图
      */
     @PostMapping("/{id}/reject")
-    @RequirePermission(PartyPermissions.CONTENT_AUDIT)
     @AuditLog(operation = "退回党建内容", type = OperateType.UPDATE, targetType = "pty_content_audit")
     public Result<ContentView> reject(@PathVariable("id") Long id,
                                       @Valid @RequestBody ContentRejectCommand command,
@@ -180,7 +171,6 @@ public class PartyContentController {
      * @return 视图
      */
     @PostMapping("/{id}/offline")
-    @RequirePermission(PartyPermissions.CONTENT_AUDIT)
     @AuditLog(operation = "下线党建内容", type = OperateType.UPDATE, targetType = "pty_content")
     public Result<ContentView> offline(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(contentAppService.offline(id, actor(request)));
@@ -194,7 +184,6 @@ public class PartyContentController {
      * @return 轨迹列表
      */
     @GetMapping("/{id}/audits")
-    @RequirePermission(PartyPermissions.CONTENT_LIST)
     public Result<List<ContentAuditView>> audits(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(contentAppService.audits(id, actor(request)));
     }
@@ -212,7 +201,6 @@ public class PartyContentController {
      * @return 分页结果
      */
     @GetMapping("/portal/page")
-    @RequirePermission(PartyPermissions.BROWSE)
     public Result<PageResult<ContentView>> portalPage(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "category", required = false) String category,
@@ -237,7 +225,6 @@ public class PartyContentController {
      * @return 视图
      */
     @GetMapping("/portal/{id}")
-    @RequirePermission(PartyPermissions.BROWSE)
     public Result<ContentView> portalDetail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(contentAppService.portalDetail(id, actor(request)));
     }
@@ -250,7 +237,6 @@ public class PartyContentController {
      * @return 视图（含最新阅读人数）
      */
     @PostMapping("/{id}/read")
-    @RequirePermission(PartyPermissions.BROWSE)
     @AuditLog(operation = "阅读党建内容", type = OperateType.QUERY, targetType = "pty_content_read")
     public Result<ContentView> read(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(contentAppService.read(id, actor(request)));
@@ -264,7 +250,6 @@ public class PartyContentController {
      * @return 阅读记录列表
      */
     @GetMapping("/{id}/reads")
-    @RequirePermission(PartyPermissions.CONTENT_LIST)
     public Result<List<ContentReadView>> reads(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(contentAppService.reads(id, actor(request)));
     }

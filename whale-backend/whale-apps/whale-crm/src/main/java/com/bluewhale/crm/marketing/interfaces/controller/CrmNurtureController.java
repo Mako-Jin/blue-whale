@@ -1,11 +1,9 @@
 package com.bluewhale.crm.marketing.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.interfaces.support.CrmActorContext;
 import com.bluewhale.crm.interfaces.support.PageParams;
 import com.bluewhale.crm.marketing.application.command.NurtureCreateCommand;
@@ -53,7 +51,6 @@ public class CrmNurtureController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(CrmPermissions.CAMPAIGN_LIST)
     public Result<PageResult<NurtureTaskView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "status", required = false) String status,
@@ -82,7 +79,6 @@ public class CrmNurtureController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(CrmPermissions.CAMPAIGN_LIST)
     public Result<NurtureTaskView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(nurtureAppService.detail(id, CrmActorContext.from(request)));
     }
@@ -95,7 +91,6 @@ public class CrmNurtureController {
      * @return 视图
      */
     @PostMapping
-    @RequirePermission(CrmPermissions.NURTURE_MANAGE)
     @AuditLog(operation = "新建培育任务", type = OperateType.CREATE, targetType = "crm_nurture_task")
     public Result<NurtureTaskView> create(@Valid @RequestBody NurtureCreateCommand command,
                                           HttpServletRequest request) {
@@ -111,7 +106,6 @@ public class CrmNurtureController {
      * @return 视图
      */
     @PutMapping("/{id}")
-    @RequirePermission(CrmPermissions.NURTURE_MANAGE)
     @AuditLog(operation = "编辑培育任务", type = OperateType.UPDATE, targetType = "crm_nurture_task", targetId = "#id")
     public Result<NurtureTaskView> update(@PathVariable("id") Long id,
                                           @Valid @RequestBody NurtureUpdateCommand command,
@@ -128,7 +122,6 @@ public class CrmNurtureController {
      * @return 视图
      */
     @PostMapping("/{id}/status")
-    @RequirePermission(CrmPermissions.NURTURE_MANAGE)
     @AuditLog(operation = "变更培育任务状态", type = OperateType.UPDATE, targetType = "crm_nurture_task", targetId = "#id")
     public Result<NurtureTaskView> changeStatus(@PathVariable("id") Long id,
                                                 @Valid @RequestBody NurtureStatusCommand command,

@@ -1,6 +1,5 @@
 package com.bluewhale.twin.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -54,7 +53,6 @@ public class TwinAlertController {
      * @return 告警列表
      */
     @GetMapping("/{sceneId}/alerts")
-    @RequirePermission("sys:twin:scene")
     public Result<List<TwinAlertVO>> list(@PathVariable("sceneId") Long sceneId,
                                           @RequestParam(value = "level", required = false) String level,
                                           @RequestParam(value = "resolved", required = false) Boolean resolved,
@@ -70,7 +68,6 @@ public class TwinAlertController {
      * @return 告警列表
      */
     @GetMapping("/{sceneId}/alerts/unresolved")
-    @RequirePermission("sys:twin:scene")
     public Result<List<TwinAlertVO>> unresolved(@PathVariable("sceneId") Long sceneId) {
         return Result.ok(alertService.listUnresolved(sceneId));
     }
@@ -84,7 +81,6 @@ public class TwinAlertController {
      * @return 更新后的告警视图
      */
     @PostMapping("/{sceneId}/alerts/{alertId}/ack")
-    @RequirePermission("sys:twin:scene")
     @AuditLog(operation = "确认孪生告警", type = OperateType.UPDATE, targetType = "twin_alert")
     public Result<TwinAlertVO> ack(@PathVariable("sceneId") Long sceneId,
                                    @PathVariable("alertId") Long alertId,
@@ -99,7 +95,6 @@ public class TwinAlertController {
      * @return 设置视图
      */
     @GetMapping("/{sceneId}/alert-notify")
-    @RequirePermission("sys:twin:scene")
     public Result<TwinAlertNotifySettingsVO> getNotifySettings(@PathVariable("sceneId") Long sceneId) {
         return Result.ok(notifySettingsService.get(sceneId));
     }
@@ -115,7 +110,6 @@ public class TwinAlertController {
      * @return 保存后的设置视图
      */
     @PutMapping("/{sceneId}/alert-notify")
-    @RequirePermission("sys:twin:scene")
     @AuditLog(operation = "修改孪生告警通知设置", type = OperateType.UPDATE,
             targetType = "twin_scene")
     public Result<TwinAlertNotifySettingsVO> saveNotifySettings(
@@ -134,7 +128,6 @@ public class TwinAlertController {
      * @return 投递记录列表
      */
     @GetMapping("/{sceneId}/alert-dispatches")
-    @RequirePermission("sys:twin:scene")
     public Result<List<TwinAlertDispatchVO>> listDispatches(
             @PathVariable("sceneId") Long sceneId,
             @RequestParam(value = "status", required = false) String status,

@@ -1,11 +1,9 @@
 package com.bluewhale.forum.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.forum.common.ForumActor;
-import com.bluewhale.forum.common.ForumPermissions;
 import com.bluewhale.forum.dto.BoardSaveRequest;
 import com.bluewhale.forum.dto.BoardVO;
 import com.bluewhale.forum.service.BoardService;
@@ -42,7 +40,6 @@ public class BoardController {
      * @return 版块列表
      */
     @GetMapping("/page")
-    @RequirePermission(ForumPermissions.BROWSE)
     public Result<List<BoardVO>> page(HttpServletRequest request) {
         return Result.ok(boardService.listVisible(ForumActor.from(request)));
     }
@@ -55,7 +52,6 @@ public class BoardController {
      * @return 新建后的版块
      */
     @PostMapping
-    @RequirePermission(ForumPermissions.MANAGE_BOARD)
     @AuditLog(operation = "新建论坛版块", type = OperateType.CREATE, targetType = "fm_board")
     public Result<BoardVO> create(@Valid @RequestBody BoardSaveRequest body, HttpServletRequest request) {
         return Result.ok(boardService.create(body, ForumActor.from(request)));
@@ -70,7 +66,6 @@ public class BoardController {
      * @return 更新后的版块
      */
     @PutMapping("/{id}")
-    @RequirePermission(ForumPermissions.MANAGE_BOARD)
     @AuditLog(operation = "更新论坛版块", type = OperateType.UPDATE, targetType = "fm_board")
     public Result<BoardVO> update(@PathVariable("id") Long id,
                                   @Valid @RequestBody BoardSaveRequest body,
@@ -86,7 +81,6 @@ public class BoardController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission(ForumPermissions.MANAGE_BOARD)
     @AuditLog(operation = "删除论坛版块", type = OperateType.DELETE, targetType = "fm_board")
     public Result<Void> delete(@PathVariable("id") Long id, HttpServletRequest request) {
         boardService.delete(id, ForumActor.from(request));

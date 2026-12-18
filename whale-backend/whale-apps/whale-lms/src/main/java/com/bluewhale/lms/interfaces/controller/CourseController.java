@@ -1,12 +1,10 @@
 package com.bluewhale.lms.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.lms.common.LmsActor;
-import com.bluewhale.lms.common.LmsPermissions;
 import com.bluewhale.lms.course.application.command.ChapterSaveCommand;
 import com.bluewhale.lms.course.application.command.CourseSaveCommand;
 import com.bluewhale.lms.course.application.command.CourseStatusCommand;
@@ -59,7 +57,6 @@ public class CourseController {
      * @return 课程分页
      */
     @GetMapping("/page")
-    @RequirePermission(LmsPermissions.COURSE_LIST)
     public Result<PageResult<CourseView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "category", required = false) String category,
@@ -86,7 +83,6 @@ public class CourseController {
      * @return 课程详情
      */
     @GetMapping("/{id}")
-    @RequirePermission(LmsPermissions.COURSE_LIST)
     public Result<CourseDetailView> detail(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(courseAppService.detail(id, actor(request)));
     }
@@ -99,7 +95,6 @@ public class CourseController {
      * @return 课程 ID
      */
     @PostMapping
-    @RequirePermission(LmsPermissions.COURSE_CREATE)
     @AuditLog(operation = "新建课程", type = OperateType.CREATE,
             targetType = "lr_course")
     public Result<Long> create(@Valid @RequestBody CourseSaveCommand command, HttpServletRequest request) {
@@ -115,7 +110,6 @@ public class CourseController {
      * @return 空
      */
     @PutMapping("/{id}")
-    @RequirePermission(LmsPermissions.COURSE_UPDATE)
     @AuditLog(operation = "编辑课程", type = OperateType.UPDATE,
             targetType = "lr_course")
     public Result<Void> update(@PathVariable Long id,
@@ -134,7 +128,6 @@ public class CourseController {
      * @return 空
      */
     @PutMapping("/{id}/status")
-    @RequirePermission(LmsPermissions.COURSE_STATUS)
     @AuditLog(operation = "变更课程状态", type = OperateType.UPDATE,
             targetType = "lr_course")
     public Result<Void> changeStatus(@PathVariable Long id,
@@ -152,7 +145,6 @@ public class CourseController {
      * @return 空
      */
     @DeleteMapping("/{id}")
-    @RequirePermission(LmsPermissions.COURSE_DELETE)
     @AuditLog(operation = "删除课程", type = OperateType.DELETE,
             targetType = "lr_course")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
@@ -169,7 +161,6 @@ public class CourseController {
      * @return 章节 ID
      */
     @PostMapping("/{courseId}/chapter")
-    @RequirePermission(LmsPermissions.CHAPTER_MANAGE)
     @AuditLog(operation = "新增章节", type = OperateType.CREATE,
             targetType = "lr_course_chapter")
     public Result<Long> addChapter(@PathVariable Long courseId,
@@ -186,7 +177,6 @@ public class CourseController {
      * @return 空
      */
     @DeleteMapping("/chapter/{chapterId}")
-    @RequirePermission(LmsPermissions.CHAPTER_MANAGE)
     @AuditLog(operation = "删除章节", type = OperateType.DELETE,
             targetType = "lr_course_chapter")
     public Result<Void> removeChapter(@PathVariable Long chapterId, HttpServletRequest request) {
@@ -203,7 +193,6 @@ public class CourseController {
      * @return 课件 ID
      */
     @PostMapping("/chapter/{chapterId}/ware")
-    @RequirePermission(LmsPermissions.WARE_MANAGE)
     @AuditLog(operation = "新增课件", type = OperateType.CREATE,
             targetType = "lr_courseware")
     public Result<Long> addWare(@PathVariable Long chapterId,
@@ -220,7 +209,6 @@ public class CourseController {
      * @return 空
      */
     @DeleteMapping("/ware/{wareId}")
-    @RequirePermission(LmsPermissions.WARE_MANAGE)
     @AuditLog(operation = "删除课件", type = OperateType.DELETE,
             targetType = "lr_courseware")
     public Result<Void> removeWare(@PathVariable Long wareId, HttpServletRequest request) {

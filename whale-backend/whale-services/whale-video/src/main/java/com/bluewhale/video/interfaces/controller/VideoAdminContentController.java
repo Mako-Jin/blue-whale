@@ -1,6 +1,5 @@
 package com.bluewhale.video.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -46,7 +45,6 @@ public class VideoAdminContentController {
      * @return 运营视图分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:video:content:list")
     public Result<PageResult<ContentView>> page(
             @ModelAttribute ContentQueryCommand command,
             @RequestParam(value = "current", required = false) Long current,
@@ -65,7 +63,6 @@ public class VideoAdminContentController {
      * @return 运营视图
      */
     @PostMapping("/{id}/publish")
-    @RequirePermission("sys:video:content:publish")
     @AuditLog(operation = "发布视频内容", type = OperateType.UPDATE, targetType = "vd_content", targetId = "#id")
     public Result<ContentView> publish(@PathVariable Long id) {
         return Result.ok(contentAppService.adminPublish(id));
@@ -78,7 +75,6 @@ public class VideoAdminContentController {
      * @return 运营视图
      */
     @PostMapping("/{id}/offline")
-    @RequirePermission("sys:video:content:offline")
     @AuditLog(operation = "下架视频内容", type = OperateType.UPDATE, targetType = "vd_content", targetId = "#id")
     public Result<ContentView> offline(@PathVariable Long id) {
         return Result.ok(contentAppService.adminOffline(id));
@@ -92,7 +88,6 @@ public class VideoAdminContentController {
      * @return 运营视图
      */
     @PostMapping("/{id}/takedown")
-    @RequirePermission("sys:video:content:takedown")
     @AuditLog(operation = "版权下架视频内容", type = OperateType.UPDATE, targetType = "vd_content", targetId = "#id")
     public Result<ContentView> takedown(@PathVariable Long id, @Valid @RequestBody TakedownCommand command) {
         return Result.ok(contentAppService.adminTakedown(id, command.getReason()));

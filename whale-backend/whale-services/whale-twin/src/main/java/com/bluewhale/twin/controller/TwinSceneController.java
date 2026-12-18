@@ -1,6 +1,5 @@
 package com.bluewhale.twin.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -47,7 +46,6 @@ public class TwinSceneController {
      * @return 视图对象
      */
     @PostMapping
-    @RequirePermission("sys:twin:scene")
     @AuditLog(operation = "创建孪生场景", type = OperateType.CREATE, targetType = "twin_scene")
     public Result<SceneVO> create(@Valid @RequestBody SceneSaveRequest request,
                                   HttpServletRequest httpRequest) {
@@ -67,7 +65,6 @@ public class TwinSceneController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:twin:scene")
     public Result<PageResult<SceneVO>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "status", required = false) String status,
@@ -85,7 +82,6 @@ public class TwinSceneController {
      * @return 视图对象
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:twin:scene")
     public Result<SceneVO> get(@PathVariable("id") Long id) {
         return Result.ok(sceneService.get(id));
     }
@@ -98,7 +94,6 @@ public class TwinSceneController {
      * @return 视图对象
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:twin:scene")
     @AuditLog(operation = "更新孪生场景", type = OperateType.UPDATE, targetType = "twin_scene")
     public Result<SceneVO> update(@PathVariable("id") Long id,
                                   @Valid @RequestBody SceneSaveRequest request) {
@@ -114,7 +109,6 @@ public class TwinSceneController {
      * @return 视图对象
      */
     @PostMapping("/{id}/publish")
-    @RequirePermission("sys:twin:scene")
     @AuditLog(operation = "发布孪生场景", type = OperateType.UPDATE, targetType = "twin_scene")
     public Result<SceneVO> publish(@PathVariable("id") Long id,
                                    @Valid @RequestBody(required = false) PublishRequest request,
@@ -130,7 +124,6 @@ public class TwinSceneController {
      * @return 视图对象
      */
     @PostMapping("/{id}/disable")
-    @RequirePermission("sys:twin:scene")
     @AuditLog(operation = "停用孪生场景", type = OperateType.UPDATE, targetType = "twin_scene")
     public Result<SceneVO> disable(@PathVariable("id") Long id) {
         return Result.ok(sceneService.disable(id));
@@ -143,7 +136,6 @@ public class TwinSceneController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:twin:scene")
     @AuditLog(operation = "删除孪生场景", type = OperateType.DELETE, targetType = "twin_scene")
     public Result<Void> delete(@PathVariable("id") Long id) {
         sceneService.delete(id);

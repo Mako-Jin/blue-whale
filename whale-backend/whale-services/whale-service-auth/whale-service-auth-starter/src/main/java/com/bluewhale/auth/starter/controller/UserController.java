@@ -31,7 +31,6 @@ import com.bluewhale.auth.interfaces.dto.response.ResetPasswordResponse;
 import com.bluewhale.auth.interfaces.dto.response.UserAttrResponse;
 import com.bluewhale.auth.interfaces.dto.response.UserEnableRequestResponse;
 import com.bluewhale.auth.interfaces.dto.response.UserResponse;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.sdk.annotation.RequireReauth;
 import com.bluewhale.auth.starter.assemble.UserAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
@@ -80,7 +79,6 @@ public class UserController implements UserApi {
      * @return 用户分页结果
      */
     @Override
-    @RequirePermission("sys:user:list")
     public Result<PageResult<UserResponse>> page(PageQuery pageQuery,
                                                  @RequestParam(required = false) String keyword) {
         return Result.ok(userAssembler.toPage(userAppService.page(
@@ -94,7 +92,6 @@ public class UserController implements UserApi {
      * @return 用户响应（不含密码字段）
      */
     @Override
-    @RequirePermission("sys:user:list")
     public Result<UserResponse> detail(@PathVariable Long id) {
         return Result.ok(userAssembler.toResponse(userAppService.getDetail(id)));
     }
@@ -106,7 +103,6 @@ public class UserController implements UserApi {
      * @return 新建用户响应
      */
     @Override
-    @RequirePermission("sys:user:add")
     @AuditLog(operation = "创建用户", type = OperateType.CREATE, targetType = "sys_user")
     @Idempotent(biz = "auth:user:create", key = "#request.username")
     public Result<UserResponse> create(@Valid @RequestBody UserCreateRequest request) {
@@ -123,7 +119,6 @@ public class UserController implements UserApi {
      * @return 更新后的用户响应
      */
     @Override
-    @RequirePermission("sys:user:edit")
     @AuditLog(operation = "更新用户", type = OperateType.UPDATE, targetType = "sys_user", targetId = "#id")
     public Result<UserResponse> update(@PathVariable Long id,
                                        @Valid @RequestBody UserUpdateRequest request) {
@@ -139,7 +134,6 @@ public class UserController implements UserApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:user:delete")
     @RequireReauth
     @AuditLog(operation = "删除用户", type = OperateType.DELETE, targetType = "sys_user", targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
@@ -154,7 +148,6 @@ public class UserController implements UserApi {
      * @return 一次性临时口令与目标用户信息
      */
     @Override
-    @RequirePermission("sys:user:resetpwd")
     @RequireReauth
     @AuditLog(operation = "重置用户密码", type = OperateType.UPDATE, targetType = "sys_user",
             targetId = "#id", recordParams = false)
@@ -170,7 +163,6 @@ public class UserController implements UserApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:user:status")
     @RequireReauth
     @AuditLog(operation = "启停用户", type = OperateType.UPDATE, targetType = "sys_user", targetId = "#id")
     public Result<Void> changeStatus(@PathVariable Long id,
@@ -187,7 +179,6 @@ public class UserController implements UserApi {
      * @return 申请 ID
      */
     @Override
-    @RequirePermission("sys:user:status")
     @AuditLog(operation = "提交用户启用申请", type = OperateType.UPDATE, targetType = "sys_user", targetId = "#id")
     public Result<Long> requestEnable(@PathVariable Long id,
                                       @Valid @RequestBody(required = false) UserEnableRequestCreateRequest request) {
@@ -203,7 +194,6 @@ public class UserController implements UserApi {
      * @return 申请分页
      */
     @Override
-    @RequirePermission("sys:user:list")
     public Result<PageResult<UserEnableRequestResponse>> enableRequestPage(
             PageQuery pageQuery, @RequestParam(required = false) String status) {
         PageResult<UserEnableRequestVO> page = userEnableRequestAppService.page(
@@ -221,7 +211,6 @@ public class UserController implements UserApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:user:status")
     @AuditLog(operation = "批准用户启用申请", type = OperateType.UPDATE,
             targetType = "sys_user_enable_request", targetId = "#requestId")
     public Result<Void> approveEnableRequest(@PathVariable Long requestId,
@@ -239,7 +228,6 @@ public class UserController implements UserApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:user:status")
     @AuditLog(operation = "驳回用户启用申请", type = OperateType.UPDATE,
             targetType = "sys_user_enable_request", targetId = "#requestId")
     public Result<Void> rejectEnableRequest(@PathVariable Long requestId,
@@ -277,7 +265,6 @@ public class UserController implements UserApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:user:assign")
     @AuditLog(operation = "分配用户角色", type = OperateType.GRANT, targetType = "sys_user", targetId = "#id")
     public Result<Void> assignRoles(@PathVariable Long id,
                                     @Valid @RequestBody AssignRolesRequest request) {
@@ -292,7 +279,6 @@ public class UserController implements UserApi {
      * @return 用户已分配的角色 ID 列表
      */
     @Override
-    @RequirePermission("sys:user:list")
     public Result<List<Long>> roleIds(@PathVariable Long id) {
         return Result.ok(userAppService.listRoleIds(id));
     }
@@ -304,7 +290,6 @@ public class UserController implements UserApi {
      * @return 用户 ABAC 属性列表
      */
     @Override
-    @RequirePermission("sys:user:list")
     public Result<List<UserAttrResponse>> attrs(@PathVariable Long id) {
         return Result.ok(userAssembler.toAttrResponses(userPermissionAppService.listByUserId(id)));
     }
@@ -317,7 +302,6 @@ public class UserController implements UserApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:user:edit")
     @AuditLog(operation = "更新用户属性", type = OperateType.UPDATE, targetType = "sys_user", targetId = "#id")
     public Result<Void> updateAttrs(@PathVariable Long id,
                                     @Valid @RequestBody UpdateAttrsRequest request) {
@@ -337,7 +321,6 @@ public class UserController implements UserApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:user:tenant")
     @AuditLog(operation = "绑定用户租户", type = OperateType.GRANT, targetType = "sys_user", targetId = "#id")
     public Result<Void> bindTenant(@PathVariable Long id,
                                    @Valid @RequestBody BindUserTenantRequest request) {
@@ -353,7 +336,6 @@ public class UserController implements UserApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:user:tenant")
     @AuditLog(operation = "解绑用户租户", type = OperateType.DELETE, targetType = "sys_user", targetId = "#id")
     public Result<Void> unbindTenant(@PathVariable Long id, @PathVariable Long tenantId) {
         tenantMembershipAppService.unbindTenant(id, tenantId);
@@ -366,7 +348,6 @@ public class UserController implements UserApi {
      * @return 模板 xlsx 字节流
      */
     @Override
-    @RequirePermission("sys:user:import")
     public ResponseEntity<byte[]> importTemplate() {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=user-import-template.xlsx")
@@ -381,7 +362,6 @@ public class UserController implements UserApi {
      * @return 预检结果（存在错误时 batchId 为 {@code null}）
      */
     @Override
-    @RequirePermission("sys:user:import")
     @AuditLog(operation = "导入用户预检", type = OperateType.IMPORT, recordParams = false)
     public Result<ImportPreviewResponse> importPreview(@RequestParam("file") MultipartFile file) {
         ImportPreviewResult result = userImportExportAppService.preview(toInputStream(file));
@@ -398,7 +378,6 @@ public class UserController implements UserApi {
      * @return 提交结果
      */
     @Override
-    @RequirePermission("sys:user:import")
     @AuditLog(operation = "导入用户提交", type = OperateType.IMPORT, recordParams = false)
     public Result<ImportCommitResponse> importCommit(@RequestParam String batchId) {
         ImportCommitResult result = userImportExportAppService.commit(batchId);
@@ -413,7 +392,6 @@ public class UserController implements UserApi {
      * @return 直传分支为 xlsx 字节流；上传分支为 {@code Result<Map>}（含 {@code objectKey}）
      */
     @Override
-    @RequirePermission("sys:user:export")
     @AuditLog(operation = "导出用户", type = OperateType.EXPORT, recordParams = false)
     public ResponseEntity<?> export(@RequestParam(required = false) String keyword) {
         ExportResult result = userImportExportAppService.export(keyword);

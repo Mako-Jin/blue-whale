@@ -1,12 +1,10 @@
 package com.bluewhale.crm.service.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.crm.common.CrmActor;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.interfaces.support.CrmActorContext;
 import com.bluewhale.crm.interfaces.support.PageParams;
 import com.bluewhale.crm.service.application.command.ReturnRequestCommand;
@@ -52,7 +50,6 @@ public class CrmReturnController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(CrmPermissions.RETURN_LIST)
     public Result<PageResult<ReturnRequestView>> page(@RequestParam(required = false) String keyword,
                                                       @RequestParam(required = false) String status,
                                                       @RequestParam(required = false) Long customerId,
@@ -81,7 +78,6 @@ public class CrmReturnController {
      * @return 申请视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(CrmPermissions.RETURN_LIST)
     public Result<ReturnRequestView> detail(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(returnRequestAppService.detail(id, CrmActorContext.from(request)));
     }
@@ -94,7 +90,6 @@ public class CrmReturnController {
      * @return 申请视图
      */
     @PostMapping
-    @RequirePermission(CrmPermissions.RETURN_MANAGE)
     @AuditLog(operation = "新建退换货申请", type = OperateType.CREATE, targetType = "crm_return_request")
     public Result<ReturnRequestView> create(@Valid @RequestBody ReturnRequestCommand command,
                                             HttpServletRequest request) {
@@ -110,7 +105,6 @@ public class CrmReturnController {
      * @return 申请视图
      */
     @PutMapping("/{id}")
-    @RequirePermission(CrmPermissions.RETURN_MANAGE)
     @AuditLog(operation = "编辑退换货申请", type = OperateType.UPDATE, targetType = "crm_return_request",
             targetId = "#id")
     public Result<ReturnRequestView> update(@PathVariable Long id,
@@ -127,7 +121,6 @@ public class CrmReturnController {
      * @return 申请视图
      */
     @PostMapping("/{id}/submit")
-    @RequirePermission(CrmPermissions.RETURN_MANAGE)
     @AuditLog(operation = "提交退换货审批", type = OperateType.UPDATE, targetType = "crm_return_request",
             targetId = "#id")
     public Result<ReturnRequestView> submit(@PathVariable Long id, HttpServletRequest request) {
@@ -142,7 +135,6 @@ public class CrmReturnController {
      * @return 申请视图
      */
     @PostMapping("/{id}/retry")
-    @RequirePermission(CrmPermissions.RETURN_MANAGE)
     @AuditLog(operation = "重试下发退换货", type = OperateType.UPDATE, targetType = "crm_return_request",
             targetId = "#id")
     public Result<ReturnRequestView> retry(@PathVariable Long id, HttpServletRequest request) {
@@ -157,7 +149,6 @@ public class CrmReturnController {
      * @return 申请视图
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission(CrmPermissions.RETURN_MANAGE)
     @AuditLog(operation = "取消退换货申请", type = OperateType.UPDATE, targetType = "crm_return_request",
             targetId = "#id")
     public Result<ReturnRequestView> cancel(@PathVariable Long id, HttpServletRequest request) {
@@ -172,7 +163,6 @@ public class CrmReturnController {
      * @return 申请视图
      */
     @PostMapping("/{id}/reconcile")
-    @RequirePermission(CrmPermissions.RETURN_MANAGE)
     @AuditLog(operation = "对账退换货 ERP 状态", type = OperateType.OTHER, targetType = "crm_return_request",
             targetId = "#id")
     public Result<ReturnRequestView> reconcile(@PathVariable Long id, HttpServletRequest request) {

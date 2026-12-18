@@ -1,6 +1,5 @@
 package com.bluewhale.erp.scm.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -44,7 +43,6 @@ public class PurchaseRequisitionController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:purchase-requisition:list")
     public Result<PageResult<PurchaseRequisitionView>> page(
             @ModelAttribute ScmQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -63,7 +61,6 @@ public class PurchaseRequisitionController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:erp:purchase-requisition:detail")
     public Result<PurchaseRequisitionView> detail(@PathVariable Long id) {
         return Result.ok(purchaseRequisitionAppService.detail(id));
     }
@@ -75,7 +72,6 @@ public class PurchaseRequisitionController {
      * @return 视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:purchase-requisition:create")
     @AuditLog(operation = "新增采购申请单", targetType = "erp_scm_purchase_requisition",
             type = OperateType.CREATE)
     public Result<PurchaseRequisitionView> create(
@@ -90,7 +86,6 @@ public class PurchaseRequisitionController {
      * @return 视图
      */
     @PostMapping("/{id}/approve")
-    @RequirePermission("sys:erp:purchase-requisition:approve")
     @AuditLog(operation = "审核采购申请单", targetType = "erp_scm_purchase_requisition",
             type = OperateType.UPDATE)
     public Result<PurchaseRequisitionView> approve(@PathVariable Long id) {
@@ -104,7 +99,6 @@ public class PurchaseRequisitionController {
      * @return 视图
      */
     @PostMapping("/{id}/convert")
-    @RequirePermission("sys:erp:purchase-requisition:convert")
     @AuditLog(operation = "采购申请转采购订单", targetType = "erp_scm_purchase_requisition",
             type = OperateType.UPDATE)
     public Result<PurchaseRequisitionView> convert(@PathVariable Long id) {
@@ -118,7 +112,6 @@ public class PurchaseRequisitionController {
      * @return 视图
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission("sys:erp:purchase-requisition:cancel")
     @AuditLog(operation = "取消采购申请单", targetType = "erp_scm_purchase_requisition",
             type = OperateType.UPDATE)
     public Result<PurchaseRequisitionView> cancel(@PathVariable Long id) {

@@ -1,6 +1,5 @@
 package com.bluewhale.erp.finance.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -49,7 +48,6 @@ public class VoucherController {
      * @return 凭证分页（不含分录）
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:voucher:list")
     public Result<PageResult<VoucherView>> page(
             @ModelAttribute VoucherQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -68,7 +66,6 @@ public class VoucherController {
      * @return 凭证视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:erp:voucher:list")
     public Result<VoucherView> detail(@PathVariable Long id) {
         return Result.ok(voucherAppService.detail(id));
     }
@@ -80,7 +77,6 @@ public class VoucherController {
      * @return 凭证视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:voucher:add")
     @AuditLog(operation = "录入会计凭证", type = OperateType.CREATE, targetType = "erp_fin_voucher")
     public Result<VoucherView> create(@Valid @RequestBody VoucherCreateCommand command) {
         return Result.ok(voucherAppService.create(command));
@@ -94,7 +90,6 @@ public class VoucherController {
      * @return 凭证视图
      */
     @PostMapping("/{id}/post")
-    @RequirePermission("sys:erp:voucher:post")
     @AuditLog(operation = "凭证记账", type = OperateType.UPDATE, targetType = "erp_fin_voucher", targetId = "#id")
     public Result<VoucherView> post(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(voucherAppService.post(id, ErpUserContext.userId(request)));
@@ -108,7 +103,6 @@ public class VoucherController {
      * @return 红冲凭证视图
      */
     @PostMapping("/{id}/reverse")
-    @RequirePermission("sys:erp:voucher:reverse")
     @AuditLog(operation = "凭证红冲", type = OperateType.UPDATE, targetType = "erp_fin_voucher", targetId = "#id")
     public Result<VoucherView> reverse(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(voucherAppService.reverse(id, ErpUserContext.userId(request)));

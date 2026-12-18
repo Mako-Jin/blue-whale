@@ -1,6 +1,5 @@
 package com.bluewhale.bi.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.bi.application.command.ExtractTaskSaveCommand;
 import com.bluewhale.bi.application.service.BiExtractService;
 import com.bluewhale.bi.application.view.ExtractCheckView;
@@ -49,7 +48,6 @@ public class BiExtractController {
      * @return 分页结果
      */
     @GetMapping
-    @RequirePermission("sys:bi:extract:list")
     public Result<PageResult<ExtractTaskView>> page(@RequestParam(defaultValue = "1") int current,
                                                     @RequestParam(defaultValue = "20") int size,
                                                     @RequestParam(required = false) Long datasetId,
@@ -64,7 +62,6 @@ public class BiExtractController {
      * @return 任务视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:bi:extract:list")
     public Result<ExtractTaskView> detail(@PathVariable Long id) {
         return Result.ok(extractService.detail(id));
     }
@@ -76,7 +73,6 @@ public class BiExtractController {
      * @return 新建的任务
      */
     @PostMapping
-    @RequirePermission("sys:bi:extract:manage")
     @AuditLog(operation = "新建BI抽取任务", type = OperateType.CREATE, targetType = "bi_extract_task")
     public Result<ExtractTaskView> create(@Valid @RequestBody ExtractTaskSaveCommand command) {
         return Result.ok(extractService.create(command));
@@ -90,7 +86,6 @@ public class BiExtractController {
      * @return 更新后的任务
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:bi:extract:manage")
     @AuditLog(operation = "编辑BI抽取任务", type = OperateType.UPDATE, targetType = "bi_extract_task", targetId = "#id")
     public Result<ExtractTaskView> update(@PathVariable Long id,
                                          @Valid @RequestBody ExtractTaskSaveCommand command) {
@@ -104,7 +99,6 @@ public class BiExtractController {
      * @return 成功响应
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:bi:extract:manage")
     @AuditLog(operation = "删除BI抽取任务", type = OperateType.DELETE, targetType = "bi_extract_task", targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         extractService.delete(id);
@@ -118,7 +112,6 @@ public class BiExtractController {
      * @return 运行明细
      */
     @PostMapping("/{id}/run")
-    @RequirePermission("sys:bi:extract:manage")
     @AuditLog(operation = "运行BI抽取任务", type = OperateType.OTHER, targetType = "bi_extract_task", targetId = "#id")
     public Result<ExtractRunView> run(@PathVariable Long id) {
         return Result.ok(extractService.run(id));
@@ -132,7 +125,6 @@ public class BiExtractController {
      * @return 运行明细
      */
     @GetMapping("/{id}/runs")
-    @RequirePermission("sys:bi:extract:list")
     public Result<List<ExtractRunView>> runs(@PathVariable Long id,
                                              @RequestParam(defaultValue = "20") int limit) {
         return Result.ok(extractService.runs(id, limit));
@@ -145,7 +137,6 @@ public class BiExtractController {
      * @return 对账结果
      */
     @PostMapping("/{id}/check")
-    @RequirePermission("sys:bi:extract:manage")
     @AuditLog(operation = "BI抽取对账", type = OperateType.OTHER, targetType = "bi_extract_task", targetId = "#id")
     public Result<ExtractCheckView> check(@PathVariable Long id) {
         return Result.ok(extractService.check(id));
@@ -159,7 +150,6 @@ public class BiExtractController {
      * @return 对账记录
      */
     @GetMapping("/{id}/checks")
-    @RequirePermission("sys:bi:extract:list")
     public Result<List<ExtractCheckView>> checks(@PathVariable Long id,
                                                  @RequestParam(defaultValue = "20") int limit) {
         return Result.ok(extractService.checks(id, limit));

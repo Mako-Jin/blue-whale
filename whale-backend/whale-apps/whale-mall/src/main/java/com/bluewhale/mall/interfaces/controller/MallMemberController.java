@@ -2,11 +2,9 @@ package com.bluewhale.mall.interfaces.controller;
 
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.mall.catalog.application.command.MemberSaveCommand;
 import com.bluewhale.mall.catalog.application.service.MemberAppService;
 import com.bluewhale.mall.catalog.application.view.MemberView;
-import com.bluewhale.mall.common.MallPermissions;
 import com.bluewhale.mall.interfaces.support.MallActorContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -42,7 +40,6 @@ public class MallMemberController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(MallPermissions.MEMBER_LIST)
     public Result<PageResult<MemberView>> page(@RequestParam(required = false) String keyword,
                                                @RequestParam(required = false) String status,
                                                @RequestParam(defaultValue = "1") Long current,
@@ -59,7 +56,6 @@ public class MallMemberController {
      * @return 详情
      */
     @GetMapping("/{id}")
-    @RequirePermission(MallPermissions.MEMBER_LIST)
     public Result<MemberView> detail(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(memberAppService.detail(id, MallActorContext.from(request)));
     }
@@ -72,7 +68,6 @@ public class MallMemberController {
      * @return 主键
      */
     @PostMapping
-    @RequirePermission(MallPermissions.MEMBER_MANAGE)
     public Result<Long> save(@Valid @RequestBody MemberSaveCommand command, HttpServletRequest request) {
         return Result.ok(memberAppService.save(command, MallActorContext.from(request)));
     }
@@ -85,7 +80,6 @@ public class MallMemberController {
      * @return 空结果
      */
     @PostMapping("/{id}/remove")
-    @RequirePermission(MallPermissions.MEMBER_MANAGE)
     public Result<Void> remove(@PathVariable Long id, HttpServletRequest request) {
         memberAppService.remove(id, MallActorContext.from(request));
         return Result.ok();

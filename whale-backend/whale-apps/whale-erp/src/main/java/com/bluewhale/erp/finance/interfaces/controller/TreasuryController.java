@@ -1,6 +1,5 @@
 package com.bluewhale.erp.finance.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -49,7 +48,6 @@ public class TreasuryController {
      * @return 银行账户分页
      */
     @GetMapping("/bank-account/page")
-    @RequirePermission("sys:erp:treasury:bank:list")
     public Result<PageResult<BankAccountView>> bankAccountPage(
             @ModelAttribute BankAccountQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -68,7 +66,6 @@ public class TreasuryController {
      * @return 银行账户视图
      */
     @PostMapping("/bank-account")
-    @RequirePermission("sys:erp:treasury:bank:edit")
     @AuditLog(operation = "银行账户新增", type = OperateType.CREATE, targetType = "erp_fin_bank_account")
     public Result<BankAccountView> createBankAccount(@Valid @RequestBody BankAccountSaveCommand command) {
         return Result.ok(treasuryAppService.saveBankAccount(command));
@@ -82,7 +79,6 @@ public class TreasuryController {
      * @return 银行账户视图
      */
     @PostMapping("/bank-account/{id}/status")
-    @RequirePermission("sys:erp:treasury:bank:edit")
     @AuditLog(operation = "银行账户启停", type = OperateType.UPDATE, targetType = "erp_fin_bank_account")
     public Result<BankAccountView> changeBankAccountStatus(@PathVariable("id") Long id,
                                                            @Valid @RequestBody BankAccountStatusCommand command) {
@@ -100,7 +96,6 @@ public class TreasuryController {
      * @return 资金计划分页
      */
     @GetMapping("/fund-plan/page")
-    @RequirePermission("sys:erp:treasury:plan:list")
     public Result<PageResult<FundPlanView>> fundPlanPage(
             @ModelAttribute FundPlanQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -119,7 +114,6 @@ public class TreasuryController {
      * @return 资金计划视图
      */
     @PostMapping("/fund-plan")
-    @RequirePermission("sys:erp:treasury:plan:edit")
     @AuditLog(operation = "资金计划保存", type = OperateType.UPDATE, targetType = "erp_fin_fund_plan")
     public Result<FundPlanView> saveFundPlan(@Valid @RequestBody FundPlanSaveCommand command) {
         return Result.ok(treasuryAppService.saveFundPlan(command));
@@ -132,7 +126,6 @@ public class TreasuryController {
      * @return 现金流预测
      */
     @GetMapping("/cash-flow")
-    @RequirePermission("sys:erp:treasury:cash-flow")
     public Result<CashFlowView> cashFlow(@RequestParam("periodCode") String periodCode) {
         return Result.ok(treasuryAppService.cashFlow(periodCode));
     }

@@ -1,6 +1,5 @@
 package com.bluewhale.pdm.part.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -58,7 +57,6 @@ public class PdmBomController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:pdm:bom:list")
     public Result<PageResult<PdmBomVO>> page(PdmBomQueryRequest request) {
         return Result.ok(bomService.page(request));
     }
@@ -70,7 +68,6 @@ public class PdmBomController {
      * @return BOM 详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:pdm:bom:list")
     public Result<PdmBomVO> detail(@PathVariable Long id) {
         return Result.ok(bomService.detail(id));
     }
@@ -82,7 +79,6 @@ public class PdmBomController {
      * @return 发布记录
      */
     @GetMapping("/{bomNo}/releases")
-    @RequirePermission("sys:pdm:bom:list")
     public Result<List<PdmBomReleaseVO>> releases(@PathVariable String bomNo) {
         return Result.ok(bomService.releases(bomNo));
     }
@@ -95,7 +91,6 @@ public class PdmBomController {
      * @return 对比结果
      */
     @GetMapping("/diff")
-    @RequirePermission("sys:pdm:bom:list")
     public Result<PdmBomDiffVO> diff(@RequestParam Long baseId, @RequestParam Long targetId) {
         return Result.ok(bomService.diff(baseId, targetId));
     }
@@ -109,7 +104,6 @@ public class PdmBomController {
      * @return 任务视图
      */
     @PostMapping("/diff/tasks")
-    @RequirePermission("sys:pdm:bom:list")
     public Result<PdmBomDiffTaskVO> createDiffTask(@RequestParam Long baseId,
                                                    @RequestParam Long targetId,
                                                    HttpServletRequest request) {
@@ -124,7 +118,6 @@ public class PdmBomController {
      * @return 任务视图（成功时含对比结果）
      */
     @GetMapping("/diff/tasks/{id}")
-    @RequirePermission("sys:pdm:bom:list")
     public Result<PdmBomDiffTaskVO> getDiffTask(@PathVariable Long id) {
         return Result.ok(bomService.getDiffTask(id));
     }
@@ -137,7 +130,6 @@ public class PdmBomController {
      * @return 派生 BOM 详情
      */
     @PostMapping("/{id}/derive")
-    @RequirePermission("sys:pdm:bom:add")
     @AuditLog(operation = "派生 BOM 视图", type = OperateType.CREATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmBomVO> derive(@PathVariable Long id,
                                    @Valid @RequestBody PdmBomDeriveRequest request) {
@@ -152,7 +144,6 @@ public class PdmBomController {
      * @throws IOException 写出失败
      */
     @GetMapping("/{id}/export")
-    @RequirePermission("sys:pdm:bom:export")
     public void export(@PathVariable Long id, HttpServletResponse response) throws IOException {
         PdmBomVO bom = bomService.detail(id);
         List<PdmBomExportRowVO> rows = bomService.exportRows(id);
@@ -171,7 +162,6 @@ public class PdmBomController {
      * @return BOM 详情
      */
     @PostMapping
-    @RequirePermission("sys:pdm:bom:add")
     @AuditLog(operation = "新建 BOM", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<PdmBomVO> create(@Valid @RequestBody PdmBomSaveRequest request) {
         return Result.ok(bomService.create(request));
@@ -184,7 +174,6 @@ public class PdmBomController {
      * @return 空响应体
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:pdm:bom:delete")
     @AuditLog(operation = "删除 BOM", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         bomService.delete(id);
@@ -199,7 +188,6 @@ public class PdmBomController {
      * @return BOM 详情
      */
     @PostMapping("/{id}/lines")
-    @RequirePermission("sys:pdm:bom:edit")
     @AuditLog(operation = "新增 BOM 行", type = OperateType.CREATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmBomVO> addLine(@PathVariable Long id,
                                     @Valid @RequestBody PdmBomLineSaveRequest request) {
@@ -215,7 +203,6 @@ public class PdmBomController {
      * @return BOM 详情
      */
     @PutMapping("/{id}/lines/{lineId}")
-    @RequirePermission("sys:pdm:bom:edit")
     @AuditLog(operation = "更新 BOM 行", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmBomVO> updateLine(@PathVariable Long id, @PathVariable Long lineId,
                                        @Valid @RequestBody PdmBomLineSaveRequest request) {
@@ -230,7 +217,6 @@ public class PdmBomController {
      * @return BOM 详情
      */
     @DeleteMapping("/{id}/lines/{lineId}")
-    @RequirePermission("sys:pdm:bom:edit")
     @AuditLog(operation = "删除 BOM 行", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmBomVO> deleteLine(@PathVariable Long id, @PathVariable Long lineId) {
         return Result.ok(bomService.deleteLine(id, lineId));
@@ -244,7 +230,6 @@ public class PdmBomController {
      * @return 发布记录
      */
     @PostMapping("/{id}/release")
-    @RequirePermission("sys:pdm:bom:release")
     @AuditLog(operation = "发布 BOM", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmBomReleaseVO> release(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(bomService.release(id, PdmBomRequestContext.requireUserId(request)));

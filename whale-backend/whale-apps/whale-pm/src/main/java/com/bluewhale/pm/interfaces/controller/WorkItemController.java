@@ -1,6 +1,5 @@
 package com.bluewhale.pm.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -80,7 +79,6 @@ public class WorkItemController {
      * @return 分页结果
      */
     @GetMapping("/work-item/page")
-    @RequirePermission("sys:pm:item:list")
     public Result<PageResult<WorkItemVO>> page(@Valid WorkItemQueryRequest request,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
         return Result.ok(workItemAppService.page(request, operatorId(userHeader)));
@@ -94,7 +92,6 @@ public class WorkItemController {
      * @return 工作项详情
      */
     @GetMapping("/work-item/{id}")
-    @RequirePermission("sys:pm:item:list")
     public Result<WorkItemVO> detail(@PathVariable Long id,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
         return Result.ok(workItemAppService.getDetail(id, operatorId(userHeader)));
@@ -108,7 +105,6 @@ public class WorkItemController {
      * @return 新增后的工作项
      */
     @PostMapping("/work-item")
-    @RequirePermission("sys:pm:item:add")
     @AuditLog(operation = "新增工作项", type = OperateType.CREATE, targetType = TARGET_ITEM)
     public Result<WorkItemVO> create(@Valid @RequestBody WorkItemSaveRequest request,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
@@ -124,7 +120,6 @@ public class WorkItemController {
      * @return 更新后的工作项
      */
     @PutMapping("/work-item/{id}")
-    @RequirePermission("sys:pm:item:edit")
     @AuditLog(operation = "更新工作项", type = OperateType.UPDATE, targetType = TARGET_ITEM)
     public Result<WorkItemVO> update(@PathVariable Long id, @Valid @RequestBody WorkItemSaveRequest request,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
@@ -139,7 +134,6 @@ public class WorkItemController {
      * @return 空结果
      */
     @DeleteMapping("/work-item/{id}")
-    @RequirePermission("sys:pm:item:delete")
     @AuditLog(operation = "删除工作项", type = OperateType.DELETE, targetType = TARGET_ITEM)
     public Result<Void> delete(@PathVariable Long id,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
@@ -156,7 +150,6 @@ public class WorkItemController {
      * @return 流转后的工作项
      */
     @PutMapping("/work-item/{id}/transition")
-    @RequirePermission("sys:pm:item:transition")
     @AuditLog(operation = "工作项状态流转", type = OperateType.UPDATE, targetType = TARGET_ITEM)
     public Result<WorkItemVO> transition(@PathVariable Long id,
             @Valid @RequestBody WorkItemTransitionRequest request,
@@ -173,7 +166,6 @@ public class WorkItemController {
      * @return 排序后的工作项
      */
     @PutMapping("/work-item/{id}/rank")
-    @RequirePermission("sys:pm:item:rank")
     @AuditLog(operation = "调整工作项排序", type = OperateType.UPDATE, targetType = TARGET_ITEM)
     public Result<WorkItemVO> rank(@PathVariable Long id, @Valid @RequestBody WorkItemRankRequest request,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
@@ -188,7 +180,6 @@ public class WorkItemController {
      * @return 动态列表
      */
     @GetMapping("/work-item/{id}/activity")
-    @RequirePermission("sys:pm:item:list")
     public Result<List<ActivityVO>> listActivities(@PathVariable Long id,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
         return Result.ok(workItemAppService.listActivities(id, operatorId(userHeader)));
@@ -202,7 +193,6 @@ public class WorkItemController {
      * @return 动态列表
      */
     @GetMapping("/project/{projectId}/activity")
-    @RequirePermission("sys:pm:item:list")
     public Result<List<ActivityVO>> listProjectActivities(@PathVariable Long projectId,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
         return Result.ok(workItemAppService.listProjectActivities(projectId, operatorId(userHeader)));
@@ -216,7 +206,6 @@ public class WorkItemController {
      * @return 评论列表
      */
     @GetMapping("/work-item/{id}/comment")
-    @RequirePermission("sys:pm:item:list")
     public Result<List<WorkItemCommentVO>> listComments(@PathVariable Long id,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
         return Result.ok(commentAppService.list(id, operatorId(userHeader)));
@@ -231,7 +220,6 @@ public class WorkItemController {
      * @return 新增后的评论
      */
     @PostMapping("/work-item/{id}/comment")
-    @RequirePermission("sys:pm:comment:add")
     @AuditLog(operation = "新增工作项评论", type = OperateType.CREATE, targetType = TARGET_COMMENT)
     public Result<WorkItemCommentVO> addComment(@PathVariable Long id,
             @Valid @RequestBody WorkItemCommentSaveRequest request,
@@ -247,7 +235,6 @@ public class WorkItemController {
      * @return 空结果
      */
     @DeleteMapping("/comment/{id}")
-    @RequirePermission("sys:pm:comment:delete")
     @AuditLog(operation = "删除工作项评论", type = OperateType.DELETE, targetType = TARGET_COMMENT)
     public Result<Void> deleteComment(@PathVariable Long id,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
@@ -263,7 +250,6 @@ public class WorkItemController {
      * @return 附件列表
      */
     @GetMapping("/work-item/{id}/attachment")
-    @RequirePermission("sys:pm:item:list")
     public Result<List<WorkItemAttachmentVO>> listAttachments(@PathVariable Long id,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
         return Result.ok(attachmentAppService.list(id, operatorId(userHeader)));
@@ -278,7 +264,6 @@ public class WorkItemController {
      * @return 登记后的附件
      */
     @PostMapping("/work-item/{id}/attachment")
-    @RequirePermission("sys:pm:attachment:edit")
     @AuditLog(operation = "登记工作项附件", type = OperateType.CREATE, targetType = TARGET_ATTACHMENT)
     public Result<WorkItemAttachmentVO> addAttachment(@PathVariable Long id,
             @Valid @RequestBody WorkItemAttachmentSaveRequest request,
@@ -294,7 +279,6 @@ public class WorkItemController {
      * @return 空结果
      */
     @DeleteMapping("/attachment/{id}")
-    @RequirePermission("sys:pm:attachment:edit")
     @AuditLog(operation = "解除工作项附件", type = OperateType.DELETE, targetType = TARGET_ATTACHMENT)
     public Result<Void> deleteAttachment(@PathVariable Long id,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
@@ -310,7 +294,6 @@ public class WorkItemController {
      * @return 关联列表
      */
     @GetMapping("/work-item/{id}/link")
-    @RequirePermission("sys:pm:item:list")
     public Result<List<WorkItemLinkVO>> listLinks(@PathVariable Long id,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
         return Result.ok(linkAppService.list(id, operatorId(userHeader)));
@@ -325,7 +308,6 @@ public class WorkItemController {
      * @return 新增后的关联
      */
     @PostMapping("/work-item/{id}/link")
-    @RequirePermission("sys:pm:link:edit")
     @AuditLog(operation = "新增工作项关联", type = OperateType.CREATE, targetType = TARGET_LINK)
     public Result<WorkItemLinkVO> addLink(@PathVariable Long id,
             @Valid @RequestBody WorkItemLinkSaveRequest request,
@@ -341,7 +323,6 @@ public class WorkItemController {
      * @return 空结果
      */
     @DeleteMapping("/work-item/link/{id}")
-    @RequirePermission("sys:pm:link:edit")
     @AuditLog(operation = "删除工作项关联", type = OperateType.DELETE, targetType = TARGET_LINK)
     public Result<Void> deleteLink(@PathVariable Long id,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader) {
@@ -359,7 +340,6 @@ public class WorkItemController {
      * @return 流程实例ID
      */
     @PostMapping("/work-item/{id}/approval")
-    @RequirePermission("sys:pm:item:approval")
     @AuditLog(operation = "发起工作项审批", type = OperateType.UPDATE, targetType = TARGET_ITEM)
     public Result<String> submitApproval(@PathVariable Long id,
             @RequestHeader(value = WebHeaders.USER_ID, required = false) String userHeader,

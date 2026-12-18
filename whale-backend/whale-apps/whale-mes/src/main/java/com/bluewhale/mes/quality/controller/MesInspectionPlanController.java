@@ -1,6 +1,5 @@
 package com.bluewhale.mes.quality.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -40,7 +39,6 @@ public class MesInspectionPlanController {
      * @return 计划视图
      */
     @PostMapping
-    @RequirePermission("sys:mes:quality:plan")
     @AuditLog(operation = "MES 检验计划保存", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<MesInspectionPlanVO> save(@Valid @RequestBody MesInspectionPlanSaveRequest request) {
         return Result.ok(inspectionService.savePlan(request));
@@ -53,7 +51,6 @@ public class MesInspectionPlanController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:mes:quality:list")
     public Result<PageResult<MesInspectionPlanVO>> page(MesInspectionPlanQueryRequest request) {
         return Result.ok(inspectionService.pagePlans(request));
     }
@@ -65,7 +62,6 @@ public class MesInspectionPlanController {
      * @return 计划视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:mes:quality:list")
     public Result<MesInspectionPlanVO> detail(@PathVariable Long id) {
         return Result.ok(inspectionService.getPlan(id));
     }

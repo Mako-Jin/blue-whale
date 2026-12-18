@@ -8,7 +8,7 @@
    解析失败不报错，只渲染「页面未配置」404 占位——菜单配了但键写错，只会静默白屏。
 2. 按钮级权限：``AuthButton perm="sys:xxx"`` / ``hasPermission('sys:xxx')`` 判断的
    权限码必须出现在后端种子（``sys_permission.perm_code``、``sys_menu.permission_code``
-   或控制器 ``@RequirePermission``）里，否则没有任何角色能持有它，按钮永远不渲染。
+   或 Flyway 资源清单 ``sys_resource_permission.perm_code``）里，否则没有任何角色能持有它，按钮永远不渲染。
 
 本脚本把两侧的口径对齐：
 
@@ -340,6 +340,23 @@ def collect_auth_seeds() -> tuple[list[MenuSeed], set[str]]:
     return menus, codes
 
 
+def collect_resource_permission_codes() -> set[str]:
+    """收集 Flyway 资源清单（``sys_resource_permission``）绑定的权限码。
+
+    :return: 权限码集合
+    """
+    security_dir = Path(__file__).resolve().parent / "security"
+    if str(security_dir) not in sys.path:
+        sys.path.insert(0, str(security_dir))
+    import perm_scan
+
+    _, bindings, _ = perm_scan.scan_resource_seeds()
+    codes: set[str] = set()
+    for bound in bindings.values():
+        codes.update(bound)
+    return codes
+
+
 def collect_require_permission_codes() -> set[str]:
     """收集后端 ``@RequirePermission`` 注解里的全部权限码字面量。
 
@@ -559,6 +576,7 @@ def main() -> int:
     ok_count = 0
 
     menus, seeded_codes = collect_auth_seeds()
+    seeded_codes |= collect_resource_permission_codes()
     seeded_codes |= collect_require_permission_codes()
     keys = collect_component_keys()
     subapps = collect_subapp_prefixes()
@@ -569,7 +587,7 @@ def main() -> int:
     if not menus:
         findings.append(Finding("FAIL", "未解析到任何 sys_menu 菜单种子"))
     if not seeded_codes:
-        findings.append(Finding("FAIL", "未解析到任何权限码种子（sys_permission/sys_menu/@RequirePermission）"))
+        findings.append(Finding("FAIL", "未解析到任何权限码种子（sys_permission/sys_menu/sys_resource_permission）"))
 
     # ---- 检查 A：菜单必须能落到前端——admin 契约键、基座子应用前缀或目录型
     for menu in menus:

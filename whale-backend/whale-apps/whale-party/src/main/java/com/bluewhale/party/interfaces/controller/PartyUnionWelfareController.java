@@ -1,12 +1,10 @@
 package com.bluewhale.party.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.party.common.PartyActor;
-import com.bluewhale.party.common.PartyPermissions;
 import com.bluewhale.party.interfaces.support.PageParams;
 import com.bluewhale.party.interfaces.support.PartyActorContext;
 import com.bluewhale.party.union.application.command.WelfareIssueCommand;
@@ -56,7 +54,6 @@ public class PartyUnionWelfareController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(PartyPermissions.UNION_WELFARE_LIST)
     public Result<PageResult<UnionWelfareView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "year", required = false) Integer year,
@@ -84,7 +81,6 @@ public class PartyUnionWelfareController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(PartyPermissions.UNION_WELFARE_LIST)
     public Result<UnionWelfareView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(unionWelfareAppService.detail(id, actor(request)));
     }
@@ -97,7 +93,6 @@ public class PartyUnionWelfareController {
      * @return 视图
      */
     @PostMapping
-    @RequirePermission(PartyPermissions.UNION_WELFARE_MANAGE)
     @AuditLog(operation = "新建节日福利批次", type = OperateType.CREATE, targetType = "pty_union_welfare")
     public Result<UnionWelfareView> create(@Valid @RequestBody WelfareSaveCommand command,
                                            HttpServletRequest request) {
@@ -113,7 +108,6 @@ public class PartyUnionWelfareController {
      * @return 视图
      */
     @PutMapping("/{id}")
-    @RequirePermission(PartyPermissions.UNION_WELFARE_MANAGE)
     @AuditLog(operation = "编辑节日福利批次", type = OperateType.UPDATE, targetType = "pty_union_welfare")
     public Result<UnionWelfareView> update(@PathVariable("id") Long id,
                                            @Valid @RequestBody WelfareSaveCommand command,
@@ -130,7 +124,6 @@ public class PartyUnionWelfareController {
      * @return 视图（含本次新增条数）
      */
     @PostMapping("/{id}/issue")
-    @RequirePermission(PartyPermissions.UNION_WELFARE_MANAGE)
     @AuditLog(operation = "发放节日福利", type = OperateType.UPDATE, targetType = "pty_union_welfare")
     public Result<UnionWelfareView> issue(@PathVariable("id") Long id,
                                           @RequestBody(required = false) WelfareIssueCommand command,
@@ -151,7 +144,6 @@ public class PartyUnionWelfareController {
      * @return 分页结果
      */
     @GetMapping("/{id}/items")
-    @RequirePermission(PartyPermissions.UNION_WELFARE_LIST)
     public Result<PageResult<UnionWelfareItemView>> items(
             @PathVariable("id") Long id,
             @RequestParam(value = "signStatus", required = false) String signStatus,
@@ -174,7 +166,6 @@ public class PartyUnionWelfareController {
      * @return 视图
      */
     @PostMapping("/item/{itemId}/sign")
-    @RequirePermission(PartyPermissions.UNION_BROWSE)
     @AuditLog(operation = "签收节日福利", type = OperateType.UPDATE, targetType = "pty_union_welfare_item")
     public Result<UnionWelfareItemView> sign(@PathVariable("itemId") Long itemId, HttpServletRequest request) {
         return Result.ok(unionWelfareAppService.sign(itemId, actor(request)));
@@ -188,7 +179,6 @@ public class PartyUnionWelfareController {
      * @return 视图
      */
     @PostMapping("/{id}/close")
-    @RequirePermission(PartyPermissions.UNION_WELFARE_MANAGE)
     @AuditLog(operation = "关闭节日福利批次", type = OperateType.UPDATE, targetType = "pty_union_welfare")
     public Result<UnionWelfareView> close(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(unionWelfareAppService.close(id, actor(request)));
@@ -205,7 +195,6 @@ public class PartyUnionWelfareController {
      * @return 分页结果
      */
     @GetMapping("/my")
-    @RequirePermission(PartyPermissions.UNION_BROWSE)
     public Result<PageResult<UnionWelfareItemView>> my(
             @RequestParam(value = "current", required = false) Long current,
             @RequestParam(value = "pageNum", required = false) Long pageNum,

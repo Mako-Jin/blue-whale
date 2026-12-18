@@ -1,11 +1,9 @@
 package com.bluewhale.crm.commerce.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.commerce.application.command.CollectionActionCommand;
 import com.bluewhale.crm.commerce.application.command.CollectionPlanSaveCommand;
 import com.bluewhale.crm.commerce.application.command.CollectionPromiseCommand;
@@ -62,7 +60,6 @@ public class CrmCollectionController {
      * @return 回款计划分页
      */
     @GetMapping("/page")
-    @RequirePermission(CrmPermissions.COLLECTION_LIST)
     public Result<PageResult<CollectionPlanView>> page(
             @RequestParam(value = "contractId", required = false) Long contractId,
             @RequestParam(value = "customerId", required = false) Long customerId,
@@ -97,7 +94,6 @@ public class CrmCollectionController {
      * @return 计划视图
      */
     @GetMapping("/{id}")
-    @RequirePermission(CrmPermissions.COLLECTION_LIST)
     public Result<CollectionPlanView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(collectionAppService.detail(id, CrmActorContext.from(request)));
     }
@@ -110,7 +106,6 @@ public class CrmCollectionController {
      * @return 保存后的分期
      */
     @PutMapping("/plan")
-    @RequirePermission(CrmPermissions.COLLECTION_MANAGE)
     @AuditLog(operation = "保存回款计划", type = OperateType.UPDATE, targetType = "crm_collection_plan",
             targetId = "#command.contractId")
     public Result<List<CollectionPlanView>> savePlan(@Valid @RequestBody CollectionPlanSaveCommand command,
@@ -127,7 +122,6 @@ public class CrmCollectionController {
      * @return 计划视图
      */
     @PostMapping("/{id}/promise")
-    @RequirePermission(CrmPermissions.COLLECTION_ACTION)
     @AuditLog(operation = "登记承诺还款", type = OperateType.UPDATE, targetType = "crm_collection_plan",
             targetId = "#id")
     public Result<CollectionPlanView> promise(@PathVariable("id") Long id,
@@ -145,7 +139,6 @@ public class CrmCollectionController {
      * @return 催收记录视图
      */
     @PostMapping("/{id}/action")
-    @RequirePermission(CrmPermissions.COLLECTION_ACTION)
     @AuditLog(operation = "新增催收记录", type = OperateType.CREATE, targetType = "crm_collection_action",
             targetId = "#id")
     public Result<CollectionActionView> addAction(@PathVariable("id") Long id,
@@ -162,7 +155,6 @@ public class CrmCollectionController {
      * @return 催收记录列表
      */
     @GetMapping("/{id}/actions")
-    @RequirePermission(CrmPermissions.COLLECTION_LIST)
     public Result<List<CollectionActionView>> actions(@PathVariable("id") Long id,
                                                       HttpServletRequest request) {
         return Result.ok(collectionAppService.actions(id, CrmActorContext.from(request)));

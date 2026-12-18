@@ -1,6 +1,5 @@
 package com.bluewhale.erp.scm.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -46,7 +45,6 @@ public class StocktakeController {
      * @return 盘点单分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:stocktake:list")
     public Result<PageResult<StocktakeView>> page(
             @ModelAttribute ScmQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -65,7 +63,6 @@ public class StocktakeController {
      * @return 盘点单视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:erp:stocktake:list")
     public Result<StocktakeView> detail(@PathVariable Long id) {
         return Result.ok(stocktakeAppService.detail(id));
     }
@@ -77,7 +74,6 @@ public class StocktakeController {
      * @return 盘点单视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:stocktake:add")
     @AuditLog(operation = "新增库存盘点单", targetType = "erp_scm_stocktake", type = OperateType.CREATE)
     public Result<StocktakeView> create(@Valid @RequestBody StocktakeCreateCommand command) {
         return Result.ok(stocktakeAppService.create(command));
@@ -91,7 +87,6 @@ public class StocktakeController {
      * @return 盘点单视图
      */
     @PostMapping("/{id}/post")
-    @RequirePermission("sys:erp:stocktake:post")
     @AuditLog(operation = "库存盘点过账", targetType = "erp_scm_stocktake", type = OperateType.UPDATE)
     public Result<StocktakeView> post(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(stocktakeAppService.post(id, ErpUserContext.userId(request)));
@@ -104,7 +99,6 @@ public class StocktakeController {
      * @return 盘点单视图
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission("sys:erp:stocktake:cancel")
     @AuditLog(operation = "取消库存盘点单", targetType = "erp_scm_stocktake", type = OperateType.UPDATE)
     public Result<StocktakeView> cancel(@PathVariable Long id) {
         return Result.ok(stocktakeAppService.cancel(id));

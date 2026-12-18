@@ -1,6 +1,5 @@
 package com.bluewhale.erp.scm.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -46,7 +45,6 @@ public class SalesReturnController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:sales-return:list")
     public Result<PageResult<SalesReturnView>> page(
             @ModelAttribute ScmQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -65,7 +63,6 @@ public class SalesReturnController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:erp:sales-return:list")
     public Result<SalesReturnView> detail(@PathVariable Long id) {
         return Result.ok(salesReturnAppService.detail(id));
     }
@@ -77,7 +74,6 @@ public class SalesReturnController {
      * @return 视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:sales-return:add")
     @AuditLog(operation = "新增销售退货单", targetType = "erp_scm_sales_return", type = OperateType.CREATE)
     public Result<SalesReturnView> create(@Valid @RequestBody SalesReturnCreateCommand command) {
         return Result.ok(salesReturnAppService.create(command));
@@ -91,7 +87,6 @@ public class SalesReturnController {
      * @return 视图
      */
     @PostMapping("/{id}/post")
-    @RequirePermission("sys:erp:sales-return:post")
     @AuditLog(operation = "销售退货过账", targetType = "erp_scm_sales_return", type = OperateType.UPDATE)
     public Result<SalesReturnView> post(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(salesReturnAppService.post(id, ErpUserContext.userId(request)));
@@ -104,7 +99,6 @@ public class SalesReturnController {
      * @return 视图
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission("sys:erp:sales-return:cancel")
     @AuditLog(operation = "取消销售退货单", targetType = "erp_scm_sales_return", type = OperateType.UPDATE)
     public Result<SalesReturnView> cancel(@PathVariable Long id) {
         return Result.ok(salesReturnAppService.cancel(id));

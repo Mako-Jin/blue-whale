@@ -1,6 +1,5 @@
 package com.bluewhale.oa.attendance.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -69,7 +68,6 @@ public class AttendanceController {
      * @return 分页结果
      */
     @GetMapping("/records/page")
-    @RequirePermission("sys:oa:attendance:record:list")
     public Result<PageResult<AttendanceViews.RecordView>> records(AttendanceRecordQuery query) {
         return Result.ok(recordAppService.page(query));
     }
@@ -82,7 +80,6 @@ public class AttendanceController {
      * @return 打卡记录
      */
     @PostMapping("/records")
-    @RequirePermission("sys:oa:attendance:record:add")
     @AuditLog(operation = "考勤打卡", type = OperateType.CREATE, targetType = TARGET_RECORD)
     public Result<AttendanceViews.RecordView> punch(@Valid @RequestBody AttendanceCommands.PunchCommand command,
                                                     HttpServletRequest request) {
@@ -96,7 +93,6 @@ public class AttendanceController {
      * @return 分页结果
      */
     @GetMapping("/daily/page")
-    @RequirePermission("sys:oa:attendance:daily:list")
     public Result<PageResult<AttendanceViews.DailyView>> daily(AttendanceDailyQuery query) {
         return Result.ok(dailyAppService.page(query));
     }
@@ -108,7 +104,6 @@ public class AttendanceController {
      * @return 重算条数
      */
     @PostMapping("/daily/recalculate")
-    @RequirePermission("sys:oa:attendance:daily:recalculate")
     @AuditLog(operation = "重算考勤日报", type = OperateType.UPDATE, targetType = TARGET_CONFIG)
     public Result<Long> recalculate(@Valid @RequestBody AttendanceCommands.RecalculateCommand command) {
         return Result.ok(dailyAppService.recalculate(command));
@@ -120,7 +115,6 @@ public class AttendanceController {
      * @return 考勤组列表
      */
     @GetMapping("/groups")
-    @RequirePermission("sys:oa:attendance:config:list")
     public Result<List<AttendanceViews.GroupView>> groups() {
         return Result.ok(configAppService.listGroups());
     }
@@ -132,7 +126,6 @@ public class AttendanceController {
      * @return 考勤组
      */
     @PostMapping("/groups")
-    @RequirePermission("sys:oa:attendance:config:add")
     @AuditLog(operation = "新增考勤组", type = OperateType.CREATE, targetType = TARGET_CONFIG)
     public Result<AttendanceViews.GroupView> createGroup(
             @Valid @RequestBody AttendanceCommands.GroupSaveCommand command) {
@@ -147,7 +140,6 @@ public class AttendanceController {
      * @return 考勤组
      */
     @PutMapping("/groups/{id}")
-    @RequirePermission("sys:oa:attendance:config:edit")
     @AuditLog(operation = "更新考勤组", type = OperateType.UPDATE, targetType = TARGET_CONFIG, targetId = "#id")
     public Result<AttendanceViews.GroupView> updateGroup(
             @PathVariable Long id, @Valid @RequestBody AttendanceCommands.GroupSaveCommand command) {
@@ -161,7 +153,6 @@ public class AttendanceController {
      * @return 空响应体
      */
     @DeleteMapping("/groups/{id}")
-    @RequirePermission("sys:oa:attendance:config:delete")
     @AuditLog(operation = "删除考勤组", type = OperateType.DELETE, targetType = TARGET_CONFIG, targetId = "#id")
     public Result<Void> deleteGroup(@PathVariable Long id) {
         configAppService.deleteGroup(id);
@@ -174,7 +165,6 @@ public class AttendanceController {
      * @return 班次列表
      */
     @GetMapping("/shifts")
-    @RequirePermission("sys:oa:attendance:config:list")
     public Result<List<AttendanceViews.ShiftView>> shifts() {
         return Result.ok(configAppService.listShifts());
     }
@@ -186,7 +176,6 @@ public class AttendanceController {
      * @return 班次
      */
     @PostMapping("/shifts")
-    @RequirePermission("sys:oa:attendance:config:add")
     @AuditLog(operation = "新增班次", type = OperateType.CREATE, targetType = TARGET_CONFIG)
     public Result<AttendanceViews.ShiftView> createShift(
             @Valid @RequestBody AttendanceCommands.ShiftSaveCommand command) {
@@ -201,7 +190,6 @@ public class AttendanceController {
      * @return 班次
      */
     @PutMapping("/shifts/{id}")
-    @RequirePermission("sys:oa:attendance:config:edit")
     @AuditLog(operation = "更新班次", type = OperateType.UPDATE, targetType = TARGET_CONFIG, targetId = "#id")
     public Result<AttendanceViews.ShiftView> updateShift(
             @PathVariable Long id, @Valid @RequestBody AttendanceCommands.ShiftSaveCommand command) {
@@ -215,7 +203,6 @@ public class AttendanceController {
      * @return 空响应体
      */
     @DeleteMapping("/shifts/{id}")
-    @RequirePermission("sys:oa:attendance:config:delete")
     @AuditLog(operation = "删除班次", type = OperateType.DELETE, targetType = TARGET_CONFIG, targetId = "#id")
     public Result<Void> deleteShift(@PathVariable Long id) {
         configAppService.deleteShift(id);
@@ -228,7 +215,6 @@ public class AttendanceController {
      * @return 规则列表
      */
     @GetMapping("/rules")
-    @RequirePermission("sys:oa:attendance:config:list")
     public Result<List<AttendanceViews.RuleView>> rules() {
         return Result.ok(configAppService.listRules());
     }
@@ -240,7 +226,6 @@ public class AttendanceController {
      * @return 规则
      */
     @PostMapping("/rules")
-    @RequirePermission("sys:oa:attendance:config:add")
     @AuditLog(operation = "新增考勤规则", type = OperateType.CREATE, targetType = TARGET_CONFIG)
     public Result<AttendanceViews.RuleView> createRule(
             @Valid @RequestBody AttendanceCommands.RuleSaveCommand command) {
@@ -255,7 +240,6 @@ public class AttendanceController {
      * @return 规则
      */
     @PutMapping("/rules/{id}")
-    @RequirePermission("sys:oa:attendance:config:edit")
     @AuditLog(operation = "更新考勤规则", type = OperateType.UPDATE, targetType = TARGET_CONFIG, targetId = "#id")
     public Result<AttendanceViews.RuleView> updateRule(
             @PathVariable Long id, @Valid @RequestBody AttendanceCommands.RuleSaveCommand command) {
@@ -269,7 +253,6 @@ public class AttendanceController {
      * @return 空响应体
      */
     @DeleteMapping("/rules/{id}")
-    @RequirePermission("sys:oa:attendance:config:delete")
     @AuditLog(operation = "删除考勤规则", type = OperateType.DELETE, targetType = TARGET_CONFIG, targetId = "#id")
     public Result<Void> deleteRule(@PathVariable Long id) {
         configAppService.deleteRule(id);
@@ -282,7 +265,6 @@ public class AttendanceController {
      * @return 地点列表
      */
     @GetMapping("/locations")
-    @RequirePermission("sys:oa:attendance:config:list")
     public Result<List<AttendanceViews.LocationView>> locations() {
         return Result.ok(configAppService.listLocations());
     }
@@ -294,7 +276,6 @@ public class AttendanceController {
      * @return 地点
      */
     @PostMapping("/locations")
-    @RequirePermission("sys:oa:attendance:config:add")
     @AuditLog(operation = "新增打卡地点", type = OperateType.CREATE, targetType = TARGET_CONFIG)
     public Result<AttendanceViews.LocationView> createLocation(
             @Valid @RequestBody AttendanceCommands.LocationSaveCommand command) {
@@ -309,7 +290,6 @@ public class AttendanceController {
      * @return 地点
      */
     @PutMapping("/locations/{id}")
-    @RequirePermission("sys:oa:attendance:config:edit")
     @AuditLog(operation = "更新打卡地点", type = OperateType.UPDATE, targetType = TARGET_CONFIG, targetId = "#id")
     public Result<AttendanceViews.LocationView> updateLocation(
             @PathVariable Long id, @Valid @RequestBody AttendanceCommands.LocationSaveCommand command) {
@@ -323,7 +303,6 @@ public class AttendanceController {
      * @return 空响应体
      */
     @DeleteMapping("/locations/{id}")
-    @RequirePermission("sys:oa:attendance:config:delete")
     @AuditLog(operation = "删除打卡地点", type = OperateType.DELETE, targetType = TARGET_CONFIG, targetId = "#id")
     public Result<Void> deleteLocation(@PathVariable Long id) {
         configAppService.deleteLocation(id);
@@ -336,7 +315,6 @@ public class AttendanceController {
      * @return 设备列表
      */
     @GetMapping("/devices")
-    @RequirePermission("sys:oa:attendance:config:list")
     public Result<List<AttendanceViews.DeviceView>> devices() {
         return Result.ok(configAppService.listDevices());
     }
@@ -348,7 +326,6 @@ public class AttendanceController {
      * @return 设备
      */
     @PostMapping("/devices")
-    @RequirePermission("sys:oa:attendance:config:add")
     @AuditLog(operation = "新增打卡设备", type = OperateType.CREATE, targetType = TARGET_CONFIG)
     public Result<AttendanceViews.DeviceView> createDevice(
             @Valid @RequestBody AttendanceCommands.DeviceSaveCommand command) {
@@ -363,7 +340,6 @@ public class AttendanceController {
      * @return 设备
      */
     @PutMapping("/devices/{id}")
-    @RequirePermission("sys:oa:attendance:config:edit")
     @AuditLog(operation = "更新打卡设备", type = OperateType.UPDATE, targetType = TARGET_CONFIG, targetId = "#id")
     public Result<AttendanceViews.DeviceView> updateDevice(
             @PathVariable Long id, @Valid @RequestBody AttendanceCommands.DeviceSaveCommand command) {
@@ -377,7 +353,6 @@ public class AttendanceController {
      * @return 空响应体
      */
     @DeleteMapping("/devices/{id}")
-    @RequirePermission("sys:oa:attendance:config:delete")
     @AuditLog(operation = "删除打卡设备", type = OperateType.DELETE, targetType = TARGET_CONFIG, targetId = "#id")
     public Result<Void> deleteDevice(@PathVariable Long id) {
         configAppService.deleteDevice(id);
@@ -391,7 +366,6 @@ public class AttendanceController {
      * @return 分页结果
      */
     @GetMapping("/exceptions/page")
-    @RequirePermission("sys:oa:attendance:config:list")
     public Result<PageResult<AttendanceViews.ExceptionView>> exceptions(AttendanceExceptionQuery query) {
         return Result.ok(exceptionAppService.page(query));
     }
@@ -405,7 +379,6 @@ public class AttendanceController {
      * @return 空响应体
      */
     @PutMapping("/exceptions/{id}/status")
-    @RequirePermission("sys:oa:attendance:exception:handle")
     @AuditLog(operation = "处理考勤异常", type = OperateType.UPDATE, targetType = TARGET_EXCEPTION, targetId = "#id")
     public Result<Void> handleException(@PathVariable Long id,
                                         @Valid @RequestBody AttendanceCommands.ExceptionHandleCommand command,
@@ -421,7 +394,6 @@ public class AttendanceController {
      * @return 分页结果
      */
     @GetMapping("/corrections/page")
-    @RequirePermission("sys:oa:attendance:config:list")
     public Result<PageResult<AttendanceViews.CorrectionView>> corrections(AttendanceCorrectionQuery query) {
         return Result.ok(correctionAppService.page(query));
     }
@@ -434,7 +406,6 @@ public class AttendanceController {
      * @return 补卡申请
      */
     @PostMapping("/corrections")
-    @RequirePermission("sys:oa:attendance:correction:edit")
     @AuditLog(operation = "提交补卡申请", type = OperateType.CREATE, targetType = TARGET_CORRECTION)
     public Result<AttendanceViews.CorrectionView> createCorrection(
             @Valid @RequestBody AttendanceCommands.CorrectionSaveCommand command, HttpServletRequest request) {
@@ -450,7 +421,6 @@ public class AttendanceController {
      * @return 空响应体
      */
     @PutMapping("/corrections/{id}/status")
-    @RequirePermission("sys:oa:attendance:exception:handle")
     @AuditLog(operation = "处理补卡申请", type = OperateType.UPDATE, targetType = TARGET_CORRECTION, targetId = "#id")
     public Result<Void> updateCorrectionStatus(@PathVariable Long id,
                                                @Valid @RequestBody AttendanceCommands.CorrectionStatusCommand command,

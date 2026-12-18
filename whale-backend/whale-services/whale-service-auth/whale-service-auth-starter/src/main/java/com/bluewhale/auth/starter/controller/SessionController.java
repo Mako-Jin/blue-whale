@@ -5,7 +5,6 @@ import com.bluewhale.auth.application.model.vo.SessionVOs;
 import com.bluewhale.auth.application.service.SessionManageAppService;
 import com.bluewhale.auth.interfaces.api.SessionApi;
 import com.bluewhale.auth.interfaces.dto.response.SessionResponse;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.starter.assemble.SessionAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
@@ -38,7 +37,6 @@ public class SessionController implements SessionApi {
      * @return 会话分页结果
      */
     @Override
-    @RequirePermission("sys:session:list")
     public Result<PageResult<SessionResponse>> page(
         PageQuery pageQuery,
         @RequestParam(required = false) Long userId,
@@ -56,7 +54,6 @@ public class SessionController implements SessionApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:session:revoke")
     @AuditLog(
         operation = "强制下线会话",
         type = OperateType.UPDATE,

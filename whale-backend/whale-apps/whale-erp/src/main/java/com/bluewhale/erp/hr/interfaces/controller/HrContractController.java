@@ -1,6 +1,5 @@
 package com.bluewhale.erp.hr.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -48,7 +47,6 @@ public class HrContractController {
      * @return 合同分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:hr:contract:list")
     public Result<PageResult<ContractView>> page(
             @ModelAttribute HrQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -67,7 +65,6 @@ public class HrContractController {
      * @return 到期合同列表
      */
     @GetMapping("/expiring")
-    @RequirePermission("sys:erp:hr:contract:list")
     public Result<List<ContractView>> expiring(
             @RequestParam(value = "days", defaultValue = "30") int days) {
         return Result.ok(contractAppService.listExpiring(days));
@@ -80,7 +77,6 @@ public class HrContractController {
      * @return 合同视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:hr:contract:edit")
     @AuditLog(operation = "劳动合同录入", targetType = "erp_hr_contract", type = OperateType.CREATE)
     public Result<ContractView> create(@Valid @RequestBody ContractCreateCommand command) {
         return Result.ok(contractAppService.createContract(command));
@@ -94,7 +90,6 @@ public class HrContractController {
      * @return 合同视图
      */
     @PostMapping("/{id}/renew")
-    @RequirePermission("sys:erp:hr:contract:edit")
     @AuditLog(operation = "劳动合同续签", targetType = "erp_hr_contract", type = OperateType.UPDATE)
     public Result<ContractView> renew(@PathVariable("id") Long id,
                                       @Valid @RequestBody ContractRenewCommand command) {
@@ -109,7 +104,6 @@ public class HrContractController {
      * @return 合同视图
      */
     @PostMapping("/{id}/terminate")
-    @RequirePermission("sys:erp:hr:contract:edit")
     @AuditLog(operation = "劳动合同终止", targetType = "erp_hr_contract", type = OperateType.UPDATE)
     public Result<ContractView> terminate(@PathVariable("id") Long id,
                                           @Valid @RequestBody ContractTerminateCommand command) {

@@ -1,6 +1,5 @@
 package com.bluewhale.erp.scm.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -46,7 +45,6 @@ public class StockController {
      * @return 余额分页
      */
     @GetMapping("/balance/page")
-    @RequirePermission("sys:erp:stock:list")
     public Result<PageResult<StockBalanceView>> balancePage(
             @ModelAttribute ScmQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -69,7 +67,6 @@ public class StockController {
      * @return 流水分页
      */
     @GetMapping("/movement/page")
-    @RequirePermission("sys:erp:stock:list")
     public Result<PageResult<StockMovementView>> movementPage(
             @ModelAttribute ScmQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -89,7 +86,6 @@ public class StockController {
      * @return 生成的流水
      */
     @PostMapping("/adjust")
-    @RequirePermission("sys:erp:stock:adjust")
     @AuditLog(operation = "库存调整", targetType = "erp_scm_stock_movement", type = OperateType.UPDATE)
     public Result<StockMovementView> adjust(@Valid @RequestBody StockAdjustCommand command,
                                             HttpServletRequest request) {

@@ -1,6 +1,5 @@
 package com.bluewhale.doc.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.doc.application.service.DocSearchService;
@@ -34,7 +33,6 @@ public class DocSearchController {
      * @return 搜索结果
      */
     @GetMapping("/search")
-    @RequirePermission("sys:doc:search")
     public Result<PageResult<DocSearchItemVO>> search(@Valid DocSearchQueryRequest request,
                                                       HttpServletRequest httpRequest) {
         return Result.ok(searchService.search(request, UserContext.requireUserId(httpRequest)));

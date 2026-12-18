@@ -1,6 +1,5 @@
 package com.bluewhale.lms.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -10,7 +9,6 @@ import com.bluewhale.lms.cert.application.service.CertTemplateAppService;
 import com.bluewhale.lms.cert.application.view.CertTemplateView;
 import com.bluewhale.lms.cert.domain.model.CertTemplateQuery;
 import com.bluewhale.lms.common.LmsActor;
-import com.bluewhale.lms.common.LmsPermissions;
 import com.bluewhale.lms.interfaces.support.LmsActorContext;
 import com.bluewhale.lms.interfaces.support.PageParams;
 import jakarta.servlet.http.HttpServletRequest;
@@ -55,7 +53,6 @@ public class CertTemplateController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(LmsPermissions.CERT_LIST)
     public Result<PageResult<CertTemplateView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "category", required = false) String category,
@@ -82,7 +79,6 @@ public class CertTemplateController {
      * @return 详情
      */
     @GetMapping("/{id}")
-    @RequirePermission(LmsPermissions.CERT_LIST)
     public Result<CertTemplateView> detail(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(certTemplateAppService.detail(id, actor(request)));
     }
@@ -95,7 +91,6 @@ public class CertTemplateController {
      * @return 模板 ID
      */
     @PostMapping
-    @RequirePermission(LmsPermissions.CERT_TEMPLATE)
     @AuditLog(operation = "新建证书模板", type = OperateType.CREATE, targetType = "lr_cert_template")
     public Result<Long> create(@Valid @RequestBody CertTemplateSaveCommand command,
                                HttpServletRequest request) {
@@ -111,7 +106,6 @@ public class CertTemplateController {
      * @return 空
      */
     @PutMapping("/{id}")
-    @RequirePermission(LmsPermissions.CERT_TEMPLATE)
     @AuditLog(operation = "编辑证书模板", type = OperateType.UPDATE, targetType = "lr_cert_template")
     public Result<Void> update(@PathVariable Long id,
                                @Valid @RequestBody CertTemplateSaveCommand command,
@@ -128,7 +122,6 @@ public class CertTemplateController {
      * @return 空
      */
     @DeleteMapping("/{id}")
-    @RequirePermission(LmsPermissions.CERT_TEMPLATE)
     @AuditLog(operation = "删除证书模板", type = OperateType.DELETE, targetType = "lr_cert_template")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
         certTemplateAppService.delete(id, actor(request));
@@ -144,7 +137,6 @@ public class CertTemplateController {
      * @return 空
      */
     @PutMapping("/{id}/status")
-    @RequirePermission(LmsPermissions.CERT_TEMPLATE)
     @AuditLog(operation = "变更证书模板状态", type = OperateType.UPDATE, targetType = "lr_cert_template")
     public Result<Void> changeStatus(@PathVariable Long id,
                                      @RequestParam("enabled") boolean enabled,

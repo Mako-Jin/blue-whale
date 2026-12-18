@@ -1,6 +1,5 @@
 package com.bluewhale.mes.execution.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -53,7 +52,6 @@ public class MesExecutionController {
      * @return 任务视图
      */
     @PostMapping("/task/{id}/start")
-    @RequirePermission("sys:mes:execution:action")
     @AuditLog(operation = "MES 任务开工", type = OperateType.UPDATE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesWorkOrderTaskVO> start(@PathVariable Long id,
@@ -69,7 +67,6 @@ public class MesExecutionController {
      * @return 任务视图
      */
     @PostMapping("/task/{id}/pause")
-    @RequirePermission("sys:mes:execution:action")
     @AuditLog(operation = "MES 任务暂停", type = OperateType.UPDATE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesWorkOrderTaskVO> pause(@PathVariable Long id,
@@ -85,7 +82,6 @@ public class MesExecutionController {
      * @return 任务视图
      */
     @PostMapping("/task/{id}/resume")
-    @RequirePermission("sys:mes:execution:action")
     @AuditLog(operation = "MES 任务恢复", type = OperateType.UPDATE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesWorkOrderTaskVO> resume(@PathVariable Long id,
@@ -101,7 +97,6 @@ public class MesExecutionController {
      * @return 任务视图
      */
     @PostMapping("/task/{id}/complete")
-    @RequirePermission("sys:mes:execution:action")
     @AuditLog(operation = "MES 任务完工", type = OperateType.UPDATE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesWorkOrderTaskVO> complete(@PathVariable Long id,
@@ -117,7 +112,6 @@ public class MesExecutionController {
      * @return 任务视图
      */
     @PostMapping("/task/{id}/scrap")
-    @RequirePermission("sys:mes:execution:action")
     @AuditLog(operation = "MES 任务报废", type = OperateType.UPDATE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesWorkOrderTaskVO> scrap(@PathVariable Long id,
@@ -132,7 +126,6 @@ public class MesExecutionController {
      * @return 报工记录
      */
     @PostMapping("/report")
-    @RequirePermission("sys:mes:execution:report")
     @AuditLog(operation = "MES 生产报工", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<MesProductionReportVO> report(@Valid @RequestBody MesReportRequest request) {
         return Result.ok(executionService.report(request));
@@ -145,7 +138,6 @@ public class MesExecutionController {
      * @return 分页结果
      */
     @GetMapping("/report/page")
-    @RequirePermission("sys:mes:execution:list")
     public Result<PageResult<MesProductionReportVO>> pageReports(MesReportQueryRequest request) {
         return Result.ok(executionService.pageReports(request));
     }
@@ -157,7 +149,6 @@ public class MesExecutionController {
      * @return 在制品列表
      */
     @GetMapping("/wip")
-    @RequirePermission("sys:mes:execution:list")
     public Result<List<MesWipVO>> wip(@RequestParam(required = false) Long workOrderId) {
         return Result.ok(executionService.wip(workOrderId));
     }
@@ -169,7 +160,6 @@ public class MesExecutionController {
      * @return 领料单号
      */
     @PostMapping("/material-issue")
-    @RequirePermission("sys:mes:execution:material")
     @AuditLog(operation = "MES 领料登记", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<String> issueMaterial(@Valid @RequestBody MesMaterialIssueRequest request) {
         return Result.ok(executionService.issueMaterial(request));
@@ -183,7 +173,6 @@ public class MesExecutionController {
      * @return 领用去向
      */
     @GetMapping("/material-issue/by-batch")
-    @RequirePermission("sys:mes:execution:list")
     public Result<List<MesBatchIssueVO>> issuesByBatch(@RequestParam String batchNo,
                                                        @RequestParam(required = false) String itemCode) {
         return Result.ok(executionService.issuesByBatch(batchNo, itemCode));
@@ -196,7 +185,6 @@ public class MesExecutionController {
      * @return 退料单号
      */
     @PostMapping("/material-return")
-    @RequirePermission("sys:mes:execution:material")
     @AuditLog(operation = "MES 退料登记", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<String> returnMaterial(@Valid @RequestBody MesMaterialReturnRequest request) {
         return Result.ok(executionService.returnMaterial(request));

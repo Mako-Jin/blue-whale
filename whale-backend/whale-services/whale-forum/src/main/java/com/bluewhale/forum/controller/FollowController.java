@@ -1,12 +1,10 @@
 package com.bluewhale.forum.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.forum.common.ForumActor;
-import com.bluewhale.forum.common.ForumPermissions;
 import com.bluewhale.forum.dto.FollowStateVO;
 import com.bluewhale.forum.dto.FollowVO;
 import com.bluewhale.forum.service.FollowService;
@@ -44,7 +42,6 @@ public class FollowController {
      * @return 关注态
      */
     @PutMapping("/follow/{targetType}/{targetId}")
-    @RequirePermission(ForumPermissions.REACTION_USE)
     @AuditLog(operation = "论坛关注", type = OperateType.UPDATE, targetType = "fm_follow")
     public Result<FollowStateVO> follow(@PathVariable("targetType") String targetType,
                                         @PathVariable("targetId") Long targetId,
@@ -61,7 +58,6 @@ public class FollowController {
      * @return 关注态
      */
     @DeleteMapping("/follow/{targetType}/{targetId}")
-    @RequirePermission(ForumPermissions.REACTION_USE)
     @AuditLog(operation = "论坛取关", type = OperateType.UPDATE, targetType = "fm_follow")
     public Result<FollowStateVO> unfollow(@PathVariable("targetType") String targetType,
                                           @PathVariable("targetId") Long targetId,
@@ -78,7 +74,6 @@ public class FollowController {
      * @return 关注态
      */
     @GetMapping("/follow/{targetType}/{targetId}")
-    @RequirePermission(ForumPermissions.BROWSE)
     public Result<FollowStateVO> state(@PathVariable("targetType") String targetType,
                                        @PathVariable("targetId") Long targetId,
                                        HttpServletRequest request) {
@@ -95,7 +90,6 @@ public class FollowController {
      * @return 关注分页
      */
     @GetMapping("/my/follows")
-    @RequirePermission(ForumPermissions.BROWSE)
     public Result<PageResult<FollowVO>> myFollows(
             @RequestParam(value = "targetType", required = false) String targetType,
             @RequestParam(value = "current", defaultValue = "1") long current,

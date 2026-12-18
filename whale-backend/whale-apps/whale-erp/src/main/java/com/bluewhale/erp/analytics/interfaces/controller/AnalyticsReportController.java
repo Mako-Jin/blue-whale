@@ -1,6 +1,5 @@
 package com.bluewhale.erp.analytics.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -65,7 +64,6 @@ public class AnalyticsReportController {
      * @return 分页结果
      */
     @GetMapping("/definition/page")
-    @RequirePermission("sys:erp:bi:report:list")
     public Result<PageResult<ReportDefinitionView>> pageDefinitions(
             @ModelAttribute AnalyticsQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -84,7 +82,6 @@ public class AnalyticsReportController {
      * @return 报表定义
      */
     @PostMapping("/definition")
-    @RequirePermission("sys:erp:bi:report:save")
     @AuditLog(operation = "新增报表定义", targetType = "erp_bi_report_def", type = OperateType.CREATE)
     public Result<ReportDefinitionView> createDefinition(@RequestBody ReportDefinitionSaveCommand command) {
         return Result.ok(reportAppService.createDefinition(command));
@@ -98,7 +95,6 @@ public class AnalyticsReportController {
      * @return 报表定义
      */
     @PutMapping("/definition/{reportNo}")
-    @RequirePermission("sys:erp:bi:report:save")
     @AuditLog(operation = "编辑报表定义", targetType = "erp_bi_report_def", type = OperateType.UPDATE)
     public Result<ReportDefinitionView> updateDefinition(@PathVariable String reportNo,
                                                          @RequestBody ReportDefinitionSaveCommand command) {
@@ -114,7 +110,6 @@ public class AnalyticsReportController {
      * @return 分析结果
      */
     @PostMapping("/{reportNo}/execute")
-    @RequirePermission("sys:erp:bi:report:execute")
     public Result<CubeResultView> execute(
             @PathVariable String reportNo,
             @RequestParam(value = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
@@ -133,7 +128,6 @@ public class AnalyticsReportController {
      * @return CSV 文本
      */
     @GetMapping("/{reportNo}/export")
-    @RequirePermission("sys:erp:bi:report:export")
     @AuditLog(operation = "导出报表", targetType = "erp_bi_report_def", type = OperateType.EXPORT)
     public Result<String> export(
             @PathVariable String reportNo,
@@ -153,7 +147,6 @@ public class AnalyticsReportController {
      * @return xlsx 附件
      */
     @GetMapping("/{reportNo}/export/xlsx")
-    @RequirePermission("sys:erp:bi:report:export")
     @AuditLog(operation = "导出报表 Excel", targetType = "erp_bi_report_def", type = OperateType.EXPORT)
     public ResponseEntity<byte[]> exportXlsx(
             @PathVariable String reportNo,
@@ -179,7 +172,6 @@ public class AnalyticsReportController {
      * @return PDF 附件
      */
     @GetMapping("/{reportNo}/export/pdf")
-    @RequirePermission("sys:erp:bi:report:export")
     @AuditLog(operation = "导出报表 PDF", targetType = "erp_bi_report_def", type = OperateType.EXPORT)
     public ResponseEntity<byte[]> exportPdf(
             @PathVariable String reportNo,
@@ -206,7 +198,6 @@ public class AnalyticsReportController {
      * @return 分页结果
      */
     @GetMapping("/schedule/page")
-    @RequirePermission("sys:erp:bi:report:list")
     public Result<PageResult<ReportScheduleView>> pageSchedules(
             @ModelAttribute AnalyticsQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -225,7 +216,6 @@ public class AnalyticsReportController {
      * @return 报表计划
      */
     @PostMapping("/schedule")
-    @RequirePermission("sys:erp:bi:report:save")
     @AuditLog(operation = "新增报表计划", targetType = "erp_bi_report_schedule", type = OperateType.CREATE)
     public Result<ReportScheduleView> createSchedule(@RequestBody ReportScheduleSaveCommand command) {
         return Result.ok(reportAppService.createSchedule(command));
@@ -239,7 +229,6 @@ public class AnalyticsReportController {
      * @return 报表计划
      */
     @PutMapping("/schedule/{scheduleNo}")
-    @RequirePermission("sys:erp:bi:report:save")
     @AuditLog(operation = "编辑报表计划", targetType = "erp_bi_report_schedule", type = OperateType.UPDATE)
     public Result<ReportScheduleView> updateSchedule(@PathVariable String scheduleNo,
                                                      @RequestBody ReportScheduleSaveCommand command) {
@@ -253,7 +242,6 @@ public class AnalyticsReportController {
      * @return 报表计划
      */
     @PostMapping("/schedule/{scheduleNo}/run")
-    @RequirePermission("sys:erp:bi:report:run")
     @AuditLog(operation = "执行报表计划", targetType = "erp_bi_report_schedule", type = OperateType.UPDATE)
     public Result<ReportScheduleView> runSchedule(@PathVariable String scheduleNo) {
         return Result.ok(reportAppService.runSchedule(scheduleNo));
@@ -270,7 +258,6 @@ public class AnalyticsReportController {
      * @return 导出任务
      */
     @PostMapping("/{reportNo}/export/async")
-    @RequirePermission("sys:erp:bi:report:export")
     @AuditLog(operation = "创建报表异步导出", targetType = "erp_bi_report_export_task", type = OperateType.EXPORT)
     public Result<ReportExportTaskView> createExportTask(
             @PathVariable String reportNo,
@@ -291,7 +278,6 @@ public class AnalyticsReportController {
      * @return 导出任务
      */
     @GetMapping("/export/task/{taskNo}")
-    @RequirePermission("sys:erp:bi:report:export")
     public Result<ReportExportTaskView> getExportTask(@PathVariable String taskNo) {
         return Result.ok(reportExportAppService.get(taskNo));
     }
@@ -307,7 +293,6 @@ public class AnalyticsReportController {
      * @return 分页结果
      */
     @GetMapping("/export/task/page")
-    @RequirePermission("sys:erp:bi:report:export")
     public Result<PageResult<ReportExportTaskView>> pageExportTasks(
             @ModelAttribute AnalyticsQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -326,7 +311,6 @@ public class AnalyticsReportController {
      * @return 新导出任务
      */
     @PostMapping("/export/task/{taskNo}/retry")
-    @RequirePermission("sys:erp:bi:report:export")
     @AuditLog(operation = "重试报表异步导出", targetType = "erp_bi_report_export_task", type = OperateType.UPDATE)
     public Result<ReportExportTaskView> retryExportTask(@PathVariable String taskNo) {
         return Result.ok(reportExportAppService.retry(taskNo));
@@ -339,7 +323,6 @@ public class AnalyticsReportController {
      * @return 导出文件附件
      */
     @GetMapping("/export/task/{taskNo}/download")
-    @RequirePermission("sys:erp:bi:report:export")
     @AuditLog(operation = "下载报表异步导出", targetType = "erp_bi_report_export_task", type = OperateType.EXPORT)
     public ResponseEntity<byte[]> downloadExportTask(@PathVariable String taskNo) {
         ReportExportAppService.ExportDownload payload = reportExportAppService.download(taskNo);
@@ -361,7 +344,6 @@ public class AnalyticsReportController {
      * @return 分页结果
      */
     @GetMapping("/notify/task/page")
-    @RequirePermission("sys:erp:bi:report:export")
     public Result<PageResult<ReportNotifyTaskView>> pageNotifyTasks(
             @ModelAttribute AnalyticsQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -380,7 +362,6 @@ public class AnalyticsReportController {
      * @return 重投后的任务
      */
     @PostMapping("/notify/task/{id}/retry")
-    @RequirePermission("sys:erp:bi:report:export")
     @AuditLog(operation = "重投报表计划通知", targetType = "erp_bi_report_notify_task", type = OperateType.UPDATE)
     public Result<ReportNotifyTaskView> retryNotifyTask(@PathVariable Long id) {
         return Result.ok(reportNotificationQueueService.retry(id));

@@ -1,6 +1,5 @@
 package com.bluewhale.erp.scm.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -46,7 +45,6 @@ public class PurchaseReturnController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:purchase-return:list")
     public Result<PageResult<PurchaseReturnView>> page(
             @ModelAttribute ScmQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -65,7 +63,6 @@ public class PurchaseReturnController {
      * @return 视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:erp:purchase-return:list")
     public Result<PurchaseReturnView> detail(@PathVariable Long id) {
         return Result.ok(purchaseReturnAppService.detail(id));
     }
@@ -77,7 +74,6 @@ public class PurchaseReturnController {
      * @return 视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:purchase-return:add")
     @AuditLog(operation = "新增采购退货单", targetType = "erp_scm_purchase_return", type = OperateType.CREATE)
     public Result<PurchaseReturnView> create(@Valid @RequestBody PurchaseReturnCreateCommand command) {
         return Result.ok(purchaseReturnAppService.create(command));
@@ -91,7 +87,6 @@ public class PurchaseReturnController {
      * @return 视图
      */
     @PostMapping("/{id}/post")
-    @RequirePermission("sys:erp:purchase-return:post")
     @AuditLog(operation = "采购退货过账", targetType = "erp_scm_purchase_return", type = OperateType.UPDATE)
     public Result<PurchaseReturnView> post(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(purchaseReturnAppService.post(id, ErpUserContext.userId(request)));
@@ -104,7 +99,6 @@ public class PurchaseReturnController {
      * @return 视图
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission("sys:erp:purchase-return:cancel")
     @AuditLog(operation = "取消采购退货单", targetType = "erp_scm_purchase_return", type = OperateType.UPDATE)
     public Result<PurchaseReturnView> cancel(@PathVariable Long id) {
         return Result.ok(purchaseReturnAppService.cancel(id));

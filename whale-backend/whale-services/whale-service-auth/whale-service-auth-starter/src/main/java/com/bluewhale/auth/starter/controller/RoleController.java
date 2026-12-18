@@ -10,7 +10,6 @@ import com.bluewhale.auth.interfaces.dto.request.AssignPermissionsRequest;
 import com.bluewhale.auth.interfaces.dto.request.RoleCreateRequest;
 import com.bluewhale.auth.interfaces.dto.request.RoleUpdateRequest;
 import com.bluewhale.auth.interfaces.dto.response.RoleResponse;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.starter.assemble.RoleAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
@@ -47,7 +46,6 @@ public class RoleController implements RoleApi {
      * @return 角色分页结果
      */
     @Override
-    @RequirePermission("sys:role:list")
     public Result<PageResult<RoleResponse>> page(
         PageQuery pageQuery,
         @RequestParam(required = false) String keyword
@@ -63,7 +61,6 @@ public class RoleController implements RoleApi {
      * @return 角色响应
      */
     @Override
-    @RequirePermission("sys:role:list")
     public Result<RoleResponse> detail(@PathVariable Long id) {
         return Result.ok(roleAssembler.toResponse(roleAppService.getDetail(id)));
     }
@@ -75,7 +72,6 @@ public class RoleController implements RoleApi {
      * @return 新建角色响应
      */
     @Override
-    @RequirePermission("sys:role:add")
     @AuditLog(operation = "创建角色", type = OperateType.CREATE, targetType = "sys_role")
     public Result<RoleResponse> create(@Valid @RequestBody RoleCreateRequest request) {
         CreateRoleCommand createRoleCommand = new CreateRoleCommand(
@@ -96,7 +92,6 @@ public class RoleController implements RoleApi {
      * @return 更新后的角色响应
      */
     @Override
-    @RequirePermission("sys:role:edit")
     @AuditLog(operation = "更新角色", type = OperateType.UPDATE, targetType = "sys_role", targetId = "#id")
     public Result<RoleResponse> update(
         @PathVariable Long id,
@@ -118,7 +113,6 @@ public class RoleController implements RoleApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:role:delete")
     @AuditLog(operation = "删除角色", type = OperateType.DELETE, targetType = "sys_role", targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         roleAppService.delete(id);
@@ -133,7 +127,6 @@ public class RoleController implements RoleApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:role:assign")
     @AuditLog(operation = "分配角色权限", type = OperateType.GRANT, targetType = "sys_role", targetId = "#id")
     public Result<Void> assignPermissions(
         @PathVariable Long id,
@@ -151,7 +144,6 @@ public class RoleController implements RoleApi {
      * @return 角色已分配的权限点 ID 列表
      */
     @Override
-    @RequirePermission("sys:role:list")
     public Result<List<Long>> permissionIds(@PathVariable Long id) {
         return Result.ok(roleAppService.listPermissionIds(id));
     }

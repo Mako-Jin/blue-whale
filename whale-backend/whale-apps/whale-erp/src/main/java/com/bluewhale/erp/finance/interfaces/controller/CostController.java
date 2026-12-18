@@ -1,6 +1,5 @@
 package com.bluewhale.erp.finance.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -47,7 +46,6 @@ public class CostController {
      * @return 归集分页
      */
     @GetMapping("/collection/page")
-    @RequirePermission("sys:erp:cost:list")
     public Result<PageResult<CostCollectionView>> collectionPage(
             @ModelAttribute CostCollectionQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -66,7 +64,6 @@ public class CostController {
      * @return 归集视图
      */
     @PostMapping("/collection")
-    @RequirePermission("sys:erp:cost:collect")
     @AuditLog(operation = "成本归集录入", type = OperateType.CREATE, targetType = "erp_fin_cost_collection")
     public Result<CostCollectionView> saveCollection(@Valid @RequestBody CostCollectionSaveCommand command) {
         return Result.ok(costAppService.saveCollection(command));
@@ -79,7 +76,6 @@ public class CostController {
      * @return 分摊结果
      */
     @GetMapping("/allocation")
-    @RequirePermission("sys:erp:cost:list")
     public Result<List<CostAllocationView>> allocations(@RequestParam("periodCode") String periodCode) {
         return Result.ok(costAppService.allocations(periodCode));
     }
@@ -91,7 +87,6 @@ public class CostController {
      * @return 分摊结果
      */
     @PostMapping("/allocation/run")
-    @RequirePermission("sys:erp:cost:allocate")
     @AuditLog(operation = "成本分摊运行", type = OperateType.UPDATE, targetType = "erp_fin_cost_allocation")
     public Result<List<CostAllocationView>> runAllocation(@Valid @RequestBody CostAllocationCommand command) {
         return Result.ok(costAppService.runAllocation(command));

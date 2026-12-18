@@ -1,11 +1,9 @@
 package com.bluewhale.crm.sales.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
-import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.interfaces.support.CrmActorContext;
 import com.bluewhale.crm.interfaces.support.PageParams;
 import com.bluewhale.crm.sales.application.command.ForecastAdjustCommand;
@@ -56,7 +54,6 @@ public class ForecastController {
      * @return 预测分页
      */
     @GetMapping("/page")
-    @RequirePermission(CrmPermissions.FORECAST_LIST)
     public Result<PageResult<ForecastSnapshotView>> page(
             @RequestParam(value = "period", required = false) String period,
             @RequestParam(value = "periodType", required = false) String periodType,
@@ -87,7 +84,6 @@ public class ForecastController {
      * @return 预测详情
      */
     @GetMapping("/{id}")
-    @RequirePermission(CrmPermissions.FORECAST_LIST)
     public Result<ForecastSnapshotView> detail(@PathVariable("id") Long id, HttpServletRequest request) {
         return Result.ok(forecastAppService.detail(id, CrmActorContext.from(request)));
     }
@@ -100,7 +96,6 @@ public class ForecastController {
      * @return 调整记录
      */
     @GetMapping("/{id}/adjustments")
-    @RequirePermission(CrmPermissions.FORECAST_LIST)
     public Result<List<ForecastAdjustmentView>> adjustments(@PathVariable("id") Long id,
                                                             HttpServletRequest request) {
         return Result.ok(forecastAppService.adjustments(id, CrmActorContext.from(request)));
@@ -114,7 +109,6 @@ public class ForecastController {
      * @return 预测详情
      */
     @PostMapping("/generate")
-    @RequirePermission(CrmPermissions.FORECAST_MANAGE)
     @AuditLog(operation = "生成销售预测快照", type = OperateType.CREATE, targetType = "crm_forecast_snapshot")
     public Result<ForecastSnapshotView> generate(@Valid @RequestBody ForecastGenerateCommand command,
                                                  HttpServletRequest request) {
@@ -130,7 +124,6 @@ public class ForecastController {
      * @return 预测详情
      */
     @PutMapping("/{id}/adjust")
-    @RequirePermission(CrmPermissions.FORECAST_MANAGE)
     @AuditLog(operation = "调整销售预测", type = OperateType.UPDATE,
             targetType = "crm_forecast_snapshot", targetId = "#id")
     public Result<ForecastSnapshotView> adjust(@PathVariable("id") Long id,

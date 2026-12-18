@@ -1,13 +1,11 @@
 package com.bluewhale.party.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.party.analytics.application.service.AnalyticsAppService;
 import com.bluewhale.party.analytics.application.view.MetricItemView;
 import com.bluewhale.party.analytics.application.view.MetricOverviewView;
-import com.bluewhale.party.common.PartyPermissions;
 import com.bluewhale.party.integration.application.service.NotifyAppService;
 import com.bluewhale.party.integration.application.view.NoticeScanResultView;
 import com.bluewhale.party.interfaces.support.PartyActorContext;
@@ -58,7 +56,6 @@ public class PartyUnionMetricController {
      * @return 总览
      */
     @GetMapping("/metric/overview")
-    @RequirePermission(PartyPermissions.UNION_METRIC_LIST)
     public Result<MetricOverviewView> overview(
             @RequestParam(value = "statDate", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate statDate,
@@ -74,7 +71,6 @@ public class PartyUnionMetricController {
      * @return 指标
      */
     @PostMapping("/metric/refresh")
-    @RequirePermission(PartyPermissions.UNION_METRIC_MANAGE)
     @AuditLog(operation = "刷新工会统计快照", type = OperateType.UPDATE, targetType = "pty_metric_snapshot")
     public Result<List<MetricItemView>> refresh(
             @RequestParam(value = "statDate", required = false)
@@ -92,7 +88,6 @@ public class PartyUnionMetricController {
      * @return CSV 附件
      */
     @GetMapping("/metric/export")
-    @RequirePermission(PartyPermissions.UNION_METRIC_LIST)
     public ResponseEntity<byte[]> export(
             @RequestParam(value = "from", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -114,7 +109,6 @@ public class PartyUnionMetricController {
      * @return 扫描结果
      */
     @PostMapping("/notice/scan")
-    @RequirePermission(PartyPermissions.UNION_METRIC_MANAGE)
     @AuditLog(operation = "扫描并发送工会活动通知", type = OperateType.CREATE, targetType = "pty_notify_log")
     public Result<NoticeScanResultView> scanNotice() {
         return Result.ok(notifyAppService.scanUnion());

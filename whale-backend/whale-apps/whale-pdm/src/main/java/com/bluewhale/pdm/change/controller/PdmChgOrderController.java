@@ -1,6 +1,5 @@
 package com.bluewhale.pdm.change.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -51,7 +50,6 @@ public class PdmChgOrderController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:pdm:change:order:list")
     public Result<PageResult<PdmChgOrderVO>> page(PdmChgOrderQueryRequest request) {
         return Result.ok(chgOrderService.page(request));
     }
@@ -63,7 +61,6 @@ public class PdmChgOrderController {
      * @return 变更单详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:pdm:change:order:list")
     public Result<PdmChgOrderVO> detail(@PathVariable Long id) {
         return Result.ok(chgOrderService.detail(id));
     }
@@ -76,7 +73,6 @@ public class PdmChgOrderController {
      * @return 变更单详情
      */
     @PostMapping
-    @RequirePermission("sys:pdm:change:order:add")
     @AuditLog(operation = "新建变更单", type = OperateType.CREATE, targetType = ORDER_TARGET_TYPE)
     public Result<PdmChgOrderVO> create(@Valid @RequestBody PdmChgOrderSaveRequest request,
                                         HttpServletRequest httpRequest) {
@@ -91,7 +87,6 @@ public class PdmChgOrderController {
      * @return 变更单详情
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:pdm:change:order:edit")
     @AuditLog(operation = "修改变更单", type = OperateType.UPDATE,
             targetType = ORDER_TARGET_TYPE, targetId = "#id")
     public Result<PdmChgOrderVO> update(@PathVariable Long id,
@@ -106,7 +101,6 @@ public class PdmChgOrderController {
      * @return 空响应体
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:pdm:change:order:delete")
     @AuditLog(operation = "删除变更单", type = OperateType.DELETE,
             targetType = ORDER_TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
@@ -122,7 +116,6 @@ public class PdmChgOrderController {
      * @return 变更单详情
      */
     @PostMapping("/{id}/assess")
-    @RequirePermission("sys:pdm:change:order:edit")
     @AuditLog(operation = "变更单影响评估", type = OperateType.UPDATE,
             targetType = ORDER_TARGET_TYPE, targetId = "#id")
     public Result<PdmChgOrderVO> assess(@PathVariable Long id,
@@ -138,7 +131,6 @@ public class PdmChgOrderController {
      * @return 变更单详情
      */
     @PostMapping("/{id}/tasks")
-    @RequirePermission("sys:pdm:change:order:edit")
     @AuditLog(operation = "新增变更任务", type = OperateType.CREATE, targetType = TASK_TARGET_TYPE)
     public Result<PdmChgOrderVO> addTask(@PathVariable Long id,
                                          @Valid @RequestBody PdmChgTaskSaveRequest request) {
@@ -154,7 +146,6 @@ public class PdmChgOrderController {
      * @return 变更单详情
      */
     @PutMapping("/{id}/tasks/{taskId}")
-    @RequirePermission("sys:pdm:change:order:edit")
     @AuditLog(operation = "修改变更任务", type = OperateType.UPDATE,
             targetType = TASK_TARGET_TYPE, targetId = "#taskId")
     public Result<PdmChgOrderVO> updateTask(@PathVariable Long id, @PathVariable Long taskId,
@@ -170,7 +161,6 @@ public class PdmChgOrderController {
      * @return 变更单详情
      */
     @DeleteMapping("/{id}/tasks/{taskId}")
-    @RequirePermission("sys:pdm:change:order:edit")
     @AuditLog(operation = "删除变更任务", type = OperateType.DELETE,
             targetType = TASK_TARGET_TYPE, targetId = "#taskId")
     public Result<PdmChgOrderVO> deleteTask(@PathVariable Long id, @PathVariable Long taskId) {
@@ -184,7 +174,6 @@ public class PdmChgOrderController {
      * @return 变更单详情
      */
     @PostMapping("/{id}/submit")
-    @RequirePermission("sys:pdm:change:order:submit")
     @AuditLog(operation = "提交变更单", type = OperateType.UPDATE,
             targetType = ORDER_TARGET_TYPE, targetId = "#id")
     public Result<PdmChgOrderVO> submit(@PathVariable Long id) {
@@ -200,7 +189,6 @@ public class PdmChgOrderController {
      * @return 变更单详情
      */
     @PostMapping("/{id}/approve")
-    @RequirePermission("sys:pdm:change:order:approve")
     @AuditLog(operation = "审批通过变更单", type = OperateType.UPDATE,
             targetType = ORDER_TARGET_TYPE, targetId = "#id")
     public Result<PdmChgOrderVO> approve(@PathVariable Long id,
@@ -219,7 +207,6 @@ public class PdmChgOrderController {
      * @return 变更单详情
      */
     @PostMapping("/{id}/reject")
-    @RequirePermission("sys:pdm:change:order:approve")
     @AuditLog(operation = "驳回变更单", type = OperateType.UPDATE,
             targetType = ORDER_TARGET_TYPE, targetId = "#id")
     public Result<PdmChgOrderVO> reject(@PathVariable Long id,
@@ -236,7 +223,6 @@ public class PdmChgOrderController {
      * @return 变更单详情
      */
     @PostMapping("/{id}/execute")
-    @RequirePermission("sys:pdm:change:order:execute")
     @AuditLog(operation = "执行变更单", type = OperateType.UPDATE,
             targetType = ORDER_TARGET_TYPE, targetId = "#id")
     public Result<PdmChgOrderVO> execute(@PathVariable Long id) {
@@ -252,7 +238,6 @@ public class PdmChgOrderController {
      * @return 变更单详情
      */
     @PostMapping("/{id}/tasks/{taskId}/complete")
-    @RequirePermission("sys:pdm:change:order:execute")
     @AuditLog(operation = "完成变更任务", type = OperateType.UPDATE,
             targetType = TASK_TARGET_TYPE, targetId = "#taskId")
     public Result<PdmChgOrderVO> completeTask(@PathVariable Long id, @PathVariable Long taskId,
@@ -267,7 +252,6 @@ public class PdmChgOrderController {
      * @return 变更单详情
      */
     @PostMapping("/{id}/complete")
-    @RequirePermission("sys:pdm:change:order:execute")
     @AuditLog(operation = "完成变更单", type = OperateType.UPDATE,
             targetType = ORDER_TARGET_TYPE, targetId = "#id")
     public Result<PdmChgOrderVO> complete(@PathVariable Long id) {
@@ -281,7 +265,6 @@ public class PdmChgOrderController {
      * @return 变更单详情
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission("sys:pdm:change:order:edit")
     @AuditLog(operation = "取消变更单", type = OperateType.UPDATE,
             targetType = ORDER_TARGET_TYPE, targetId = "#id")
     public Result<PdmChgOrderVO> cancel(@PathVariable Long id) {
@@ -295,7 +278,6 @@ public class PdmChgOrderController {
      * @return 变更单详情
      */
     @PostMapping("/{id}/close")
-    @RequirePermission("sys:pdm:change:order:edit")
     @AuditLog(operation = "关闭变更单", type = OperateType.UPDATE,
             targetType = ORDER_TARGET_TYPE, targetId = "#id")
     public Result<PdmChgOrderVO> close(@PathVariable Long id) {

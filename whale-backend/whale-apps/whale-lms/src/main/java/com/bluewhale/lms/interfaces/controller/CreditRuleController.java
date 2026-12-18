@@ -1,12 +1,10 @@
 package com.bluewhale.lms.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.lms.common.LmsActor;
-import com.bluewhale.lms.common.LmsPermissions;
 import com.bluewhale.lms.credit.application.command.CreditRuleSaveCommand;
 import com.bluewhale.lms.credit.application.service.CreditRuleAppService;
 import com.bluewhale.lms.credit.application.view.CreditRuleView;
@@ -52,7 +50,6 @@ public class CreditRuleController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission(LmsPermissions.CREDIT_MANAGE)
     public Result<PageResult<CreditRuleView>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "sourceType", required = false) String sourceType,
@@ -79,7 +76,6 @@ public class CreditRuleController {
      * @return 详情
      */
     @GetMapping("/{id}")
-    @RequirePermission(LmsPermissions.CREDIT_MANAGE)
     public Result<CreditRuleView> detail(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(creditRuleAppService.detail(id, actor(request)));
     }
@@ -92,7 +88,6 @@ public class CreditRuleController {
      * @return 规则 ID
      */
     @PostMapping
-    @RequirePermission(LmsPermissions.CREDIT_MANAGE)
     @AuditLog(operation = "新建学分规则", type = OperateType.CREATE, targetType = "lr_credit_rule")
     public Result<Long> create(@Valid @RequestBody CreditRuleSaveCommand command,
                                HttpServletRequest request) {
@@ -108,7 +103,6 @@ public class CreditRuleController {
      * @return 空
      */
     @PutMapping("/{id}")
-    @RequirePermission(LmsPermissions.CREDIT_MANAGE)
     @AuditLog(operation = "编辑学分规则", type = OperateType.UPDATE, targetType = "lr_credit_rule")
     public Result<Void> update(@PathVariable Long id,
                                @Valid @RequestBody CreditRuleSaveCommand command,
@@ -125,7 +119,6 @@ public class CreditRuleController {
      * @return 空
      */
     @DeleteMapping("/{id}")
-    @RequirePermission(LmsPermissions.CREDIT_MANAGE)
     @AuditLog(operation = "删除学分规则", type = OperateType.DELETE, targetType = "lr_credit_rule")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
         creditRuleAppService.delete(id, actor(request));
@@ -141,7 +134,6 @@ public class CreditRuleController {
      * @return 空
      */
     @PutMapping("/{id}/status")
-    @RequirePermission(LmsPermissions.CREDIT_MANAGE)
     @AuditLog(operation = "变更学分规则状态", type = OperateType.UPDATE, targetType = "lr_credit_rule")
     public Result<Void> changeStatus(@PathVariable Long id,
                                      @RequestParam("enabled") boolean enabled,

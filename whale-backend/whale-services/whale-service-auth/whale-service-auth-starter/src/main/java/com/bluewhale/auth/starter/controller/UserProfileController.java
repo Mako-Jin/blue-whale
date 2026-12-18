@@ -5,7 +5,6 @@ import com.bluewhale.auth.application.service.UserProfileAppService;
 import com.bluewhale.auth.interfaces.api.UserProfileApi;
 import com.bluewhale.auth.interfaces.dto.request.SaveUserProfileRequest;
 import com.bluewhale.auth.interfaces.dto.response.UserProfileResponse;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.starter.assemble.UserProfileAssembler;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
@@ -35,7 +34,6 @@ public class UserProfileController implements UserProfileApi {
      * @return 脱敏档案视图
      */
     @Override
-    @RequirePermission("sys:user:profile:view")
     public Result<UserProfileResponse> view(@PathVariable Long userId) {
         return Result.ok(userProfileAssembler.toResponse(userProfileAppService.getByUserId(userId)));
     }
@@ -48,7 +46,6 @@ public class UserProfileController implements UserProfileApi {
      * @return 保存后的脱敏视图
      */
     @Override
-    @RequirePermission("sys:user:profile:save")
     @AuditLog(
         operation = "保存用户身份档案",
         type = OperateType.UPDATE,
@@ -70,7 +67,6 @@ public class UserProfileController implements UserProfileApi {
      * @return 操作结果
      */
     @Override
-    @RequirePermission("sys:user:profile:delete")
     @AuditLog(
         operation = "删除用户身份档案",
         type = OperateType.DELETE,
@@ -90,7 +86,6 @@ public class UserProfileController implements UserProfileApi {
      * @return 证件号明文
      */
     @Override
-    @RequirePermission("sys:user:profile:credential-view")
     @AuditLog(
         operation = "查看证件号明文",
         type = OperateType.QUERY,

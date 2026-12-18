@@ -1,6 +1,5 @@
 package com.bluewhale.bi.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.bi.application.command.FolderSaveCommand;
 import com.bluewhale.bi.application.service.BiFolderService;
 import com.bluewhale.bi.application.view.FolderView;
@@ -40,7 +39,6 @@ public class BiFolderController {
      * @return 目录列表
      */
     @GetMapping
-    @RequirePermission("sys:bi:dashboard:list")
     public Result<List<FolderView>> list() {
         return Result.ok(folderService.list());
     }
@@ -52,7 +50,6 @@ public class BiFolderController {
      * @return 新建的目录
      */
     @PostMapping
-    @RequirePermission("sys:bi:dashboard:manage")
     @AuditLog(operation = "新建BI目录", type = OperateType.CREATE, targetType = "bi_folder")
     public Result<FolderView> create(@Valid @RequestBody FolderSaveCommand command) {
         return Result.ok(folderService.create(command));
@@ -66,7 +63,6 @@ public class BiFolderController {
      * @return 更新后的目录
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:bi:dashboard:manage")
     @AuditLog(operation = "编辑BI目录", type = OperateType.UPDATE, targetType = "bi_folder", targetId = "#id")
     public Result<FolderView> update(@PathVariable Long id,
                                      @Valid @RequestBody FolderSaveCommand command) {
@@ -80,7 +76,6 @@ public class BiFolderController {
      * @return 成功响应
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:bi:dashboard:manage")
     @AuditLog(operation = "删除BI目录", type = OperateType.DELETE, targetType = "bi_folder", targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         folderService.delete(id);

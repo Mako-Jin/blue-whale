@@ -1,6 +1,5 @@
 package com.bluewhale.oa.drive.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -58,7 +57,6 @@ public class DriveController {
      * @return 文件夹
      */
     @GetMapping("/folders")
-    @RequirePermission("sys:oa:drive:list")
     public Result<List<DriveViews.FolderView>> listFolders(
             @RequestParam(defaultValue = "0") Long parentId, HttpServletRequest request) {
         return Result.ok(driveAppService.listFolders(parentId,
@@ -73,7 +71,6 @@ public class DriveController {
      * @return 文件夹
      */
     @PostMapping("/folders")
-    @RequirePermission("sys:oa:drive:manage")
     @AuditLog(operation = "新建网盘文件夹", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<DriveViews.FolderView> createFolder(
             @Valid @RequestBody DriveCommands.FolderCreateCommand command, HttpServletRequest request) {
@@ -90,7 +87,6 @@ public class DriveController {
      * @return 文件夹
      */
     @PutMapping("/folders/{id}")
-    @RequirePermission("sys:oa:drive:manage")
     @AuditLog(operation = "修改网盘文件夹", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<DriveViews.FolderView> updateFolder(
             @PathVariable Long id, @Valid @RequestBody DriveCommands.FolderUpdateCommand command,
@@ -107,7 +103,6 @@ public class DriveController {
      * @return 空结果
      */
     @DeleteMapping("/folders/{id}")
-    @RequirePermission("sys:oa:drive:manage")
     @AuditLog(operation = "删除网盘文件夹", type = OperateType.DELETE, targetType = TARGET_TYPE)
     public Result<Void> deleteFolder(@PathVariable Long id, HttpServletRequest request) {
         driveAppService.deleteFolder(id, UserContext.requireUserId(request), WebHeaders.username(request));
@@ -122,7 +117,6 @@ public class DriveController {
      * @return 授权
      */
     @GetMapping("/folders/{id}/acls")
-    @RequirePermission("sys:oa:drive:list")
     public Result<List<DriveViews.AclView>> listAcls(@PathVariable Long id, HttpServletRequest request) {
         return Result.ok(driveAppService.listAcls(id,
                 UserContext.requireUserId(request), WebHeaders.username(request)));
@@ -137,7 +131,6 @@ public class DriveController {
      * @return 最新授权
      */
     @PutMapping("/folders/{id}/acls")
-    @RequirePermission("sys:oa:drive:manage")
     @AuditLog(operation = "维护网盘授权", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<List<DriveViews.AclView>> replaceAcls(
             @PathVariable Long id, @Valid @RequestBody DriveCommands.AclSaveCommand command,
@@ -154,7 +147,6 @@ public class DriveController {
      * @return 分页结果
      */
     @GetMapping("/files")
-    @RequirePermission("sys:oa:drive:list")
     public Result<PageResult<DriveViews.FileView>> pageFiles(DriveQuery query, HttpServletRequest request) {
         return Result.ok(driveAppService.pageFiles(query,
                 UserContext.requireUserId(request), WebHeaders.username(request)));
@@ -168,7 +160,6 @@ public class DriveController {
      * @return 文件
      */
     @PostMapping("/files")
-    @RequirePermission("sys:oa:drive:manage")
     @AuditLog(operation = "登记网盘文件", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<DriveViews.FileView> registerFile(
             @Valid @RequestBody DriveCommands.FileRegisterCommand command, HttpServletRequest request) {
@@ -184,7 +175,6 @@ public class DriveController {
      * @return 空结果
      */
     @DeleteMapping("/files/{id}")
-    @RequirePermission("sys:oa:drive:manage")
     @AuditLog(operation = "删除网盘文件", type = OperateType.DELETE, targetType = TARGET_TYPE)
     public Result<Void> deleteFile(@PathVariable Long id, HttpServletRequest request) {
         driveAppService.deleteFile(id, UserContext.requireUserId(request), WebHeaders.username(request));
@@ -199,7 +189,6 @@ public class DriveController {
      * @return 文件内容
      */
     @GetMapping("/files/{id}/download")
-    @RequirePermission("sys:oa:drive:download")
     public ResponseEntity<Resource> download(@PathVariable Long id, HttpServletRequest request) {
         DriveViews.DownloadView view = driveAppService.download(id,
                 UserContext.requireUserId(request), WebHeaders.username(request));
@@ -221,7 +210,6 @@ public class DriveController {
      * @return 配额
      */
     @GetMapping("/quota")
-    @RequirePermission("sys:oa:drive:list")
     public Result<DriveViews.QuotaView> quota(HttpServletRequest request) {
         return Result.ok(driveAppService.quota(UserContext.requireUserId(request)));
     }

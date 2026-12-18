@@ -1,6 +1,5 @@
 package com.bluewhale.pdm.part.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -61,7 +60,6 @@ public class PdmPartController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:pdm:part:list")
     public Result<PageResult<PdmProductVO>> page(PdmProductQueryRequest request) {
         return Result.ok(productService.page(request));
     }
@@ -73,7 +71,6 @@ public class PdmPartController {
      * @return 零件详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:pdm:part:list")
     public Result<PdmProductVO> detail(@PathVariable Long id) {
         return Result.ok(productService.getDetail(id));
     }
@@ -85,7 +82,6 @@ public class PdmPartController {
      * @return 使用该零件的 BOM 列表
      */
     @GetMapping("/{id}/where-used")
-    @RequirePermission("sys:pdm:part:list")
     public Result<List<PdmPartWhereUsedVO>> whereUsed(@PathVariable Long id) {
         return Result.ok(bomService.whereUsed(id));
     }
@@ -97,7 +93,6 @@ public class PdmPartController {
      * @return ERP 物料与库存
      */
     @GetMapping("/{id}/erp-stock")
-    @RequirePermission("sys:pdm:part:list")
     public Result<PdmPartErpStockVO> erpStock(@PathVariable Long id) {
         return Result.ok(partErpService.getStock(id));
     }
@@ -108,7 +103,6 @@ public class PdmPartController {
      * @return 归一化名称/材质/规格相同的候选组
      */
     @GetMapping("/dedup/candidates")
-    @RequirePermission("sys:pdm:part:dedup:list")
     public Result<List<PdmPartDedupGroupVO>> dedupCandidates() {
         return Result.ok(dedupService.listCandidates());
     }
@@ -120,7 +114,6 @@ public class PdmPartController {
      * @return 合并结果
      */
     @PostMapping("/merge")
-    @RequirePermission("sys:pdm:part:merge")
     @AuditLog(operation = "合并零件", type = OperateType.UPDATE, targetType = TARGET_TYPE,
             targetId = "#request.sourceId")
     public Result<PdmPartMergeResultVO> merge(@Valid @RequestBody PdmPartMergeRequest request) {
@@ -134,7 +127,6 @@ public class PdmPartController {
      * @return 新增后的零件
      */
     @PostMapping
-    @RequirePermission("sys:pdm:part:add")
     @AuditLog(operation = "新增零件", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<PdmProductVO> create(@Valid @RequestBody PdmProductSaveRequest request) {
         return Result.ok(productService.create(request));
@@ -148,7 +140,6 @@ public class PdmPartController {
      * @return 更新后的零件
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:pdm:part:edit")
     @AuditLog(operation = "更新零件", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<PdmProductVO> update(@PathVariable Long id,
                                        @Valid @RequestBody PdmProductSaveRequest request) {
@@ -162,7 +153,6 @@ public class PdmPartController {
      * @return 空响应体
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:pdm:part:delete")
     @AuditLog(operation = "删除零件", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         productService.delete(id);

@@ -1,6 +1,5 @@
 package com.bluewhale.oa.culture.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -46,7 +45,6 @@ public class CultureWishController {
      * @return 生日 / 周年列表
      */
     @GetMapping("/birthdays")
-    @RequirePermission("sys:oa:culture:list")
     public Result<List<CultureViews.Birthday>> birthdays(
             @RequestParam(value = "date", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
@@ -60,7 +58,6 @@ public class CultureWishController {
      * @return 分页结果
      */
     @GetMapping("/wishes/page")
-    @RequirePermission("sys:oa:culture:list")
     public Result<PageResult<CultureViews.Wish>> page(CultureQuery query) {
         return Result.ok(wishAppService.page(query));
     }
@@ -73,7 +70,6 @@ public class CultureWishController {
      * @return 祝福
      */
     @PostMapping("/wishes")
-    @RequirePermission("sys:oa:culture:list")
     @AuditLog(operation = "送生日/周年祝福", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<CultureViews.Wish> send(@Valid @RequestBody CultureCommands.WishSave command,
                                           HttpServletRequest request) {

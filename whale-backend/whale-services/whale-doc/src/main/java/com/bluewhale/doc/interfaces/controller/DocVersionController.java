@@ -1,6 +1,5 @@
 package com.bluewhale.doc.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -49,7 +48,6 @@ public class DocVersionController {
      * @return 版本分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:doc:version:list")
     public Result<PageResult<DocPageVersionVO>> page(@PathVariable Long pageId,
                                                      @RequestParam(defaultValue = "1") long current,
                                                      @RequestParam(defaultValue = "10") long size,
@@ -67,7 +65,6 @@ public class DocVersionController {
      * @return 版本详情
      */
     @GetMapping("/{revision}")
-    @RequirePermission("sys:doc:version:list")
     public Result<DocPageVersionVO> detail(@PathVariable Long pageId, @PathVariable Long revision,
                                            HttpServletRequest httpRequest) {
         return Result.ok(versionService.detail(pageId, revision, UserContext.requireUserId(httpRequest)));
@@ -82,7 +79,6 @@ public class DocVersionController {
      * @return 版本详情
      */
     @PostMapping
-    @RequirePermission("sys:doc:page:edit")
     @AuditLog(operation = "手动保存页面版本", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<DocPageVersionVO> manual(@PathVariable Long pageId,
                                            @Valid @RequestBody(required = false) DocVersionManualRequest request,
@@ -99,7 +95,6 @@ public class DocVersionController {
      * @return 保存结果
      */
     @PostMapping("/{revision}/restore")
-    @RequirePermission("sys:doc:version:restore")
     @AuditLog(operation = "恢复文档历史版本", type = OperateType.UPDATE, targetType = TARGET_TYPE,
             targetId = "#pageId")
     public Result<DocPageSaveVO> restore(@PathVariable Long pageId, @PathVariable Long revision,

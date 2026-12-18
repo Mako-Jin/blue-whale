@@ -1,6 +1,5 @@
 package com.bluewhale.video.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -42,7 +41,6 @@ public class VideoDeclarationController {
      * @return 声明视图
      */
     @GetMapping("/current")
-    @RequirePermission("sys:video:upload")
     public Result<DeclarationView> current(HttpServletRequest request) {
         return Result.ok(declarationAppService.current(UserContext.requireUserId(request)));
     }
@@ -55,7 +53,6 @@ public class VideoDeclarationController {
      * @return 声明视图
      */
     @PostMapping("/accept")
-    @RequirePermission("sys:video:upload")
     @AuditLog(operation = "签署内容合法与版权无争议声明", type = OperateType.OTHER,
             targetType = "vd_upload_declaration")
     public Result<DeclarationView> accept(@Valid @RequestBody DeclarationAcceptCommand command,

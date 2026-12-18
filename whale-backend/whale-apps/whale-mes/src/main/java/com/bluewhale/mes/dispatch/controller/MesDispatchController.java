@@ -1,6 +1,5 @@
 package com.bluewhale.mes.dispatch.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -48,7 +47,6 @@ public class MesDispatchController {
      * @return 分页结果
      */
     @GetMapping("/task/page")
-    @RequirePermission("sys:mes:dispatch:list")
     public Result<PageResult<MesWorkOrderTaskVO>> pageTasks(MesTaskQueryRequest request) {
         return Result.ok(dispatchService.pageTasks(request));
     }
@@ -61,7 +59,6 @@ public class MesDispatchController {
      * @return 拆分后的任务列表
      */
     @PostMapping("/work-order/{id}/split")
-    @RequirePermission("sys:mes:dispatch:split")
     @AuditLog(operation = "MES 工单拆分", type = OperateType.CREATE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<List<MesWorkOrderTaskVO>> split(@PathVariable Long id,
@@ -76,7 +73,6 @@ public class MesDispatchController {
      * @return 派工单号
      */
     @PostMapping("/dispatch")
-    @RequirePermission("sys:mes:dispatch:add")
     @AuditLog(operation = "MES 批量派工", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<String> dispatch(@Valid @RequestBody MesDispatchRequest request) {
         return Result.ok(dispatchService.dispatch(request));
@@ -89,7 +85,6 @@ public class MesDispatchController {
      * @return 空响应体
      */
     @PostMapping("/dispatch/{id}/withdraw")
-    @RequirePermission("sys:mes:dispatch:withdraw")
     @AuditLog(operation = "MES 撤回派工", type = OperateType.UPDATE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> withdraw(@PathVariable Long id) {
@@ -105,7 +100,6 @@ public class MesDispatchController {
      * @return 看板数据
      */
     @GetMapping("/board")
-    @RequirePermission("sys:mes:board:view")
     public Result<MesBoardVO> board(@RequestParam(required = false) Long lineId,
                                     @RequestParam(required = false) Long teamId) {
         return Result.ok(dispatchService.board(lineId, teamId));

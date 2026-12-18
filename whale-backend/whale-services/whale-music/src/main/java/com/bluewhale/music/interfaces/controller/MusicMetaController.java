@@ -1,6 +1,5 @@
 package com.bluewhale.music.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.common.web.WebHeaders;
@@ -35,7 +34,6 @@ public class MusicMetaController {
      * @return 运行元信息
      */
     @GetMapping("/meta")
-    @RequirePermission("sys:music:browse")
     public Result<MusicMetaVO> meta(HttpServletRequest request) {
         MusicMetaVO meta = new MusicMetaVO();
         meta.setService("whale-music");

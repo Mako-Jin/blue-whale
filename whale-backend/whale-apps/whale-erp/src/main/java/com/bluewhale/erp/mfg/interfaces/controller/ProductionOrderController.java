@@ -1,6 +1,5 @@
 package com.bluewhale.erp.mfg.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -51,7 +50,6 @@ public class ProductionOrderController {
      * @return 生产订单分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:erp:production:list")
     public Result<PageResult<ProductionOrderView>> page(
             @ModelAttribute MfgQuery query,
             @RequestParam(value = "current", required = false) Long current,
@@ -70,7 +68,6 @@ public class ProductionOrderController {
      * @return 生产订单视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:erp:production:list")
     public Result<ProductionOrderView> detail(@PathVariable Long id) {
         return Result.ok(productionOrderAppService.detail(id));
     }
@@ -82,7 +79,6 @@ public class ProductionOrderController {
      * @return 生产订单视图
      */
     @PostMapping
-    @RequirePermission("sys:erp:production:add")
     @AuditLog(operation = "新增生产订单", targetType = "erp_mfg_production_order", type = OperateType.CREATE)
     public Result<ProductionOrderView> create(@Valid @RequestBody ProductionOrderCreateCommand command) {
         return Result.ok(productionOrderAppService.create(command));
@@ -97,7 +93,6 @@ public class ProductionOrderController {
      * @return 生产订单视图
      */
     @PostMapping("/from-sales-order/{salesOrderId}/lines/{lineNo}")
-    @RequirePermission("sys:erp:production:add")
     @AuditLog(operation = "销售订单转生产订单", targetType = "erp_mfg_production_order", type = OperateType.CREATE)
     public Result<ProductionOrderView> createFromSalesOrder(
             @PathVariable Long salesOrderId,
@@ -113,7 +108,6 @@ public class ProductionOrderController {
      * @return 生产订单视图
      */
     @PostMapping("/{id}/release")
-    @RequirePermission("sys:erp:production:release")
     @AuditLog(operation = "下达生产订单", targetType = "erp_mfg_production_order", type = OperateType.UPDATE)
     public Result<ProductionOrderView> release(@PathVariable Long id) {
         return Result.ok(productionOrderAppService.release(id));
@@ -127,7 +121,6 @@ public class ProductionOrderController {
      * @return 生产订单视图
      */
     @PostMapping("/{id}/issue")
-    @RequirePermission("sys:erp:production:issue")
     @AuditLog(operation = "生产领料", targetType = "erp_mfg_production_order", type = OperateType.UPDATE)
     public Result<ProductionOrderView> issue(@PathVariable Long id,
                                              @Valid @RequestBody ProductionIssueCommand command) {
@@ -143,7 +136,6 @@ public class ProductionOrderController {
      * @return 生产订单视图
      */
     @PostMapping("/{id}/complete")
-    @RequirePermission("sys:erp:production:complete")
     @AuditLog(operation = "生产完工入库", targetType = "erp_mfg_production_order", type = OperateType.UPDATE)
     public Result<ProductionOrderView> complete(@PathVariable Long id,
                                                 @Valid @RequestBody ProductionCompleteCommand command,
@@ -158,7 +150,6 @@ public class ProductionOrderController {
      * @return 生产订单视图
      */
     @PostMapping("/{id}/routing/sync")
-    @RequirePermission("sys:erp:production:operation:sync")
     @AuditLog(operation = "同步生产订单工艺路线", targetType = "erp_mfg_production_order",
             type = OperateType.UPDATE)
     public Result<ProductionOrderView> syncRouting(@PathVariable Long id) {
@@ -174,7 +165,6 @@ public class ProductionOrderController {
      * @return 生产订单视图
      */
     @PostMapping("/{id}/operations/{stepNo}/report")
-    @RequirePermission("sys:erp:production:operation:report")
     @AuditLog(operation = "生产工序报工", targetType = "erp_mfg_production_operation", type = OperateType.UPDATE)
     public Result<ProductionOrderView> reportOperation(@PathVariable Long id, @PathVariable Integer stepNo,
                                                        @Valid @RequestBody ProductionOperationReportCommand command) {
@@ -190,7 +180,6 @@ public class ProductionOrderController {
      * @return 生产订单视图
      */
     @PostMapping("/{id}/material/return")
-    @RequirePermission("sys:erp:production:return")
     @AuditLog(operation = "生产退料", targetType = "erp_mfg_production_material_adj", type = OperateType.CREATE)
     public Result<ProductionOrderView> returnMaterial(@PathVariable Long id,
                                                       @Valid @RequestBody ProductionMaterialAdjustCommand command,
@@ -208,7 +197,6 @@ public class ProductionOrderController {
      * @return 生产订单视图
      */
     @PostMapping("/{id}/material/scrap")
-    @RequirePermission("sys:erp:production:scrap")
     @AuditLog(operation = "生产报废", targetType = "erp_mfg_production_material_adj", type = OperateType.CREATE)
     public Result<ProductionOrderView> scrapMaterial(@PathVariable Long id,
                                                      @Valid @RequestBody ProductionMaterialAdjustCommand command,
@@ -224,7 +212,6 @@ public class ProductionOrderController {
      * @return 生产订单视图
      */
     @PostMapping("/{id}/close")
-    @RequirePermission("sys:erp:production:close")
     @AuditLog(operation = "生产订单结案", targetType = "erp_mfg_production_order", type = OperateType.UPDATE)
     public Result<ProductionOrderView> close(@PathVariable Long id) {
         return Result.ok(productionOrderAppService.close(id));
@@ -237,7 +224,6 @@ public class ProductionOrderController {
      * @return 生产订单视图
      */
     @PostMapping("/{id}/cancel")
-    @RequirePermission("sys:erp:production:cancel")
     @AuditLog(operation = "取消生产订单", targetType = "erp_mfg_production_order", type = OperateType.UPDATE)
     public Result<ProductionOrderView> cancel(@PathVariable Long id) {
         return Result.ok(productionOrderAppService.cancel(id));

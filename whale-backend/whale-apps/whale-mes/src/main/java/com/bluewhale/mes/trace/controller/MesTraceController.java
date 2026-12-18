@@ -1,6 +1,5 @@
 package com.bluewhale.mes.trace.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -68,7 +67,6 @@ public class MesTraceController {
      * @return 条码列表
      */
     @PostMapping("/barcode/generate")
-    @RequirePermission("sys:mes:trace:barcode")
     @AuditLog(operation = "MES 条码生成", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<List<MesBarcodeVO>> generate(@Valid @RequestBody MesBarcodeGenerateRequest request) {
         return Result.ok(barcodeService.generate(request));
@@ -81,7 +79,6 @@ public class MesTraceController {
      * @return 空结果
      */
     @PostMapping("/barcode/{id}/void")
-    @RequirePermission("sys:mes:trace:barcode")
     @AuditLog(operation = "MES 条码作废", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> voidBarcode(@PathVariable Long id) {
         barcodeService.voidBarcode(id);
@@ -95,7 +92,6 @@ public class MesTraceController {
      * @return 分页结果
      */
     @GetMapping("/barcode/page")
-    @RequirePermission("sys:mes:trace:list")
     public Result<PageResult<MesBarcodeVO>> pageBarcodes(MesBarcodeQueryRequest request) {
         return Result.ok(barcodeService.page(request));
     }
@@ -107,7 +103,6 @@ public class MesTraceController {
      * @return 规则视图
      */
     @PostMapping("/barcode/rule")
-    @RequirePermission("sys:mes:trace:barcode")
     @AuditLog(operation = "MES 条码规则保存", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<MesBarcodeRuleVO> saveBarcodeRule(@Valid @RequestBody MesBarcodeRuleSaveRequest request) {
         return Result.ok(barcodeService.saveRule(request));
@@ -123,7 +118,6 @@ public class MesTraceController {
      * @return 分页结果
      */
     @GetMapping("/barcode/rule/page")
-    @RequirePermission("sys:mes:trace:list")
     public Result<PageResult<MesBarcodeRuleVO>> pageBarcodeRules(
             @RequestParam(required = false) String ruleCode,
             @RequestParam(required = false) String status,
@@ -139,7 +133,6 @@ public class MesTraceController {
      * @return 批次视图
      */
     @PostMapping("/batch")
-    @RequirePermission("sys:mes:trace:batch")
     @AuditLog(operation = "MES 批次建档", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<MesBatchVO> createBatch(@Valid @RequestBody MesBatchSaveRequest request) {
         return Result.ok(batchService.create(request));
@@ -152,7 +145,6 @@ public class MesTraceController {
      * @return 分页结果
      */
     @GetMapping("/batch/page")
-    @RequirePermission("sys:mes:trace:list")
     public Result<PageResult<MesBatchVO>> pageBatches(MesBatchQueryRequest request) {
         return Result.ok(batchService.page(request));
     }
@@ -164,7 +156,6 @@ public class MesTraceController {
      * @return 批次视图
      */
     @PostMapping("/batch/{id}/close")
-    @RequirePermission("sys:mes:trace:batch")
     @AuditLog(operation = "MES 批次封批", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesBatchVO> closeBatch(@PathVariable Long id) {
         return Result.ok(batchService.close(id));
@@ -177,7 +168,6 @@ public class MesTraceController {
      * @return 链接 ID
      */
     @PostMapping("/trace/link")
-    @RequirePermission("sys:mes:trace:batch")
     @AuditLog(operation = "MES 批次谱系建链", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<Long> link(@Valid @RequestBody MesTraceLinkRequest request) {
         return Result.ok(batchService.link(request));
@@ -191,7 +181,6 @@ public class MesTraceController {
      * @return 空结果
      */
     @PostMapping("/trace/link/{id}/reverse")
-    @RequirePermission("sys:mes:trace:reverse")
     @AuditLog(operation = "MES 批次谱系冲销", type = OperateType.UPDATE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> reverseLink(@PathVariable Long id,
@@ -208,7 +197,6 @@ public class MesTraceController {
      * @return 设备维度追溯视图
      */
     @GetMapping("/trace/equipment/{equipmentCode}")
-    @RequirePermission("sys:mes:trace:equipment")
     public Result<MesEquipmentTraceVO> equipmentTrace(@PathVariable String equipmentCode,
                                                       @RequestParam(required = false) Integer limit) {
         return Result.ok(equipmentTraceService.trace(equipmentCode, limit));
@@ -222,7 +210,6 @@ public class MesTraceController {
      * @return 追溯节点
      */
     @GetMapping("/trace/forward")
-    @RequirePermission("sys:mes:trace:list")
     public Result<List<MesTraceNodeVO>> forward(@RequestParam String batchNo,
                                                 @RequestParam(required = false) Integer depth) {
         return Result.ok(batchService.forward(batchNo, depth));
@@ -236,7 +223,6 @@ public class MesTraceController {
      * @return 追溯节点
      */
     @GetMapping("/trace/backward")
-    @RequirePermission("sys:mes:trace:list")
     public Result<List<MesTraceNodeVO>> backward(@RequestParam String batchNo,
                                                  @RequestParam(required = false) Integer depth) {
         return Result.ok(batchService.backward(batchNo, depth));
@@ -249,7 +235,6 @@ public class MesTraceController {
      * @return 校验结果
      */
     @PostMapping("/scan/validate")
-    @RequirePermission("sys:mes:trace:scan")
     @AuditLog(operation = "MES 扫码防错校验", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<MesScanValidateVO> validateScan(@Valid @RequestBody MesScanValidateRequest request) {
         return Result.ok(scanService.validate(request));
@@ -262,7 +247,6 @@ public class MesTraceController {
      * @return 规则视图
      */
     @PostMapping("/scan/rule")
-    @RequirePermission("sys:mes:trace:scan")
     @AuditLog(operation = "MES 扫码规则保存", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<MesScanRuleVO> saveScanRule(@Valid @RequestBody MesScanRuleSaveRequest request) {
         return Result.ok(scanService.saveRule(request));
@@ -279,7 +263,6 @@ public class MesTraceController {
      * @return 分页结果
      */
     @GetMapping("/scan/rule/page")
-    @RequirePermission("sys:mes:trace:scan")
     public Result<PageResult<MesScanRuleVO>> pageScanRules(
             @RequestParam(required = false) String ruleCode,
             @RequestParam(required = false) String stationCode,

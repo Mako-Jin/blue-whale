@@ -1,6 +1,5 @@
 package com.bluewhale.mes.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -45,7 +44,6 @@ public class MesWorkOrderController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:mes:workorder:list")
     public Result<PageResult<MesWorkOrderVO>> page(MesWorkOrderQueryRequest request) {
         return Result.ok(mesWorkOrderService.page(request));
     }
@@ -57,7 +55,6 @@ public class MesWorkOrderController {
      * @return 工单详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:mes:workorder:list")
     public Result<MesWorkOrderVO> detail(@PathVariable Long id) {
         return Result.ok(mesWorkOrderService.getDetail(id));
     }
@@ -69,7 +66,6 @@ public class MesWorkOrderController {
      * @return 新增后的工单
      */
     @PostMapping
-    @RequirePermission("sys:mes:workorder:add")
     @AuditLog(operation = "新增生产工单", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<MesWorkOrderVO> create(@Valid @RequestBody MesWorkOrderSaveRequest request) {
         return Result.ok(mesWorkOrderService.create(request));
@@ -83,7 +79,6 @@ public class MesWorkOrderController {
      * @return 更新后的工单
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:mes:workorder:edit")
     @AuditLog(operation = "更新生产工单", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<MesWorkOrderVO> update(@PathVariable Long id, @Valid @RequestBody MesWorkOrderSaveRequest request) {
         return Result.ok(mesWorkOrderService.update(id, request));
@@ -96,7 +91,6 @@ public class MesWorkOrderController {
      * @return 空响应体
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:mes:workorder:delete")
     @AuditLog(operation = "删除生产工单", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         mesWorkOrderService.delete(id);
