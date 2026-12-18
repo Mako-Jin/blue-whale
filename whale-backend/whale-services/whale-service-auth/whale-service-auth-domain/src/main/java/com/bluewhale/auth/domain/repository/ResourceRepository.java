@@ -73,6 +73,13 @@ public interface ResourceRepository {
     List<ResourceAggregate> findEnabledByService(String serviceName);
 
     /**
+     * 统计各服务启用的 API 资源数量（服务名 → 数量，按服务名升序）
+     *
+     * @return 服务名 → API 资源数量
+     */
+    Map<String, Long> countEnabledApiByService();
+
+    /**
      * 统计各治理状态下的资源数量
      *
      * @return 治理状态 → 数量

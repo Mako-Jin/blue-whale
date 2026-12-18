@@ -6,9 +6,11 @@ import com.bluewhale.auth.application.model.command.UpdateApiDocSettingCommand;
 import com.bluewhale.auth.application.model.command.WhitelistResourceCommand;
 import com.bluewhale.auth.application.model.query.ResourcePageQuery;
 import com.bluewhale.auth.application.model.vo.ApiDocSettingVO;
+import com.bluewhale.auth.application.model.vo.OpenApiDocVO;
 import com.bluewhale.auth.application.model.vo.ResourceDiffVO;
 import com.bluewhale.auth.application.model.vo.ResourceStatsVO;
 import com.bluewhale.auth.application.model.vo.ResourceVO;
+import com.bluewhale.auth.application.service.OpenApiDocAppService;
 import com.bluewhale.auth.application.service.ResourceAppService;
 import com.bluewhale.auth.interfaces.api.ResourceApi;
 import com.bluewhale.auth.interfaces.dto.request.ChangeResourceAccessModeRequest;
@@ -17,6 +19,8 @@ import com.bluewhale.auth.interfaces.dto.request.ReplaceResourcePermissionsReque
 import com.bluewhale.auth.interfaces.dto.request.UpdateApiDocSettingRequest;
 import com.bluewhale.auth.interfaces.dto.request.WhitelistResourceRequest;
 import com.bluewhale.auth.interfaces.dto.response.ApiDocSettingResponse;
+import com.bluewhale.auth.interfaces.dto.response.OpenApiDocResponse;
+import com.bluewhale.auth.interfaces.dto.response.OpenApiServiceResponse;
 import com.bluewhale.auth.interfaces.dto.response.ResourceDiffResponse;
 import com.bluewhale.auth.interfaces.dto.response.ResourceResponse;
 import com.bluewhale.auth.interfaces.dto.response.ResourceStatsResponse;
@@ -46,6 +50,8 @@ import java.util.List;
 public class ResourceController implements ResourceApi {
 
     private final ResourceAppService resourceAppService;
+
+    private final OpenApiDocAppService openApiDocAppService;
 
     private final ResourceAssembler resourceAssembler;
 
@@ -264,5 +270,32 @@ public class ResourceController implements ResourceApi {
         ChangeResourceVisibilityCommand command = new ChangeResourceVisibilityCommand(request.getVisibility());
         ResourceVO vo = resourceAppService.changeVisibility(id, command);
         return Result.ok(resourceAssembler.toResponse(vo));
+    }
+
+    /**
+     * 列出已登记 API 资源的服务
+     *
+     * @return 服务列表
+     */
+    @Override
+    @RequirePermission("sys:auth:resource:list")
+    public Result<List<OpenApiServiceResponse>> openApiServices() {
+        List<OpenApiServiceResponse> responses = openApiDocAppService.listServices().stream()
+                .map(vo -> new OpenApiServiceResponse(vo.serviceName(), vo.apiCount()))
+                .toList();
+        return Result.ok(responses);
+    }
+
+    /**
+     * 查询指定服务聚合后的 OpenAPI 文档
+     *
+     * @param serviceName 服务名
+     * @return 聚合文档
+     */
+    @Override
+    @RequirePermission("sys:auth:resource:list")
+    public Result<OpenApiDocResponse> openApiDoc(@PathVariable String serviceName) {
+        OpenApiDocVO vo = openApiDocAppService.getDoc(serviceName);
+        return Result.ok(new OpenApiDocResponse(vo.serviceName(), vo.effectiveMode(), vo.document()));
     }
 }

@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 /**
@@ -194,6 +195,26 @@ public class ResourceRepositoryImpl implements ResourceRepository {
         return records.stream()
                 .map(po -> ResourcePersistenceAssembler.toDomain(po, permMap.getOrDefault(po.getId(), List.of())))
                 .toList();
+    }
+
+    /**
+     * 统计各服务启用的 API 资源数量（单表量小，Java 分组即可）
+     *
+     * @return 服务名 → API 资源数量（按服务名升序）
+     */
+    @Override
+    public Map<String, Long> countEnabledApiByService() {
+        List<SysResourcePo> records = resourceMapper.selectList(new LambdaQueryWrapper<SysResourcePo>()
+                .eq(SysResourcePo::getResourceType, ResourceAggregate.TYPE_API)
+                .eq(SysResourcePo::getStatus, ResourceAggregate.STATUS_ENABLED));
+        Map<String, Long> result = new TreeMap<>();
+        for (SysResourcePo po : records) {
+            if (!StringUtils.hasText(po.getServiceName())) {
+                continue;
+            }
+            result.merge(po.getServiceName().trim(), 1L, Long::sum);
+        }
+        return result;
     }
 
     /**

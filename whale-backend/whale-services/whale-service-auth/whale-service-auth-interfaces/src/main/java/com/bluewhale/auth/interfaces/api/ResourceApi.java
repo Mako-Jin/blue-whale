@@ -6,6 +6,8 @@ import com.bluewhale.auth.interfaces.dto.request.ReplaceResourcePermissionsReque
 import com.bluewhale.auth.interfaces.dto.request.UpdateApiDocSettingRequest;
 import com.bluewhale.auth.interfaces.dto.request.WhitelistResourceRequest;
 import com.bluewhale.auth.interfaces.dto.response.ApiDocSettingResponse;
+import com.bluewhale.auth.interfaces.dto.response.OpenApiDocResponse;
+import com.bluewhale.auth.interfaces.dto.response.OpenApiServiceResponse;
 import com.bluewhale.auth.interfaces.dto.response.ResourceDiffResponse;
 import com.bluewhale.auth.interfaces.dto.response.ResourceResponse;
 import com.bluewhale.auth.interfaces.dto.response.ResourceStatsResponse;
@@ -20,6 +22,8 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+
+import java.util.List;
 
 /**
  * 接口/数据资源管理 API 契约（管理端）：资源总览、权限绑定、白名单关联、可见级别与接口文档两态设置。
@@ -144,4 +148,21 @@ public interface ResourceApi {
     @PutMapping("/{id}/visibility")
     Result<ResourceResponse> changeVisibility(@PathVariable Long id,
                                               @Valid @RequestBody ChangeResourceVisibilityRequest request);
+
+    /**
+     * 列出已登记 API 资源的服务（接口文档聚合页服务下拉）
+     *
+     * @return 服务列表
+     */
+    @GetMapping("/openapi/services")
+    Result<List<OpenApiServiceResponse>> openApiServices();
+
+    /**
+     * 查询指定服务聚合后的 OpenAPI 文档（按文档两态裁剪）
+     *
+     * @param serviceName 服务名
+     * @return 聚合文档
+     */
+    @GetMapping("/openapi/{serviceName}")
+    Result<OpenApiDocResponse> openApiDoc(@PathVariable String serviceName);
 }

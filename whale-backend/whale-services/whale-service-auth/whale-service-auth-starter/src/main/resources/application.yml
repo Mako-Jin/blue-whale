@@ -98,6 +98,12 @@ whale:
       password: ${QA_ADMIN_PASSWORD:}
       role-code: ${QA_ADMIN_ROLE:}
       tenant-id: ${QA_ADMIN_TENANT_ID:}
+  # 接口文档两态（B1 聚合）：按服务名拉取各服务 /v3/api-docs 并按生效模式裁剪；原始文档短时缓存。
+  api-doc:
+    aggregate:
+      enabled: ${WHALE_API_DOC_AGGREGATE_ENABLED:true}
+      timeout-millis: ${WHALE_API_DOC_AGGREGATE_TIMEOUT_MS:3000}
+      cache-seconds: ${WHALE_API_DOC_AGGREGATE_CACHE_SECONDS:30}
   # 资源驱动判权（P4 灰度）：默认关闭；开启后按 sys_resource 本地快照 + PathPattern 判权，
   # 与 @RequirePermission 不一致/缺资源/UNGOVERNED 均 fail-closed 403（B0 先在 auth 自证）。
   permission:

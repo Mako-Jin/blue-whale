@@ -3,7 +3,7 @@
 | 项 | 内容 |
 |---|---|
 | 日期 | 2026-12-17（v2，已记录 P0 决策） |
-| 状态 | B0 已完成；B1 试点服务（whale-ops-audit / whale-service-file）已接入，OpenAPI 聚合待做 |
+| 状态 | B0 已完成；B1 试点服务（whale-ops-audit / whale-service-file）已接入，OpenAPI 聚合接口与页面已上线 |
 | 关联 | `RequirePermissionInterceptor`、`PermissionHeaderGlobalFilter`、`sys_gateway_whitelist`、`sys_permission`、`whale-service-auth`、`scripts/security/gen-perm-seeds.py` |
 | 触发 | 评审「注解硬编码权限码 → 接口资源表 + 资源注解 + 启动期自动注册」 |
 
@@ -273,3 +273,13 @@ CREATE TABLE sys_abac_policy (            -- ABAC-M2 用，先规划
 - 试点服务开启 `whale.permission.resource-driven.enabled=true`、`whale.resource.report.enabled=true`、`whale.api-doc.filter.enabled=true`（均可由环境变量覆盖）。
 - 通用接口文档两态过滤：auth 新增内网 `GET /auth/v1/internal/resource/doc-setting`（V73 登记 INTERNAL 资源），starter `ApiDocVisibilityCustomizer` 按生效模式 + 快照 visibility 裁剪试点服务 `/v3/api-docs`。
 - **待做**：OpenAPI 聚合接口/页面（按服务聚合 `/v3/api-docs` 渲染资源详情、在线调试）；gateway 为 WebFlux 无 `@RequirePermission` 端点，不纳入资源清单；B2 其余服务分批接入。
+
+### 2026-12-18（B1 收尾：OpenAPI 聚合接口与页面）
+
+- auth 新增管理接口（V74 登记 2 条资源，绑定 `sys:auth:resource:list`）：
+  - `GET /auth/v1/resource/openapi/services`：按服务统计已登记启用 API 资源数量；
+  - `GET /auth/v1/resource/openapi/{serviceName}`：按服务聚合 `/v3/api-docs`，按生效文档模式裁剪（`EXTERNAL_ONLY` 仅保留 `visibility=EXTERNAL` 的启用 API 资源，fail-closed；`ALL` 全量）。
+- 拉取器 `DiscoveryOpenApiDocFetcher`：地址优先级 显式 `base-urls` → 本服务 `127.0.0.1:${server.port}` → `DiscoveryClient` 实例；原始文档短时缓存（默认 30s，裁剪每次按最新资源计算）；配置 `whale.api-doc.aggregate.*`。
+- 管理端新增 `OpenApiDocDrawer`：服务下拉、关键字过滤、按资源行定位接口、参数/请求体/响应结构渲染；资源表新增「查看文档」与工具栏「接口文档」入口。首版不开放 Try it out。
+- 验证：auth 相关单测 22 项全绿；`check-resource-coverage.py` 通过（217 条资源，3 个服务）；admin lint/build 通过、单测 75 项全绿。
+- **待做**：B2 其余服务分批接入；OpenAPI 在线调试（Try it out）是否开放待定。

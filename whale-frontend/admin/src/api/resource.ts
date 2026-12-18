@@ -64,6 +64,18 @@ export interface ApiDocSettingVO {
   effectiveMode: ApiDocMode | string;
 }
 
+export interface OpenApiServiceVO {
+  serviceName: string;
+  apiCount: number;
+}
+
+export interface OpenApiDocVO {
+  serviceName: string;
+  effectiveMode: string;
+  /** 已按文档两态裁剪的 OpenAPI 文档（openapi/info/paths/components 等） */
+  document: Record<string, unknown>;
+}
+
 export function pageResources(params: ResourcePageParams): Promise<PageResult<ResourceVO>> {
   return get<PageResult<ResourceVO>>('/auth/v1/resource/page', { ...params });
 }
@@ -102,4 +114,12 @@ export function whitelistResource(id: string, remark: string): Promise<ResourceV
 
 export function changeResourceVisibility(id: string, visibility: string): Promise<ResourceVO> {
   return put<ResourceVO>(`/auth/v1/resource/${id}/visibility`, { visibility });
+}
+
+export function listOpenApiServices(): Promise<OpenApiServiceVO[]> {
+  return get<OpenApiServiceVO[]>('/auth/v1/resource/openapi/services');
+}
+
+export function getOpenApiDoc(serviceName: string): Promise<OpenApiDocVO> {
+  return get<OpenApiDocVO>(`/auth/v1/resource/openapi/${encodeURIComponent(serviceName)}`);
 }

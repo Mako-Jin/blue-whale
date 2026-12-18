@@ -39,6 +39,7 @@ import {
   type ResourceVO,
 } from '../../../api/resource';
 import { useI18n } from '../../../i18n';
+import OpenApiDocDrawer from './OpenApiDocDrawer';
 
 interface ResourceQuery {
   serviceName?: string;
@@ -91,6 +92,11 @@ export default function ResourceList() {
 
   const [bindRecord, setBindRecord] = useState<ResourceVO | null>(null);
   const [whitelistRecord, setWhitelistRecord] = useState<ResourceVO | null>(null);
+  const [docTarget, setDocTarget] = useState<{
+    serviceName?: string;
+    httpMethod?: string;
+    pathPattern?: string;
+  } | null>(null);
   const [bindForm] = Form.useForm<BindFormValues>();
   const [whitelistForm] = Form.useForm<WhitelistFormValues>();
 
@@ -328,6 +334,21 @@ export default function ResourceList() {
               {t('resource.action.toggleVisibility')}
             </Button>
           )}
+          {row.resourceType === 'API' && (
+            <Button
+              type="link"
+              size="small"
+              onClick={() =>
+                setDocTarget({
+                  serviceName: row.serviceName,
+                  httpMethod: row.httpMethod,
+                  pathPattern: row.pathPattern,
+                })
+              }
+            >
+              {t('resource.action.viewDoc')}
+            </Button>
+          )}
         </Space>
       ),
     },
@@ -465,7 +486,12 @@ export default function ResourceList() {
           />
         }
         toolbar={
-          <Button onClick={() => refreshAll()}>{t('resource.action.sync')}</Button>
+          <Space>
+            <Button onClick={() => refreshAll()}>{t('resource.action.sync')}</Button>
+            <Button type="primary" onClick={() => setDocTarget({})}>
+              {t('resource.action.openApiDocs')}
+            </Button>
+          </Space>
         }
       />
 
@@ -512,6 +538,14 @@ export default function ResourceList() {
           </Form.Item>
         </Form>
       </Modal>
+
+      <OpenApiDocDrawer
+        open={docTarget != null}
+        serviceName={docTarget?.serviceName}
+        httpMethod={docTarget?.httpMethod}
+        pathPattern={docTarget?.pathPattern}
+        onClose={() => setDocTarget(null)}
+      />
     </Space>
   );
 }
