@@ -1,6 +1,5 @@
 package com.bluewhale.file.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.exception.BizException;
@@ -57,7 +56,6 @@ public class FileVersionController implements FileVersionApi {
     private final FileAssembler fileAssembler;
 
     @Override
-    @RequirePermission("sys:file:list")
     public Result<List<FileVersionResponse>> list(@PathVariable Long id, HttpServletRequest httpRequest) {
         List<FileVersionResponse> versions = fileInfoService
                 .versions(id, UserContext.requireUserId(httpRequest), canManage(httpRequest)).stream()
@@ -67,7 +65,6 @@ public class FileVersionController implements FileVersionApi {
     }
 
     @Override
-    @RequirePermission("sys:file:upload")
     public Result<FileVersionResponse> upload(@PathVariable Long id,
                                               @RequestParam("file") MultipartFile file,
                                               HttpServletRequest httpRequest) {
@@ -77,7 +74,6 @@ public class FileVersionController implements FileVersionApi {
     }
 
     @Override
-    @RequirePermission("sys:file:upload")
     @AuditLog(operation = "回滚文件版本", type = OperateType.UPDATE,
             targetType = AUDIT_TARGET_TYPE, targetId = "#id")
     public Result<FileVersionResponse> rollback(@PathVariable Long id,
@@ -88,7 +84,6 @@ public class FileVersionController implements FileVersionApi {
     }
 
     @Override
-    @RequirePermission("sys:file:delete")
     @AuditLog(operation = "删除文件版本", type = OperateType.DELETE,
             targetType = AUDIT_TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id, @PathVariable int targetVersion,
@@ -99,7 +94,6 @@ public class FileVersionController implements FileVersionApi {
     }
 
     @Override
-    @RequirePermission("sys:file:list")
     public Result<List<FileVersionResponse>> deleted(@PathVariable Long id, HttpServletRequest httpRequest) {
         List<FileVersionResult> versions = fileInfoService.deletedVersions(id,
                 UserContext.requireUserId(httpRequest), canManage(httpRequest));
@@ -107,7 +101,6 @@ public class FileVersionController implements FileVersionApi {
     }
 
     @Override
-    @RequirePermission("sys:file:delete")
     @AuditLog(operation = "找回文件版本", type = OperateType.UPDATE,
             targetType = AUDIT_TARGET_TYPE, targetId = "#id")
     public Result<FileVersionResponse> restore(@PathVariable Long id, @PathVariable int targetVersion,
@@ -118,7 +111,6 @@ public class FileVersionController implements FileVersionApi {
     }
 
     @Override
-    @RequirePermission("sys:file:download")
     public ResponseEntity<Resource> download(@PathVariable Long id,
                                              @PathVariable int targetVersion,
                                              @RequestHeader(value = HttpHeaders.RANGE, required = false) String range,

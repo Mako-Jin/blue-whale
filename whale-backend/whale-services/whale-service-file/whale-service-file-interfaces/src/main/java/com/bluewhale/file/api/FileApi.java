@@ -39,8 +39,8 @@ import java.util.List;
  *
  * <p>本接口只声明 HTTP 契约（路径、方法、参数与返回 DTO），业务实现位于 web 适配层。
  * 路径统一版本化为 {@code /file/v1/**}，内网服务间接口见 {@link FileInternalApi}。
- * 权限注解 {@code @RequirePermission} 按项目约定标注在实现类方法上（拦截器从
- * {@code HandlerMethod} 读取，实现类即 MVC 处理器），契约层不承载权限语义。</p>
+ * 接口权限码由 {@code sys_resource} / {@code sys_resource_permission} 资源清单按实现类端点绑定，
+ * 运行期由资源驱动快照判权，契约层不承载权限语义。</p>
  *
  * @author BlueWhale
  */

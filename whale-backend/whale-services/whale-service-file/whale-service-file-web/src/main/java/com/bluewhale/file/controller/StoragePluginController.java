@@ -1,6 +1,5 @@
 package com.bluewhale.file.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.file.api.StoragePluginApi;
 import com.bluewhale.file.assemble.StoragePluginAssembler;
@@ -30,7 +29,6 @@ public class StoragePluginController implements StoragePluginApi {
     private final StoragePluginAssembler storagePluginAssembler;
 
     @Override
-    @RequirePermission("sys:file:list")
     public Result<List<StoragePluginResponse>> plugins() {
         return Result.ok(storagePluginAssembler.toResponses(storagePluginService.plugins()));
     }

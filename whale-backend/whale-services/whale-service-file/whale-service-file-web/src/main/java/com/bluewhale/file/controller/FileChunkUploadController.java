@@ -1,6 +1,5 @@
 package com.bluewhale.file.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.result.Result;
@@ -57,7 +56,6 @@ public class FileChunkUploadController implements FileChunkUploadApi {
     private final FileAssembler fileAssembler;
 
     @Override
-    @RequirePermission("sys:file:upload")
     public Result<ChunkUploadInitResponse> initChunkUpload(@Valid @RequestBody ChunkUploadInitRequest request,
                                                            HttpServletRequest httpRequest) {
         ChunkUploadInitCommand command = new ChunkUploadInitCommand(request.getFileName(),
@@ -67,7 +65,6 @@ public class FileChunkUploadController implements FileChunkUploadApi {
     }
 
     @Override
-    @RequirePermission("sys:file:upload")
     public Result<List<Integer>> uploadChunkPart(
             @RequestParam("file") MultipartFile file,
             @RequestParam("uploadId")
@@ -79,13 +76,11 @@ public class FileChunkUploadController implements FileChunkUploadApi {
     }
 
     @Override
-    @RequirePermission("sys:file:upload")
     public Result<List<Integer>> chunkUploadStatus(@PathVariable String uploadId) {
         return Result.ok(fileInfoService.chunkUploadStatus(uploadId));
     }
 
     @Override
-    @RequirePermission("sys:file:upload")
     public Result<FileUploadResponse> completeChunkUpload(@Valid @RequestBody ChunkUploadCompleteRequest request,
                                                           HttpServletRequest httpRequest) {
         ChunkUploadCompleteCommand command = new ChunkUploadCompleteCommand(request.getUploadId(),

@@ -1,6 +1,5 @@
 package com.bluewhale.file.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.handler.GlobalExceptionHandler;
 import com.bluewhale.common.web.WebHeaders;
@@ -29,12 +28,10 @@ import org.springframework.web.accept.SemanticApiVersionParser;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayInputStream;
-import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -50,9 +47,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * {@link FileVersionController} 文件版本接口单元测试（standalone MockMvc）。
- *
- * <p>权限拦截器不在 standalone 环境装配，权限通过反射校验实现方法上的
- * {@code @RequirePermission} 注解。</p>
  *
  * @author BlueWhale
  */
@@ -235,40 +229,5 @@ class FileVersionControllerTest {
                         .header(WebHeaders.USER_ID, String.valueOf(UPLOADER_ID)))
                 .andExpect(status().isOk())
                 .andExpect(content().bytes("hello".getBytes(StandardCharsets.UTF_8)));
-    }
-
-    @Test
-    @DisplayName("GET 要求 sys:file:list，上传/回滚要求 sys:file:upload，删除/找回要求 sys:file:delete，下载要求 sys:file:download")
-    void shouldRequirePermissions() throws Exception {
-        assertPermission("list", "sys:file:list",
-                FileVersionController.class.getMethod("list", Long.class, HttpServletRequest.class));
-        assertPermission("upload", "sys:file:upload",
-                FileVersionController.class.getMethod("upload", Long.class, MultipartFile.class,
-                        HttpServletRequest.class));
-        assertPermission("rollback", "sys:file:upload",
-                FileVersionController.class.getMethod("rollback", Long.class, int.class,
-                        HttpServletRequest.class));
-        assertPermission("delete", "sys:file:delete",
-                FileVersionController.class.getMethod("delete", Long.class, int.class,
-                        HttpServletRequest.class));
-        assertPermission("deleted", "sys:file:list",
-                FileVersionController.class.getMethod("deleted", Long.class, HttpServletRequest.class));
-        assertPermission("restore", "sys:file:delete",
-                FileVersionController.class.getMethod("restore", Long.class, int.class,
-                        HttpServletRequest.class));
-        assertPermission("download", "sys:file:download",
-                FileVersionController.class.getMethod("download", Long.class, int.class, String.class,
-                        String.class, HttpServletRequest.class));
-    }
-
-    /**
-     * 校验方法上的权限注解
-     *
-     * @param expectedPermission 期望权限码
-     * @param method 控制器方法
-     */
-    private static void assertPermission(String methodName, String expectedPermission, Method method) {
-        RequirePermission annotation = method.getAnnotation(RequirePermission.class);
-        assertEquals(expectedPermission, annotation == null ? null : annotation.value(), methodName);
     }
 }

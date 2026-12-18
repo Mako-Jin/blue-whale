@@ -1,6 +1,5 @@
 package com.bluewhale.file.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.exception.BizException;
@@ -55,9 +54,10 @@ import java.util.List;
 /**
  * 文件接口实现（Web 适配层）：协议适配 + Request ↔ Command/Query 转换，业务编排在应用层。
  *
- * <p>服务内路径 {@code /file/v1/**}，全部接口受 {@code @RequirePermission("sys:file:*")}
- * 保护（AUTH-06：由网关权限码头 {@code X-Permission-Codes} + starter
- * {@code RequirePermissionInterceptor} 判定）。内网服务间接口见
+ * <p>服务内路径 {@code /file/v1/**}，全部接口的权限码（{@code sys:file:*}）由
+ * {@code sys_resource} / {@code sys_resource_permission} 资源清单绑定，运行期由资源驱动快照
+ * （AUTH-06：网关权限码头 {@code X-Permission-Codes} + starter
+ * {@code RequirePermissionInterceptor}）判定，实现类方法上不再标注权限注解。内网服务间接口见
  * {@link com.bluewhale.file.api.FileInternalApi}。</p>
  *
  * <p>G1 大文件上传策略：分片上传按网关可信注入的 {@code X-Permission-Codes} 解析生效上限与配额
@@ -87,7 +87,6 @@ public class FileController implements FileApi {
     private final TenantQuotaService tenantQuotaService;
 
     @Override
-    @RequirePermission("sys:file:upload")
     public Result<FileUploadResponse> upload(@RequestParam("file") MultipartFile file,
                                              @RequestParam(value = "bucket", required = false) String bucket,
                                              HttpServletRequest httpRequest) {
@@ -97,7 +96,6 @@ public class FileController implements FileApi {
     }
 
     @Override
-    @RequirePermission("sys:file:download")
     public ResponseEntity<Resource> download(@PathVariable Long id,
                                              @RequestHeader(value = HttpHeaders.RANGE, required = false)
                                              String range,
@@ -111,7 +109,6 @@ public class FileController implements FileApi {
     }
 
     @Override
-    @RequirePermission("sys:file:download")
     public ResponseEntity<Resource> preview(@PathVariable Long id,
                                             @RequestHeader(value = HttpHeaders.RANGE, required = false)
                                             String range,
@@ -127,7 +124,6 @@ public class FileController implements FileApi {
 
 
     @Override
-    @RequirePermission("sys:file:download")
     public Result<FilePresignedResponse> presigned(@PathVariable Long id,
                                                    @RequestParam(value = "expiresSeconds", required = false)
                                                    Integer expiresSeconds,
@@ -138,7 +134,6 @@ public class FileController implements FileApi {
     }
 
     @Override
-    @RequirePermission("sys:file:upload")
     public Result<FileRapidUploadResponse> rapidUpload(@Valid @RequestBody FileRapidUploadRequest request,
                                                        HttpServletRequest httpRequest) {
         RapidUploadCommand command = new RapidUploadCommand(request.getFileName(), request.getMd5(),
@@ -148,26 +143,22 @@ public class FileController implements FileApi {
     }
 
     @Override
-    @RequirePermission("sys:file:list")
     public Result<FileQuotaResponse> quota(HttpServletRequest httpRequest) {
         return Result.ok(fileAssembler.toQuotaResponse(
                 fileInfoService.quota(UserContext.requireUserId(httpRequest), uploadLimits(httpRequest))));
     }
 
     @Override
-    @RequirePermission("sys:file:quota:list")
     public Result<List<FileBucketQuotaResponse>> quotaBuckets(HttpServletRequest httpRequest) {
         return Result.ok(fileAssembler.toBucketQuotaResponses(fileInfoService.quotaBuckets()));
     }
 
     @Override
-    @RequirePermission("sys:file:quota:list")
     public Result<FileQuotaSettingsResponse> quotaSettings(HttpServletRequest httpRequest) {
         return Result.ok(fileAssembler.toSettingsResponse(tenantQuotaService.currentSettings()));
     }
 
     @Override
-    @RequirePermission("sys:file:quota:manage")
     public Result<FileQuotaSettingsResponse> saveQuotaSettings(@Valid @RequestBody FileQuotaSettingsRequest request,
                                                                 HttpServletRequest httpRequest) {
         return Result.ok(fileAssembler.toSettingsResponse(
@@ -175,7 +166,6 @@ public class FileController implements FileApi {
     }
 
     @Override
-    @RequirePermission("sys:file:list")
     public Result<PageResult<FileInfoResponse>> page(FilePageRequest request, HttpServletRequest httpRequest) {
         Long requesterId = UserContext.requireUserId(httpRequest);
         FilePageQuery query = new FilePageQuery(request.getCurrent(), request.getSize(),
@@ -186,7 +176,6 @@ public class FileController implements FileApi {
     }
 
     @Override
-    @RequirePermission("sys:file:list")
     public Result<PageResult<FileRecycleResponse>> recyclePage(FileRecyclePageRequest request,
                                                                HttpServletRequest httpRequest) {
         FileRecyclePageQuery query = new FileRecyclePageQuery(request.getOriginalName(), request.getBucket(),
@@ -196,7 +185,6 @@ public class FileController implements FileApi {
     }
 
     @Override
-    @RequirePermission("sys:file:delete")
     @AuditLog(operation = "回收站找回文件", type = OperateType.UPDATE,
             targetType = AUDIT_TARGET_TYPE, targetId = "#id")
     public Result<Void> restore(@PathVariable Long id, HttpServletRequest httpRequest) {
@@ -206,7 +194,6 @@ public class FileController implements FileApi {
     }
 
     @Override
-    @RequirePermission("sys:file:upload")
     public Result<Void> rename(@PathVariable Long id, FileRenameRequest request, HttpServletRequest httpRequest) {
         fileInfoService.rename(id, request.getOriginalName(), UserContext.requireUserId(httpRequest),
                 canManage(httpRequest));
@@ -214,7 +201,6 @@ public class FileController implements FileApi {
     }
 
     @Override
-    @RequirePermission("sys:file:manage")
     public Result<Void> move(@PathVariable Long id, FileMoveRequest request, HttpServletRequest httpRequest) {
         fileInfoService.move(id, request.getBucket(), UserContext.requireUserId(httpRequest),
                 canManage(httpRequest));
@@ -222,7 +208,6 @@ public class FileController implements FileApi {
     }
 
     @Override
-    @RequirePermission("sys:file:delete")
     @AuditLog(operation = "删除文件（移入回收站）", type = OperateType.DELETE,
             targetType = AUDIT_TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest httpRequest) {

@@ -1,6 +1,5 @@
 package com.bluewhale.file.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.handler.GlobalExceptionHandler;
 import com.bluewhale.file.assemble.StorageMigrationAssembler;
@@ -21,7 +20,6 @@ import org.springframework.web.accept.DefaultApiVersionStrategy;
 import org.springframework.web.accept.PathApiVersionResolver;
 import org.springframework.web.accept.SemanticApiVersionParser;
 
-import java.lang.reflect.Method;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -107,14 +105,5 @@ class StorageMigrationControllerTest {
                         .content("{\"confirm\":true}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(ErrorCode.PARAM_ERROR.getCode()));
-    }
-
-    @Test
-    @DisplayName("迁移接口要求 sys:file:manage 权限码")
-    void shouldRequireManagePermission() throws Exception {
-        Method method = StorageMigrationController.class.getMethod("migrate",
-                com.bluewhale.file.model.request.StorageMigrationRequest.class);
-        RequirePermission annotation = method.getAnnotation(RequirePermission.class);
-        assertEquals("sys:file:manage", annotation == null ? null : annotation.value());
     }
 }

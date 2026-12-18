@@ -1,6 +1,5 @@
 package com.bluewhale.file.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.result.PageResult;
@@ -44,7 +43,6 @@ public class FileShareController implements FileShareApi {
     private final FileShareService fileShareService;
 
     @Override
-    @RequirePermission("sys:file:upload")
     public Result<FileShareCreateResponse> create(FileShareCreateRequest request, HttpServletRequest httpRequest) {
         CreateShareCommand command = new CreateShareCommand(request.getFileId(), request.getExpireHours(),
                 request.getMaxDownloads(), request.getPassword(),
@@ -53,7 +51,6 @@ public class FileShareController implements FileShareApi {
     }
 
     @Override
-    @RequirePermission("sys:file:list")
     public Result<PageResult<FileShareResponse>> page(FileSharePageRequest request,
                                                       HttpServletRequest httpRequest) {
         FileSharePageQuery query = new FileSharePageQuery(UserContext.requireUserId(httpRequest),
@@ -64,7 +61,6 @@ public class FileShareController implements FileShareApi {
     }
 
     @Override
-    @RequirePermission("sys:file:upload")
     public Result<Void> revoke(Long id, HttpServletRequest httpRequest) {
         fileShareService.revoke(id, UserContext.requireUserId(httpRequest), canManage(httpRequest));
         return Result.ok();

@@ -1,6 +1,5 @@
 package com.bluewhale.file.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.file.api.FileUploadPolicyApi;
 import com.bluewhale.file.config.FileProperties;
@@ -18,27 +17,24 @@ import java.util.List;
  * <p>GET 展示开关、全局默认上限与当前规则；PUT 整表替换规则并返回更新后的视图。
  * 开关与全局默认上限仍由启动配置决定，不通过本接口修改。</p>
  *
+ * <p>权限码 {@code sys:file:manage} 由资源清单绑定，运行期由资源驱动快照判权。</p>
+ *
  * @author BlueWhale
  */
 @RestController
 @RequiredArgsConstructor
 public class FileUploadPolicyController implements FileUploadPolicyApi {
 
-    /** 文件管理权限码：上传上限放宽属于运维操作，仅管理权限可读写 */
-    private static final String PERM_FILE_MANAGE = "sys:file:manage";
-
     private final FileProperties fileProperties;
 
     private final UploadPolicyRegistry uploadPolicyRegistry;
 
     @Override
-    @RequirePermission(PERM_FILE_MANAGE)
     public Result<UploadPolicyResponse> get() {
         return Result.ok(view(uploadPolicyRegistry.rules()));
     }
 
     @Override
-    @RequirePermission(PERM_FILE_MANAGE)
     public Result<UploadPolicyResponse> update(UploadPolicyUpdateRequest request) {
         List<FileProperties.Rule> rules = request.getRules().stream()
                 .map(rule -> FileProperties.Rule.of(rule.getPermission(), rule.getMaxSizeBytes(),

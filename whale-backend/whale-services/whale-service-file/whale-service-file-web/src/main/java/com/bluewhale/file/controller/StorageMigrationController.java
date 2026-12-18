@@ -1,6 +1,5 @@
 package com.bluewhale.file.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.file.api.StorageMigrationApi;
 import com.bluewhale.file.assemble.StorageMigrationAssembler;
@@ -27,7 +26,6 @@ public class StorageMigrationController implements StorageMigrationApi {
     private final StorageMigrationAssembler storageMigrationAssembler;
 
     @Override
-    @RequirePermission("sys:file:manage")
     public Result<StorageMigrationResponse> migrate(StorageMigrationRequest request) {
         StorageMigrationCommand command = new StorageMigrationCommand(request.getSourceStorageType(),
                 request.getBucket(), request.getLimit(), request.isDryRun(), request.isDeleteSource(),

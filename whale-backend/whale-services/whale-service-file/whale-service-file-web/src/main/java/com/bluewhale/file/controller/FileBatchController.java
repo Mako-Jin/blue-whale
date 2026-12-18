@@ -1,6 +1,5 @@
 package com.bluewhale.file.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -69,7 +68,6 @@ public class FileBatchController implements FileBatchApi {
     private final FileArchiveService fileArchiveService;
 
     @Override
-    @RequirePermission("sys:file:delete")
     @AuditLog(operation = "批量删除文件", type = OperateType.DELETE,
             targetType = AUDIT_TARGET_TYPE, targetId = "#request.ids")
     public Result<FileBatchDeleteResponse> batchDelete(FileBatchDeleteRequest request,
@@ -80,7 +78,6 @@ public class FileBatchController implements FileBatchApi {
     }
 
     @Override
-    @RequirePermission("sys:file:download")
     @AuditLog(operation = "批量打包下载", type = OperateType.EXPORT,
             targetType = AUDIT_TARGET_TYPE, targetId = "#ids")
     public ResponseEntity<StreamingResponseBody> batchDownload(List<Long> ids, HttpServletRequest httpRequest) {

@@ -3,7 +3,7 @@
 | 项 | 内容 |
 |---|---|
 | 日期 | 2026-12-17（v2，已记录 P0 决策） |
-| 状态 | B0/B1/B2 已完成：全部 36 个业务服务已接入资源清单与资源驱动开关，OpenAPI 聚合接口与页面已上线；ABAC-M1–M3 在 CRM 客户档案单点试点；P0 前置收口完成（auth 资源驱动默认开启、资源清单支持注解退场后种子继承）；P1 观测接线与运行期实采、P2 试点 `whale-ops-audit` 退场、P4 注解 `@Deprecated` 与退场门禁（存量只减不增）已落地，**注解退场尚未全面推广（仅 `whale-ops-audit` 试点完成）** |
+| 状态 | B0/B1/B2 已完成：全部 36 个业务服务已接入资源清单与资源驱动开关，OpenAPI 聚合接口与页面已上线；ABAC-M1–M3 在 CRM 客户档案单点试点；P0 前置收口完成（auth 资源驱动默认开启、资源清单支持注解退场后种子继承）；P1 观测接线与运行期实采、P2 试点 `whale-ops-audit` 退场、P4 注解 `@Deprecated` 与退场门禁（存量只减不增）已落地，**注解退场尚未全面推广（`whale-ops-audit`、`whale-service-file` 已退场）** |
 | 关联 | `RequirePermissionInterceptor`、`PermissionHeaderGlobalFilter`、`sys_gateway_whitelist`、`sys_permission`、`whale-service-auth`、`scripts/security/gen-perm-seeds.py` |
 | 触发 | 评审「注解硬编码权限码 → 接口资源表 + 资源注解 + 启动期自动注册」 |
 
@@ -403,3 +403,12 @@ CREATE TABLE sys_abac_policy (            -- ABAC-M2 用，先规划
 - **CI 接入**：`.github/workflows/code-quality.yml` 的 `resource-governance` 作业新增 `RequirePermission Retirement Scan` 步骤（紧随 `Resource Coverage Scan`）。
 - **验证**：门禁正负向验证通过（新文件加注失败、存量文件处数增加失败、处数减少通过、基线缺失失败）；`check-resource-coverage.py` 通过（2512 端点 / 2504 资源 / 2502 接口）；`gen-perm-seeds.py --check` 通过（1022 码）；工作流 YAML 解析通过（resource-governance 四步顺序正确）。
 - **未做**：其余 35 个服务（含 auth）尚未删除注解（P3）；下一步按服务逐批退场并用 `--update` 收缩基线。
+
+### 2026-12-18（P3 退场批次 1：whale-service-file 移除 @RequirePermission）
+
+- **注解退场**：`whale-service-file-web` 8 个控制器（`FileController`、`FileBatchController`、`FileChunkUploadController`、`FileShareController`、`FileUploadPolicyController`、`FileVersionController`、`StorageMigrationController`、`StoragePluginController`）删除 35 处 `@RequirePermission` 及导入；`FileUploadPolicyController` 删除仅被注解引用的 `PERM_FILE_MANAGE` 常量；`FileController` / `FileApi` / `FileUploadPolicyController` 类注释改为资源清单绑定说明。
+- **测试适配**：删除 3 个控制器测试中已废弃的注解反射断言（`FileUploadPolicyControllerTest`、`FileVersionControllerTest`、`StorageMigrationControllerTest`）及无用导入；资源绑定由 `check-resource-coverage.py` 门禁守护。
+- **种子继承自证**：`gen-resource-manifest.py --service whale-service-file` 退场前后 48 条资源逐字段对比 0 差异（PERMISSION 35 / INTERNAL 11 / AUTHENTICATED 2），退场后全部 `classifiedBy=manifest-inherited`。
+- **门禁**：`check-resource-coverage.py` 通过（受注解保护端点 2254 → 2219，恰好减少 35；资源 2504 / 接口 2502 / 运行期首条命中 2502）；`gen-perm-seeds.py --check` 通过（1022 码）；退场门禁基线 `--update` 收缩为 378 文件 / 2226 处并通过。
+- **单测/构建**：`mvn -o -B -ntp -pl whale-services/whale-service-file/whale-service-file-web,whale-services/whale-service-file/whale-service-file-interfaces,whale-services/whale-service-file/whale-service-file-architecture-test test` 全绿（web 107 单测），checkstyle 0 违规。
+- **未做**：其余 34 个服务尚未退场；下一步继续按服务逐批删除注解并收缩基线。

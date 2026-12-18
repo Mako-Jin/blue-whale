@@ -1,6 +1,5 @@
 package com.bluewhale.file.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.handler.GlobalExceptionHandler;
 import com.bluewhale.file.config.FileProperties;
@@ -17,7 +16,6 @@ import org.springframework.web.accept.DefaultApiVersionStrategy;
 import org.springframework.web.accept.PathApiVersionResolver;
 import org.springframework.web.accept.SemanticApiVersionParser;
 
-import java.lang.reflect.Method;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -29,15 +27,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * {@link FileUploadPolicyController} 上传策略热更新接口单元测试（standalone MockMvc）。
  *
- * <p>权限拦截器不在 standalone 环境装配，管理权限通过反射校验实现方法上的
- * {@code @RequirePermission} 注解。</p>
- *
  * @author BlueWhale
  */
 class FileUploadPolicyControllerTest {
-
-    /** 文件管理权限码 */
-    private static final String PERM_FILE_MANAGE = "sys:file:manage";
 
     private static final long DEFAULT_MAX_SIZE = 52428800L;
 
@@ -121,23 +113,5 @@ class FileUploadPolicyControllerTest {
                 .andExpect(jsonPath("$.code").value(ErrorCode.PARAM_ERROR.getCode()));
 
         assertEquals(3, uploadPolicyRegistry.rules().size());
-    }
-
-    @Test
-    @DisplayName("GET/PUT 均要求 sys:file:manage 权限码")
-    void shouldRequireManagePermission() throws Exception {
-        assertManagePermission(FileUploadPolicyController.class.getMethod("get"));
-        assertManagePermission(FileUploadPolicyController.class.getMethod("update",
-                UploadPolicyUpdateRequest.class));
-    }
-
-    /**
-     * 校验方法上的权限注解
-     *
-     * @param method 控制器方法
-     */
-    private static void assertManagePermission(Method method) {
-        RequirePermission annotation = method.getAnnotation(RequirePermission.class);
-        assertEquals(PERM_FILE_MANAGE, annotation == null ? null : annotation.value());
     }
 }
