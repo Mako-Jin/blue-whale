@@ -1,5 +1,7 @@
 package com.bluewhale.crm.customer.application.view;
 
+import com.bluewhale.auth.sdk.annotation.DataField;
+import com.bluewhale.auth.sdk.annotation.DataResource;
 import com.bluewhale.crm.common.CrmMasking;
 import com.bluewhale.crm.customer.domain.model.Customer;
 import lombok.Data;
@@ -9,9 +11,14 @@ import java.time.LocalDateTime;
 /**
  * 客户摘要视图。
  *
+ * <p>ABAC-M1 试点数据对象：{@code data:crm:customer}，税号字段登记为敏感字段资源
+ * {@code data:crm:customer:taxNo}（供权限树展示与后续字段级脱敏消费）。</p>
+ *
  * @author BlueWhale
  */
 @Data
+@DataResource(key = "data:crm:customer", name = "客户档案",
+        actions = {DataResource.READ, DataResource.UPDATE, DataResource.EXPORT, DataResource.DELETE})
 public class CustomerView {
 
     /** 主键 */
@@ -60,6 +67,7 @@ public class CustomerView {
     private String scale;
 
     /** 税号（按权限脱敏） */
+    @DataField(key = "taxNo", name = "税号", sensitive = true)
     private String taxNo;
 
     /** 省 */

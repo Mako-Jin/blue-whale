@@ -48,6 +48,10 @@ SIG_RE = re.compile(
     r"(?:(?:public|protected|private|static|final|abstract|synchronized|default|native)\s+)*"
     r"(?:<[^{;()]*?>\s*)?[\w$.\[\]<>?, ]+?\s+([A-Za-z_$][\w$]*)\s*\("
 )
+FIELD_SIG_RE = re.compile(
+    r"\s*(?:(?:private|protected|public|static|final|transient|volatile)\s+)*"
+    r"[\w$.\[\]<>?, ]+?\s+([A-Za-z_$][\w$]*)\s*(?:=[^;]*)?;"
+)
 JAVADOC_CLEAN_RE = re.compile(r"^\s*/?\*+\s?|^\s*\*/\s*$")
 PACKAGE_RE = re.compile(r"^\s*package\s+([\w.]+)\s*;", re.M)
 IMPORT_RE = re.compile(r"^\s*import\s+(static\s+)?([\w.*]+)\s*;", re.M)
@@ -333,6 +337,14 @@ class MethodInfo:
 
 
 @dataclass
+class FieldInfo:
+    name: str
+    annotations: List[Annotation]
+    javadoc: str
+    line: int
+
+
+@dataclass
 class TypeInfo:
     path: str
     package: str
@@ -345,6 +357,7 @@ class TypeInfo:
     methods: List[MethodInfo]
     raw_lines: List[str]
     local_constants: Dict[str, str]
+    fields: List[FieldInfo] = field(default_factory=list)
 
 
 def javadoc_before(lines: List[str], line_idx: int) -> str:
@@ -418,8 +431,9 @@ def parse_type(path: str, raw: str, constants: ConstantTable) -> Optional[TypeIn
         local_constants[c.group(1)] = unescape_java(c.group(2))
         constants.add(type_name, c.group(1), unescape_java(c.group(2)))
 
-    # 方法：把连续注解分块，块后紧跟方法签名
+    # 方法 / 字段：把连续注解分块，块后紧跟方法签名或字段声明
     methods: List[MethodInfo] = []
+    fields: List[FieldInfo] = []
     i = 0
     while i < len(body_anns):
         block = [body_anns[i]]
@@ -459,9 +473,14 @@ def parse_type(path: str, raw: str, constants: ConstantTable) -> Optional[TypeIn
                 count = 0
             line = text.count("\n", 0, block[0].start)
             methods.append(MethodInfo(name, count, block, javadoc_before(raw_lines, line), line))
+        else:
+            field_sig = FIELD_SIG_RE.match(text, pos)
+            if field_sig:
+                line = text.count("\n", 0, block[0].start)
+                fields.append(FieldInfo(field_sig.group(1), block, javadoc_before(raw_lines, line), line))
         i = j
     return TypeInfo(path, package, type_name, kind, class_anns, interfaces, imports, static_imports,
-                    methods, raw_lines, local_constants)
+                    methods, raw_lines, local_constants, fields)
 
 
 def parse_int(expr: str, default: int = 0) -> int:
@@ -571,6 +590,132 @@ def has_annotation(anns: List[Annotation], simple_name: str) -> bool:
     return any(a.name.rsplit(".", 1)[-1] == simple_name for a in anns)
 
 
+DATA_RESOURCE_ANNOTATION = "DataResource"
+DATA_FIELD_ANNOTATION = "DataField"
+
+
+def normalize_data_key(value: str) -> str:
+    """归一化数据资源键：简写 `crm:customer` 自动补 `data:` 前缀。"""
+    key = (value or "").strip()
+    if not key:
+        return ""
+    return key if key.startswith("data:") else "data:" + key
+
+
+def parse_data_actions(expr: str, type_info: TypeInfo, constants: ConstantTable) -> List[str]:
+    """解析 `@DataResource(actions = {...})`：支持字符串字面量、`{READ, UPDATE}` 与常量引用。"""
+    if not expr or not expr.strip():
+        return []
+    values = parse_string_values(expr)
+    if values:
+        return [v.strip().upper() for v in values if v.strip()]
+    expr = expr.strip()
+    items = split_top_level(expr[1:-1], ",") if expr.startswith("{") and expr.endswith("}") else [expr]
+    actions: List[str] = []
+    for item in items:
+        item = item.strip()
+        if not item:
+            continue
+        resolved = resolve_expr(item, type_info, constants)
+        action = (resolved if resolved is not None else item.rsplit(".", 1)[-1]).strip().upper()
+        if action and action not in actions:
+            actions.append(action)
+    return actions
+
+
+def data_resource_info(ann: Annotation, type_info: TypeInfo, constants: ConstantTable,
+                       default_name: str) -> Optional[Tuple[str, str, List[str], str, str]]:
+    """解析 `@DataResource` → (key, name, actions, action, tableName)；key 无法解析返回 None。"""
+    positional, named = split_named_args(ann.args)
+    key_expr = named.get("key")
+    if key_expr is None and positional:
+        key_expr = positional[0]
+    if key_expr is None:
+        return None
+    key_val = resolve_expr(key_expr, type_info, constants)
+    if key_val is None:
+        return None
+    key = normalize_data_key(key_val)
+    if not key:
+        return None
+    name_expr = named.get("name")
+    name_val = resolve_expr(name_expr, type_info, constants) if name_expr else None
+    actions_expr = named.get("actions")
+    actions = parse_data_actions(actions_expr, type_info, constants) if actions_expr else []
+    if not actions:
+        actions = ["READ"]
+    action_expr = named.get("action")
+    action_val = resolve_expr(action_expr, type_info, constants) if action_expr else None
+    action = (action_val if action_val is not None else action_expr) if action_expr else "READ"
+    action = action.strip().rsplit(".", 1)[-1].upper()
+    table_expr = named.get("tableName")
+    table_val = resolve_expr(table_expr, type_info, constants) if table_expr else None
+    return key, (name_val or default_name), actions, action, (table_val or "")
+
+
+def data_field_info(ann: Annotation, type_info: TypeInfo,
+                    constants: ConstantTable) -> Optional[Tuple[str, str, bool, str]]:
+    """解析 `@DataField` → (fieldKey, name, sensitive, mask)；key 非常量返回 None。"""
+    positional, named = split_named_args(ann.args)
+    key_expr = named.get("key")
+    if key_expr is None and positional:
+        key_expr = positional[0]
+    key_val = resolve_expr(key_expr, type_info, constants) if key_expr else None
+    if key_expr and key_val is None:
+        return None
+    name_expr = named.get("name")
+    name_val = resolve_expr(name_expr, type_info, constants) if name_expr else None
+    sensitive = named.get("sensitive", "false").strip().lower() == "true"
+    mask_expr = named.get("mask")
+    mask_val = resolve_expr(mask_expr, type_info, constants) if mask_expr else None
+    return (key_val or ""), (name_val or ""), sensitive, (mask_val if mask_val is not None else "***")
+
+
+@dataclass
+class DataResourceDecl:
+    """一个 `@DataResource` 类级声明（数据对象）。"""
+
+    service_name: str
+    key: str
+    name: str
+    actions: List[str]
+    table_name: str
+    class_name: str
+    member: str
+    file: str
+
+
+@dataclass
+class DataPointDecl:
+    """一个 `@DataResource` 方法级标注（对象级判权执行点 PEP）。"""
+
+    service_name: str
+    key: str
+    action: str
+    class_name: str
+    method_name: str
+    file: str
+
+
+@dataclass
+class DataFieldDecl:
+    """一个 `@DataField` 声明（字段，父资源为数据对象）。"""
+
+    service_name: str
+    parent_key: str
+    key: str
+    name: str
+    sensitive: bool
+    mask: str
+    class_name: str
+    field_name: str
+    file: str
+
+    @property
+    def resource_key(self) -> str:
+        return self.parent_key + ":" + self.key
+
+
 def service_name_for(path: str, cache: Dict[str, str]) -> str:
     """按就近 `application*.yml/properties` 解析 spring.application.name。"""
     directory = os.path.dirname(path)
@@ -667,6 +812,9 @@ class ScanResult:
     endpoints: List[Endpoint]
     unresolved: List[Tuple[str, str, str]]  # (文件, 注解参数, 原因)
     types: Dict[Tuple[str, str], TypeInfo]
+    data_resources: List[DataResourceDecl] = field(default_factory=list)
+    data_fields: List[DataFieldDecl] = field(default_factory=list)
+    data_points: List[DataPointDecl] = field(default_factory=list)
 
 
 def find_type(type_info: TypeInfo, simple_name: str,
@@ -813,7 +961,62 @@ def scan_repository(backend: Optional[str] = None) -> ScanResult:
                             name=summary,
                             file=os.path.relpath(t.path, ROOT).replace("\\", "/"),
                         ))
-    return ScanResult(endpoints=endpoints, unresolved=unresolved, types=by_name)
+
+    # 数据资源声明（@DataResource 类级 + @DataField 字段 + @DataResource 方法级执行点）
+    data_resources: List[DataResourceDecl] = []
+    data_fields: List[DataFieldDecl] = []
+    data_points: List[DataPointDecl] = []
+    seen_resources = set()
+    seen_fields = set()
+    for t in types:
+        service = service_name_for(t.path, service_cache)
+        rel = os.path.relpath(t.path, ROOT).replace("\\", "/")
+        class_key = ""
+        for a in t.annotations:
+            if a.name.rsplit(".", 1)[-1] != DATA_RESOURCE_ANNOTATION:
+                continue
+            info = data_resource_info(a, t, constants, t.name)
+            if info is None:
+                unresolved.append((rel, a.args, "无法解析 @DataResource 参数（key 缺失或非常量）"))
+                continue
+            key, name, actions, _, table = info
+            class_key = key
+            if key not in seen_resources:
+                seen_resources.add(key)
+                data_resources.append(DataResourceDecl(service, key, name, actions, table, t.name, "class", rel))
+        for f in t.fields:
+            for a in f.annotations:
+                if a.name.rsplit(".", 1)[-1] != DATA_FIELD_ANNOTATION:
+                    continue
+                if not class_key:
+                    unresolved.append((rel, a.args, "@DataField 所在类缺少 @DataResource 声明"))
+                    continue
+                info = data_field_info(a, t, constants)
+                if info is None:
+                    unresolved.append((rel, a.args, "无法解析 @DataField 参数（key 非常量）"))
+                    continue
+                field_key, name, sensitive, mask = info
+                field_key = (field_key or f.name).strip()
+                full_key = class_key + ":" + field_key
+                if full_key in seen_fields:
+                    continue
+                seen_fields.add(full_key)
+                data_fields.append(DataFieldDecl(service, class_key, field_key, (name or field_key),
+                                                 sensitive, mask, t.name, f.name, rel))
+        for m in t.methods:
+            for a in m.annotations:
+                if a.name.rsplit(".", 1)[-1] != DATA_RESOURCE_ANNOTATION:
+                    continue
+                info = data_resource_info(a, t, constants, t.name + "#" + m.name)
+                if info is None:
+                    unresolved.append((rel, a.args, "无法解析 @DataResource 参数（key 缺失或非常量）"))
+                    continue
+                key, name, actions, action, table = info
+                if action and action not in actions:
+                    actions = actions + [action]
+                data_points.append(DataPointDecl(service, key, action, t.name, m.name, rel))
+    return ScanResult(endpoints=endpoints, unresolved=unresolved, types=by_name,
+                      data_resources=data_resources, data_fields=data_fields, data_points=data_points)
 
 
 def permission_handlers(scan: ScanResult) -> Dict[str, Dict[str, str]]:

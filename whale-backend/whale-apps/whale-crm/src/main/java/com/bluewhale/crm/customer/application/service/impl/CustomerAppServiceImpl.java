@@ -1,5 +1,6 @@
 package com.bluewhale.crm.customer.application.service.impl;
 
+import com.bluewhale.auth.sdk.annotation.DataResource;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.crm.common.CrmActor;
 import com.bluewhale.crm.common.CrmDataScope;
@@ -97,6 +98,7 @@ public class CustomerAppServiceImpl implements CustomerAppService {
     private final CrmProperties properties;
 
     @Override
+    @DataResource(key = "data:crm:customer", action = DataResource.READ)
     public PageResult<CustomerView> page(CustomerQuery query, CrmActor actor) {
         assertGate();
         CrmDataScope scope = actor.effectiveDataScope();
@@ -108,6 +110,7 @@ public class CustomerAppServiceImpl implements CustomerAppService {
     }
 
     @Override
+    @DataResource(key = "data:crm:customer", action = DataResource.READ)
     public CustomerDetailView detail(Long id, CrmActor actor) {
         assertGate();
         Customer customer = requireCustomer(id, actor);
@@ -174,6 +177,7 @@ public class CustomerAppServiceImpl implements CustomerAppService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @DataResource(key = "data:crm:customer", action = DataResource.UPDATE)
     public CustomerView update(Long id, CustomerSaveCommand command, CrmActor actor) {
         assertGate();
         Customer customer = requireWritableCustomer(id, actor);

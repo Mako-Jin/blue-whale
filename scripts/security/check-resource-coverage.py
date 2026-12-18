@@ -40,7 +40,7 @@ AUTH_MIGRATION = os.environ.get("WHALE_AUTH_MIGRATION_DIR") or os.path.join(
     "src", "main", "resources", "db", "migration",
 )
 
-VALID_MODES = {"PERMISSION", "AUTHENTICATED", "WHITELIST", "INTERNAL", "UNGOVERNED"}
+VALID_MODES = {"PERMISSION", "AUTHENTICATED", "WHITELIST", "INTERNAL", "ABAC", "UNGOVERNED"}
 
 # 公共 SDK 模块（非独立部署服务，控制器装配在宿主服务中，路径常带占位符）：不计入待接入服务
 SDK_MODULES = {"whale-i18n-sdk", "whale-overview-sdk", "whale-spring-boot-starter"}
@@ -56,6 +56,19 @@ RESOURCE_ROW_RE = re.compile(
     r"'((?:[^']|'')*)'\s+AS\s+visibility",
     re.I | re.S,
 )
+# v2 资源行（带 parent_key；数据资源 http_method/path_pattern 为 NULL）
+RESOURCE_ROW_V2_RE = re.compile(
+    r"SELECT\s+'((?:[^']|'')*)'\s+AS\s+resource_key,\s*"
+    r"'((?:[^']|'')*)'\s+AS\s+resource_type,\s*"
+    r"(NULL|'((?:[^']|'')*)')\s+AS\s+parent_key,\s*"
+    r"'((?:[^']|'')*)'\s+AS\s+service_name,\s*"
+    r"(NULL|'((?:[^']|'')*)')\s+AS\s+http_method,\s*"
+    r"(NULL|'((?:[^']|'')*)')\s+AS\s+path_pattern,\s*"
+    r"'((?:[^']|'')*)'\s+AS\s+resource_name,\s*"
+    r"'((?:[^']|'')*)'\s+AS\s+access_mode,\s*"
+    r"'((?:[^']|'')*)'\s+AS\s+visibility",
+    re.I | re.S,
+)
 PERM_ROW_RE = re.compile(
     r"SELECT\s+'((?:[^']|'')*)'\s+AS\s+resource_key,\s*"
     r"'((?:[^']|'')*)'\s+AS\s+perm_code",
@@ -66,6 +79,13 @@ PERM_ROW_RE = re.compile(
 def unescape_sql(value: str) -> str:
     # 生成器 sql_escape：反斜杠 → \\、单引号 → ''；解析时按 MySQL 字符串字面量口径还原
     return value.replace("''", "'").replace("\\\\", "\\")
+
+
+def sql_optional(raw: str, inner: str) -> str:
+    """解析 `NULL` 或字符串字面量形态的可空列。"""
+    if raw.upper() == "NULL":
+        return ""
+    return unescape_sql(inner)
 
 
 def split_sql_statements(text: str) -> List[str]:
@@ -115,20 +135,39 @@ def scan_resource_seeds() -> Tuple[Dict[str, Dict[str, str]], Dict[str, Set[str]
         touched = False
         for stmt in split_sql_statements(text):
             if re.search(r"INSERT\s+INTO\s+sys_resource\s*\(", stmt, re.I):
-                for m in RESOURCE_ROW_RE.finditer(stmt):
-                    key = unescape_sql(m.group(1))
-                    resources[key] = {
-                        "resource_key": key,
-                        "resource_type": unescape_sql(m.group(2)),
-                        "service_name": unescape_sql(m.group(3)),
-                        "http_method": unescape_sql(m.group(4)),
-                        "path_pattern": unescape_sql(m.group(5)),
-                        "resource_name": unescape_sql(m.group(6)),
-                        "access_mode": unescape_sql(m.group(7)),
-                        "visibility": unescape_sql(m.group(8)),
-                        "file": os.path.basename(path),
-                    }
-                    touched = True
+                v2_matches = list(RESOURCE_ROW_V2_RE.finditer(stmt))
+                if v2_matches:
+                    for m in v2_matches:
+                        key = unescape_sql(m.group(1))
+                        resources[key] = {
+                            "resource_key": key,
+                            "resource_type": unescape_sql(m.group(2)),
+                            "parent_key": sql_optional(m.group(3), m.group(4)),
+                            "service_name": unescape_sql(m.group(5)),
+                            "http_method": sql_optional(m.group(6), m.group(7)),
+                            "path_pattern": sql_optional(m.group(8), m.group(9)),
+                            "resource_name": unescape_sql(m.group(10)),
+                            "access_mode": unescape_sql(m.group(11)),
+                            "visibility": unescape_sql(m.group(12)),
+                            "file": os.path.basename(path),
+                        }
+                        touched = True
+                else:
+                    for m in RESOURCE_ROW_RE.finditer(stmt):
+                        key = unescape_sql(m.group(1))
+                        resources[key] = {
+                            "resource_key": key,
+                            "resource_type": unescape_sql(m.group(2)),
+                            "parent_key": "",
+                            "service_name": unescape_sql(m.group(3)),
+                            "http_method": unescape_sql(m.group(4)),
+                            "path_pattern": unescape_sql(m.group(5)),
+                            "resource_name": unescape_sql(m.group(6)),
+                            "access_mode": unescape_sql(m.group(7)),
+                            "visibility": unescape_sql(m.group(8)),
+                            "file": os.path.basename(path),
+                        }
+                        touched = True
             elif re.search(r"INSERT\s+INTO\s+sys_resource_permission", stmt, re.I):
                 for m in PERM_ROW_RE.finditer(stmt):
                     key = unescape_sql(m.group(1))
@@ -154,6 +193,7 @@ def main() -> int:
     # 1) 资源种子自身合法性
     for key, r in sorted(resources.items()):
         mode = r["access_mode"]
+        rtype = r["resource_type"]
         if mode not in VALID_MODES:
             violations.append("资源 {0}（{1}）治理状态非法：{2}".format(key, r["file"], mode))
         if mode == "UNGOVERNED":
@@ -161,9 +201,50 @@ def main() -> int:
                               .format(key, r["file"]))
         if mode == "PERMISSION" and not bindings.get(key):
             violations.append("资源 {0} 为 PERMISSION 但未绑定任何权限码".format(key))
+        if rtype in ("DATA_OBJECT", "FIELD"):
+            if mode != "ABAC":
+                violations.append("数据资源 {0} 治理状态应为 ABAC（实际 {1}）".format(key, mode))
+            if rtype == "FIELD":
+                parent = r.get("parent_key") or ""
+                parent_row = resources.get(parent)
+                if not parent:
+                    violations.append("字段资源 {0} 缺少 parent_key".format(key))
+                elif parent_row is None or parent_row["resource_type"] != "DATA_OBJECT":
+                    violations.append("字段资源 {0} 的父资源 {1} 不存在或不是 DATA_OBJECT".format(key, parent))
+        elif mode == "ABAC":
+            violations.append("非数据资源 {0} 不应使用 ABAC 治理状态".format(key))
     for key in sorted(bindings):
         if key not in resources:
             violations.append("权限绑定 {0} 指向的资源键不在资源种子中".format(key))
+
+    # 1.1) 源码中的数据资源声明必须已登记（@DataResource / @DataField → sys_resource）
+    for decl in scan.data_resources:
+        row = resources.get(decl.key)
+        if row is None:
+            violations.append("数据对象缺少资源行：{0}（{1}#{2}，{3}）".format(
+                decl.key, decl.class_name, decl.member, decl.file))
+        elif row["resource_type"] != "DATA_OBJECT":
+            violations.append("数据对象 {0} 资源类型应为 DATA_OBJECT（实际 {1}）".format(decl.key, row["resource_type"]))
+    for field in scan.data_fields:
+        key = field.resource_key
+        row = resources.get(key)
+        if row is None:
+            violations.append("数据字段缺少资源行：{0}（{1}#{2}，{3}）".format(
+                key, field.class_name, field.field_name, field.file))
+        elif row["resource_type"] != "FIELD":
+            violations.append("数据字段 {0} 资源类型应为 FIELD（实际 {1}）".format(key, row["resource_type"]))
+        elif (row.get("parent_key") or "") != field.parent_key:
+            violations.append("数据字段 {0} 的 parent_key 与源码不一致（期望 {1}）".format(key, field.parent_key))
+    # 1.2) 方法级 @DataResource（对象级判权执行点）必须指向已声明的数据对象，且动作在声明动作集内
+    declared_by_key = {decl.key: decl for decl in scan.data_resources}
+    for point in scan.data_points:
+        decl = declared_by_key.get(point.key)
+        if decl is None:
+            violations.append("数据执行点指向未声明的数据对象：{0}（{1}#{2}，{3}）".format(
+                point.key, point.class_name, point.method_name, point.file))
+        elif point.action not in decl.actions:
+            violations.append("数据执行点动作 {0} 未在对象 {1} 的声明动作集内（{2}#{3}）".format(
+                point.action, point.key, point.class_name, point.method_name))
 
     onboarded: Set[str] = {r["service_name"] for r in resources.values() if r["resource_type"] == "API"}
     scanned_services: Set[str] = {e.service_name for e in scan.endpoints if e.service_name}
@@ -205,7 +286,10 @@ def main() -> int:
         print("未接入服务（{0} 个，待分批接入）：{1}".format(
             len(pending), ", ".join("{0}({1})".format(k, v) for k, v in pending.most_common(8))))
     mode_counter = Counter(r["access_mode"] for r in resources.values())
-    print("资源治理状态分布：{0}".format(dict(mode_counter)))
+    type_counter = Counter(r["resource_type"] for r in resources.values())
+    print("资源治理状态分布：{0}；资源类型分布：{1}".format(dict(mode_counter), dict(type_counter)))
+    print("数据资源声明扫描：数据对象 {0} 个、字段 {1} 个、执行点 {2} 个".format(
+        len(scan.data_resources), len(scan.data_fields), len(scan.data_points)))
 
     if violations:
         for v in violations[:40]:

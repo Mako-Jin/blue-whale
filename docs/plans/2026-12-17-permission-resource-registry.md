@@ -313,3 +313,14 @@ CREATE TABLE sys_abac_policy (            -- ABAC-M2 用，先规划
 - 门禁修复：`unescape_sql` 还原 MySQL 字符串字面量的 `\\` 转义（支付接口 `{id:\d+}` 正则路径键此前误报缺失）；公共 SDK 模块（i18n/overview/starter）不再计入待接入服务。
 - 验证：十八模块单测全绿（均 BUILD SUCCESS）；覆盖门禁通过（2496 条资源，36 个服务，无待接入）；权限种子门禁通过；auth 迁移脚本测试通过。
 - **B2 收尾**：全部 36 个可部署业务服务已接入资源清单与资源驱动开关；后续可选：auth 资源驱动默认开灰度、注解退场、ABAC-M1。
+
+### 2026-12-18（ABAC-M1：数据资源登记 + 数据策略 + 对象级判权试点）
+
+- 公共 SDK：`@DataResource`（类级声明数据对象 / 方法级对象级判权 PEP，支持 `READ/UPDATE/EXPORT/DELETE` 与 `tableName` 预留）、`@DataField`（字段级敏感元数据，资源键 `{对象键}:{字段键}`）。
+- 扫描器与门禁：`perm_scan.py` 支持类级 `@DataResource`（DATA_OBJECT）、字段级 `@DataField`（FIELD）与方法级执行点（`DataPointDecl`）；修复 `FIELD_SIG_RE` 的 `^` 锚点导致字段永不命中的缺陷；`gen-resource-manifest.py` 支持 `--kind {all,api,data}` 与 v2 资源行（`parent_key`、数据资源 `http_method/path_pattern` 为 NULL、`access_mode=ABAC`）；`check-resource-coverage.py` 校验数据资源治理状态必须 ABAC、FIELD 必须有 DATA_OBJECT 父资源、方法级执行点必须指向已声明对象且动作在声明动作集内。
+- auth：`AbacPolicyAggregate`（ALLOW/DENY、USER/ROLE/DEPT/ALL、优先级、启停）与 `sys_abac_policy`（V79）全套分层（domain/infrastructure/application/interfaces/starter）；管理接口 `/auth/v1/abac/policy`（`sys:auth:abac:list/edit`，带审计）；内网快照接口 `GET /auth/v1/internal/abac/snapshot?serviceName=` 按本服务登记的数据资源裁剪策略；策略变更发布 `AbacPolicyDomainEvent` 并经 Redisson RTopic `auth:abac-policy:refresh` 广播；`ResourceAggregate` 治理状态新增 `ABAC`。
+- starter：`AbacProperties`（`whale.abac.*`，默认关闭）、`AbacSnapshotHolder`（启动加载 + 60s 定时 + 广播 + 失败保留旧快照 + 懒加载最小重试间隔）、`AbacDecider`（super_admin 放行 → 未加载快照拒绝 → DENY 优先 → ALLOW → 默认拒绝；指标 `whale.abac.decision`）、`DataResourceAspect`（拦截 `@DataResource` 服务方法，非 HTTP 上下文放行，拒绝抛 403）；`AbacAutoConfiguration` 注册到 `AutoConfiguration.imports`。
+- CRM 试点：`CustomerView` 声明 `data:crm:customer`（READ/UPDATE/EXPORT/DELETE）与敏感字段 `data:crm:customer:taxNo`；`CustomerAppServiceImpl#page/detail`（READ）、`#update`（UPDATE）、`CustomerImportExportAppServiceImpl#export`（EXPORT）落对象级判权；CRM `application.yml` 开启 `whale.abac.enabled`（`WHALE_ABAC_ENABLED` 可回退）；V80 生成 CRM 数据资源清单 2 条（DATA_OBJECT 1 + FIELD 1）；V79 附 8 条客户档案试点策略。
+- 管理端：新增 `src/api/abacPolicy.ts`、`system/abac-policy` 数据策略页（分页/关键字/主体类型/效果筛选 + 新增/编辑/删除，权限码 `sys:auth:abac:list/edit`），`dynamicRoutes.tsx` 注册 `system/abac-policy`；资源页治理状态增加 `ABAC`（数据策略）标签与筛选项；中英文案模块 `abacPolicy.ts` 聚合进 `messages/index.ts`。
+- 验证：starter 单测 248 全绿（新增 ABAC 4 个测试类 16 项）、auth starter 874 全绿、CRM 404 全绿；checkstyle 0 违规；`check-resource-coverage.py` 通过（2512 端点 / 2504 资源 / DATA_OBJECT 1 / FIELD 1 / 执行点 4）、`gen-perm-seeds.py --check` 通过（1022 权限码）；admin lint/test(75)/build 全绿。
+- **待做**：ABAC-M2 字段级脱敏/裁剪消费 `@DataField` 元数据；M3 行级策略；按域扩大 `@DataResource` 覆盖；auth 资源驱动默认开关灰度与注解退场。

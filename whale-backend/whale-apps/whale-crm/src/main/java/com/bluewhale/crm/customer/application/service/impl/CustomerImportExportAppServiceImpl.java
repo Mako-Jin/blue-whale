@@ -1,5 +1,6 @@
 package com.bluewhale.crm.customer.application.service.impl;
 
+import com.bluewhale.auth.sdk.annotation.DataResource;
 import com.bluewhale.crm.common.CrmActor;
 import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
@@ -128,6 +129,7 @@ public class CustomerImportExportAppServiceImpl implements CustomerImportExportA
     }
 
     @Override
+    @DataResource(key = "data:crm:customer", action = DataResource.EXPORT)
     public String export(CustomerQuery query, CrmActor actor) {
         assertGate();
         CustomerQuery condition = query == null ? new CustomerQuery() : query;

@@ -6,7 +6,13 @@ import { get, post, put, type PageResult } from './client';
 export type ResourceType = 'API' | 'DATA_OBJECT' | 'FIELD' | 'MENU' | 'BUTTON';
 
 /** 资源治理状态 */
-export type ResourceAccessMode = 'PERMISSION' | 'AUTHENTICATED' | 'WHITELIST' | 'INTERNAL' | 'UNGOVERNED';
+export type ResourceAccessMode =
+  | 'PERMISSION'
+  | 'AUTHENTICATED'
+  | 'WHITELIST'
+  | 'INTERNAL'
+  | 'ABAC'
+  | 'UNGOVERNED';
 
 /** 资源可见级别（接口文档两态） */
 export type ResourceVisibility = 'INTERNAL' | 'EXTERNAL';

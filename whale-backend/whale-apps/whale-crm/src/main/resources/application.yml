@@ -76,6 +76,13 @@ whale:
   api-doc:
     filter:
       enabled: ${WHALE_API_DOC_FILTER_ENABLED:true}
+  # ABAC-M1 数据策略对象级判权（CRM 客户档案试点）：启动加载本服务策略快照 + 定时/广播刷新；
+  # 策略快照未加载成功时对象级默认拒绝（fail-closed），紧急回退置 WHALE_ABAC_ENABLED=false。
+  abac:
+    enabled: ${WHALE_ABAC_ENABLED:true}
+    service-name: ${spring.application.name}
+    auth-url: ${WHALE_SERVICE_AUTH_URL:http://whale-service-auth}
+    refresh-interval-seconds: ${WHALE_ABAC_REFRESH_SECONDS:60}
   crm:
     # 需求门禁（D2）已通过（Wave 5.83）；置为 false 可一键回退到仅 /crm/meta 的维护态
     demand-gate-passed: ${WHALE_CRM_DEMAND_GATE_PASSED:true}

@@ -1,6 +1,7 @@
 // 文案字典聚合：按业务模块拆分，中文为键集合基线，英文必须覆盖全部键
 
 import type { Language } from '../language';
+import { abacPolicyMessages } from './abacPolicy';
 import { archiveMessages } from './archive';
 import { assistantMessages } from './assistant';
 import { configGatewayMessages } from './configGateway';
@@ -32,6 +33,7 @@ const zhCN = {
   ...tenantMessages.zh,
   ...systemAuthMessages.zh,
   ...systemOpsMessages.zh,
+  ...abacPolicyMessages.zh,
   ...configGatewayMessages.zh,
   ...archiveMessages.zh,
   ...assistantMessages.zh,
@@ -61,6 +63,7 @@ const enUS: Record<MessageKey, string> = {
   ...tenantMessages.en,
   ...systemAuthMessages.en,
   ...systemOpsMessages.en,
+  ...abacPolicyMessages.en,
   ...configGatewayMessages.en,
   ...archiveMessages.en,
   ...assistantMessages.en,

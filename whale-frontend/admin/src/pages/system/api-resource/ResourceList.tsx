@@ -64,6 +64,7 @@ const ACCESS_MODE_COLOR: Record<string, string> = {
   AUTHENTICATED: 'cyan',
   WHITELIST: 'green',
   INTERNAL: 'purple',
+  ABAC: 'orange',
   UNGOVERNED: 'red',
 };
 
@@ -73,6 +74,7 @@ const ACCESS_MODES: ResourceAccessMode[] = [
   'AUTHENTICATED',
   'WHITELIST',
   'INTERNAL',
+  'ABAC',
   'UNGOVERNED',
 ];
 const VISIBILITIES = ['INTERNAL', 'EXTERNAL'];

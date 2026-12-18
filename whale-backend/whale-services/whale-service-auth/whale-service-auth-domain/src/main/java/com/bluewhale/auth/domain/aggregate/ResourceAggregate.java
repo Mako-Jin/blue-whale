@@ -50,6 +50,8 @@ public class ResourceAggregate implements Entity<Long> {
     public static final String ACCESS_WHITELIST = "WHITELIST";
     /** 治理状态：仅内网令牌可访问 */
     public static final String ACCESS_INTERNAL = "INTERNAL";
+    /** 治理状态：由数据策略（ABAC）治理（DATA_OBJECT / FIELD 资源） */
+    public static final String ACCESS_ABAC = "ABAC";
     /** 治理状态：未治理（门禁失败 / 页面红标） */
     public static final String ACCESS_UNGOVERNED = "UNGOVERNED";
 
@@ -81,7 +83,7 @@ public class ResourceAggregate implements Entity<Long> {
 
     private static final Set<String> TYPES = Set.of(TYPE_API, TYPE_DATA_OBJECT, TYPE_FIELD, TYPE_MENU, TYPE_BUTTON);
     private static final Set<String> ACCESS_MODES = Set.of(ACCESS_PERMISSION, ACCESS_AUTHENTICATED, ACCESS_WHITELIST,
-            ACCESS_INTERNAL, ACCESS_UNGOVERNED);
+            ACCESS_INTERNAL, ACCESS_ABAC, ACCESS_UNGOVERNED);
     private static final Set<String> VISIBILITIES = Set.of(VISIBILITY_INTERNAL, VISIBILITY_EXTERNAL);
     private static final Set<String> DOC_MODES = Set.of(DOC_MODE_AUTO, DOC_MODE_EXTERNAL_ONLY, DOC_MODE_ALL);
 
@@ -218,7 +220,7 @@ public class ResourceAggregate implements Entity<Long> {
                 ? ACCESS_UNGOVERNED : accessMode);
         if (!ACCESS_MODES.contains(normalized)) {
             throw new DomainException(ErrorCode.PARAM_ERROR,
-                    "治理状态非法，仅支持 PERMISSION / AUTHENTICATED / WHITELIST / INTERNAL / UNGOVERNED");
+                    "治理状态非法，仅支持 PERMISSION / AUTHENTICATED / WHITELIST / INTERNAL / ABAC / UNGOVERNED");
         }
         return normalized;
     }
@@ -353,7 +355,7 @@ public class ResourceAggregate implements Entity<Long> {
         String normalized = normalizeUpper(targetMode);
         if (!ACCESS_MODES.contains(normalized)) {
             throw new DomainException(ErrorCode.PARAM_ERROR,
-                    "治理状态非法，仅支持 PERMISSION / AUTHENTICATED / WHITELIST / INTERNAL / UNGOVERNED");
+                    "治理状态非法，仅支持 PERMISSION / AUTHENTICATED / WHITELIST / INTERNAL / ABAC / UNGOVERNED");
         }
         if (ACCESS_PERMISSION.equals(normalized) && this.permCodes.isEmpty()) {
             throw new DomainException(ErrorCode.PARAM_ERROR, "治理状态为 PERMISSION 时至少绑定一个权限码");

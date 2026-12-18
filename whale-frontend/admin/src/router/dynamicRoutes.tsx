@@ -10,6 +10,7 @@ import type { MenuNode } from '../api/token';
 import ArchiveCategoryList from '../pages/archive/CategoryList';
 import ArchiveItemList from '../pages/archive/ItemList';
 import ArchivePendingList from '../pages/archive/PendingList';
+import AbacPolicyList from '../pages/system/abac-policy/AbacPolicyList';
 import ArchiveRuleList from '../pages/archive/RuleList';
 import ArchiveSyncStatus from '../pages/archive/SyncStatus';
 import AssistantDefinitionList from '../pages/assistant/DefinitionList';
@@ -109,7 +110,8 @@ const COMPONENT_MAP: Record<
   | 'system/role-constraint'
   | 'system/session'
   | 'system/login-history'
-  | 'system/oauth-client',
+  | 'system/oauth-client'
+  | 'system/abac-policy',
   ComponentType
 > = {
   user: UserList,
@@ -158,6 +160,7 @@ const COMPONENT_MAP: Record<
   'system/session': SessionList,
   'system/login-history': LoginHistoryList,
   'system/oauth-client': OAuthClientList,
+  'system/abac-policy': AbacPolicyList,
 };
 
 type ComponentKey = keyof typeof COMPONENT_MAP;

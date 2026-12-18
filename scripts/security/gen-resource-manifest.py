@@ -177,36 +177,91 @@ def classify(ep: perm_scan.Endpoint, whitelist: List[Tuple[str, str]]) -> Tuple[
 
 
 def build_resources(scan: perm_scan.ScanResult, services: Optional[List[str]],
-                    whitelist: List[Tuple[str, str]]) -> List[Dict[str, object]]:
+                    whitelist: List[Tuple[str, str]], kind: str = "all") -> List[Dict[str, object]]:
     resources: List[Dict[str, object]] = []
     seen = set()
-    for ep in scan.endpoints:
-        if services and ep.service_name not in services:
-            continue
-        if not ep.service_name or not ep.http_method:
-            continue
-        if ep.service_name in SDK_MODULES:
-            continue
-        key = ep.resource_key
-        if key in seen:
-            continue
-        seen.add(key)
-        access_mode, perm_codes, classified_by = classify(ep, whitelist)
-        resources.append({
-            "resourceKey": key,
-            "resourceType": "API",
-            "serviceName": ep.service_name,
-            "httpMethod": ep.http_method,
-            "pathPattern": ep.path,
-            "resourceName": ep.name[:128],
-            "accessMode": access_mode,
-            "visibility": "INTERNAL",
-            "permCodes": perm_codes,
-            "classifiedBy": classified_by,
-            "source": "{0}#{1}".format(ep.class_name, ep.method_name),
-        })
+    if kind in ("all", "api"):
+        for ep in scan.endpoints:
+            if services and ep.service_name not in services:
+                continue
+            if not ep.service_name or not ep.http_method:
+                continue
+            if ep.service_name in SDK_MODULES:
+                continue
+            key = ep.resource_key
+            if key in seen:
+                continue
+            seen.add(key)
+            access_mode, perm_codes, classified_by = classify(ep, whitelist)
+            resources.append({
+                "resourceKey": key,
+                "resourceType": "API",
+                "parentKey": None,
+                "serviceName": ep.service_name,
+                "httpMethod": ep.http_method,
+                "pathPattern": ep.path,
+                "resourceName": ep.name[:128],
+                "accessMode": access_mode,
+                "visibility": "INTERNAL",
+                "permCodes": perm_codes,
+                "classifiedBy": classified_by,
+                "source": "{0}#{1}".format(ep.class_name, ep.method_name),
+            })
+    if kind in ("all", "data"):
+        for decl in scan.data_resources:
+            if services and decl.service_name not in services:
+                continue
+            if not decl.service_name or decl.service_name in SDK_MODULES:
+                continue
+            if decl.key in seen:
+                continue
+            seen.add(decl.key)
+            resources.append({
+                "resourceKey": decl.key,
+                "resourceType": "DATA_OBJECT",
+                "parentKey": None,
+                "serviceName": decl.service_name,
+                "httpMethod": None,
+                "pathPattern": None,
+                "resourceName": decl.name[:128],
+                "accessMode": "ABAC",
+                "visibility": "INTERNAL",
+                "permCodes": [],
+                "classifiedBy": "data-resource",
+                "source": "{0}#{1}".format(decl.class_name, decl.member),
+            })
+        for field in scan.data_fields:
+            if services and field.service_name not in services:
+                continue
+            if not field.service_name or field.service_name in SDK_MODULES:
+                continue
+            key = field.resource_key
+            if key in seen:
+                continue
+            seen.add(key)
+            resources.append({
+                "resourceKey": key,
+                "resourceType": "FIELD",
+                "parentKey": field.parent_key,
+                "serviceName": field.service_name,
+                "httpMethod": None,
+                "pathPattern": None,
+                "resourceName": field.name[:128],
+                "accessMode": "ABAC",
+                "visibility": "INTERNAL",
+                "permCodes": [],
+                "classifiedBy": "data-field",
+                "source": "{0}#{1}".format(field.class_name, field.field_name),
+            })
     resources.sort(key=lambda r: r["resourceKey"])
     return resources
+
+
+def sql_literal(value: Optional[object]) -> str:
+    """SQL 字面量：None → NULL，其余按 MySQL 字符串字面量转义。"""
+    if value is None:
+        return "NULL"
+    return "'{0}'".format(sql_escape(str(value)))
 
 
 def emit_sql(resources: List[Dict[str, object]], service_note: str) -> str:
@@ -216,29 +271,29 @@ def emit_sql(resources: List[Dict[str, object]], service_note: str) -> str:
     out.append("-- 文件        : {0}".format(service_note))
     out.append("-- 说明        : 接口资源清单种子（构建期清单，类 Swagger 的资源注册表）")
     out.append("-- 生成器      : scripts/security/gen-resource-manifest.py --emit-sql")
-    out.append("-- 口径        : PERMISSION=绑定权限码 / AUTHENTICATED=仅需登录 / WHITELIST=网关白名单 /")
-    out.append("--               INTERNAL=内网令牌；执行期 MAX(id)+ROW_NUMBER() 取号，按 resource_key 幂等。")
+    out.append("-- 口径        : API: PERMISSION=绑定权限码 / AUTHENTICATED=仅需登录 / WHITELIST=网关白名单 /")
+    out.append("--               INTERNAL=内网令牌；DATA_OBJECT/FIELD: ABAC=数据策略治理；")
+    out.append("--               执行期 MAX(id)+ROW_NUMBER() 取号，按 resource_key 幂等。")
     out.append("-- =============================================================================")
     out.append(MANIFEST_SQL_MARKER)
     out.append("")
     out.append("INSERT INTO sys_resource (id, resource_key, resource_type, parent_key, service_name, http_method,"
                " path_pattern, resource_name, source, access_mode, visibility, status)")
-    out.append("SELECT base.max_id + seed.rn, seed.resource_key, seed.resource_type, NULL, seed.service_name,"
-               " seed.http_method, seed.path_pattern, seed.resource_name, 'MANIFEST', seed.access_mode,"
-               " seed.visibility, 1")
+    out.append("SELECT base.max_id + seed.rn, seed.resource_key, seed.resource_type, seed.parent_key,"
+               " seed.service_name, seed.http_method, seed.path_pattern, seed.resource_name, 'MANIFEST',"
+               " seed.access_mode, seed.visibility, 1")
     out.append("FROM (")
     out.append("    SELECT raw.*, ROW_NUMBER() OVER (ORDER BY raw.resource_key) AS rn")
     out.append("    FROM (")
     rows = []
     for r in resources:
         rows.append(
-            "        SELECT '{0}' AS resource_key, '{1}' AS resource_type, '{2}' AS service_name,"
-            " '{3}' AS http_method, '{4}' AS path_pattern, '{5}' AS resource_name, '{6}' AS access_mode,"
-            " '{7}' AS visibility".format(
-                sql_escape(str(r["resourceKey"])), sql_escape(str(r["resourceType"])),
-                sql_escape(str(r["serviceName"])), sql_escape(str(r["httpMethod"])),
-                sql_escape(str(r["pathPattern"])), sql_escape(str(r["resourceName"])),
-                sql_escape(str(r["accessMode"])), sql_escape(str(r["visibility"])))
+            "        SELECT {0} AS resource_key, {1} AS resource_type, {2} AS parent_key, {3} AS service_name,"
+            " {4} AS http_method, {5} AS path_pattern, {6} AS resource_name, {7} AS access_mode,"
+            " {8} AS visibility".format(
+                sql_literal(r["resourceKey"]), sql_literal(r["resourceType"]), sql_literal(r.get("parentKey")),
+                sql_literal(r["serviceName"]), sql_literal(r.get("httpMethod")), sql_literal(r.get("pathPattern")),
+                sql_literal(r["resourceName"]), sql_literal(r["accessMode"]), sql_literal(r["visibility"]))
         )
     out.append("\n        UNION ALL\n".join(rows))
     out.append("    ) AS raw")
@@ -273,6 +328,8 @@ def parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser()
     ap.add_argument("--service", action="append", default=[], help="服务名（可重复）；缺省需 --all")
     ap.add_argument("--all", action="store_true", help="全仓所有服务")
+    ap.add_argument("--kind", choices=("all", "api", "data"), default="all",
+                    help="资源类别：all=接口+数据资源（默认）/ api=仅接口 / data=仅数据资源")
     ap.add_argument("--out", metavar="JSON", help="写出资源清单 JSON")
     ap.add_argument("--emit-sql", metavar="SQL", help="写出资源种子 SQL")
     return ap.parse_args()
@@ -294,7 +351,7 @@ def main() -> int:
         return 1
     services = None if args.all else args.service
     whitelist = load_whitelist_patterns()
-    resources = build_resources(scan, services, whitelist)
+    resources = build_resources(scan, services, whitelist, args.kind)
     if not resources:
         print("[FAIL] 指定服务未扫描到任何资源", file=sys.stderr)
         return 1
