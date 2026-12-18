@@ -2,7 +2,6 @@ package com.bluewhale.assistant.controller;
 
 import com.bluewhale.assistant.dto.ToolInfoVO;
 import com.bluewhale.assistant.support.ToolRegistryClient;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.result.Result;
@@ -34,7 +33,6 @@ public class AsstToolController {
      * @return 工具描述列表（name/description/riskLevel/permission）
      */
     @GetMapping
-    @RequirePermission("sys:assistant:define")
     public Result<List<ToolInfoVO>> list() {
         try {
             List<ToolInfoVO> tools = toolRegistryClient.listToolDescriptions().stream()

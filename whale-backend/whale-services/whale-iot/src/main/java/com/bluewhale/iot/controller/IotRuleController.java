@@ -1,6 +1,5 @@
 package com.bluewhale.iot.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -43,7 +42,6 @@ public class IotRuleController {
      * @return 规则视图
      */
     @PostMapping
-    @RequirePermission("sys:iot:rule")
     @AuditLog(operation = "创建IoT规则", type = OperateType.CREATE, targetType = "iot_rule")
     public Result<RuleVO> create(@Valid @RequestBody RuleSaveRequest request) {
         return Result.ok(ruleService.create(request));
@@ -59,7 +57,6 @@ public class IotRuleController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:iot:rule")
     public Result<PageResult<RuleVO>> page(
             @RequestParam(value = "productId", required = false) Long productId,
             @RequestParam(value = "keyword", required = false) String keyword,
@@ -75,7 +72,6 @@ public class IotRuleController {
      * @return 规则视图
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:iot:rule")
     public Result<RuleVO> get(@PathVariable("id") Long id) {
         return Result.ok(ruleService.get(id));
     }
@@ -88,7 +84,6 @@ public class IotRuleController {
      * @return 规则视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:iot:rule")
     @AuditLog(operation = "更新IoT规则", type = OperateType.UPDATE, targetType = "iot_rule")
     public Result<RuleVO> update(@PathVariable("id") Long id,
                                  @Valid @RequestBody RuleSaveRequest request) {
@@ -103,7 +98,6 @@ public class IotRuleController {
      * @return 规则视图
      */
     @PostMapping("/{id}/enable")
-    @RequirePermission("sys:iot:rule")
     @AuditLog(operation = "启停IoT规则", type = OperateType.UPDATE, targetType = "iot_rule")
     public Result<RuleVO> enable(@PathVariable("id") Long id,
                                  @RequestParam(value = "enabled", defaultValue = "true") boolean enabled) {
@@ -117,7 +111,6 @@ public class IotRuleController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:iot:rule")
     @AuditLog(operation = "删除IoT规则", type = OperateType.DELETE, targetType = "iot_rule")
     public Result<Void> delete(@PathVariable("id") Long id) {
         ruleService.delete(id);

@@ -4,7 +4,6 @@ import com.bluewhale.assistant.dto.DefinitionSaveRequest;
 import com.bluewhale.assistant.dto.DefinitionVO;
 import com.bluewhale.assistant.dto.ToolGrantRequest;
 import com.bluewhale.assistant.service.AsstDefinitionService;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -43,7 +42,6 @@ public class AsstDefinitionController {
      * @return 视图对象
      */
     @PostMapping
-    @RequirePermission("sys:assistant:define")
     @AuditLog(operation = "创建助手", type = OperateType.CREATE, targetType = "asst_definition")
     public Result<DefinitionVO> create(@Valid @RequestBody DefinitionSaveRequest request,
                                        HttpServletRequest httpRequest) {
@@ -60,7 +58,6 @@ public class AsstDefinitionController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:assistant:define")
     public Result<PageResult<DefinitionVO>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "status", required = false) String status,
@@ -75,7 +72,6 @@ public class AsstDefinitionController {
      * @return 已发布助手列表
      */
     @GetMapping("/published")
-    @RequirePermission("sys:assistant:chat")
     public Result<java.util.List<DefinitionVO>> published() {
         return Result.ok(definitionService.listPublished());
     }
@@ -87,7 +83,6 @@ public class AsstDefinitionController {
      * @return 视图对象
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:assistant:define")
     public Result<DefinitionVO> get(@PathVariable("id") Long id) {
         return Result.ok(definitionService.get(id));
     }
@@ -100,7 +95,6 @@ public class AsstDefinitionController {
      * @return 视图对象
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:assistant:define")
     @AuditLog(operation = "更新助手", type = OperateType.UPDATE, targetType = "asst_definition")
     public Result<DefinitionVO> update(@PathVariable("id") Long id,
                                        @Valid @RequestBody DefinitionSaveRequest request) {
@@ -114,7 +108,6 @@ public class AsstDefinitionController {
      * @return 视图对象
      */
     @PostMapping("/{id}/publish")
-    @RequirePermission("sys:assistant:define")
     @AuditLog(operation = "发布助手", type = OperateType.UPDATE, targetType = "asst_definition")
     public Result<DefinitionVO> publish(@PathVariable("id") Long id) {
         return Result.ok(definitionService.publish(id));
@@ -127,7 +120,6 @@ public class AsstDefinitionController {
      * @return 视图对象
      */
     @PostMapping("/{id}/disable")
-    @RequirePermission("sys:assistant:define")
     @AuditLog(operation = "停用助手", type = OperateType.UPDATE, targetType = "asst_definition")
     public Result<DefinitionVO> disable(@PathVariable("id") Long id) {
         return Result.ok(definitionService.disable(id));
@@ -140,7 +132,6 @@ public class AsstDefinitionController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:assistant:define")
     @AuditLog(operation = "删除助手", type = OperateType.DELETE, targetType = "asst_definition")
     public Result<Void> delete(@PathVariable("id") Long id) {
         definitionService.delete(id);
@@ -156,7 +147,6 @@ public class AsstDefinitionController {
      * @return 空结果
      */
     @PutMapping("/{id}/tools")
-    @RequirePermission("sys:assistant:define")
     @AuditLog(operation = "设置助手工具授权", type = OperateType.UPDATE, targetType = "asst_tool_grant")
     public Result<Void> setTools(@PathVariable("id") Long id,
                                  @Valid @RequestBody ToolGrantRequest request,
@@ -172,7 +162,6 @@ public class AsstDefinitionController {
      * @return 工具编码列表
      */
     @GetMapping("/{id}/tools")
-    @RequirePermission("sys:assistant:define")
     public Result<java.util.List<String>> tools(@PathVariable("id") Long id) {
         return Result.ok(definitionService.toolWhitelist(id));
     }

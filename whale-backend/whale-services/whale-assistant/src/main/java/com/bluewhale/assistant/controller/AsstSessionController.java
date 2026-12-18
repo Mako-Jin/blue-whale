@@ -6,7 +6,6 @@ import com.bluewhale.assistant.dto.SessionCreateRequest;
 import com.bluewhale.assistant.dto.SessionVO;
 import com.bluewhale.assistant.service.AssistantChatService;
 import com.bluewhale.assistant.service.AsstSessionService;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -50,7 +49,6 @@ public class AsstSessionController {
      * @return 会话视图
      */
     @PostMapping
-    @RequirePermission("sys:assistant:chat")
     public Result<SessionVO> create(@Valid @RequestBody SessionCreateRequest request,
                                     HttpServletRequest httpRequest) {
         return Result.ok(sessionService.create(request, UserContext.requireUserId(httpRequest)));
@@ -65,7 +63,6 @@ public class AsstSessionController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:assistant:chat")
     public Result<PageResult<SessionVO>> page(@RequestParam(value = "current", defaultValue = "1") long current,
                                               @RequestParam(value = "size", defaultValue = "20") long size,
                                               HttpServletRequest httpRequest) {
@@ -80,7 +77,6 @@ public class AsstSessionController {
      * @return 消息列表
      */
     @GetMapping("/{id}/messages")
-    @RequirePermission("sys:assistant:chat")
     public Result<List<MessageVO>> messages(@PathVariable("id") Long id, HttpServletRequest httpRequest) {
         return Result.ok(sessionService.messages(id, UserContext.requireUserId(httpRequest)));
     }
@@ -93,7 +89,6 @@ public class AsstSessionController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:assistant:chat")
     public Result<Void> delete(@PathVariable("id") Long id, HttpServletRequest httpRequest) {
         sessionService.delete(id, UserContext.requireUserId(httpRequest));
         return Result.ok();
@@ -108,7 +103,6 @@ public class AsstSessionController {
      * @return SSE 发射器
      */
     @PostMapping(value = "/{id}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    @RequirePermission("sys:assistant:chat")
     @AuditLog(operation = "助手问答", type = OperateType.QUERY, targetType = "asst_session")
     public SseEmitter stream(@PathVariable("id") Long id,
                              @Valid @RequestBody ChatRequest request,

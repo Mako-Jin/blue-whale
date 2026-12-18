@@ -9,7 +9,6 @@ import com.bluewhale.archive.vo.ArchiveItemDetailVO;
 import com.bluewhale.archive.vo.ArchiveItemVO;
 import com.bluewhale.archive.vo.ArchivePreviewVO;
 import com.bluewhale.archive.vo.ArchiveStatsVO;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -78,7 +77,6 @@ public class ArchiveItemController {
      * @return 条目分页结果
      */
     @GetMapping("/item/page")
-    @RequirePermission("sys:archive:item:list")
     public Result<PageResult<ArchiveItemVO>> page(ArchiveItemQueryRequest request,
                                                   HttpServletRequest httpRequest) {
         return Result.ok(itemService.page(request, canReadSecret(httpRequest)));
@@ -92,7 +90,6 @@ public class ArchiveItemController {
      * @return 条目详情
      */
     @GetMapping("/item/{id}")
-    @RequirePermission("sys:archive:item:read")
     public Result<ArchiveItemDetailVO> detail(@PathVariable Long id, HttpServletRequest httpRequest) {
         return Result.ok(itemService.detail(id, canReadSecret(httpRequest)));
     }
@@ -105,7 +102,6 @@ public class ArchiveItemController {
      * @return 整理后的条目视图
      */
     @PutMapping("/item/{id}")
-    @RequirePermission("sys:archive:item:edit")
     @AuditLog(operation = "整理档案条目", type = OperateType.UPDATE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<ArchiveItemVO> edit(@PathVariable Long id,
@@ -121,7 +117,6 @@ public class ArchiveItemController {
      * @return 归档后的条目视图
      */
     @PostMapping("/item/{id}/confirm")
-    @RequirePermission("sys:archive:item:archive")
     @AuditLog(operation = "确认归档", type = OperateType.UPDATE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<ArchiveItemVO> confirm(@PathVariable Long id, HttpServletRequest request) {
@@ -135,7 +130,6 @@ public class ArchiveItemController {
      * @return 空结果
      */
     @PostMapping("/item/{id}/destroy")
-    @RequirePermission("sys:archive:item:destroy")
     @AuditLog(operation = "销毁档案条目", type = OperateType.DELETE,
             targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> destroy(@PathVariable Long id) {
@@ -157,7 +151,6 @@ public class ArchiveItemController {
      * @return 下载响应：200 全量、206 分段或 416 越界
      */
     @GetMapping("/item/{id}/files/{fileId}/download")
-    @RequirePermission("sys:archive:item:download")
     @AuditLog(operation = "下载档案文件", type = OperateType.EXPORT,
             targetType = TARGET_TYPE, targetId = "#id")
     public ResponseEntity<Resource> download(@PathVariable Long id, @PathVariable Long fileId,
@@ -183,7 +176,6 @@ public class ArchiveItemController {
      * @return 预览响应：200 全量、206 分段或 416 越界
      */
     @GetMapping("/item/{id}/files/{fileId}/preview")
-    @RequirePermission("sys:archive:item:download")
     public ResponseEntity<Resource> preview(@PathVariable Long id, @PathVariable Long fileId,
                                             @RequestHeader(value = HttpHeaders.RANGE, required = false) String range,
                                             @RequestHeader(value = HttpHeaders.IF_RANGE, required = false) String ifRange,
@@ -234,7 +226,6 @@ public class ArchiveItemController {
      * @return 统计视图
      */
     @GetMapping("/stats")
-    @RequirePermission("sys:archive:item:list")
     public Result<ArchiveStatsVO> stats(HttpServletRequest httpRequest) {
         return Result.ok(itemService.stats(canReadSecret(httpRequest)));
     }

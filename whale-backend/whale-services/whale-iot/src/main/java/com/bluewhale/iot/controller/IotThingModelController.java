@@ -1,6 +1,5 @@
 package com.bluewhale.iot.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -37,7 +36,6 @@ public class IotThingModelController {
      * @return 物模型视图列表
      */
     @GetMapping
-    @RequirePermission("sys:iot:product")
     public Result<List<ThingModelVO>> list(@PathVariable("productId") Long productId) {
         return Result.ok(thingModelService.listByProduct(productId));
     }
@@ -50,7 +48,6 @@ public class IotThingModelController {
      * @return 保存后的物模型视图
      */
     @PutMapping
-    @RequirePermission("sys:iot:product")
     @AuditLog(operation = "保存IoT物模型", type = OperateType.UPDATE, targetType = "iot_thing_model")
     public Result<List<ThingModelVO>> replaceAll(@PathVariable("productId") Long productId,
                                                  @Valid @RequestBody ThingModelSaveRequest request) {

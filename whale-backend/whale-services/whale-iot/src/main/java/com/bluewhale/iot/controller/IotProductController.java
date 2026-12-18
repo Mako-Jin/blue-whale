@@ -1,6 +1,5 @@
 package com.bluewhale.iot.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -42,7 +41,6 @@ public class IotProductController {
      * @return 视图对象
      */
     @PostMapping
-    @RequirePermission("sys:iot:product")
     @AuditLog(operation = "创建IoT产品", type = OperateType.CREATE, targetType = "iot_product")
     public Result<ProductVO> create(@Valid @RequestBody ProductSaveRequest request,
                                     HttpServletRequest httpRequest) {
@@ -59,7 +57,6 @@ public class IotProductController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:iot:product")
     public Result<PageResult<ProductVO>> page(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "status", required = false) String status,
@@ -75,7 +72,6 @@ public class IotProductController {
      * @return 视图对象
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:iot:product")
     public Result<ProductVO> get(@PathVariable("id") Long id) {
         return Result.ok(productService.get(id));
     }
@@ -88,7 +84,6 @@ public class IotProductController {
      * @return 视图对象
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:iot:product")
     @AuditLog(operation = "更新IoT产品", type = OperateType.UPDATE, targetType = "iot_product")
     public Result<ProductVO> update(@PathVariable("id") Long id,
                                     @Valid @RequestBody ProductSaveRequest request) {
@@ -102,7 +97,6 @@ public class IotProductController {
      * @return 视图对象
      */
     @PostMapping("/{id}/publish")
-    @RequirePermission("sys:iot:product")
     @AuditLog(operation = "发布IoT产品", type = OperateType.UPDATE, targetType = "iot_product")
     public Result<ProductVO> publish(@PathVariable("id") Long id) {
         return Result.ok(productService.publish(id));
@@ -115,7 +109,6 @@ public class IotProductController {
      * @return 视图对象
      */
     @PostMapping("/{id}/disable")
-    @RequirePermission("sys:iot:product")
     @AuditLog(operation = "停用IoT产品", type = OperateType.UPDATE, targetType = "iot_product")
     public Result<ProductVO> disable(@PathVariable("id") Long id) {
         return Result.ok(productService.disable(id));
@@ -128,7 +121,6 @@ public class IotProductController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:iot:product")
     @AuditLog(operation = "删除IoT产品", type = OperateType.DELETE, targetType = "iot_product")
     public Result<Void> delete(@PathVariable("id") Long id) {
         productService.delete(id);

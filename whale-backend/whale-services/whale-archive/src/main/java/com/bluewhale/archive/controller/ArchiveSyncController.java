@@ -3,7 +3,6 @@ package com.bluewhale.archive.controller;
 import com.bluewhale.archive.service.ArchiveSyncService;
 import com.bluewhale.archive.vo.ArchiveSyncResultVO;
 import com.bluewhale.archive.vo.ArchiveSyncStatusVO;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -37,7 +36,6 @@ public class ArchiveSyncController {
      * @return 本轮同步结果
      */
     @PostMapping("/run")
-    @RequirePermission("sys:archive:sync:run")
     @AuditLog(operation = "触发档案同步", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<ArchiveSyncResultVO> run() {
         return Result.ok(archiveSyncService.runOnce());
@@ -49,7 +47,6 @@ public class ArchiveSyncController {
      * @return 同步状态
      */
     @GetMapping("/status")
-    @RequirePermission("sys:archive:item:list")
     public Result<ArchiveSyncStatusVO> status() {
         return Result.ok(archiveSyncService.status());
     }

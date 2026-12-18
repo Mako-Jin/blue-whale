@@ -1,6 +1,5 @@
 package com.bluewhale.job.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -60,8 +59,8 @@ import java.util.List;
  *
  * <p>服务内路径 {@code /job/v1/**}（REQ-ARCH-003 网关不剥前缀，故网关按 {@code Path=/job/**}
  * 转发后外部路径与本文档一致）；内网执行器协议 {@code /job/internal/executor/**} 不参与版本化。
- * 全部接口返回统一响应体 {@link Result}，受 {@code @RequirePermission("sys:job:*")} 保护
- * （AUTH-06：由网关权限码头 {@code X-Permission-Codes} + starter {@code RequirePermissionInterceptor} 判定），
+ * 全部接口返回统一响应体 {@link Result}，受资源清单绑定保护
+ * （权限码 {@code sys:job:*}，由网关权限码头 {@code X-Permission-Codes} + starter 拦截器按资源清单判定），
  * 写操作均标注 {@link AuditLog} 留痕。</p>
  *
  * @author BlueWhale
@@ -93,21 +92,18 @@ public class JobController {
 
     /** 分页查询定时任务 */
     @GetMapping("/info/page")
-    @RequirePermission("sys:job:list")
     public Result<PageResult<JobInfoVO>> page(JobInfoQueryRequest request) {
         return Result.ok(jobInfoService.page(request));
     }
 
     /** 任务详情 */
     @GetMapping("/info/{id}")
-    @RequirePermission("sys:job:list")
     public Result<JobInfoVO> detail(@PathVariable Long id) {
         return Result.ok(jobInfoService.getDetail(id));
     }
 
     /** 新增任务 */
     @PostMapping("/info")
-    @RequirePermission("sys:job:add")
     @AuditLog(operation = "新增定时任务", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<JobInfoVO> create(@Valid @RequestBody JobInfoCreateRequest request) {
         return Result.ok(jobInfoService.create(request));
@@ -115,7 +111,6 @@ public class JobController {
 
     /** 更新任务 */
     @PutMapping("/info/{id}")
-    @RequirePermission("sys:job:edit")
     @AuditLog(operation = "更新定时任务", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<JobInfoVO> update(@PathVariable Long id, @Valid @RequestBody JobInfoUpdateRequest request) {
         return Result.ok(jobInfoService.update(id, request));
@@ -123,7 +118,6 @@ public class JobController {
 
     /** 删除任务 */
     @DeleteMapping("/info/{id}")
-    @RequirePermission("sys:job:delete")
     @AuditLog(operation = "删除定时任务", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         jobInfoService.delete(id);
@@ -132,7 +126,6 @@ public class JobController {
 
     /** 批量删除任务：逻辑删除，逐条处理，部分失败不影响其余 */
     @PostMapping("/info/batch-delete")
-    @RequirePermission("sys:job:delete")
     @AuditLog(operation = "批量删除定时任务", type = OperateType.DELETE, targetType = TARGET_TYPE)
     public Result<JobBatchResultVO> batchDelete(@Valid @RequestBody JobBatchDeleteRequest request) {
         return Result.ok(jobBatchService.batchDelete(request));
@@ -140,7 +133,6 @@ public class JobController {
 
     /** 批量启停任务：逐条处理，部分失败不影响其余 */
     @PostMapping("/info/batch-status")
-    @RequirePermission("sys:job:edit")
     @AuditLog(operation = "批量启停定时任务", type = OperateType.UPDATE, targetType = TARGET_TYPE)
     public Result<JobBatchResultVO> batchStatus(@Valid @RequestBody JobBatchStatusRequest request) {
         return Result.ok(jobBatchService.batchStatus(request));
@@ -148,7 +140,6 @@ public class JobController {
 
     /** 导出任务定义与依赖边：可按分组与任务ID过滤，依赖以业务标识表达 */
     @GetMapping("/info/export")
-    @RequirePermission("sys:job:list")
     public Result<JobExportVO> export(@RequestParam(required = false) String jobGroup,
                                       @RequestParam(required = false) List<Long> jobIds) {
         return Result.ok(jobBatchService.export(jobGroup, jobIds));
@@ -156,7 +147,6 @@ public class JobController {
 
     /** 下载导出文件：内容与导出接口一致，带附件响应头便于直接另存后导入 */
     @GetMapping("/info/export/download")
-    @RequirePermission("sys:job:list")
     public ResponseEntity<byte[]> download(@RequestParam(required = false) String jobGroup,
                                            @RequestParam(required = false) List<Long> jobIds) {
         JobExportVO export = jobBatchService.export(jobGroup, jobIds);
@@ -172,7 +162,6 @@ public class JobController {
 
     /** 导入任务定义与依赖边：冲突策略 SKIP / OVERWRITE，逐条处理并聚合失败明细 */
     @PostMapping("/info/import")
-    @RequirePermission("sys:job:add")
     @AuditLog(operation = "导入定时任务", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<JobImportResultVO> importJobs(@Valid @RequestBody JobImportRequest request) {
         return Result.ok(jobBatchService.importJobs(request));
@@ -180,7 +169,6 @@ public class JobController {
 
     /** 启停任务：变更调度状态属敏感操作，必留痕 */
     @PutMapping("/info/{id}/status")
-    @RequirePermission("sys:job:edit")
     @AuditLog(operation = "启停定时任务", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> changeStatus(@PathVariable Long id, @Valid @RequestBody JobStatusRequest request) {
         jobInfoService.changeStatus(id, request.getStatus());
@@ -189,7 +177,6 @@ public class JobController {
 
     /** 立即执行一次 */
     @PostMapping("/info/{id}/run")
-    @RequirePermission("sys:job:run")
     @AuditLog(operation = "立即执行定时任务", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> run(@PathVariable Long id) {
         jobInfoService.runOnce(id);
@@ -198,14 +185,12 @@ public class JobController {
 
     /** 分页查询任务执行日志 */
     @GetMapping("/log/page")
-    @RequirePermission("sys:job:log:list")
     public Result<PageResult<JobLogVO>> logPage(JobLogQueryRequest request) {
         return Result.ok(jobLogService.page(request));
     }
 
     /** 执行统计：按天趋势与失败/耗时 TopN */
     @GetMapping("/log/stats")
-    @RequirePermission("sys:job:log:list")
     public Result<JobLogStatsVO> logStats(JobLogStatsQueryRequest request) {
         return Result.ok(jobLogService.stats(request));
     }
@@ -217,21 +202,18 @@ public class JobController {
      * 本接口按流水里记录的实例地址精确回捞。</p>
      */
     @GetMapping("/log/{id}/detail")
-    @RequirePermission("sys:job:log:list")
     public Result<ExecutorLogVO> logDetail(@PathVariable Long id) {
         return Result.ok(jobLogService.executorLog(id));
     }
 
     /** 查询任务依赖关系（上游与下游） */
     @GetMapping("/info/{id}/dependencies")
-    @RequirePermission("sys:job:list")
     public Result<JobDependencyVO> dependencies(@PathVariable Long id) {
         return Result.ok(jobDependencyService.getDependencies(id));
     }
 
     /** 全量替换任务的上游依赖（保存后按是否存在上游重新调度） */
     @PostMapping("/info/{id}/dependencies")
-    @RequirePermission("sys:job:edit")
     @AuditLog(operation = "配置定时任务依赖", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<JobDependencyVO> saveDependencies(@PathVariable Long id,
                                                     @Valid @RequestBody JobDependencySetRequest request) {
@@ -240,21 +222,18 @@ public class JobController {
 
     /** 查询任务依赖拓扑图（可选按分组过滤） */
     @GetMapping("/graph")
-    @RequirePermission("sys:job:list")
     public Result<JobGraphVO> graph(@RequestParam(required = false) String jobGroup) {
         return Result.ok(jobGraphService.graph(jobGroup));
     }
 
     /** 全量节点环检测：供保存前校验与数据体检 */
     @GetMapping("/graph/validate")
-    @RequirePermission("sys:job:list")
     public Result<JobGraphValidateVO> validateGraph() {
         return Result.ok(jobGraphService.validate());
     }
 
     /** 分页查询任务失败告警记录 */
     @GetMapping("/alert/page")
-    @RequirePermission("sys:job:log:list")
     public Result<PageResult<JobAlertVO>> alertPage(JobAlertQueryRequest request) {
         return Result.ok(jobAlertService.page(request));
     }

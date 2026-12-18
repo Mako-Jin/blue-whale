@@ -3,7 +3,6 @@ package com.bluewhale.archive.controller;
 import com.bluewhale.archive.dto.ArchiveCategorySaveRequest;
 import com.bluewhale.archive.service.ArchiveCategoryService;
 import com.bluewhale.archive.vo.ArchiveCategoryVO;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -44,7 +43,6 @@ public class ArchiveCategoryController {
      * @return 根节点列表
      */
     @GetMapping("/tree")
-    @RequirePermission("sys:archive:category:list")
     public Result<List<ArchiveCategoryVO>> tree() {
         return Result.ok(categoryService.tree());
     }
@@ -56,7 +54,6 @@ public class ArchiveCategoryController {
      * @return 新门类视图
      */
     @PostMapping
-    @RequirePermission("sys:archive:category:manage")
     @AuditLog(operation = "新增档案门类", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<ArchiveCategoryVO> create(@Valid @RequestBody ArchiveCategorySaveRequest request) {
         return Result.ok(categoryService.create(request));
@@ -70,7 +67,6 @@ public class ArchiveCategoryController {
      * @return 修改后的门类视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:archive:category:manage")
     @AuditLog(operation = "修改档案门类", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<ArchiveCategoryVO> update(@PathVariable Long id,
                                             @Valid @RequestBody ArchiveCategorySaveRequest request) {
@@ -84,7 +80,6 @@ public class ArchiveCategoryController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:archive:category:manage")
     @AuditLog(operation = "删除档案门类", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         categoryService.delete(id);

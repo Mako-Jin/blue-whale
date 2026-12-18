@@ -1,6 +1,5 @@
 package com.bluewhale.iot.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -41,7 +40,6 @@ public class IotCommandController {
      * @return 指令视图
      */
     @PostMapping("/devices/{id}/commands")
-    @RequirePermission("sys:iot:device")
     @AuditLog(operation = "下发IoT指令", type = OperateType.CREATE, targetType = "iot_command")
     public Result<CommandVO> create(@PathVariable("id") Long id,
                                     @Valid @RequestBody CommandCreateRequest request,
@@ -59,7 +57,6 @@ public class IotCommandController {
      * @return 分页结果
      */
     @GetMapping("/commands/page")
-    @RequirePermission("sys:iot:device")
     public Result<PageResult<CommandVO>> page(
             @RequestParam(value = "deviceId", required = false) Long deviceId,
             @RequestParam(value = "status", required = false) String status,

@@ -1,6 +1,5 @@
 package com.bluewhale.iot.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.iot.dto.ShadowVO;
 import com.bluewhale.iot.dto.TelemetryVO;
@@ -41,7 +40,6 @@ public class IotTelemetryController {
      * @return 影子视图
      */
     @GetMapping("/{id}/shadow")
-    @RequirePermission("sys:iot:device")
     public Result<ShadowVO> shadow(@PathVariable("id") Long id) {
         return Result.ok(shadowService.get(id));
     }
@@ -57,7 +55,6 @@ public class IotTelemetryController {
      * @return 遥测列表
      */
     @GetMapping("/{id}/telemetry")
-    @RequirePermission("sys:iot:device")
     public Result<List<TelemetryVO>> telemetry(
             @PathVariable("id") Long id,
             @RequestParam(value = "identifier", required = false) String identifier,
@@ -77,7 +74,6 @@ public class IotTelemetryController {
      * @return SSE 发射器（连接不设超时，服务端按心跳保活）
      */
     @GetMapping(value = "/{id}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    @RequirePermission("sys:iot:device")
     public SseEmitter stream(@PathVariable("id") Long id) {
         return streamService.subscribe(id);
     }

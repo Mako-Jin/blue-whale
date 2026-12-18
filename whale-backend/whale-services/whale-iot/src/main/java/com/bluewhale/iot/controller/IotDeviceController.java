@@ -1,6 +1,5 @@
 package com.bluewhale.iot.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -42,7 +41,6 @@ public class IotDeviceController {
      * @return 含一次性 secret 的视图对象
      */
     @PostMapping
-    @RequirePermission("sys:iot:device")
     @AuditLog(operation = "注册IoT设备", type = OperateType.CREATE, targetType = "iot_device")
     public Result<DeviceCreateVO> create(@Valid @RequestBody DeviceCreateRequest request) {
         return Result.ok(deviceService.create(request));
@@ -58,7 +56,6 @@ public class IotDeviceController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:iot:device")
     public Result<PageResult<DeviceVO>> page(
             @RequestParam(value = "productId", required = false) Long productId,
             @RequestParam(value = "keyword", required = false) String keyword,
@@ -74,7 +71,6 @@ public class IotDeviceController {
      * @return 视图对象
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:iot:device")
     public Result<DeviceVO> get(@PathVariable("id") Long id) {
         return Result.ok(deviceService.get(id));
     }
@@ -87,7 +83,6 @@ public class IotDeviceController {
      * @return 视图对象
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:iot:device")
     @AuditLog(operation = "更新IoT设备", type = OperateType.UPDATE, targetType = "iot_device")
     public Result<DeviceVO> update(@PathVariable("id") Long id,
                                    @Valid @RequestBody DeviceUpdateRequest request) {
@@ -101,7 +96,6 @@ public class IotDeviceController {
      * @return 含一次性新 secret 的视图对象
      */
     @PostMapping("/{id}/secret")
-    @RequirePermission("sys:iot:device")
     @AuditLog(operation = "重置IoT设备密钥", type = OperateType.UPDATE, targetType = "iot_device")
     public Result<DeviceSecretResetVO> resetSecret(@PathVariable("id") Long id) {
         return Result.ok(deviceService.resetSecret(id));
@@ -114,7 +108,6 @@ public class IotDeviceController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:iot:device")
     @AuditLog(operation = "删除IoT设备", type = OperateType.DELETE, targetType = "iot_device")
     public Result<Void> delete(@PathVariable("id") Long id) {
         deviceService.delete(id);

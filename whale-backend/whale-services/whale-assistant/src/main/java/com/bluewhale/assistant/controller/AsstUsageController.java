@@ -2,7 +2,6 @@ package com.bluewhale.assistant.controller;
 
 import com.bluewhale.assistant.dto.UsageVO;
 import com.bluewhale.assistant.service.AsstUsageService;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import lombok.RequiredArgsConstructor;
@@ -34,7 +33,6 @@ public class AsstUsageController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:assistant:define")
     public Result<PageResult<UsageVO>> page(
             @RequestParam(value = "assistantId", required = false) Long assistantId,
             @RequestParam(value = "startDate", required = false) String startDate,

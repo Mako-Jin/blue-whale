@@ -4,7 +4,6 @@ import com.bluewhale.archive.dto.ArchiveRuleQueryRequest;
 import com.bluewhale.archive.dto.ArchiveRuleSaveRequest;
 import com.bluewhale.archive.service.ArchiveRuleService;
 import com.bluewhale.archive.vo.ArchiveRuleVO;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -45,7 +44,6 @@ public class ArchiveRuleController {
      * @return 规则分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:archive:rule:list")
     public Result<PageResult<ArchiveRuleVO>> page(ArchiveRuleQueryRequest request) {
         return Result.ok(ruleService.page(request));
     }
@@ -57,7 +55,6 @@ public class ArchiveRuleController {
      * @return 新规则视图
      */
     @PostMapping
-    @RequirePermission("sys:archive:rule:manage")
     @AuditLog(operation = "新增归档规则", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<ArchiveRuleVO> create(@Valid @RequestBody ArchiveRuleSaveRequest request) {
         return Result.ok(ruleService.create(request));
@@ -71,7 +68,6 @@ public class ArchiveRuleController {
      * @return 修改后的规则视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:archive:rule:manage")
     @AuditLog(operation = "修改归档规则", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<ArchiveRuleVO> update(@PathVariable Long id,
                                         @Valid @RequestBody ArchiveRuleSaveRequest request) {
@@ -85,7 +81,6 @@ public class ArchiveRuleController {
      * @return 空结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:archive:rule:manage")
     @AuditLog(operation = "删除归档规则", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         ruleService.delete(id);
