@@ -297,3 +297,11 @@ CREATE TABLE sys_abac_policy (            -- ABAC-M2 用，先规划
 - 三服务 application.yml 开启 `resource-driven.enabled`、`resource.report.enabled`、`api-doc.filter.enabled`（均可环境变量覆盖）。
 - 验证：CRM / ERP / MES 单测全绿（均 BUILD SUCCESS）；覆盖门禁通过（1408 条资源，10 个服务）。
 - **待做**：B2-3 其余服务分批接入。
+
+### 2026-12-18（B2-3：内容与协同域 8 个服务）
+
+- 扫描器修正：网关本地兜底 `white-list`（application.yml）纳入白名单匹配，`/pay/v1/callback/**` 归 WHITELIST；`/assistant/openapi/**` 归 INTERNAL（内网令牌）；`/agent/mcp`（自带 MCP Token）归 WHITELIST（classifiedBy=self-auth）。
+- V77 资源清单 646 条：whale-party 95、whale-lms 94、whale-bi 92、whale-video 90、whale-doc 74、whale-mall 73、whale-music 68、whale-pm 60。
+- 八服务 application.yml 开启 `resource-driven.enabled`、`resource.report.enabled`、`api-doc.filter.enabled`（均可环境变量覆盖）。
+- 验证：八模块单测全绿（均 BUILD SUCCESS）；覆盖门禁通过（2054 条资源，18 个服务）。
+- **待做**：B2-4 其余 18 个服务（forum/twin/contract/mail/iot/job/map/pay/message/assistant/im/agent/farm/scene/archive/ops-alert/monitor/config）。

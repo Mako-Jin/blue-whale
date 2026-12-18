@@ -70,26 +70,64 @@ def ant_to_regex(pattern: str) -> re.Pattern:
     return re.compile("".join(out))
 
 
-def load_whitelist_patterns() -> List[Tuple[str, str]]:
-    """从 Flyway 迁移解析网关白名单种子（path_pattern, http_method）。"""
+GATEWAY_APP_YML = os.path.join(
+    BACKEND, "whale-services", "whale-service-gateway", "src", "main", "resources", "application.yml",
+)
+
+
+def load_gateway_local_whitelist() -> List[Tuple[str, str]]:
+    """从网关本地兜底 white-list（application.yml）解析放行路径（http_method=*）。
+
+    网关按「远程 sys_gateway_whitelist ∪ 本地 white-list」放行；只解析远程迁移会漏掉
+    /pay/v1/callback/** 这类仅配在本地兜底的外部回调，清单会误判为 AUTHENTICATED。
+    """
     patterns: List[Tuple[str, str]] = []
-    if not os.path.isdir(AUTH_MIGRATION):
+    if not os.path.isfile(GATEWAY_APP_YML):
         return patterns
-    for path in sorted(os.listdir(AUTH_MIGRATION)):
-        if not path.startswith("V") or not path.endswith(".sql"):
+    text = io.open(GATEWAY_APP_YML, encoding="utf-8", errors="replace").read()
+    in_section = False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not in_section:
+            if stripped == "white-list:":
+                in_section = True
             continue
-        text = io.open(os.path.join(AUTH_MIGRATION, path), encoding="utf-8", errors="replace").read()
-        for stmt in text.split(";"):
-            if "sys_gateway_whitelist" not in stmt or "INSERT" not in stmt.upper():
-                continue
-            for m in re.finditer(r"'(/[^']*)'\s*,\s*'([^']*)'", stmt):
-                patterns.append((m.group(1), m.group(2)))
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip())
+        if indent <= 4:
+            break
+        m = re.match(r"^\s*-\s*['\"]?(/[^'\"\s#]+)['\"]?\s*$", line)
+        if m:
+            patterns.append((m.group(1), "*"))
     return patterns
 
 
-# 内网令牌默认保护路径（与 InternalTokenProperties.pathPatterns 缺省值对齐）：
+def load_whitelist_patterns() -> List[Tuple[str, str]]:
+    """从 Flyway 迁移 + 网关本地兜底配置解析网关白名单（path_pattern, http_method）。"""
+    patterns: List[Tuple[str, str]] = []
+    if os.path.isdir(AUTH_MIGRATION):
+        for path in sorted(os.listdir(AUTH_MIGRATION)):
+            if not path.startswith("V") or not path.endswith(".sql"):
+                continue
+            text = io.open(os.path.join(AUTH_MIGRATION, path), encoding="utf-8", errors="replace").read()
+            for stmt in text.split(";"):
+                if "sys_gateway_whitelist" not in stmt or "INSERT" not in stmt.upper():
+                    continue
+                for m in re.finditer(r"'(/[^']*)'\s*,\s*'([^']*)'", stmt):
+                    patterns.append((m.group(1), m.group(2)))
+    patterns.extend(load_gateway_local_whitelist())
+    return patterns
+
+
+# 内网令牌默认保护路径（与 InternalTokenProperties.pathPatterns 缺省值及 assistant 显式配置对齐）：
 # 这类接口不经 @RequirePermission，由 InternalTokenFilter 校验 X-Internal-Token，治理状态应为 INTERNAL。
-INTERNAL_TOKEN_PATTERNS = ("/**/internal/**", "/audit/v1/log/ingest", "/audit/v1/log/ingest/**")
+INTERNAL_TOKEN_PATTERNS = ("/**/internal/**", "/audit/v1/log/ingest", "/audit/v1/log/ingest/**",
+                           "/assistant/openapi/**")
+
+# 自带独立鉴权、不走平台登录态的端点（不命中网关白名单也不走内网令牌）：
+# /agent/mcp 由 McpController 校验 X-MCP-Token，IDE 直连 8090，无 X-User-Id。
+SELF_AUTH_WHITELIST_PATTERNS = ("/agent/mcp",)
 
 
 def strip_version_segment(path: str) -> str:
@@ -129,6 +167,8 @@ def classify(ep: perm_scan.Endpoint, whitelist: List[Tuple[str, str]]) -> Tuple[
         return "INTERNAL", [], "internal-path"
     if matches_whitelist(whitelist, ep.path, ep.http_method):
         return "WHITELIST", [], "gateway-whitelist"
+    if any(ant_to_regex(pattern).match(ep.path) for pattern in SELF_AUTH_WHITELIST_PATTERNS):
+        return "WHITELIST", [], "self-auth"
     return "AUTHENTICATED", [], "default"
 
 
