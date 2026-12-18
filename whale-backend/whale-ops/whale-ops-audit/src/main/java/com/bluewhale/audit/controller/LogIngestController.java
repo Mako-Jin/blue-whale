@@ -14,7 +14,6 @@ import com.bluewhale.audit.vo.ApiLogVO;
 import com.bluewhale.audit.vo.BehaviorLogVO;
 import com.bluewhale.audit.vo.FrontendLogVO;
 import com.bluewhale.audit.vo.OutboundLogVO;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.exception.BizException;
@@ -38,7 +37,9 @@ import java.util.List;
  *
  * <p>接收接口 {@code POST /audit/v1/log/frontend/batch} 与 {@code POST /audit/v1/log/behavior/batch}
  * 为 {@code permitAll}（未登录期的报错也需上报），投递落库后立即返回，不等落库完成。</p>
- * <p>查询接口四通道并列，均受 {@code @RequirePermission("sys:audit:log:list")} 保护（AUTH-06 权限码头）：
+ * <p>查询接口四通道并列，权限码 {@code sys:audit:log:list} 由资源清单
+ * {@code sys_resource} / {@code sys_resource_permission} 绑定（P2 试点已移除
+ * {@code @RequirePermission} 注解，判权改由资源驱动快照执行，AUTH-06 权限码头）：
  * 通道① {@code GET /audit/v1/log/api/page}、通道② {@code GET /audit/v1/log/outbound/page}、
  * 通道③ {@code GET /audit/v1/log/frontend/page}、通道④ {@code GET /audit/v1/log/behavior/page}。</p>
  * <p>四通道查询与 {@code AuditLogController} 一致均标注 {@code @AuditLog(type=QUERY)}（AUTH-07）：
@@ -94,7 +95,6 @@ public class LogIngestController {
 
     /** 前端开发者日志分页查询（需审计日志查询权限；本方法调用将产生 QUERY 元审计） */
     @GetMapping("/frontend/page")
-    @RequirePermission("sys:audit:log:list")
     @AuditLog(operation = "分页查询前端日志", type = OperateType.QUERY,
             targetType = "frontend_log", recordResult = false)
     public Result<PageResult<FrontendLogVO>> frontendPage(FrontendLogQueryRequest request) {
@@ -103,7 +103,6 @@ public class LogIngestController {
 
     /** 前端用户行为埋点分页查询（需审计日志查询权限；本方法调用将产生 QUERY 元审计） */
     @GetMapping("/behavior/page")
-    @RequirePermission("sys:audit:log:list")
     @AuditLog(operation = "分页查询行为埋点日志", type = OperateType.QUERY,
             targetType = "behavior_log", recordResult = false)
     public Result<PageResult<BehaviorLogVO>> behaviorPage(BehaviorLogQueryRequest request) {
@@ -112,7 +111,6 @@ public class LogIngestController {
 
     /** 后端接口日志分页查询（需审计日志查询权限；本方法调用将产生 QUERY 元审计） */
     @GetMapping("/api/page")
-    @RequirePermission("sys:audit:log:list")
     @AuditLog(operation = "分页查询接口日志", type = OperateType.QUERY,
             targetType = "api_log", recordResult = false)
     public Result<PageResult<ApiLogVO>> apiPage(ApiLogQueryRequest request) {
@@ -121,7 +119,6 @@ public class LogIngestController {
 
     /** 后端出站三方调用日志分页查询（需审计日志查询权限；本方法调用将产生 QUERY 元审计） */
     @GetMapping("/outbound/page")
-    @RequirePermission("sys:audit:log:list")
     @AuditLog(operation = "分页查询出站调用日志", type = OperateType.QUERY,
             targetType = "outbound_log", recordResult = false)
     public Result<PageResult<OutboundLogVO>> outboundPage(OutboundLogQueryRequest request) {

@@ -5,7 +5,6 @@ import com.bluewhale.audit.service.AuditLogService;
 import com.bluewhale.audit.service.impl.AuditExportTaskService;
 import com.bluewhale.audit.vo.AuditExportTaskVO;
 import com.bluewhale.audit.vo.AuditLogVO;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.entity.AuditLogRecord;
 import com.bluewhale.common.audit.enums.OperateType;
@@ -25,8 +24,10 @@ import java.util.List;
  * 审计日志查询接口。
  * <p>服务内路径 {@code /audit/v1/log/**}（REQ-ARCH-003 网关不剥前缀，故网关按 {@code Path=/audit/**}
  * 转发后外部路径与本文档一致）。</p>
- * <p>查询本身属敏感操作，已通过 {@code @RequirePermission("sys:audit:log:list")} 限制为审计管理员可见
- * （AUTH-06：由网关权限码头 {@code X-Permission-Codes} + starter {@code RequirePermissionInterceptor} 判定）。</p>
+ * <p>查询本身属敏感操作，权限码 {@code sys:audit:log:list} 由资源清单
+ * {@code sys_resource} / {@code sys_resource_permission} 绑定（P2 试点已移除
+ * {@code @RequirePermission} 注解，判权改由资源驱动快照执行；AUTH-06：由网关权限码头
+ * {@code X-Permission-Codes} + starter {@code RequirePermissionInterceptor} 按资源快照判定）。</p>
  * <p>读审计亦须留痕（AUTH-07）：本类查询方法均标注 {@code @AuditLog(type=QUERY)}，
  * 调用将产生 QUERY 元审计记录并落到同库 {@code audit_log}，可经 {@code /audit/v1/log/page} 反查。</p>
  * <p>例外：{@code POST /audit/v1/log/ingest} 为服务间内网摄入入口（P1-3 跨库汇聚），
@@ -49,7 +50,6 @@ public class AuditLogController {
 
     /** 分页条件查询：支持用户 / 模块 / 操作类型 / 结果 / 时间范围 / traceId；本方法调用将产生 QUERY 元审计 */
     @GetMapping("/page")
-    @RequirePermission("sys:audit:log:list")
     @AuditLog(operation = "分页查询审计日志", type = OperateType.QUERY,
             targetType = TARGET_TYPE, recordResult = false)
     public Result<PageResult<AuditLogVO>> page(AuditLogQueryRequest request) {
@@ -58,7 +58,6 @@ public class AuditLogController {
 
     /** 单条详情；本方法调用将产生 QUERY 元审计 */
     @GetMapping("/{id}")
-    @RequirePermission("sys:audit:log:list")
     @AuditLog(operation = "查看审计日志详情", type = OperateType.QUERY,
             targetType = TARGET_TYPE, recordResult = false)
     public Result<AuditLogVO> detail(@PathVariable Long id) {
@@ -67,7 +66,6 @@ public class AuditLogController {
 
     /** 按 traceId 聚合一次请求在各服务产生的审计轨迹；本方法调用将产生 QUERY 元审计 */
     @GetMapping("/trace/{traceId}")
-    @RequirePermission("sys:audit:log:list")
     @AuditLog(operation = "按链路查询审计日志", type = OperateType.QUERY,
             targetType = TARGET_TYPE, recordResult = false)
     public Result<List<AuditLogVO>> listByTraceId(@PathVariable String traceId) {
@@ -91,7 +89,6 @@ public class AuditLogController {
      * @return 任务快照（{@code status=PENDING}）
      */
     @PostMapping("/export")
-    @RequirePermission("sys:audit:log:list")
     @AuditLog(operation = "提交审计日志导出任务", type = OperateType.EXPORT,
             targetType = TARGET_TYPE, recordResult = false)
     public Result<AuditExportTaskVO> export(@RequestBody AuditLogQueryRequest request) {
@@ -105,7 +102,6 @@ public class AuditLogController {
      * @return 任务状态与上传结果；任务不存在或已过期返回 404 语义
      */
     @GetMapping("/export/{taskId}")
-    @RequirePermission("sys:audit:log:list")
     @AuditLog(operation = "查询审计日志导出任务", type = OperateType.QUERY,
             targetType = TARGET_TYPE, recordResult = false)
     public Result<AuditExportTaskVO> exportTask(@PathVariable String taskId) {
@@ -116,7 +112,7 @@ public class AuditLogController {
      * 接收其他服务转发的审计记录（内网摄入，P1-3 跨库汇聚）。
      *
      * <p>调用方为平台内服务（当前仅 whale-service-auth 试点），不携带用户身份与权限码头，
-     * 因此<b>不</b>加 {@code @RequirePermission}；同时不标注 {@code @AuditLog}，
+     * 因此资源清单中按 {@code INTERNAL} 治理（不绑定用户权限码）；同时不标注 {@code @AuditLog}，
      * 避免摄入动作产生新的审计记录形成放大。外部访问由网关 {@code internal-deny} 返回 403。</p>
      *
      * @param records 审计记录列表（单次最多 50 条，主键由本库重新生成）

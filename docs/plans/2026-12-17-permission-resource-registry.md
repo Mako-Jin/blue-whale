@@ -380,3 +380,18 @@ CREATE TABLE sys_abac_policy (            -- ABAC-M2 用，先规划
 - **本地环境备注（未改仓库迁移）**：空库 Flyway 全量迁移在 V69（`sys_permission.method` 拼接多方法 19 字符 > VARCHAR(16)）与 V74/V79（`sys_resource_permission.id` 无自增且 INSERT 未带 id）失败，本地手工扩列/补自增后迁移至 V82；空库全量迁移缺陷待后续单独立项修复（改历史迁移有 checksum 风险）。
 - 验证：starter 全量 272 单测全绿；auth 874 单测全绿；`check-resource-observability.py` 通过；运行期采集脚本通过（无漂移）。
 - **未做**：其余 33 个服务的运行期实采（需完整栈，`--require-all` 全量 36 服务采集待后续）；仍未删除任何 `@RequirePermission`、未推广。
+
+### 2026-12-18（P2 单服务试点退场：whale-ops-audit 移除 @RequirePermission）
+
+- **试点选择**：`whale-ops-audit`（B1 试点服务，资源行在 V72 已落地、`whale.permission.resource-driven.enabled` 默认 `true`，仅 2 个控制器 9 个注解，变更面最小）。
+- **注解退场**：`AuditLogController` 删除 5 处、`LogIngestController` 删除 4 处 `@RequirePermission("sys:audit:log:list")` 及导入；类注释改为说明权限码由 `sys_resource` / `sys_resource_permission` 绑定、由资源驱动快照判权（`/audit/v1/log/ingest` 仍为 `INTERNAL`，不绑定用户权限码）。
+- **种子继承自证**：`gen-resource-manifest.py --service whale-ops-audit` 输出 13 条资源，全部 `classifiedBy=manifest-inherited`：9 条 `PERMISSION`（仍绑定 `sys:audit:log:list`）、2 条 `INTERNAL`、2 条 `WHITELIST`；无注解后重生成清单不丢绑定。
+- **门禁**：`check-resource-coverage.py` 通过（受注解保护端点 2263 → 2254，恰好减少 9；资源 2504 / 接口 2502 / 运行期首条命中 2502 均通过）；`gen-perm-seeds.py --check` 通过（1022 码）；`check-internal-boundary.py` 通过（138 条内网端点）；`check-frontend-perm-mapping.py` 通过（1050 项）。
+- **单测/构建**：`mvn -o -B -pl whale-ops/whale-ops-audit test` 142 个单测全绿；`package` 产出 `whale-ops-audit.jar`。
+- **运行期冒烟**（本地 gateway 8080 + auth 8081 + audit 9101，Docker MySQL/Redis/Nacos）：
+  - 启动日志 `[ResourceSnapshot] 资源判权快照已加载: service=whale-ops-audit, rules=15`（无「回落注解判权」）。
+  - QA 超管经网关调用 `/audit/v1/log/page`、`/frontend/page`、`/api/page` → 业务 `code=0`（200）；`qa_noperm` 无权限用户调用同三接口 → 业务 `code=403`「无权限」。
+  - audit 指标：`whale_permission_resource_total{result="allow"}=5`、`{result="deny"}=3`；missing / mismatch / ungoverned 均为 0（无漂移）。
+- **本地环境备注（未改仓库）**：`bluewhale_audit` 空库迁移 V2（`audit_log` 追加写触发器）需 `SET GLOBAL log_bin_trust_function_creators=1`，且 MySQL 8.4 对 `whale_user` 仅 schema 级 `TRIGGER` 授权不生效，需补表级 `GRANT TRIGGER ON bluewhale_audit.audit_log`；均为本地库权限/环境处理。
+- **运行期观察（既有，不在本次改动范围）**：快照中 `/audit/overview` 与 `/audit/overview/nodes` 两条资源为 `UNGOVERNED`（共享概览组件运行时上报生成），资源驱动下会被 fail-closed 403，后续可在资源清单中补治理状态。
+- **未做**：其余 35 个服务退场、CI 禁止新增 `@RequirePermission`、注解标记 `@Deprecated` 均未开始；仍需逐服务确认后推进。
