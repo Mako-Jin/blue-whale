@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
  * @author BlueWhale
  */
 @Data
-@DataResource(key = "data:crm:customer", name = "客户档案",
+@DataResource(key = "data:crm:customer", name = "客户档案", tableName = "crm_customer",
         actions = {DataResource.READ, DataResource.UPDATE, DataResource.EXPORT, DataResource.DELETE})
 public class CustomerView {
 

@@ -42,6 +42,8 @@ public class AbacAutoConfiguration {
     private static final String ASPECT_BEAN_NAME = "dataResourceAspect";
     /** 字段脱敏 Jackson 定制器 Bean 名 */
     private static final String FIELD_CUSTOMIZER_BEAN_NAME = "abacFieldMaskingCustomizer";
+    /** 行过滤 MyBatis 拦截器 Bean 名 */
+    private static final String ROW_INTERCEPTOR_BEAN_NAME = "abacRowInterceptor";
 
     /**
      * 本地数据策略快照
@@ -96,5 +98,23 @@ public class AbacAutoConfiguration {
     @ConditionalOnMissingBean(name = FIELD_CUSTOMIZER_BEAN_NAME)
     public JsonMapperBuilderCustomizer abacFieldMaskingCustomizer(AbacDecider decider) {
         return builder -> builder.addModule(new AbacFieldMaskingModule(decider));
+    }
+
+    /**
+     * 行级过滤 MyBatis 拦截器（ABAC-M3）：仅当 {@code whale.abac.row.enabled=true} 时装配，
+     * 且只对 {@code whale.abac.row.tables} 登记的表注入行过滤条件
+     *
+     * @param snapshotHolder 策略快照持有者
+     * @param properties 数据策略配置
+     * @param meterRegistryProvider 指标注册表（可选）
+     * @return 行过滤拦截器
+     */
+    @Bean(name = ROW_INTERCEPTOR_BEAN_NAME)
+    @ConditionalOnMissingBean(name = ROW_INTERCEPTOR_BEAN_NAME)
+    @ConditionalOnProperty(prefix = "whale.abac.row", name = "enabled", havingValue = "true")
+    public AbacRowInterceptor abacRowInterceptor(AbacSnapshotHolder snapshotHolder, AbacProperties properties,
+                                                 ObjectProvider<MeterRegistry> meterRegistryProvider) {
+        AbacRowFilter rowFilter = new AbacRowFilter(snapshotHolder, meterRegistryProvider.getIfAvailable());
+        return new AbacRowInterceptor(rowFilter, properties.getRow().getTables());
     }
 }

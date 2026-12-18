@@ -83,6 +83,12 @@ whale:
     service-name: ${spring.application.name}
     auth-url: ${WHALE_SERVICE_AUTH_URL:http://whale-service-auth}
     refresh-interval-seconds: ${WHALE_ABAC_REFRESH_SECONDS:60}
+    # ABAC-M3 行级过滤（CRM 客户表试点）：仅对登记表 crm_customer 的 SELECT 注入策略条件；
+    # 未命中策略的角色不受影响（对象级 PEP 负责默认拒绝），紧急回退置 WHALE_ABAC_ROW_ENABLED=false。
+    row:
+      enabled: ${WHALE_ABAC_ROW_ENABLED:true}
+      tables:
+        crm_customer: data:crm:customer
   crm:
     # 需求门禁（D2）已通过（Wave 5.83）；置为 false 可一键回退到仅 /crm/meta 的维护态
     demand-gate-passed: ${WHALE_CRM_DEMAND_GATE_PASSED:true}
