@@ -1,6 +1,5 @@
 package com.bluewhale.im.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.web.WebHeaders;
 import com.bluewhale.im.service.ImBotService;
 import com.bluewhale.im.service.ImConversationService;
@@ -21,8 +20,6 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
@@ -38,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * {@link ImConversationController} 控制器层单元测试（standalone MockMvc）。
  *
- * <p>覆盖权限注解、会话列表、创建校验、消息发送与已读上报。</p>
+ * <p>覆盖会话列表、创建校验、消息发送与已读上报。</p>
  *
  * @author BlueWhale
  */
@@ -77,14 +74,6 @@ class ImConversationControllerTest {
                 .build();
     }
 
-    @Test
-    @DisplayName("类级权限：全类要求 sys:im:chat")
-    void classShouldRequireImChatPermission() {
-        RequirePermission annotation = ImConversationController.class.getAnnotation(RequirePermission.class);
-
-        assertNotNull(annotation);
-        assertEquals("sys:im:chat", annotation.value());
-    }
 
     @Test
     @DisplayName("GET /im/v1/conversations：返回当前用户会话列表")

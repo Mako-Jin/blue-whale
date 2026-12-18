@@ -887,6 +887,9 @@ def scan_repository(backend: Optional[str] = None) -> ScanResult:
         else:
             class_base_paths = [""]
 
+        # 类级权限注解（运行期 RequirePermissionInterceptor 在方法级缺失时回落类级）
+        class_perm_anns = [a for a in t.annotations
+                           if a.name.rsplit(".", 1)[-1] == PERMISSION_ANNOTATION]
         for method in t.methods:
             own_map_ann = None
             perm_anns: List[Annotation] = []
@@ -919,6 +922,9 @@ def scan_repository(backend: Optional[str] = None) -> ScanResult:
             if not perm_anns and iface_method is not None:
                 perm_anns = [a for a in iface_method.annotations
                              if a.name.rsplit(".", 1)[-1] == PERMISSION_ANNOTATION]
+            # 仍缺失时回落实现类上的类级注解（与运行期拦截器口径一致）
+            if not perm_anns:
+                perm_anns = class_perm_anns
             verbs, method_paths, m_version = mapping_info(map_ann, t, constants)
             if not verbs:
                 verbs = [""]
@@ -1195,6 +1201,24 @@ def scan_resource_seeds(migration_dir: Optional[str] = None
                     code = unescape_sql(m.group(2))
                     bindings.setdefault(key, set()).add(code)
                     touched = True
+            elif re.search(r"UPDATE\s+sys_resource\s+SET\s+", stmt, re.I):
+                # 治理状态补丁（如 V83 把类级注解端点从 AUTHENTICATED 改为 PERMISSION）：
+                # 按 resource_key 精确/列表更新已有资源行，让门禁看到迁移后的真实状态。
+                mode_m = re.search(r"access_mode\s*=\s*'((?:[^']|'')*)'", stmt, re.I)
+                if mode_m:
+                    mode = unescape_sql(mode_m.group(1))
+                    keys: List[str] = []
+                    in_m = re.search(r"resource_key\s+IN\s*\(([^)]*)\)", stmt, re.I)
+                    if in_m:
+                        keys = [unescape_sql(k) for k in re.findall(r"'((?:[^']|'')*)'", in_m.group(1))]
+                    else:
+                        eq_m = re.search(r"resource_key\s*=\s*'((?:[^']|'')*)'", stmt, re.I)
+                        if eq_m:
+                            keys = [unescape_sql(eq_m.group(1))]
+                    for key in keys:
+                        if key in resources:
+                            resources[key]["access_mode"] = mode
+                            touched = True
         if touched:
             files.append(os.path.basename(path))
     return resources, bindings, files

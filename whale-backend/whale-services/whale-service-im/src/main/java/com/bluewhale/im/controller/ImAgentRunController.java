@@ -1,6 +1,5 @@
 package com.bluewhale.im.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.web.WebHeaders;
@@ -25,14 +24,14 @@ import java.util.Map;
 /**
  * 智能体运行接口（{@code /im/agent-runs}）：确认写操作与查看工具轨迹。
  *
- * <p>权限口径：全类要求 {@code sys:im:chat}；数据口径：确认人与查看人必须是该会话成员，
+ * <p>权限口径：{@code sys:im:chat}（待确认分页为 {@code sys:im:admin}）由资源清单绑定，
+ * 运行期由资源驱动快照判权；数据口径：确认人与查看人必须是该会话成员，
  * 令牌归属与 {@code sys:ai:ops:*} 权限由 whale-agent 校验。</p>
  *
  * @author BlueWhale
  */
 @RestController
 @RequestMapping(path = "/im/v{version}/agent-runs", version = "1")
-@RequirePermission("sys:im:chat")
 @RequiredArgsConstructor
 public class ImAgentRunController {
 
@@ -65,7 +64,6 @@ public class ImAgentRunController {
      * @param size 每页条数
      * @return 分页视图
      */
-    @RequirePermission("sys:im:admin")
     @GetMapping("/pending")
     public Result<AgentRunPageVO> pending(@RequestParam(defaultValue = "1") int page,
                                           @RequestParam(defaultValue = "20") int size) {

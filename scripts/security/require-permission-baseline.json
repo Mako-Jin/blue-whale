@@ -2,7 +2,7 @@
   "version": 1,
   "generatedAt": "2026-12-18",
   "note": "@RequirePermission 退场基线：存量只减不增，禁止新增；退场一批后运行 --update 收缩",
-  "total": 2212,
+  "total": 2208,
   "files": {
     "whale-apps/whale-contract/src/main/java/com/bluewhale/contract/controller/ContractController.java": 12,
     "whale-apps/whale-contract/src/main/java/com/bluewhale/contract/controller/ContractSealController.java": 9,
@@ -323,9 +323,6 @@
     "whale-services/whale-service-form/src/main/java/com/bluewhale/form/controller/FormDataController.java": 11,
     "whale-services/whale-service-form/src/main/java/com/bluewhale/form/controller/FormReconcileController.java": 3,
     "whale-services/whale-service-form/src/main/java/com/bluewhale/form/controller/FormTableDefinitionController.java": 10,
-    "whale-services/whale-service-im/src/main/java/com/bluewhale/im/controller/ImAgentRunController.java": 2,
-    "whale-services/whale-service-im/src/main/java/com/bluewhale/im/controller/ImConversationController.java": 1,
-    "whale-services/whale-service-im/src/main/java/com/bluewhale/im/controller/ImWsController.java": 1,
     "whale-services/whale-service-job/src/main/java/com/bluewhale/job/controller/JobController.java": 20,
     "whale-services/whale-service-mail/src/main/java/com/bluewhale/mail/controller/MailAccountController.java": 5,
     "whale-services/whale-service-mail/src/main/java/com/bluewhale/mail/controller/MailAttachmentController.java": 1,

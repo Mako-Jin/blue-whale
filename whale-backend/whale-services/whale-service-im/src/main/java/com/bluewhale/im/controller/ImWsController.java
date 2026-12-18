@@ -1,6 +1,5 @@
 package com.bluewhale.im.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.im.service.WsTicketService;
 import com.bluewhale.im.support.web.UserContext;
@@ -14,14 +13,14 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * WebSocket 凭证接口（{@code /im/ws-ticket}）。
  *
- * <p>本接口走标准 JWT + {@code sys:im:chat} 权限；签发的 ticket 仅用于 {@code /im/ws} 握手一次，
+ * <p>本接口走标准 JWT，权限码 {@code sys:im:chat} 由资源清单绑定、资源驱动快照判定；
+ * 签发的 ticket 仅用于 {@code /im/ws} 握手一次，
  * 浏览器 WS 不在 URL 携带 JWT。</p>
  *
  * @author BlueWhale
  */
 @RestController
 @RequestMapping(path = "/im/v{version}", version = "1")
-@RequirePermission("sys:im:chat")
 @RequiredArgsConstructor
 public class ImWsController {
 

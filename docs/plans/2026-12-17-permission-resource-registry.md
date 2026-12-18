@@ -3,7 +3,7 @@
 | 项 | 内容 |
 |---|---|
 | 日期 | 2026-12-17（v2，已记录 P0 决策） |
-| 状态 | B0/B1/B2 已完成：全部 36 个业务服务已接入资源清单与资源驱动开关，OpenAPI 聚合接口与页面已上线；ABAC-M1–M3 在 CRM 客户档案单点试点；P0 前置收口完成（auth 资源驱动默认开启、资源清单支持注解退场后种子继承）；P1 观测接线与运行期实采、P2 试点 `whale-ops-audit` 退场、P4 注解 `@Deprecated` 与退场门禁（存量只减不增）已落地，**注解退场尚未全面推广（`whale-ops-audit`、`whale-service-file` 已退场）** |
+| 状态 | B0/B1/B2 已完成：全部 36 个业务服务已接入资源清单与资源驱动开关，OpenAPI 聚合接口与页面已上线；ABAC-M1–M3 在 CRM 客户档案单点试点；P0 前置收口完成（auth 资源驱动默认开启、资源清单支持注解退场后种子继承）；P1 观测接线与运行期实采、P2 试点 `whale-ops-audit` 退场、P4 注解 `@Deprecated` 与退场门禁（存量只减不增）已落地，**注解退场尚未全面推广（`whale-ops-audit`、`whale-service-file`、`whale-monitor`、`whale-farm`、`whale-config`、`whale-service-im` 已退场）** |
 | 关联 | `RequirePermissionInterceptor`、`PermissionHeaderGlobalFilter`、`sys_gateway_whitelist`、`sys_permission`、`whale-service-auth`、`scripts/security/gen-perm-seeds.py` |
 | 触发 | 评审「注解硬编码权限码 → 接口资源表 + 资源注解 + 启动期自动注册」 |
 
@@ -421,3 +421,12 @@ CREATE TABLE sys_abac_policy (            -- ABAC-M2 用，先规划
 - **单测/构建**：`whale-monitor`、`whale-farm`、`whale-config` 三模块 `mvn test` 全绿（config 24 单测），checkstyle 0 违规。
 - **既有隐患记录（待处理）**：全仓存在类级 `@RequirePermission`（`whale-service-im` 3 个控制器、`whale-agent` 4 个控制器）；`perm_scan` 只扫描方法级注解，导致这些服务的资源种子把类级受保护端点标为 `AUTHENTICATED`，资源驱动下会触发 `mismatch` fail-closed。退场这两服务前需先修扫描口径并补资源迁移。
 - **未做**：其余 31 个服务尚未退场。
+
+### 2026-12-18（P3 退场批次 3：类级注解口径修复 + whale-service-im 退场）
+
+- **类级注解口径修复**：`perm_scan.py` 之前只识别方法级/接口方法级 `@RequirePermission`，而运行期 `RequirePermissionInterceptor` 在方法级缺失时会回落实现类的类级注解。导致 `whale-service-im`（3 个控制器）与 `whale-agent`（4 个控制器）的 37 个类级受保护端点被资源种子标为 `AUTHENTICATED`，资源驱动判权下触发 `mismatch` fail-closed 403。修复：`perm_scan` 在方法/接口注解均缺失时继承类级注解（与方法级优先、类级兜底的运行期语义一致）；`scan_resource_seeds` 支持解析 `UPDATE sys_resource SET access_mode=... WHERE resource_key IN (...)` 治理状态补丁。
+- **资源迁移 V83**：新增 `V83__class_permission_resource_bindings.sql`，将上述 37 个端点（im 27 / agent 10）改为 `PERMISSION` 并绑定类级权限码（`sys:im:chat` 27、`sys:ai:data:read` 5、`sys:agent:chat` 5）；幂等可重复执行。
+- **im 注解退场**：`ImAgentRunController`（类级 + `pending` 方法级 2 处）、`ImConversationController`、`ImWsController` 删除 4 处 `@RequirePermission` 及导入；类注释改为资源清单绑定说明；删除 2 个测试中的类级注解反射断言。退场后 `whale-service-im` 30 条资源全部 `manifest-inherited`：PERMISSION 28（`sys:im:chat` 27 + `sys:im:admin` 1）、AUTHENTICATED 1（ping）、INTERNAL 1。
+- **门禁**：`check-resource-coverage.py` 通过（受注解保护端点 2214、PERMISSION 2293 / AUTHENTICATED 51）；`gen-perm-seeds.py --check` 通过（1024 码，类级权限码纳入扫描后 +2）；退场基线收缩为 372 文件 / 2208 处。
+- **单测/构建**：`whale-service-im` 290 单测全绿、`whale-service-auth-starter` 874 单测全绿（含迁移脚本校验），checkstyle 0 违规。
+- **未做**：`whale-agent` 注解尚未删除——其 `EndpointFactCollector` 通过正则扫描控制器源码的 `@RequirePermission` 生成「接口-权限」事实，需先改为从资源清单读取再退场；其余 29 个服务尚未退场。

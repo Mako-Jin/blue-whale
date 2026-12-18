@@ -1,6 +1,5 @@
 package com.bluewhale.im.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
@@ -45,14 +44,14 @@ import java.util.List;
 /**
  * 会话与消息接口（{@code /im/conversations}）。
  *
- * <p>权限口径：全类要求 {@code sys:im:chat}（网关权限码头 + starter 拦截器判定，super_admin 放行）；
+ * <p>权限口径：全类权限码 {@code sys:im:chat} 由资源清单绑定，运行期由资源驱动快照判定
+ * （网关权限码头 + starter 拦截器，super_admin 放行）；
  * 数据口径：一律以网关 {@code X-User-Id} 为当前用户，非会话成员拒绝访问。</p>
  *
  * @author BlueWhale
  */
 @RestController
 @RequestMapping(path = "/im/v{version}/conversations", version = "1")
-@RequirePermission("sys:im:chat")
 @RequiredArgsConstructor
 public class ImConversationController {
 
