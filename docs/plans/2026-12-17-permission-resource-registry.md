@@ -283,3 +283,10 @@ CREATE TABLE sys_abac_policy (            -- ABAC-M2 用，先规划
 - 管理端新增 `OpenApiDocDrawer`：服务下拉、关键字过滤、按资源行定位接口、参数/请求体/响应结构渲染；资源表新增「查看文档」与工具栏「接口文档」入口。首版不开放 Try it out。
 - 验证：auth 相关单测 22 项全绿；`check-resource-coverage.py` 通过（217 条资源，3 个服务）；admin lint/build 通过、单测 75 项全绿。
 - **待做**：B2 其余服务分批接入；OpenAPI 在线调试（Try it out）是否开放待定。
+
+### 2026-12-18（B2-1：OA / PDM / Workflow / Form）
+
+- V75 域资源清单 488 条：whale-oa 262（PERMISSION 261 + INTERNAL 1）、whale-pdm 139（134 + 5）、whale-service-workflow 51（25 + 26）、whale-service-form 36（34 + 2）。
+- 四个服务 application.yml 开启 `resource-driven.enabled`、`resource.report.enabled`、`api-doc.filter.enabled`（均可环境变量覆盖）。
+- 验证：四模块单测全绿（workflow/form/pdm/oa 均 BUILD SUCCESS）；覆盖门禁通过（705 条资源，7 个服务）；权限种子门禁通过。
+- **待做**：B2-2 CRM / ERP / MES；B2-3 其余服务。
