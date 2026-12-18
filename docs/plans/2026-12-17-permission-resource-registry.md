@@ -3,7 +3,7 @@
 | 项 | 内容 |
 |---|---|
 | 日期 | 2026-12-17（v2，已记录 P0 决策） |
-| 状态 | B0/B1/B2 已完成：全部 36 个业务服务已接入资源清单与资源驱动开关，OpenAPI 聚合接口与页面已上线 |
+| 状态 | B0/B1/B2 已完成：全部 36 个业务服务已接入资源清单与资源驱动开关，OpenAPI 聚合接口与页面已上线；ABAC-M1–M3 在 CRM 客户档案单点试点；P0 前置收口完成（auth 资源驱动默认开启、资源清单支持注解退场后种子继承），**注解退场尚未开始推广** |
 | 关联 | `RequirePermissionInterceptor`、`PermissionHeaderGlobalFilter`、`sys_gateway_whitelist`、`sys_permission`、`whale-service-auth`、`scripts/security/gen-perm-seeds.py` |
 | 触发 | 评审「注解硬编码权限码 → 接口资源表 + 资源注解 + 启动期自动注册」 |
 
@@ -100,8 +100,9 @@ sys_resource  ──<  sys_resource_permission  >──  sys_permission  ──<
 - **构建期清单 = 真源**：扫描器（语法级，替换正则）产出资源清单 JSON（入库评审）+ Flyway SQL（`sys_resource` / `sys_resource_permission` / `sys_permission` 种子）。
 - **启动期上报 = inventory 对账**：`ResourceReporter` 异步批量上报，带实例/版本/checksum，超时退避、失败仅 WARN、不阻塞启动；auth 只刷新 `last_seen_at` 不删行。默认开、可关。
 - **运行期（P4）**：auth 自己先切。本地快照 `(service, method, pathPattern) → resource + required perm codes`，Spring `PathPattern` 匹配；刷新靠启动加载 + Redisson 广播（已有 `AuthPermissionCacheInvalidator` 模式）。
-- **兼容规则（灰度期）**：开关 `whale.permission.resource-driven.enabled` 默认关；开启后拦截器顺序：资源快照命中 → 以快照绑定判权，若方法上仍有 `@RequirePermission` 则校验其值 ∈ 快照绑定（不一致 → 403 + WARN + 指标，防双真源漂移）；快照未命中但有注解 → 回落注解判权；两者皆无 → 原样放行（并由门禁把该接口标为 UNGOVERNED 提前拦住）。
-- **注解退场**：所有服务都切资源驱动 + 门禁全绿后，再从 auth 开始分批删 `@RequirePermission`；退场前它始终是兜底与一致性哨兵。
+- **兼容规则（灰度期，与实现对齐）**：开关 `whale.permission.resource-driven.enabled` 在 35 个业务服务默认开、auth 自证后也默认开（环境变量可回退）。业务服务（starter）判权顺序：快照未加载成功 → 回落注解路径（仅业务服务；auth 用本地库快照，无回落）；快照已加载 → 命中资源行则按治理状态判权，若方法上仍有 `@RequirePermission` 则校验其值与快照绑定一致（不一致 → 403 + WARN + 指标 `mismatch`，防双真源漂移）；带注解但缺资源行 → fail-closed 403（`missing`）；无注解且无资源行 → 放行（仅框架端点，门禁约束已接入服务不得出现）；`UNGOVERNED` → 403。
+- **注解退场前置（P0）**：`gen-resource-manifest.py` 在源码无 `@RequirePermission` 时继承既有 Flyway 资源行（`sys_resource` + `sys_resource_permission`，`classifiedBy=manifest-inherited`），资源表成为真源；`check-resource-coverage.py` 改为要求已接入服务**全部接口**有资源行、校验运行期首条命中不被模板行遮蔽、禁止残留已删除接口的资源行；`gen-perm-seeds.py` 权限码来源取「注解 ∪ 资源绑定」，删注解后门禁不假红。
+- **注解退场**：P0 通过后，再从 auth 开始分批删 `@RequirePermission`；退场前它仍是兜底与一致性哨兵。
 
 ### 3.5 分服务批次
 
@@ -339,3 +340,12 @@ CREATE TABLE sys_abac_policy (            -- ABAC-M2 用，先规划
 - CRM 试点：`CustomerView` 的 `@DataResource` 补 `tableName = "crm_customer"`；`application.yml` 开启 `whale.abac.row.enabled`（`WHALE_ABAC_ROW_ENABLED` 可回退）并登记 `crm_customer → data:crm:customer`；V82 新增行级策略 `crm_customer_read_sales_own`（ROLE crm_sales，READ，`owner_id = $user.userId`）。
 - 验证：starter 全量单测 272 全绿（新增 `AbacRowConditionTest` 4 项、`AbacRowFilterTest` 5 项、`AbacRowInterceptorTest` 8 项）、checkstyle 0 违规；CRM 全量 404 全绿、checkstyle 0 违规；auth starter Flyway 迁移脚本测试 7 项全绿、checkstyle 0 违规；`check-resource-coverage.py` 与 `gen-perm-seeds.py --check` 通过。
 - **待做**：M3 行级过滤向其他域推广（需逐域评审并在 `whale.abac.row.tables` 登记表映射，注意子查询/UNION 暂不注入）；字段级裁剪（隐藏字段）；按域扩大 `@DataResource` 覆盖；auth 资源驱动默认开关灰度与注解退场。
+
+### 2026-12-18（P0 前置收口：auth 资源驱动自证 + 注解退场准备，未开始推广）
+
+- **auth 资源驱动自证**：`whale-service-auth-starter/application.yml` 的 `whale.permission.resource-driven.enabled` 默认值 `false` → `true`（`WHALE_RESOURCE_DRIVEN_ENABLED=false` 可紧急回退）。自证核对：auth 162 个端点全部有资源行（PERMISSION 123 / INTERNAL 18 / AUTHENTICATED 11 / WHITELIST 10，无 UNGOVERNED），125 个带 `@RequirePermission` 端点的运行期首条命中均为自身资源行且治理状态/权限码与注解一致（0 missing / 0 mismatch / 0 遮蔽）。
+- **资源清单支持注解退场（种子继承）**：`perm_scan.py` 收口 Flyway 资源种子解析（`scan_resource_seeds`，v2 优先兼容 v1；`gen-resource-manifest.py` 与 `check-resource-coverage.py` 共用同一口径）。`gen-resource-manifest.py` 的 `classify` 在源码无 `@RequirePermission` 时优先继承既有资源行（治理状态 + 绑定权限码 + 名称/可见性，`classifiedBy=manifest-inherited`）；`UNGOVERNED` 或无绑定的 `PERMISSION` 不继承，回落路径/白名单规则。
+- **门禁收紧**：`check-resource-coverage.py` 对已接入服务要求**全部接口**有资源行（注解可选，有注解时仍校验一致）、资源行不得对应已不存在的接口、并模拟运行期按 `resource_key` 升序首条命中（防止 `{id}` 模板行遮蔽静态路径行，全量 2502 接口 0 问题）。`gen-perm-seeds.py` 权限码来源改为「`@RequirePermission` 注解 ∪ 资源清单 `sys_resource_permission` 绑定」，删注解后扫描对象不会归零。
+- **文档修正**：§3.4 兼容规则按实现对齐（快照未加载回落仅业务服务 starter；auth 无回落；缺资源行 fail-closed 403）。
+- 验证：auth starter 全量 874 单测全绿；`check-resource-coverage.py` 通过（2512 端点 / 2504 资源 / 已校验接口 2502 / 运行期首条命中 2502）；`gen-perm-seeds.py --check` 通过（1022 权限码）；生成器种子继承逻辑自测通过（继承 / 注解优先 / 未登记回落 / UNGOVERNED 不继承 / 无绑定不继承）。
+- **未做（按要求先不推广）**：未删除任何 `@RequirePermission`、未开始分服务退场、未扩大 ABAC 覆盖；下一步按 P1（指标观测）→ P2（单服务试点退场）推进，需另行确认。

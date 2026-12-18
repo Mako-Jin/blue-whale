@@ -64,6 +64,38 @@ def scan_handlers() -> Dict[str, Dict[str, str]]:
     return perm_scan.permission_handlers(scan)
 
 
+def scan_resource_handlers() -> Dict[str, Dict[str, str]]:
+    """从 Flyway 资源种子（PERMISSION 资源 + 绑定）汇总权限码 -> 名称/路径/方法/来源。
+
+    `@RequirePermission` 退场后，资源行与 `sys_resource_permission` 绑定即「代码仍在使用
+    该权限码」的真源；与注解汇总合并，避免删注解后门禁因扫描对象为 0 而假红。
+    """
+    resources, bindings, _ = perm_scan.scan_resource_seeds(AUTH_MIGRATION)
+    found: Dict[str, Dict[str, str]] = {}
+    for key, row in resources.items():
+        if row.get("resource_type") != "API" or row.get("access_mode") != "PERMISSION":
+            continue
+        for code in bindings.get(key, set()):
+            if "*" in code:
+                continue
+            path = row.get("path_pattern") or ""
+            method = row.get("http_method") or ""
+            entry = found.get(code)
+            if entry is None:
+                found[code] = {
+                    "name": row.get("resource_name") or code,
+                    "path": path,
+                    "method": method,
+                    "source": "resource:{0}".format(row.get("file") or key),
+                }
+            else:
+                paths = sorted({p for p in entry["path"].split(",") if p} | ({path} if path else set()))
+                methods = sorted({m for m in entry["method"].split(",") if m} | ({method} if method else set()))
+                entry["path"] = ",".join(paths)
+                entry["method"] = ",".join(methods)
+    return found
+
+
 GENERATED_SENTINEL = "-- 由 scripts/security/gen-perm-seeds.py --emit 生成"
 
 
@@ -175,6 +207,10 @@ def main() -> int:
     args = ap.parse_args()
 
     handlers = scan_handlers()
+    # 注解退场后权限码引用来自资源绑定；两者取并集，注解优先保留名称/路径元数据
+    for code, entry in scan_resource_handlers().items():
+        if code not in handlers:
+            handlers[code] = entry
     # 生成时排除自己的产物（自引用会让缺口"凭空消失"）；校验时把产物算作合法种子
     seeds = scan_seeds(include_generated=not args.emit)
     if UNRESOLVED:
@@ -184,7 +220,8 @@ def main() -> int:
             len(UNRESOLVED)), file=sys.stderr)
         return 1
     if not handlers:
-        print("[FAIL] 未从源码解析到任何 @RequirePermission —— 扫描对象为 0，判失败", file=sys.stderr)
+        print("[FAIL] 未从源码 @RequirePermission 或资源清单权限绑定解析到任何权限码 —— 扫描对象为 0，判失败",
+              file=sys.stderr)
         return 1
     if not seeds:
         print("[FAIL] 未从迁移解析到任何权限种子 —— 真源解析为 0，判失败", file=sys.stderr)
@@ -199,7 +236,7 @@ def main() -> int:
         args.report = True
 
     if args.report:
-        print("代码要求 {0} 个权限码；Flyway 种子已登记 {1} 个；缺失 {2} 个（另有通配符码 {3} 个）".format(
+        print("源码/资源清单要求 {0} 个权限码；Flyway 种子已登记 {1} 个；缺失 {2} 个（另有通配符码 {3} 个）".format(
             len(handlers), len(seeds), len(missing), len(wildcards)))
         families: Dict[str, int] = {}
         for code in missing:

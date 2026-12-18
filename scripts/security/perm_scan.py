@@ -1040,3 +1040,161 @@ def permission_handlers(scan: ScanResult) -> Dict[str, Dict[str, str]]:
                 if not entry.get("name"):
                     entry["name"] = ep.name
     return found
+
+
+# ---------------------------------------------------------------------------
+# Flyway 资源种子解析（sys_resource / sys_resource_permission）
+#
+# 资源清单生成器（种子继承）与覆盖门禁共用同一份解析口径，避免「生成器认的格式」
+# 与「门禁认的格式」漂移（例如 v1 无 parent_key 行 / v2 带 parent_key 且 method/path 可空）。
+# ---------------------------------------------------------------------------
+
+RESOURCE_ROW_RE = re.compile(
+    r"SELECT\s+'((?:[^']|'')*)'\s+AS\s+resource_key,\s*"
+    r"'((?:[^']|'')*)'\s+AS\s+resource_type,\s*"
+    r"'((?:[^']|'')*)'\s+AS\s+service_name,\s*"
+    r"'((?:[^']|'')*)'\s+AS\s+http_method,\s*"
+    r"'((?:[^']|'')*)'\s+AS\s+path_pattern,\s*"
+    r"'((?:[^']|'')*)'\s+AS\s+resource_name,\s*"
+    r"'((?:[^']|'')*)'\s+AS\s+access_mode,\s*"
+    r"'((?:[^']|'')*)'\s+AS\s+visibility",
+    re.I | re.S,
+)
+# v2 资源行（带 parent_key；数据资源 http_method/path_pattern 为 NULL）
+RESOURCE_ROW_V2_RE = re.compile(
+    r"SELECT\s+'((?:[^']|'')*)'\s+AS\s+resource_key,\s*"
+    r"'((?:[^']|'')*)'\s+AS\s+resource_type,\s*"
+    r"(NULL|'((?:[^']|'')*)')\s+AS\s+parent_key,\s*"
+    r"'((?:[^']|'')*)'\s+AS\s+service_name,\s*"
+    r"(NULL|'((?:[^']|'')*)')\s+AS\s+http_method,\s*"
+    r"(NULL|'((?:[^']|'')*)')\s+AS\s+path_pattern,\s*"
+    r"'((?:[^']|'')*)'\s+AS\s+resource_name,\s*"
+    r"'((?:[^']|'')*)'\s+AS\s+access_mode,\s*"
+    r"'((?:[^']|'')*)'\s+AS\s+visibility",
+    re.I | re.S,
+)
+PERM_ROW_RE = re.compile(
+    r"SELECT\s+'((?:[^']|'')*)'\s+AS\s+resource_key,\s*"
+    r"'((?:[^']|'')*)'\s+AS\s+perm_code",
+    re.I | re.S,
+)
+
+
+def unescape_sql(value: str) -> str:
+    """按 MySQL 字符串字面量口径还原生成器转义（反斜杠 → \\\\、单引号 → ''）。"""
+    return value.replace("''", "'").replace("\\\\", "\\")
+
+
+def sql_optional(raw: str, inner: str) -> str:
+    """解析 `NULL` 或字符串字面量形态的可空列。"""
+    if raw.upper() == "NULL":
+        return ""
+    return unescape_sql(inner)
+
+
+def split_sql_statements(text: str) -> List[str]:
+    """按分号切分 SQL 语句（感知单引号字符串，避免把资源名里的 `;` 当语句分隔）。"""
+    statements: List[str] = []
+    buf: List[str] = []
+    in_quote = False
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if in_quote:
+            buf.append(ch)
+            if ch == "'":
+                if i + 1 < n and text[i + 1] == "'":
+                    buf.append(text[i + 1])
+                    i += 2
+                    continue
+                in_quote = False
+            i += 1
+            continue
+        if ch == "'":
+            in_quote = True
+            buf.append(ch)
+        elif ch == ";":
+            statements.append("".join(buf))
+            buf = []
+        else:
+            buf.append(ch)
+        i += 1
+    if "".join(buf).strip():
+        statements.append("".join(buf))
+    return statements
+
+
+def default_migration_dir() -> str:
+    """默认迁移目录：whale-service-auth-starter 的 Flyway 脚本目录。"""
+    return os.environ.get("WHALE_AUTH_MIGRATION_DIR") or os.path.join(
+        backend_dir(), "whale-services", "whale-service-auth", "whale-service-auth-starter",
+        "src", "main", "resources", "db", "migration",
+    )
+
+
+def scan_resource_seeds(migration_dir: Optional[str] = None
+                        ) -> Tuple[Dict[str, Dict[str, str]], Dict[str, set], List[str]]:
+    """解析 Flyway V*.sql 中的资源种子（v2 优先，兼容 v1）与权限绑定。
+
+    返回 ``(resources, bindings, files)``：
+    - ``resources``：``resource_key -> 行字典``（含 service_name / http_method / path_pattern /
+      resource_name / access_mode / visibility / parent_key / resource_type / file）；
+    - ``bindings``：``resource_key -> 绑定权限码集合``；
+    - ``files``：参与解析的迁移文件名列表。
+    """
+    resources: Dict[str, Dict[str, str]] = {}
+    bindings: Dict[str, set] = {}
+    files: List[str] = []
+    directory = migration_dir or default_migration_dir()
+    if not os.path.isdir(directory):
+        return resources, bindings, files
+    for path in sorted(glob.glob(os.path.join(directory, "V*.sql"))):
+        text = io.open(path, encoding="utf-8", errors="replace").read()
+        if "sys_resource" not in text:
+            continue
+        touched = False
+        for stmt in split_sql_statements(text):
+            if re.search(r"INSERT\s+INTO\s+sys_resource\s*\(", stmt, re.I):
+                v2_matches = list(RESOURCE_ROW_V2_RE.finditer(stmt))
+                if v2_matches:
+                    for m in v2_matches:
+                        key = unescape_sql(m.group(1))
+                        resources[key] = {
+                            "resource_key": key,
+                            "resource_type": unescape_sql(m.group(2)),
+                            "parent_key": sql_optional(m.group(3), m.group(4)),
+                            "service_name": unescape_sql(m.group(5)),
+                            "http_method": sql_optional(m.group(6), m.group(7)),
+                            "path_pattern": sql_optional(m.group(8), m.group(9)),
+                            "resource_name": unescape_sql(m.group(10)),
+                            "access_mode": unescape_sql(m.group(11)),
+                            "visibility": unescape_sql(m.group(12)),
+                            "file": os.path.basename(path),
+                        }
+                        touched = True
+                else:
+                    for m in RESOURCE_ROW_RE.finditer(stmt):
+                        key = unescape_sql(m.group(1))
+                        resources[key] = {
+                            "resource_key": key,
+                            "resource_type": unescape_sql(m.group(2)),
+                            "parent_key": "",
+                            "service_name": unescape_sql(m.group(3)),
+                            "http_method": unescape_sql(m.group(4)),
+                            "path_pattern": unescape_sql(m.group(5)),
+                            "resource_name": unescape_sql(m.group(6)),
+                            "access_mode": unescape_sql(m.group(7)),
+                            "visibility": unescape_sql(m.group(8)),
+                            "file": os.path.basename(path),
+                        }
+                        touched = True
+            elif re.search(r"INSERT\s+INTO\s+sys_resource_permission", stmt, re.I):
+                for m in PERM_ROW_RE.finditer(stmt):
+                    key = unescape_sql(m.group(1))
+                    code = unescape_sql(m.group(2))
+                    bindings.setdefault(key, set()).add(code)
+                    touched = True
+        if touched:
+            files.append(os.path.basename(path))
+    return resources, bindings, files

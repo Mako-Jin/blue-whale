@@ -12,6 +12,8 @@
 ------------------------------
 - 方法有 `@RequirePermission("码")` → `PERMISSION`，绑定该权限码；
 - 方法有 `@RequirePermission`（空值，仅要求登录）→ `AUTHENTICATED`；
+- 无 `@RequirePermission` 且已存在同资源键的 Flyway 资源行 → 继承该行的治理状态与权限绑定
+  （`classifiedBy=manifest-inherited`）：`@RequirePermission` 退场后资源表即真源，重生成清单不丢绑定；
 - 无注解且路径含 `/internal` → `INTERNAL`（内网令牌）；
 - 无注解且命中 `sys_gateway_whitelist` 迁移种子 → `WHITELIST`；
 - 其余无注解接口默认 `AUTHENTICATED`（由各服务安全配置决定，清单会标注 `classifiedBy=default`）。
@@ -161,12 +163,28 @@ def matches_internal_token(path: str) -> bool:
     return any(ant_to_regex(pattern).match(path) for pattern in INTERNAL_TOKEN_PATTERNS)
 
 
-def classify(ep: perm_scan.Endpoint, whitelist: List[Tuple[str, str]]) -> Tuple[str, List[str], str]:
-    """返回 (access_mode, perm_codes, classified_by)。"""
+def classify(ep: perm_scan.Endpoint, whitelist: List[Tuple[str, str]],
+             existing: Optional[Dict[str, Dict[str, str]]] = None,
+             bindings: Optional[Dict[str, set]] = None) -> Tuple[str, List[str], str]:
+    """返回 (access_mode, perm_codes, classified_by)。
+
+    优先级：`@RequirePermission`（注解仍在时的真源）→ 既有 Flyway 资源行继承（注解退场后
+    资源表为真源）→ 路径/白名单规则归类（新接口首次登记）。
+    """
     if ep.annotated:
         if ep.perm_codes:
             return "PERMISSION", sorted(ep.perm_codes), "annotation"
         return "AUTHENTICATED", [], "annotation-empty"
+    if existing:
+        row = existing.get(ep.resource_key)
+        if row is not None:
+            mode = row.get("access_mode", "")
+            if mode in RESOURCE_ACCESS_MODES and mode != "UNGOVERNED":
+                if mode != "PERMISSION":
+                    return mode, [], "manifest-inherited"
+                codes = sorted((bindings or {}).get(ep.resource_key, set()))
+                if codes:
+                    return "PERMISSION", codes, "manifest-inherited"
     if "/internal/" in ep.path or ep.path.endswith("/internal") or matches_internal_token(ep.path):
         return "INTERNAL", [], "internal-path"
     if matches_whitelist(whitelist, ep.path, ep.http_method):
@@ -177,7 +195,9 @@ def classify(ep: perm_scan.Endpoint, whitelist: List[Tuple[str, str]]) -> Tuple[
 
 
 def build_resources(scan: perm_scan.ScanResult, services: Optional[List[str]],
-                    whitelist: List[Tuple[str, str]], kind: str = "all") -> List[Dict[str, object]]:
+                    whitelist: List[Tuple[str, str]], kind: str = "all",
+                    existing: Optional[Dict[str, Dict[str, str]]] = None,
+                    bindings: Optional[Dict[str, set]] = None) -> List[Dict[str, object]]:
     resources: List[Dict[str, object]] = []
     seen = set()
     if kind in ("all", "api"):
@@ -192,7 +212,10 @@ def build_resources(scan: perm_scan.ScanResult, services: Optional[List[str]],
             if key in seen:
                 continue
             seen.add(key)
-            access_mode, perm_codes, classified_by = classify(ep, whitelist)
+            access_mode, perm_codes, classified_by = classify(ep, whitelist, existing, bindings)
+            inherited = (existing or {}).get(key) if classified_by == "manifest-inherited" else None
+            resource_name = ((inherited or {}).get("resource_name") or ep.name)[:128]
+            visibility = (inherited or {}).get("visibility") or "INTERNAL"
             resources.append({
                 "resourceKey": key,
                 "resourceType": "API",
@@ -200,9 +223,9 @@ def build_resources(scan: perm_scan.ScanResult, services: Optional[List[str]],
                 "serviceName": ep.service_name,
                 "httpMethod": ep.http_method,
                 "pathPattern": ep.path,
-                "resourceName": ep.name[:128],
+                "resourceName": resource_name,
                 "accessMode": access_mode,
-                "visibility": "INTERNAL",
+                "visibility": visibility,
                 "permCodes": perm_codes,
                 "classifiedBy": classified_by,
                 "source": "{0}#{1}".format(ep.class_name, ep.method_name),
@@ -351,7 +374,8 @@ def main() -> int:
         return 1
     services = None if args.all else args.service
     whitelist = load_whitelist_patterns()
-    resources = build_resources(scan, services, whitelist, args.kind)
+    existing, bindings, _ = perm_scan.scan_resource_seeds(AUTH_MIGRATION)
+    resources = build_resources(scan, services, whitelist, args.kind, existing, bindings)
     if not resources:
         print("[FAIL] 指定服务未扫描到任何资源", file=sys.stderr)
         return 1

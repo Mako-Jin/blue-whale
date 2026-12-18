@@ -104,11 +104,12 @@ whale:
       enabled: ${WHALE_API_DOC_AGGREGATE_ENABLED:true}
       timeout-millis: ${WHALE_API_DOC_AGGREGATE_TIMEOUT_MS:3000}
       cache-seconds: ${WHALE_API_DOC_AGGREGATE_CACHE_SECONDS:30}
-  # 资源驱动判权（P4 灰度）：默认关闭；开启后按 sys_resource 本地快照 + PathPattern 判权，
-  # 与 @RequirePermission 不一致/缺资源/UNGOVERNED 均 fail-closed 403（B0 先在 auth 自证）。
+  # 资源驱动判权（B0 auth 自证）：默认开启；按 sys_resource 本地快照 + PathPattern 判权，
+  # 与 @RequirePermission 不一致/缺资源/UNGOVERNED 均 fail-closed 403。
+  # 紧急回退置 WHALE_RESOURCE_DRIVEN_ENABLED=false（回落注解权限码路径）。
   permission:
     resource-driven:
-      enabled: ${WHALE_RESOURCE_DRIVEN_ENABLED:false}
+      enabled: ${WHALE_RESOURCE_DRIVEN_ENABLED:true}
       service-name: ${spring.application.name}
       refresh-interval-seconds: ${WHALE_RESOURCE_DRIVEN_REFRESH_SECONDS:60}
       broadcast-enabled: ${WHALE_RESOURCE_DRIVEN_BROADCAST_ENABLED:true}
