@@ -150,6 +150,13 @@ jobs:
       - name: Resource Coverage Scan
         run: python3 scripts/security/check-resource-coverage.py
 
+      # @RequirePermission 已标记 @Deprecated，按服务分批退场。退场期若继续在新接口加注解，
+      # 资源门禁会按注解自动对齐资源行、其余门禁全绿，双真源漂移风险回升。
+      # 此步用 scripts/security/require-permission-baseline.json 锁定存量只减不增（新文件/加注即阻断），
+      # 退场一批后用 --update 收缩基线。
+      - name: RequirePermission Retirement Scan
+        run: python3 scripts/security/check-require-permission-retirement.py
+
       # 漂移信号全靠指标 whale.permission.resource{result=missing|mismatch|ungoverned}，但指标接线
       # （actuator 暴露 / prometheus 注册表 / 抓取作业与端口 / 开关默认 / 告警规则）断了不报任何错。
       - name: Resource Observability Wiring Scan

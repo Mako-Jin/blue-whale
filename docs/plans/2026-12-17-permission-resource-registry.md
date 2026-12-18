@@ -3,7 +3,7 @@
 | 项 | 内容 |
 |---|---|
 | 日期 | 2026-12-17（v2，已记录 P0 决策） |
-| 状态 | B0/B1/B2 已完成：全部 36 个业务服务已接入资源清单与资源驱动开关，OpenAPI 聚合接口与页面已上线；ABAC-M1–M3 在 CRM 客户档案单点试点；P0 前置收口完成（auth 资源驱动默认开启、资源清单支持注解退场后种子继承），**注解退场尚未开始推广** |
+| 状态 | B0/B1/B2 已完成：全部 36 个业务服务已接入资源清单与资源驱动开关，OpenAPI 聚合接口与页面已上线；ABAC-M1–M3 在 CRM 客户档案单点试点；P0 前置收口完成（auth 资源驱动默认开启、资源清单支持注解退场后种子继承）；P1 观测接线与运行期实采、P2 试点 `whale-ops-audit` 退场、P4 注解 `@Deprecated` 与退场门禁（存量只减不增）已落地，**注解退场尚未全面推广（仅 `whale-ops-audit` 试点完成）** |
 | 关联 | `RequirePermissionInterceptor`、`PermissionHeaderGlobalFilter`、`sys_gateway_whitelist`、`sys_permission`、`whale-service-auth`、`scripts/security/gen-perm-seeds.py` |
 | 触发 | 评审「注解硬编码权限码 → 接口资源表 + 资源注解 + 启动期自动注册」 |
 
@@ -395,3 +395,11 @@ CREATE TABLE sys_abac_policy (            -- ABAC-M2 用，先规划
 - **本地环境备注（未改仓库）**：`bluewhale_audit` 空库迁移 V2（`audit_log` 追加写触发器）需 `SET GLOBAL log_bin_trust_function_creators=1`，且 MySQL 8.4 对 `whale_user` 仅 schema 级 `TRIGGER` 授权不生效，需补表级 `GRANT TRIGGER ON bluewhale_audit.audit_log`；均为本地库权限/环境处理。
 - **运行期观察（既有，不在本次改动范围）**：快照中 `/audit/overview` 与 `/audit/overview/nodes` 两条资源为 `UNGOVERNED`（共享概览组件运行时上报生成），资源驱动下会被 fail-closed 403，后续可在资源清单中补治理状态。
 - **未做**：其余 35 个服务退场、CI 禁止新增 `@RequirePermission`、注解标记 `@Deprecated` 均未开始；仍需逐服务确认后推进。
+
+### 2026-12-18（P4 退场门禁：`@RequirePermission` 标记 `@Deprecated` + 存量只减不增门禁）
+
+- **注解废弃**：`RequirePermission`（`whale-auth-sdk`）加 `@Deprecated(since = "2026-12-18")` 与 Javadoc 说明（权限唯一真源已迁至 `sys_resource` / `sys_resource_permission`，本注解仅退场期兜底与一致性哨兵，禁止新增）；checkstyle 0 违规，`whale-auth-sdk` 与 `whale-spring-boot-starter` 编译通过。
+- **退场门禁**：新增 `scripts/security/check-require-permission-retirement.py` + 基线 `scripts/security/require-permission-baseline.json`（386 个 main 源文件 / 2261 处）。口径：只扫 `src/main`（测试可用注解验证兜底）；与基线按「后端根相对路径 → 处数」比对，新文件出现注解或文件处数大于基线即失败（禁止新增），处数减少/清零通过（退场进度），退场一批后 `--update` 收缩基线；基线缺失/非法失败；注解声明文件存在时必须带 `@Deprecated`；扫描不到 Java 源文件失败。扫描复用 `perm_scan.strip_comments` + `iter_annotations`，排除字符串/注释中的同名文本（如 `EndpointFactCollector` 的正则字面量）。
+- **CI 接入**：`.github/workflows/code-quality.yml` 的 `resource-governance` 作业新增 `RequirePermission Retirement Scan` 步骤（紧随 `Resource Coverage Scan`）。
+- **验证**：门禁正负向验证通过（新文件加注失败、存量文件处数增加失败、处数减少通过、基线缺失失败）；`check-resource-coverage.py` 通过（2512 端点 / 2504 资源 / 2502 接口）；`gen-perm-seeds.py --check` 通过（1022 码）；工作流 YAML 解析通过（resource-governance 四步顺序正确）。
+- **未做**：其余 35 个服务（含 auth）尚未删除注解（P3）；下一步按服务逐批退场并用 `--update` 收缩基线。
