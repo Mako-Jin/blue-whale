@@ -2,7 +2,6 @@ package com.bluewhale.alert.controller;
 
 import com.bluewhale.alert.support.AlertLevels;
 import com.bluewhale.alert.support.AlertRecordSupport;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -30,7 +29,6 @@ public class AlertMetaController {
      * @return 枚举字典
      */
     @GetMapping("/enums")
-    @RequirePermission("sys:alert:record:list")
     public Result<Map<String, List<String>>> enums() {
         Map<String, List<String>> enums = new LinkedHashMap<>();
         enums.put("levels", List.of(AlertLevels.INFO, AlertLevels.WARN,

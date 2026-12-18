@@ -1,6 +1,5 @@
 package com.bluewhale.message.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -52,7 +51,6 @@ public class MessageAnnouncementController {
      */
     @Operation(summary = "分页查询系统公告")
     @GetMapping("/page")
-    @RequirePermission("sys:message:announce:list")
     public Result<PageResult<AnnouncementVO>> page(@Valid AnnouncementQueryRequest request) {
         return Result.ok(messageAnnouncementService.page(request));
     }
@@ -66,7 +64,6 @@ public class MessageAnnouncementController {
      */
     @Operation(summary = "发布系统公告", description = "按目标范围展开为站内信投递，发布即生效")
     @PostMapping
-    @RequirePermission("sys:message:announce:publish")
     @AuditLog(operation = "发布系统公告", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<AnnouncementVO> publish(@Valid @RequestBody AnnouncementPublishRequest request,
                                           HttpServletRequest httpRequest) {
@@ -82,7 +79,6 @@ public class MessageAnnouncementController {
      */
     @Operation(summary = "撤回系统公告", description = "撤回后用户不可再看到该公告，已读记录保留")
     @PutMapping("/{id}/revoke")
-    @RequirePermission("sys:message:announce:revoke")
     @AuditLog(operation = "撤回系统公告", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> revoke(@PathVariable Long id) {
         messageAnnouncementService.revoke(id);
@@ -97,7 +93,6 @@ public class MessageAnnouncementController {
      */
     @Operation(summary = "删除系统公告", description = "逻辑删除，仅允许删除未发布或已撤回的公告")
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:message:announce:delete")
     @AuditLog(operation = "删除系统公告", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         messageAnnouncementService.delete(id);

@@ -5,7 +5,6 @@ import com.bluewhale.alert.dto.AlertRecordQueryRequest;
 import com.bluewhale.alert.service.AlertRecordService;
 import com.bluewhale.alert.vo.AlertRecordStatsVO;
 import com.bluewhale.alert.vo.AlertRecordVO;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -27,9 +26,9 @@ import java.time.LocalDateTime;
  * 告警记录查询与操作接口
  *
  * <p>服务内路径 {@code /alert/v1/record/**}；经网关按 {@code Path=/alert/**} 规则转发，
- * 外部路径与本文档一致。接口返回统一响应体 {@link Result}，受
- * {@code @RequirePermission("sys:alert:record:list")} 保护（由网关权限码头
- * {@code X-Permission-Codes} + starter {@code RequirePermissionInterceptor} 判定）。</p>
+ * 外部路径与本文档一致。接口返回统一响应体 {@link Result}，受资源清单绑定保护
+ * （权限码 {@code sys:alert:record:list}，由网关权限码头
+ * {@code X-Permission-Codes} + starter 拦截器按资源清单判定）。</p>
  *
  * @author BlueWhale
  */
@@ -50,7 +49,6 @@ public class AlertRecordController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:alert:record:list")
     public Result<PageResult<AlertRecordVO>> page(AlertRecordQueryRequest request) {
         return Result.ok(alertRecordService.page(request));
     }
@@ -63,7 +61,6 @@ public class AlertRecordController {
      * @return 统计数据
      */
     @GetMapping("/stats")
-    @RequirePermission("sys:alert:record:list")
     public Result<AlertRecordStatsVO> stats(
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
@@ -80,7 +77,6 @@ public class AlertRecordController {
      * @return 更新后的记录
      */
     @PutMapping("/{id}/ack")
-    @RequirePermission("sys:alert:record:edit")
     @AuditLog(operation = "认领告警", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<AlertRecordVO> ack(@PathVariable Long id, @Valid @RequestBody AlertAckRequest request) {
         return Result.ok(alertRecordService.ack(id, request));

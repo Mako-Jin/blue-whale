@@ -1,6 +1,5 @@
 package com.bluewhale.message.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -51,7 +50,6 @@ public class MessageRecordController {
      */
     @Operation(summary = "查询投递看板", description = "按渠道/状态聚合成功率，附失败原因 Top10 与未匹配回执数；默认最近 24 小时")
     @GetMapping("/dashboard")
-    @RequirePermission("sys:message:record:list")
     public Result<MessageDashboardVO> dashboard(@Valid MessageDashboardQueryRequest request) {
         return Result.ok(messageDashboardService.dashboard(request));
     }
@@ -64,7 +62,6 @@ public class MessageRecordController {
      */
     @Operation(summary = "分页查询消息记录", description = "按状态/渠道/业务类型等条件查询，接收人已脱敏")
     @GetMapping("/page")
-    @RequirePermission("sys:message:record:list")
     public Result<PageResult<MessageRecordVO>> page(@Valid MessageRecordQueryRequest request) {
         return Result.ok(messageRecordService.page(request));
     }
@@ -77,7 +74,6 @@ public class MessageRecordController {
      */
     @Operation(summary = "查询消息详情", description = "含各渠道投递明细与供应商标识")
     @GetMapping("/{id}")
-    @RequirePermission("sys:message:record:list")
     public Result<MessageRecordVO> detail(@PathVariable Long id) {
         return Result.ok(messageRecordService.detail(id));
     }
@@ -90,7 +86,6 @@ public class MessageRecordController {
      */
     @Operation(summary = "重试失败投递", description = "仅重试 FAILED 投递；已过期消息不再投递，记 EXPIRED")
     @PostMapping("/{id}/retry")
-    @RequirePermission("sys:message:record:retry")
     @AuditLog(operation = "重试消息投递", type = OperateType.UPDATE,
             targetType = "msg_record", targetId = "#id")
     public Result<SendMessageResult> retry(@PathVariable Long id) {

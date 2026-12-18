@@ -1,6 +1,5 @@
 package com.bluewhale.scene.interfaces.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -58,7 +57,6 @@ public class SceneController {
      * @return 场景分页
      */
     @GetMapping("/page")
-    @RequirePermission("sys:scene:list")
     public Result<PageResult<SceneView>> page(
             @ModelAttribute SceneQueryCommand command,
             @RequestParam(value = "current", required = false) Long current,
@@ -77,7 +75,6 @@ public class SceneController {
      * @return 场景详情
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:scene:list")
     public Result<SceneDetailView> detail(@PathVariable Long id) {
         return Result.ok(sceneAppService.detail(id));
     }
@@ -89,7 +86,6 @@ public class SceneController {
      * @return 场景视图
      */
     @PostMapping
-    @RequirePermission("sys:scene:add")
     @AuditLog(operation = "新建场景", type = OperateType.CREATE, targetType = "sc_scene")
     public Result<SceneView> create(@Valid @RequestBody SceneSaveCommand command) {
         return Result.ok(sceneAppService.create(command));
@@ -103,7 +99,6 @@ public class SceneController {
      * @return 场景视图
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:scene:edit")
     @AuditLog(operation = "编辑场景", type = OperateType.UPDATE, targetType = "sc_scene", targetId = "#id")
     public Result<SceneView> update(@PathVariable Long id, @Valid @RequestBody SceneSaveCommand command) {
         return Result.ok(sceneAppService.update(id, command));
@@ -116,7 +111,6 @@ public class SceneController {
      * @return 场景视图
      */
     @PostMapping("/{id}/publish")
-    @RequirePermission("sys:scene:publish")
     @AuditLog(operation = "发布场景", type = OperateType.UPDATE, targetType = "sc_scene", targetId = "#id")
     public Result<SceneView> publish(@PathVariable Long id) {
         return Result.ok(sceneAppService.publish(id));
@@ -129,7 +123,6 @@ public class SceneController {
      * @return 场景视图
      */
     @PostMapping("/{id}/offline")
-    @RequirePermission("sys:scene:offline")
     @AuditLog(operation = "下线场景", type = OperateType.UPDATE, targetType = "sc_scene", targetId = "#id")
     public Result<SceneView> offline(@PathVariable Long id) {
         return Result.ok(sceneAppService.offline(id));
@@ -143,7 +136,6 @@ public class SceneController {
      * @return 节点视图
      */
     @PostMapping("/{id}/node")
-    @RequirePermission("sys:scene:node:manage")
     @AuditLog(operation = "新增场景节点", type = OperateType.CREATE, targetType = "sc_scene_node", targetId = "#id")
     public Result<SceneNodeView> createNode(@PathVariable Long id,
                                             @Valid @RequestBody SceneNodeSaveCommand command) {
@@ -159,7 +151,6 @@ public class SceneController {
      * @return 节点视图
      */
     @PutMapping("/{id}/node/{nodeId}")
-    @RequirePermission("sys:scene:node:manage")
     @AuditLog(operation = "编辑场景节点", type = OperateType.UPDATE, targetType = "sc_scene_node",
             targetId = "#nodeId")
     public Result<SceneNodeView> updateNode(@PathVariable Long id, @PathVariable Long nodeId,
@@ -174,7 +165,6 @@ public class SceneController {
      * @return 成功响应
      */
     @DeleteMapping("/node/{nodeId}")
-    @RequirePermission("sys:scene:node:manage")
     @AuditLog(operation = "删除场景节点", type = OperateType.DELETE, targetType = "sc_scene_node",
             targetId = "#nodeId")
     public Result<Void> deleteNode(@PathVariable Long nodeId) {
@@ -190,7 +180,6 @@ public class SceneController {
      * @return 绑定视图
      */
     @PutMapping("/node/{nodeId}/binding")
-    @RequirePermission("sys:scene:binding:manage")
     @AuditLog(operation = "设置节点入口", type = OperateType.UPDATE, targetType = "sc_node_binding",
             targetId = "#nodeId")
     public Result<NodeBindingView> saveBinding(@PathVariable Long nodeId,
@@ -206,7 +195,6 @@ public class SceneController {
      * @return 最新规则
      */
     @PutMapping("/{id}/visibility")
-    @RequirePermission("sys:scene:visibility:manage")
     @AuditLog(operation = "设置场景可见性", type = OperateType.GRANT, targetType = "sc_visibility",
             targetId = "#id")
     public Result<List<SceneVisibilityView>> replaceVisibility(

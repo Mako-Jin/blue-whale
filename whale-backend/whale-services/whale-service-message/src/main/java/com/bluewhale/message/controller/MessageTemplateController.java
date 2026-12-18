@@ -1,6 +1,5 @@
 package com.bluewhale.message.controller;
 
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -49,7 +48,6 @@ public class MessageTemplateController {
      */
     @Operation(summary = "分页查询消息模板")
     @GetMapping("/page")
-    @RequirePermission("sys:message:template:list")
     public Result<PageResult<MessageTemplateVO>> page(@Valid MessageTemplateQueryRequest request) {
         return Result.ok(messageTemplateService.page(request));
     }
@@ -62,7 +60,6 @@ public class MessageTemplateController {
      */
     @Operation(summary = "查询消息模板详情")
     @GetMapping("/{id}")
-    @RequirePermission("sys:message:template:list")
     public Result<MessageTemplateVO> detail(@PathVariable Long id) {
         return Result.ok(messageTemplateService.detail(id));
     }
@@ -75,7 +72,6 @@ public class MessageTemplateController {
      */
     @Operation(summary = "新增消息模板", description = "模板占位符使用 ${key}，渲染时对变量做 HTML 转义")
     @PostMapping
-    @RequirePermission("sys:message:template:add")
     @AuditLog(operation = "新增消息模板", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<MessageTemplateVO> create(@Valid @RequestBody MessageTemplateSaveRequest request) {
         return Result.ok(messageTemplateService.create(request));
@@ -90,7 +86,6 @@ public class MessageTemplateController {
      */
     @Operation(summary = "更新消息模板")
     @PutMapping("/{id}")
-    @RequirePermission("sys:message:template:edit")
     @AuditLog(operation = "更新消息模板", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<MessageTemplateVO> update(@PathVariable Long id,
                                             @Valid @RequestBody MessageTemplateSaveRequest request) {
@@ -105,7 +100,6 @@ public class MessageTemplateController {
      */
     @Operation(summary = "删除消息模板", description = "逻辑删除；已被消息引用的模板仍可查询历史记录")
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:message:template:delete")
     @AuditLog(operation = "删除消息模板", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         messageTemplateService.delete(id);

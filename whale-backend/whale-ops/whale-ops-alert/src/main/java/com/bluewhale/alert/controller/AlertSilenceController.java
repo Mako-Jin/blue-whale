@@ -4,7 +4,6 @@ import com.bluewhale.alert.dto.AlertSilenceCreateRequest;
 import com.bluewhale.alert.dto.AlertSilenceQueryRequest;
 import com.bluewhale.alert.service.AlertSilenceService;
 import com.bluewhale.alert.vo.AlertSilenceVO;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -43,7 +42,6 @@ public class AlertSilenceController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:alert:silence:list")
     public Result<PageResult<AlertSilenceVO>> page(AlertSilenceQueryRequest request) {
         return Result.ok(alertSilenceService.page(request));
     }
@@ -55,7 +53,6 @@ public class AlertSilenceController {
      * @return 静默视图对象
      */
     @PostMapping
-    @RequirePermission("sys:alert:silence:add")
     @AuditLog(operation = "创建告警静默", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<AlertSilenceVO> create(@Valid @RequestBody AlertSilenceCreateRequest request) {
         return Result.ok(alertSilenceService.create(request));
@@ -68,7 +65,6 @@ public class AlertSilenceController {
      * @return 空响应体
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:alert:silence:delete")
     @AuditLog(operation = "删除告警静默", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         alertSilenceService.delete(id);

@@ -5,7 +5,6 @@ import com.bluewhale.alert.dto.AlertRuleSaveRequest;
 import com.bluewhale.alert.dto.AlertRuleStatusRequest;
 import com.bluewhale.alert.service.AlertRuleService;
 import com.bluewhale.alert.vo.AlertRuleVO;
-import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
@@ -25,9 +24,9 @@ import org.springframework.web.bind.annotation.RestController;
  * 告警规则管理接口
  *
  * <p>服务内路径 {@code /alert/v1/rule/**}；经网关按 {@code Path=/alert/**} 规则转发，
- * 外部路径与本文档一致。全部接口返回统一响应体 {@link Result}，受
- * {@code @RequirePermission("sys:alert:rule:*")} 保护（由网关权限码头
- * {@code X-Permission-Codes} + starter {@code RequirePermissionInterceptor} 判定），
+ * 外部路径与本文档一致。全部接口返回统一响应体 {@link Result}，受资源清单绑定保护
+ * （权限码 {@code sys:alert:rule:*}，由网关权限码头
+ * {@code X-Permission-Codes} + starter 拦截器按资源清单判定），
  * 写操作均标注 {@link AuditLog} 留痕。</p>
  *
  * @author BlueWhale
@@ -49,7 +48,6 @@ public class AlertRuleController {
      * @return 分页结果
      */
     @GetMapping("/page")
-    @RequirePermission("sys:alert:rule:list")
     public Result<PageResult<AlertRuleVO>> page(AlertRuleQueryRequest request) {
         return Result.ok(alertRuleService.page(request));
     }
@@ -61,7 +59,6 @@ public class AlertRuleController {
      * @return 规则视图对象
      */
     @GetMapping("/{id}")
-    @RequirePermission("sys:alert:rule:list")
     public Result<AlertRuleVO> detail(@PathVariable Long id) {
         return Result.ok(alertRuleService.getDetail(id));
     }
@@ -73,7 +70,6 @@ public class AlertRuleController {
      * @return 新增后的规则视图对象
      */
     @PostMapping
-    @RequirePermission("sys:alert:rule:add")
     @AuditLog(operation = "新增告警规则", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<AlertRuleVO> create(@Valid @RequestBody AlertRuleSaveRequest request) {
         return Result.ok(alertRuleService.create(request));
@@ -87,7 +83,6 @@ public class AlertRuleController {
      * @return 更新后的规则视图对象
      */
     @PutMapping("/{id}")
-    @RequirePermission("sys:alert:rule:edit")
     @AuditLog(operation = "更新告警规则", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<AlertRuleVO> update(@PathVariable Long id, @Valid @RequestBody AlertRuleSaveRequest request) {
         return Result.ok(alertRuleService.update(id, request));
@@ -100,7 +95,6 @@ public class AlertRuleController {
      * @return 空响应体
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("sys:alert:rule:delete")
     @AuditLog(operation = "删除告警规则", type = OperateType.DELETE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> delete(@PathVariable Long id) {
         alertRuleService.delete(id);
@@ -115,7 +109,6 @@ public class AlertRuleController {
      * @return 空响应体
      */
     @PutMapping("/{id}/status")
-    @RequirePermission("sys:alert:rule:edit")
     @AuditLog(operation = "启停告警规则", type = OperateType.UPDATE, targetType = TARGET_TYPE, targetId = "#id")
     public Result<Void> updateStatus(@PathVariable Long id, @Valid @RequestBody AlertRuleStatusRequest request) {
         alertRuleService.updateStatus(id, request.getStatus());

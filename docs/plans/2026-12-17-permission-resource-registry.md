@@ -3,7 +3,7 @@
 | 项 | 内容 |
 |---|---|
 | 日期 | 2026-12-17（v2，已记录 P0 决策） |
-| 状态 | B0/B1/B2 已完成：全部 36 个业务服务已接入资源清单与资源驱动开关，OpenAPI 聚合接口与页面已上线；ABAC-M1–M3 在 CRM 客户档案单点试点；P0 前置收口完成（auth 资源驱动默认开启、资源清单支持注解退场后种子继承）；P1 观测接线与运行期实采、P2 试点 `whale-ops-audit` 退场、P4 注解 `@Deprecated` 与退场门禁（存量只减不增）已落地，**注解退场尚未全面推广（`whale-ops-audit`、`whale-service-file`、`whale-monitor`、`whale-farm`、`whale-config`、`whale-service-im` 已退场）** |
+| 状态 | B0/B1/B2 已完成：全部 36 个业务服务已接入资源清单与资源驱动开关，OpenAPI 聚合接口与页面已上线；ABAC-M1–M3 在 CRM 客户档案单点试点；P0 前置收口完成（auth 资源驱动默认开启、资源清单支持注解退场后种子继承）；P1 观测接线与运行期实采、P2 试点 `whale-ops-audit` 退场、P4 注解 `@Deprecated` 与退场门禁（存量只减不增）已落地，**注解退场尚未全面推广（`whale-ops-audit`、`whale-service-file`、`whale-monitor`、`whale-farm`、`whale-config`、`whale-service-im`、`whale-scene`、`whale-service-message`、`whale-ops-alert` 已退场；`whale-service-auth` 作为鉴权域排最后批次）** |
 | 关联 | `RequirePermissionInterceptor`、`PermissionHeaderGlobalFilter`、`sys_gateway_whitelist`、`sys_permission`、`whale-service-auth`、`scripts/security/gen-perm-seeds.py` |
 | 触发 | 评审「注解硬编码权限码 → 接口资源表 + 资源注解 + 启动期自动注册」 |
 
@@ -102,7 +102,7 @@ sys_resource  ──<  sys_resource_permission  >──  sys_permission  ──<
 - **运行期（P4）**：auth 自己先切。本地快照 `(service, method, pathPattern) → resource + required perm codes`，Spring `PathPattern` 匹配；刷新靠启动加载 + Redisson 广播（已有 `AuthPermissionCacheInvalidator` 模式）。
 - **兼容规则（灰度期，与实现对齐）**：开关 `whale.permission.resource-driven.enabled` 在 35 个业务服务默认开、auth 自证后也默认开（环境变量可回退）。业务服务（starter）判权顺序：快照未加载成功 → 回落注解路径（仅业务服务；auth 用本地库快照，无回落）；快照已加载 → 命中资源行则按治理状态判权，若方法上仍有 `@RequirePermission` 则校验其值与快照绑定一致（不一致 → 403 + WARN + 指标 `mismatch`，防双真源漂移）；带注解但缺资源行 → fail-closed 403（`missing`）；无注解且无资源行 → 放行（仅框架端点，门禁约束已接入服务不得出现）；`UNGOVERNED` → 403。
 - **注解退场前置（P0）**：`gen-resource-manifest.py` 在源码无 `@RequirePermission` 时继承既有 Flyway 资源行（`sys_resource` + `sys_resource_permission`，`classifiedBy=manifest-inherited`），资源表成为真源；`check-resource-coverage.py` 改为要求已接入服务**全部接口**有资源行、校验运行期首条命中不被模板行遮蔽、禁止残留已删除接口的资源行；`gen-perm-seeds.py` 权限码来源取「注解 ∪ 资源绑定」，删注解后门禁不假红。
-- **注解退场**：P0 通过后，再从 auth 开始分批删 `@RequirePermission`；退场前它仍是兜底与一致性哨兵。
+- **注解退场**：P0 通过后按「先业务域、后鉴权域」分批删 `@RequirePermission`；退场前它仍是兜底与一致性哨兵。**`whale-service-auth` 不先退场**：它是资源清单/快照源、拦截器与 `sys_resource` 种子的宿主，也是判权兜底的最后一道哨兵，且含 125 个 `sys:auth:*` 高敏端点（用户/角色/权限/租户/网关黑白名单），须待业务域全部退场并完成运行期自证后单独作为最后批次处理。
 
 ### 3.5 分服务批次
 
@@ -430,3 +430,13 @@ CREATE TABLE sys_abac_policy (            -- ABAC-M2 用，先规划
 - **门禁**：`check-resource-coverage.py` 通过（受注解保护端点 2214、PERMISSION 2293 / AUTHENTICATED 51）；`gen-perm-seeds.py --check` 通过（1024 码，类级权限码纳入扫描后 +2）；退场基线收缩为 372 文件 / 2208 处。
 - **单测/构建**：`whale-service-im` 290 单测全绿、`whale-service-auth-starter` 874 单测全绿（含迁移脚本校验），checkstyle 0 违规。
 - **未做**：`whale-agent` 注解尚未删除——其 `EndpointFactCollector` 通过正则扫描控制器源码的 `@RequirePermission` 生成「接口-权限」事实，需先改为从资源清单读取再退场；其余 29 个服务尚未退场。
+
+### 2026-12-18（P3 退场批次 4：whale-scene / whale-service-message / whale-ops-alert）
+
+- **顺序说明**：`whale-service-auth` 不先退场——它是资源清单/快照源、`sys_resource` 种子宿主与判权兜底哨兵，且含 125 个 `sys:auth:*` 高敏端点，须待业务域全部退场并完成运行期自证后作为最后批次单独处理。本批继续按业务域小服务推进。
+- **注解退场**：`SceneController` 删 11 处、`MessageAnnouncementController` 4 处、`MessageRecordController` 4 处、`MessageTemplateController` 5 处、`AlertMetaController` 1 处、`AlertRecordController` 3 处、`AlertRuleController` 6 处、`AlertSilenceController` 3 处，共 37 处及导入；`AlertRecordController` / `AlertRuleController` 类注释改为资源清单绑定说明。
+- **种子继承自证**：3 服务资源清单退场前后 50 条逐字段 0 差异（PERMISSION 37 / AUTHENTICATED 8 / INTERNAL 5），退场后全部 `classifiedBy=manifest-inherited`。
+- **门禁**：受注解保护端点 2214 → 2177（恰好 -37）；资源覆盖 / 权限种子门禁通过；退场基线收缩为 364 文件 / 2171 处。
+- **单测/构建**：`whale-service-message` 171、`whale-scene` 68、`whale-ops-alert` 71 单测全绿，checkstyle 0 违规。
+- **说明**：`whale-i18n-sdk` 的 5 处注解在 SDK 模块（`I18nLocalMessageController`），不在 36 个已接入服务内且资源种子无对应行，退场会导致资源驱动下 `UNGOVERNED` fail-closed，暂不退场，待单独确认其资源归属。
+- **未做**：其余 28 个服务（含 auth 与 whale-agent）尚未退场。
