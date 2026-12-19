@@ -26,8 +26,10 @@
 
 采集范围：
     · Java  src/main 下：`*_ROLE(S) = Set.of(...)`、`*_ROLE = "..."`、
-            `roles.contains("...")`、`hasRole(...)` / `hasAnyRole(...)`
-    · SQL   全部 *.sql（排除 target/），只取 `INSERT INTO sys_role` 语句内的
+            `roles.contains("...")`、带字面量参数的 `hasRole(...)` / `hasAnyRole(...)`
+            （`hasRole(value)` 这类把形参传进去的通用判定不算引用，避免把变量名 `value`
+            误当角色码）
+    · SQL   全部 *.sql（排除 target/），只取 `INSERT [IGNORE] INTO sys_role` 语句内的
             单引号小写字面量（role_code 列；role_name/description 是中文、status 是数字，
             不会误采）
 """
@@ -57,15 +59,18 @@ JAVA_PATTERNS = [
     ("const", re.compile(r"\b\w*ROLE\s*=\s*\"(" + CODE[1:-1] + r")\"")),
     # roles.contains("tenant_admin")
     ("contains", re.compile(r"\broles\.contains\(\s*\"(" + CODE[1:-1] + r")\"\s*\)")),
-    # hasRole("a", "b") / hasAnyRole(...)
-    ("hasRole", re.compile(r"\bhas(?:Any)?Role\(\s*([^)]*)\)")),
+    # hasRole("a", "b") / hasAnyRole(...)：只取带引号字面量的调用；
+    # `hasRole(value)`（把方法形参传进去，如 AbacPolicyRule 通用判定）里的裸标识符不是角色码，
+    # 常量形态（hasRole(SUPER_ADMIN)）由上面 const 规则在其声明处采集。
+    ("hasRole", re.compile(r"\bhas(?:Any)?Role\(\s*([^)]*\"[^)]*)\)")),
 ]
 
 STRING_LITERAL = re.compile(r'"([^"]*)"')
 
-# SQL：插入角色语句块
+# SQL：插入角色语句块（V1 用 `INSERT IGNORE INTO sys_role`，必须兼容，否则 super_admin 被误判成
+# 「只在 init.sql 播种」——2026-12-19 实测）
 SQL_INSERT_ROLE = re.compile(
-    r"INSERT\s+INTO\s+sys_role\s*\([^)]*\)(.*?);", re.IGNORECASE | re.DOTALL
+    r"INSERT\s+(?:IGNORE\s+)?INTO\s+`?sys_role`?\s*\([^)]*\)(.*?);", re.IGNORECASE | re.DOTALL
 )
 SQL_ROLE_CODE_LITERAL = re.compile(r"'([a-z][a-z0-9_]{2,63})'")
 # 语句块里可能出现的非角色码小写字面量（排序/状态/租户类型等），显式排除
