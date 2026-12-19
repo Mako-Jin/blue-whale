@@ -65,7 +65,9 @@ export default function OrderPage() {
   const [cancelReason, setCancelReason] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const canManage = hasPermission('sys:mall:order:manage');
+  // 运营能力（全部订单 / 去发货）与后端发货单接口一致：POST /mall/v1/shipment 校验 sys:mall:shipment:manage
+  // （原 sys:mall:order:manage 为已退役死码，V87 已清理，不再有接口绑定）
+  const canManage = hasPermission('sys:mall:shipment:manage');
   const canCancel = hasPermission('sys:mall:order:cancel');
 
   /** 分页查询 */

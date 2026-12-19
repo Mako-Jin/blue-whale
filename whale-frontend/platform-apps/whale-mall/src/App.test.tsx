@@ -103,7 +103,6 @@ const PERMISSIONS = [
   'sys:mall:channel:manage',
   'sys:mall:cart:manage',
   'sys:mall:order:list',
-  'sys:mall:order:manage',
   'sys:mall:order:cancel',
   'sys:mall:order:refund',
   'sys:mall:aftersale:apply',

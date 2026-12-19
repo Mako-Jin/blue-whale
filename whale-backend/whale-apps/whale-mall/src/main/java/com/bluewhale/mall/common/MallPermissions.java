@@ -63,9 +63,6 @@ public final class MallPermissions {
     /** 订单查看：本人订单 + 运营列表（2211） */
     public static final String ORDER_LIST = "sys:mall:order:list";
 
-    /** 订单运营：发货 / 完成（2212） */
-    public static final String ORDER_MANAGE = "sys:mall:order:manage";
-
     /** 订单取消（本人或运营）（2213） */
     public static final String ORDER_CANCEL = "sys:mall:order:cancel";
 

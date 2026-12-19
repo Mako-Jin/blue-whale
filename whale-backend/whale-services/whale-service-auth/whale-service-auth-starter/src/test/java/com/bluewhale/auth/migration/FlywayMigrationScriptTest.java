@@ -80,7 +80,11 @@ class FlywayMigrationScriptTest {
             "删除 V6 遗留的 id=37 重复「租户配置」行；仅在存在同 (tenant_id, path) 的另一行时删除",
             "V36__three_admin_segregation.sql",
             "等保三员分立：从 tenant_admin 收回 sys:audit:log:list（sys_role_permission 无 deleted 列，"
-                    + "只能物理删除）；谓词锁定 tenant_admin × sys:audit:log:list 单点，不误伤其他授权");
+                    + "只能物理删除）；谓词锁定 tenant_admin × sys:audit:log:list 单点，不误伤其他授权",
+            "V87__retire_mall_order_manage_permission.sql",
+            "退役死权限码 sys:mall:order:manage：对应接口 /mall/order/{id}/ship 已不存在，"
+                    + "发货走 /mall/v1/shipment（绑定 sys:mall:shipment:manage），全仓零代码引用；"
+                    + "先删 sys_role_permission 授权再删 sys_permission 单行，谓词均锁定该权限码");
 
     /**
      * 已登记的 DROP 语句白名单：脚本名 → 理由。
