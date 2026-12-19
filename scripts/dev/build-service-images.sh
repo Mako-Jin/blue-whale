@@ -181,7 +181,9 @@ for name in "${TARGETS[@]}"; do
     echo "未知服务：$name（用 --list 查看可用服务名）" >&2
     exit 1
   fi
-  jar="$(ls "$ROOT/$module_dir"/target/*.jar 2>/dev/null | grep -v 'sources\|javadoc\|original-' | head -1 || true)"
+  # 取最新 jar（-t）：模块改名后 target 里可能残留旧名 jar（如 whale-im.jar 与
+  # whale-service-im.jar 并存），按字典序 head -1 会复制到旧 jar → 镜像构建成功但跑旧代码。
+  jar="$(ls -t "$ROOT/$module_dir"/target/*.jar 2>/dev/null | grep -v 'sources\|javadoc\|original-' | head -1 || true)"
   if [ -z "$jar" ]; then
     echo "缺少 jar：$module_dir/target/*.jar，先执行 mvn package" >&2
     exit 1
