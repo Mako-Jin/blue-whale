@@ -43,8 +43,7 @@ AUTH_MIGRATION = os.environ.get("WHALE_AUTH_MIGRATION_DIR") or os.path.join(
     "src", "main", "resources", "db", "migration",
 )
 
-SEED_RE = re.compile(r"'(sys:[A-Za-z0-9:._*-]+)'")
-INTEGRATION_RE = re.compile(r"INSERT\s+INTO\s+sys_permission", re.I)
+INTEGRATION_RE = re.compile(r"INSERT\s+(?:IGNORE\s+)?INTO\s+`?sys_permission`?", re.I)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import perm_scan  # noqa: E402  同目录共享的注解扫描库（常量解析 + 接口映射合并）
@@ -99,12 +98,52 @@ def scan_resource_handlers() -> Dict[str, Dict[str, str]]:
 GENERATED_SENTINEL = "-- 由 scripts/security/gen-perm-seeds.py --emit 生成"
 
 
+SEED_LITERAL_RE = re.compile(r"'(sys:[A-Za-z0-9:._*-]+)'")
+# 只认真实向 sys_permission 写入的语句（INSERT / INSERT IGNORE）；UPDATE 改名语句不算独立声明
+PERMISSION_INSERT_RE = re.compile(r"^\s*INSERT\s+(?:IGNORE\s+)?INTO\s+`?sys_permission`?(?:\s|\()", re.I)
+
+
+def strip_sql_line_comments(text: str) -> str:
+    """去掉 `--` 行注释（感知单引号字符串，避免把注释里的引号/伪权限码当 SQL）。"""
+    out = []
+    for line in text.splitlines():
+        in_quote = False
+        buf = []
+        i = 0
+        n = len(line)
+        while i < n:
+            ch = line[i]
+            if in_quote:
+                buf.append(ch)
+                if ch == "'":
+                    if i + 1 < n and line[i + 1] == "'":
+                        buf.append(line[i + 1])
+                        i += 2
+                        continue
+                    in_quote = False
+            elif ch == "'":
+                in_quote = True
+                buf.append(ch)
+            elif ch == "-" and i + 1 < n and line[i + 1] == "-":
+                break
+            else:
+                buf.append(ch)
+            i += 1
+        out.append("".join(buf))
+    return "\n".join(out)
+
+
 def scan_seeds(include_generated: bool = True) -> Dict[str, str]:
     """从 **Flyway 真源**解析已声明的权限码（`perm_code` -> 声明它的迁移文件）。
 
-    口径只认 `db/migration/V*.sql`：同目录下的 `migration-5.x-*.sql` 是手工脚本，
-    私有化交付时不会被执行，把它们算作「已登记」会让门禁假绿——2026-12-13 实测库里
-    212 个权限码只有 123 个来自 Flyway，其余 89 个是有人在开发库手跑脚本留下的。
+    口径只认 `db/migration/V*.sql` 中**真实 `INSERT INTO sys_permission`** 写入的权限码：
+    同目录下的 `migration-5.x-*.sql` 是手工脚本，私有化交付时不会被执行，把它们算作
+    「已登记」会让门禁假绿——2026-12-13 实测库里 212 个权限码只有 123 个来自 Flyway，
+    其余 89 个是有人在开发库手跑脚本留下的。
+
+    只认写入语句而不是全文正则：角色授权清单（`perm_code IN (...)`）与资源绑定
+    （`sys_resource_permission` 的 `perm_code`）里也会出现权限码字面量，按全文匹配会把
+    「被引用但从未入库」的码误判成已声明（2026-12-19 实测 17 个 mall 绑定码因此假绿）。
     """
     seeds: Dict[str, str] = {}
     if not os.path.isdir(AUTH_MIGRATION):
@@ -117,8 +156,11 @@ def scan_seeds(include_generated: bool = True) -> Dict[str, str]:
         if not include_generated and GENERATED_SENTINEL in text:
             continue
         name = os.path.basename(path)
-        for code in SEED_RE.findall(text):
-            seeds.setdefault(code, name)
+        for stmt in perm_scan.split_sql_statements(strip_sql_line_comments(text)):
+            if not PERMISSION_INSERT_RE.match(stmt):
+                continue
+            for code in SEED_LITERAL_RE.findall(stmt):
+                seeds.setdefault(code, name)
     return seeds
 
 

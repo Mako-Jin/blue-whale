@@ -786,15 +786,19 @@ def _read_service_name(config_path: str) -> str:
 
 
 # 公共 SDK 模块（非独立部署服务）：控制器装配在宿主服务里，路径常带 ${...} 占位符。
-# 宿主显式开启对应功能开关时，SDK 控制器接口按宿主服务归属登记资源（见 sdk_host_bindings）；
-# 未开启的 SDK 模块接口不计入已接入服务覆盖率。
+# 宿主配置满足 SDK_HOST_FEATURES 的装配条件时，SDK 控制器接口按宿主服务归属登记资源
+# （见 sdk_host_bindings）；未归属的 SDK 模块接口不计入已接入服务覆盖率。
 SDK_MODULES = ("whale-i18n-sdk", "whale-overview-sdk", "whale-spring-boot-starter")
 
-# SDK 模块可选装配功能 → (宿主开关属性, 路径属性, 缺省路径)
+# SDK 模块可选装配功能 → (宿主开关属性, 路径属性, 缺省路径, 未配置开关时是否视为开启)
 # whale-i18n-sdk 的本地文案管理接口只在宿主 whale.i18n.admin.enabled=true 时装配，
 # 路径由 whale.i18n.admin.path 配置（默认 /i18n/local/message，auth 配为 /auth/i18n/message）。
+# whale-overview-sdk 的概览接口（OverviewController）在宿主 whale.overview.enabled 缺省（true，
+# 仅显式 false 关闭）时装配，路径取 whale.overview.base-path（宿主必须显式配置，缺省 /overview
+# 仅作占位符兜底；未配置 base-path 的服务不算宿主，避免把传递依赖误归属）。
 SDK_HOST_FEATURES = {
-    "whale-i18n-sdk": ("whale.i18n.admin.enabled", "whale.i18n.admin.path", "/i18n/local/message"),
+    "whale-i18n-sdk": ("whale.i18n.admin.enabled", "whale.i18n.admin.path", "/i18n/local/message", False),
+    "whale-overview-sdk": ("whale.overview.enabled", "whale.overview.base-path", "/overview", True),
 }
 PLACEHOLDER_RE = re.compile(r"\$\{([^}:]+)(?::([^}]*))?\}")
 
@@ -866,8 +870,16 @@ def sdk_host_bindings(backend: Optional[str] = None) -> Dict[str, List[Tuple[str
         service, props = read_config_properties(cfg)
         if not service or service in SDK_MODULES:
             continue
-        for module, (enabled_key, path_key, default_path) in SDK_HOST_FEATURES.items():
-            if props.get(enabled_key, "").strip().lower() != "true":
+        for module, (enabled_key, path_key, default_path, enabled_when_missing) in SDK_HOST_FEATURES.items():
+            enabled_value = props.get(enabled_key, "").strip().lower()
+            if enabled_when_missing:
+                # `@ConditionalOnProperty(matchIfMissing = true)` 语义：仅显式 false 关闭
+                if enabled_value == "false":
+                    continue
+                # 此类 SDK 的挂载点由宿主显式配置决定（未配置不算宿主）
+                if not (props.get(path_key, "") or "").strip():
+                    continue
+            elif enabled_value != "true":
                 continue
             if service in seen.setdefault(module, set()):
                 continue

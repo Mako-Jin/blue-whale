@@ -11,7 +11,12 @@
 --
 -- 权限编号 : 执行期取号（MAX(id) + ROW_NUMBER()），不硬编码，避免各环境号段不一致撞主键。
 -- 幂等     : 按 perm_code 判重，重复执行零写入；授权一律按 perm_code。
+-- 列宽     : V1 的 sys_permission.method 为 VARCHAR(16)，本脚本「多方法逗号拼接」最长 20 字符
+--            （如 DELETE,GET,POST,PUT）；先放宽到 64，避免空库全量迁移在此 Data too long 中断。
 -- =============================================================================
+
+ALTER TABLE sys_permission MODIFY COLUMN method VARCHAR(64) DEFAULT NULL
+    COMMENT 'HTTP 方法：GET / POST / PUT / DELETE / ALL（多方法逗号分隔）';
 
 INSERT INTO sys_permission (id, parent_id, perm_code, perm_name, perm_type, path, method, sort_no, status)
 SELECT base.max_id + seed.rn, 0, seed.perm_code, seed.perm_name, 'API', seed.path, seed.method,

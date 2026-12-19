@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS sys_resource (
 -- 2. 资源-权限关联表（多对多，按 perm_code 逻辑关联 sys_permission）
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS sys_resource_permission (
-    id          BIGINT       NOT NULL              COMMENT '主键ID',
+    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键ID（自增，资源绑定 INSERT 可省略 id）',
     resource_id BIGINT       NOT NULL              COMMENT '资源ID（逻辑关联 sys_resource.id）',
     perm_code   VARCHAR(128) NOT NULL              COMMENT '权限编码（逻辑关联 sys_permission.perm_code）',
     source      VARCHAR(16)  NOT NULL DEFAULT 'MANIFEST' COMMENT '绑定来源：MANIFEST / MANUAL',

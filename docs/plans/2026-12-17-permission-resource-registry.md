@@ -377,7 +377,7 @@ CREATE TABLE sys_abac_policy (            -- ABAC-M2 用，先规划
   3. `AbacSnapshotHolder` 直接注入 `ObjectMapper`，与 `abacFieldMaskingCustomizer → AbacDecider` 形成循环依赖（Spring 6 默认禁止）→ 改为延迟 `ObjectProvider<ObjectMapper>`。
   4. auth `SysResourcePo.lastSeenVersion` 未映射表列 `last_seen_ver` → 资源/ABAC 快照接口 500 `Unknown column 'last_seen_version'`；补 `@TableField("last_seen_ver")`。
   5. auth `application.yml` 的 `whale.permission.resource-driven` 段缺 `auth-url: ${WHALE_SERVICE_AUTH_URL:http://whale-service-auth}`（与 CRM 不一致），auth 自身快照只能打默认主机名；补齐映射。
-- **本地环境备注（未改仓库迁移）**：空库 Flyway 全量迁移在 V69（`sys_permission.method` 拼接多方法 19 字符 > VARCHAR(16)）与 V74/V79（`sys_resource_permission.id` 无自增且 INSERT 未带 id）失败，本地手工扩列/补自增后迁移至 V82；空库全量迁移缺陷待后续单独立项修复（改历史迁移有 checksum 风险）。
+- **本地环境备注（未改仓库迁移）**：空库 Flyway 全量迁移在 V69（`sys_permission.method` 拼接多方法 19 字符 > VARCHAR(16)）与 V74/V79（`sys_resource_permission.id` 无自增且 INSERT 未带 id）失败，本地手工扩列/补自增后迁移至 V82；空库全量迁移缺陷待后续单独立项修复（改历史迁移有 checksum 风险）。（2026-12-19 已修 V68/V69 并完成空库全量迁移验证，见下）
 - 验证：starter 全量 272 单测全绿；auth 874 单测全绿；`check-resource-observability.py` 通过；运行期采集脚本通过（无漂移）。
 - **未做**：其余 33 个服务的运行期实采（需完整栈，`--require-all` 全量 36 服务采集待后续）；仍未删除任何 `@RequirePermission`、未推广。
 
@@ -480,3 +480,22 @@ CREATE TABLE sys_abac_policy (            -- ABAC-M2 用，先规划
 - **负向验证**：临时迁移副本去掉 V84 后 `check-resource-coverage.py` rc=1（10 项：5 条接口缺失资源行 + 5 条运行期无资源行命中），证明宿主归属已纳入覆盖门禁。
 - **单测/构建**：`whale-i18n-sdk` 36、`whale-service-auth-starter` 874 全绿，checkstyle 0 违规。
 - **完成**：`@RequirePermission` 退场全量收口（main 源码 0 文件 / 0 处，基线 0）；注解类（`@Deprecated`）与拦截器注解兜底路径保留并继续由 `PermissionInterceptorTest` 验证，main 源码不再新增。
+
+### 2026-12-19（空库迁移缺陷修复 + 概览 SDK 资源治理 + mall 手工种子收编）
+
+- **空库 Flyway 全量迁移修复（V68 / V69）**：
+  - `V68__api_resource_registry.sql`：`sys_resource_permission.id` 补 `AUTO_INCREMENT`（V74/V79 的 `INSERT ... (resource_id, perm_code) ...` 不带 id，空库报 `Field 'id' doesn't have a default value`）。
+  - `V69__consolidate_manual_permission_seeds.sql`：头部补 `ALTER TABLE sys_permission MODIFY COLUMN method VARCHAR(64)`（V1 为 VARCHAR(16)，V69 多方法拼接最长 20 字符如 `DELETE,GET,POST,PUT`，空库在行 94 报 `Data too long`）。
+  - **checksum 口径（需评审确认）**：改动会改变 V68/V69 checksum，`validate-on-migrate=true` 下已迁过 V68/V69 的环境会校验失败。已核查本机无此类环境（`bluewhale_auth` 停 V67、`bluewhale_auth_verify` 无历史表），私有化空库为一次性 V1→V86 全量迁移；若后续出现已迁到 V68+ 的存量库，需先在迁移前执行 Flyway `repair` 刷新 V68/V69 的 checksum（两项改动仅为列属性/前置扩列，不改已落库数据）再升级。
+  - 验证（Flyway 11.14.1 + MySQL 本机探针库）：空库重建 V1→V86 `OK migrations=86`；V67 存量库续迁至 V86 通过；V84 存量库 V85+V86 两步通过；全量重跑幂等 `migrations=0`。
+- **概览 SDK 端点资源治理（V85 + `perm_scan.py`）**：
+  - `whale-overview-sdk` 的 `OverviewController`（`GET {base-path}` / `GET {base-path}/nodes`）由 SDK 统一提供、挂载在 30 个宿主服务；`perm_scan.py` 的 `SDK_HOST_FEATURES` 增加第 4 元「未配置开关是否视为开启」，`whale-overview-sdk` 按 `@ConditionalOnProperty(matchIfMissing=true)` 语义仅显式 `false` 关闭，且要求宿主显式配置 `whale.overview.base-path`（未配置不算宿主），路径占位符展开为各宿主配置值；`whale-i18n-sdk` 仍要求 `enabled=true`。
+  - 新增 `V85__overview_sdk_resources.sql`：登记 30 个宿主 × 2 端点 = 60 条资源（`access_mode=AUTHENTICATED`、`visibility=INTERNAL`；端点权限由控制器内 provider 动态判定，资源层仅要求登录），并对既有启动上报生成的 `source=REPORT / access_mode=UNGOVERNED` 行执行 `UPDATE` 升级为 `MANIFEST / AUTHENTICATED`。
+  - 验证：覆盖门禁 2570 端点 / 资源种子 2569 条 / 已校验接口 2567 / 运行期首条命中 2567（PERMISSION 2298、AUTHENTICATED 111、INTERNAL 138、WHITELIST 20、ABAC 2）；V84 存量库升级后 `UNGOVERNED` 0 行；负向验证（临时迁移副本去掉 V85）覆盖门禁 rc=1（120 项失败：60 缺失资源行 + 60 运行期无命中）。
+- **mall 手工种子收编进 Flyway（V86）与种子门禁假绿修复**：
+  - 根因：商城 29 个 `sys:mall:*` 权限点只在手工脚本 `db/migration-5.94 ~ 5.100-mall*.sql`（不在迁移链，私有化不执行），V10 仅补 4 个活动/会员码、V69 仅补 7 个维护类码，其余 18 个仅作为字面量出现在 V10 授权清单与 V77 资源绑定中；`sys_resource_permission` 按 `perm_code` 逻辑关联 `sys_permission`，空库实测 34 行绑定（17 个码）悬空 → 资源驱动判权时绑定码不在权限全集，超管也无法命中 → 商城 17 个端点全员 403。同时 V10 的 `mall_admin`（`LIKE 'sys:mall:%'`）/ `mall_operator`（IN 清单）授权执行时多数 mall 码尚未入库（空库 0 行），且 15 条商城菜单（DIR 491 + 子菜单 492–505）从未入库。
+  - 门禁修复 `scripts/security/gen-perm-seeds.py`：`scan_seeds` 由「全文正则抓 `'(sys:...)'`」收紧为「只认真实 `INSERT [IGNORE] INTO sys_permission` 语句内字面量」（先剥离 `--` 行注释，感知单引号），避免角色授权/资源绑定里被引用的未入库权限码造成假绿；`INTEGRATION_RE` 兼容 `INSERT IGNORE`。负向验证：去掉 V86 的副本 rc=1（17 个码缺失，全部 `sys:mall:*`）；空迁移目录 / 空 backend 目录 rc=1（扫描对象为 0）；全仓通过 `[OK] 1024 个权限码与迁移种子一致`。
+  - 新增 `V86__mall_manual_seeds.sql`：① 29 个权限点（执行期 `MAX(id)+ROW_NUMBER()` 取号、按 `perm_code` 判重；空库新增 18 条，`sys_permission` 1011 → 1029）；② 角色授权（`tenant_admin` 全量 29、`mall_admin` 全量 `sys:mall:%`=29、`mall_operator` 运营子集 20，按 `(role_id, permission_id)` + MD5 派生主键幂等，覆盖所有租户同名角色）；③ 15 条管理端菜单（DIR「商城」`/mall` + 14 条子菜单，主键 MD5 派生、按 `(tenant_id, path)` 判重，平台租户 1 与存量业务租户各一份，子菜单父目录按 `(tenant_id, path='/mall', menu_type='DIR')` 查得，不硬编码 491）。
+  - 验证：空库 V1→V86 后 `sys:mall:*` 29 条、悬空资源绑定 34 → **0**、商城授权 78 行（29/29/20）、平台租户菜单 15 条（14 子菜单均挂同一 DIR，2 条详情路由 `visible=0`）；手工脚本已执行环境模拟（权限按旧固定 id 2200–2228 入库、平台仅旧 id 491/492 菜单、新增业务租户 id=2）：升级后权限仍 29 条无重复、平台补齐 13 条子菜单且全部挂旧目录 491、业务租户各自生成 15 条挂自有目录；V86 六条语句重复执行全部 `affected 0`（幂等）。
+- **门禁与单测复跑**：`check-resource-coverage.py` 通过（端点 2570 / 资源 2569 / 校验 2567 / 运行期命中 2567）；`gen-perm-seeds.py --check` 通过（1024 码）；`check-require-permission-retirement.py` 通过（0 文件 / 0 处）；`check-resource-observability.py` 通过（36 服务接线完整）；`check-internal-boundary.py` PASS（138 条 / 26 前缀，1 项既有 `alert` 告警）；`check-internal-token-clients.py` PASS（88 文件）；`check-frontend-perm-mapping.py` 通过（1051 码 / 709 前端引用 / 1051 项通过 0 FAIL）；`check-seed-coverage.py` PASS；`FlywayMigrationScriptTest` 7/7 绿（命名/版本严格递增/无破坏性语句/基线一致）；`gen-perm-seeds.py --check` 负向验证通过。
+- **遗留**：以上改动未触发 Java 业务逻辑变更（仅 SQL 迁移 + 扫描/门禁脚本），未起完整栈做运行期链路冒烟；`sys:mall:order:manage` 未在 V77 资源绑定中出现（仅种子与角色授权），是否为遗留死码待后续资源清单审查。
