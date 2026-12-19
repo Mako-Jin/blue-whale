@@ -16,7 +16,7 @@
 |---|---|---|
 | 进行中主线 | 0 | 3D 王城 S0–S9、支付阶段 1–6、自建 BI M0–M7a 均已收官（2026-12-13 复核） |
 | 待做事项 | 按条目见 §一 | 3D 0、支付 0、文件 0、ERP 0、**BI 0**（M0–M7a 与部署侧接入均已实测）；其余：制造线 2（CI 触发/并发档复测）、PDM 4（外部依赖）、视频/CRM 浏览器联调、OA M6 运营验证、达梦实机验证。**12-06～12-13 增量见 §1.2.7**（im/mail 全量重命名、王城 P5.x 拆分与视觉主题双线、i18n 27 应用全绿、12-13 CI 三处存量红灯收口） |
-| 阻塞 | 3 项开放（B6/B7/B8） | B1–B5、B9 已收口；B8 已由 12-09 真机门禁大幅缓解，只剩「真实网关下 WS 升级重测」 |
+| 阻塞 | 3 项开放（B6/B7/B8） | B1–B5、B9 已收口；B8 已由 12-09 真机门禁大幅缓解，**2026-12-19 Nginx/真实网关下 WS 升级重测已通过（`world-ws.mjs` 14/14 × 2 路径）**，只剩「1080p/独显档 ≥30fps 实测」 |
 | 已知 Bug / 缺陷 | 2 项已知未修 + 2 项长期限制（L1/L4） | D4/D5 为 12-07 新识别的 whale-im 日志/在线态问题（不影响功能，已定性）；D6（`world-perf-gate` 四项红）已于 12-09 收口；L2/L3/L5 均已核实 |
 | 工作区未提交 | 0（2026-12-13 复核） | HEAD `663cd5a3e`，`origin/main..HEAD`=0；12-06～12-13 重命名批次、王城拆分、BI 接入、CI 收口均已成批提交推送 |
 
@@ -139,7 +139,7 @@
 | B5 | ~~支付部署侧身份与租户白名单未下发~~ → **2026-12-03 已收口**：2026-12-02 配置落地（pay/mall issuer profile、compose 叠加、NetworkPolicy、验收脚本），2026-12-03 Docker 可用后完成实机取证——MySQL 8.4 + `issuer` profile 起 pay，`bw-pay-internal-boundary-smoke.py` **5/5**：无令牌 / 共享令牌 / 跨租户 / 缺租户头全 403，白名单租户 200 且业务码 0；被拒请求零落库。**共享令牌在 issuer 档确实失效**、**跨租户租户头确实被拒**，两条安全边界由实跑而非注释保证 | 中 → 已收口 | 支付内网鉴权 | 已解除（本机 Docker 29.9.2 即可复现，脚本用法见支付设计 §7.8） |
 | B6 | 蓝图 §十 五项待拍板 | 高 | M2 排期：目标形态、目标行业、移动端、试点客户、商城去留 | 产品/业务方决策 |
 | B7 | 外部集成凭据缺失（RSK-13） | 中 | 邮箱、支付、电子签、短信凭据未下发。**地图已解除**（2026-12-04：高德 Key 已通过管理页写入并完成 health/geocode/regeo/POI/route 冒烟，配额计数生效） | 其余四项按统一预检作业单处理，无凭据时 mock/降级并显式标注；地图随共用凭据预检复验 |
-| B8 | 3D 性能与真实联机无数据（R2/R3/RSK-02） | 中 → 低 | 3D M5 准入门槛（全城 30 处可进、1080p ≥30fps） | **2026-12-09 已大幅缓解**：集显真机门禁 `world-perf-gate` 全绿（438 DC / 649,963 tri / 37.0fps），首屏 `interactiveMs` 中位 1677ms（12-02 真机 5 次）；门禁口径已统一为 `performance-budget.json` 单一真源。**只剩**：1080p/独显档 ≥30fps 实测 + Nginx/真实网关下 WS 升级重测 |
+| B8 | 3D 性能与真实联机无数据（R2/R3/RSK-02） | 中 → 低 | 3D M5 准入门槛（全城 30 处可进、1080p ≥30fps） | **2026-12-09 已大幅缓解**：集显真机门禁 `world-perf-gate` 全绿（438 DC / 649,963 tri / 37.0fps），首屏 `interactiveMs` 中位 1677ms（12-02 真机 5 次）；门禁口径已统一为 `performance-budget.json` 单一真源。**只剩**：1080p/独显档 ≥30fps 实测；Nginx/真实网关下 WS 升级重测已于 2026-12-19 通过（`world-ws.mjs` 直连网关 8080 与经 Nginx `wss://app.localhost` 各 14/14） |
 | B9 | ~~ERP M6 收尾依赖外部能力：外部 BI 需 D14 拍板~~ → **2026-12-03 已收口（ERP 侧）**：交付只读数据集注册表 + 目录视图（V67）+ 5 个 `v_erp_bi_*` 数据集契约 + 只读账号收权模板；外部 BI 工具选型与连接改为实施阶段动作，不再阻塞 ERP 交付。报表定时推送已于 2026-12-02 收口。**2026-12-11 口径变更**：外部 BI 工具选型不再进行，改为**自建 `whale-bi`（9013 / `/bi/**` / `bluewhale_bi` / 前端 8124，REQ-FUNC-096）**，V67/V68 契约与收权模板原样复用为数据源接入标准；见 [自建 BI 平台计划](2026-12-11-self-hosted-bi-platform.md) | 中 | ~~外部 BI 接入~~ 已交付接入契约 | 工具选型由实施阶段决定 |
 
 > 风险登记册中处于「缓解中/开放」的 RSK-01/03/04/06/07/08/09/10/14/15/16/17/18/19 仍在持续跟踪，不单列为阻塞。
@@ -257,9 +257,9 @@
 1. **制造线 M1 残留 2 项动作**：`chain-smoke.yml` 待完整环境 Runner 触发；`report-concurrent.ps1` 并发档复测回填基线。熔断冒烟已于 2026-12-04 本机实跑 PASS。
 2. **PDM 4 项外部依赖**：CAD 插件本体、3D/Office 转换、ngram/OCR、真实联调（均需外部工程或部署单元）。
 3. **浏览器联调与运营验证**：whale-video 逐页点检、CRM 实机联调；OA M6 安全/性能加固与试点部门验证（音乐已逐页点检 + 先审后发切换）。
-4. **ERP 外部 BI**：已转自建 `whale-bi`（REQ-FUNC-096），M0–M7a 与部署接入全部交付，本节仅保留「`/bi/embed` 的 `frame-ancestors` 按分享级动态下发（需 envsubst）」这一非阻塞尾巴。
+4. **ERP 外部 BI**：已转自建 `whale-bi`（REQ-FUNC-096），M0–M7a 与部署接入全部交付；`/bi/embed` 的 `frame-ancestors` 按分享级动态下发已于 2026-12-19 收口（网关 `/bi/open/v1/embed/frame-ancestors` + Nginx `auth_request` 子请求动态下发，见 §八 第 37 条），无剩余项。
 5. **三员历史归档补签**：配签名密钥之前的历史批次不可追溯补签，审计时只做哈希与链值校验。
-6. **3D 准入门槛（受 B8 约束，已降级）**：1080p/独显档 ≥30fps 实测 + Nginx/真实网关下 WS 升级重测；集显门禁与首屏预算已真机取证。
+6. **3D 准入门槛（受 B8 约束，已降级）**：1080p/独显档 ≥30fps 实测（仍未取证）；Nginx/真实网关下 WS 升级重测已于 2026-12-19 完成（直连网关与 `wss://app.localhost` 各 14/14）；集显门禁与首屏预算已真机取证。
 7. **业务决策类（受 B6/B7 约束）**：蓝图 §十 五项拍板；邮箱/支付/电子签/短信凭据预检（地图已于 2026-12-04 完成配置与冒烟）。
 8. **国产库**：金仓已于 2026-12-02 实机跑通（25 模块 / 334 迁移）；**达梦仍未实机验证**（本机无环境）。
 9. **CI 终态**：HEAD `663cd5a3e` 触发的 5 个 workflow 全 success；`M1 Chain Smoke` 仍为 `if: vars.CHAIN_SMOKE_ENABLED` 跳过（需外部环境），Backend/World/Deploy 由路径过滤未触发，后续改动相应路径时需单独确认。
@@ -960,3 +960,26 @@
     新增门禁 `scripts/security/gen-perm-seeds.py --check`（真源只认 Flyway V 脚本，不连库），
     四类负向验证通过（正常 0／源码空 1／真源空 1／植入假码 1），已接 CI `permission-seed-coverage`。
     验证：库内权限码 212→807、V67 success、**链路冒烟 20/20**。
+
+37. **BI 嵌入 `frame-ancestors` 静态 `*` 不随分享域名白名单收紧；3D 联机未在 Nginx/真实网关下验过 WS 升级（2026-12-19）**。
+    ① `whale-bi` 新增领域工具 `BiFrameAncestors.policyOf(whitelist)`（恒含 `'self'`，域名按
+    `http(s)://<domain>:*` 展开、支持 `*.` 通配，非法条目丢弃防头注入，空名单 `'self'`）与
+    `BiOpenService.embedFrameAncestors(shareCode)`（分享缺失/停用/过期/匿名且白名单空 → `'none'` 失败关闭）；
+    新端点 `GET /bi/open/v1/embed/frame-ancestors` 从 `X-Bi-Original-Uri`（或 `?code=`）解析分享码，
+    返回 `X-Bi-Frame-Ancestors` 响应头；资源治理失败关闭同步新增
+    `V88__bi_embed_frame_ancestors_resource.sql`（`WHITELIST/INTERNAL`，v2 清单格式，`MAX(id)+ROW_NUMBER()` 取号；
+    初版单列 `SELECT base.max_id + 1` 不被 `perm_scan` 识别 → 门禁报 2 项 FAIL，改写后通过）。
+    Nginx `micro-frontend.conf`：内部子请求 `/_bi_embed_frame_ancestors` 把 `$request_uri` 以 `X-Bi-Original-Uri`
+    透传给网关；`/bi/embed` location 用 `auth_request` + `auth_request_set $upstream_http_x_bi_frame_ancestors`
+    取回，经 `map` 空值映射 `'none'` 后 `add_header Content-Security-Policy "frame-ancestors $bi_frame_ancestors" always`；
+    因 `add_header` 不继承，显式重写 HSTS/nosniff/`Referrer-Policy: strict-origin`，**故意不发 `X-Frame-Options`**。
+    验证：空库 Flyway V1→V88 通过（88 migrations，V88 行 id=2570 落库）；动态头实测——合法分享 →
+    `'self' http://127.0.0.1:* https://127.0.0.1:* http://localhost:* https://localhost:*`、未知分享/停用/过期 → `'none'`、
+    白名单改 `*.example.com` 即时生效、撤销即时变 `'none'`（库内已复原）；`bi-embed-chain-smoke.py` 16/16；
+    `bi-embed-360.mjs` 8/8（场景 3 已适配：evil.localhost 被 CSP 直接拦截、嵌入页不加载，断言「frame 未出现 + 无图表数据」）；
+    `BiFrameAncestorsTest` 4/4、whale-bi 154/154；`check-resource-coverage.py` 全绿（2571 端点 / 2570 种子 / 2568 校验）。
+    ② 3D 联机（R3）：`micro-frontend.conf` 增加 `location ~ ^/im/(?:ws|world)(?=/|$)` 透传 `Upgrade`/`Connection` 到网关；
+    顺带修复 `scripts/dev/build-service-images.sh` 取 jar 改 `ls -t`（原字典序 `head -1` 取到改名前的旧 `whale-im.jar`，
+    镜像内 `spring.application.name=whale-im`，网关 `lb:ws://whale-service-im` 无实例，WS 握手超时）；发布 Nacos 网关路由制品；
+    `world-ws.mjs` 直连 `ws://127.0.0.1:8080` 与经 Nginx `wss://app.localhost` 各 14/14 PASS（连前清空残留 `whale:im:ticket:*`）。
+    注：Windows 不解析 `*.localhost`，本机验证用 `curl --resolve` / Node `--require dns_patch.js`。

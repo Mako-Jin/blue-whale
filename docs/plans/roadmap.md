@@ -324,7 +324,7 @@
 - [x] ~~邮件服务 `whale-service-mail` M0（Wave 5.89）~~ → [计划](2026-11-06-wave5.89-mail-service-m0.md)（决策背景：自建邮件系统 → [2026-11-06 方案](2026-11-06-mail-server-and-map-service.md)）✅ 2026-11-06
 - [x] ~~地图服务 `whale-map` M0 + 电子围栏 M1 + 前端 kit（Wave 5.91–5.93）~~ → [M0](2026-11-06-wave5.91-map-service-m0.md) / [M1](2026-11-06-wave5.92-map-fence-m1.md) / [前端 kit](2026-11-06-wave5.93-map-frontend-kit.md)（多供应商兼容选型见 [决策方案](2026-11-06-mail-server-and-map-service.md)）✅ 2026-11-06
 - [x] **论坛 `whale-forum`（鲸议台，REQ-FUNC-095 / ARCH-027 / SEC-037）**：2D 功能规格 v1.3（含落码修订）→ [规格](../requirements/2026-11-12-forum-2d-functional-spec-v1.3.md)；2026-11-12 多批落码（单测 149+，含热榜 7d 单档 / `fm_thread_view` 落库去重 / 积分对齐商城账本）；2026-11-13 网关 `/forum/**` 路由 + 白名单 + ticket 守卫，界面冒烟 `scripts/forum-smoke.py` 188+6 全绿（默认限流）✅ 2026-11-12/13
-- [x] **IM 与 3D 城联机**：`whale-service-im` 走 `--profile collab` 起；`/im/world` 白名单 + ticket 守卫（`whale:im:ticket:<uuid>`）；联机冒烟 `e2e/tools/world-ws.mjs` 14 项；**遗留**：vite preview(8125) 不转发 WS 升级，真实部署联机须在 Nginx + 网关环境重测（已登记蓝图 R3）✅ 2026-11-13
+- [x] **IM 与 3D 城联机**：`whale-service-im` 走 `--profile collab` 起；`/im/world` 白名单 + ticket 守卫（`whale:im:ticket:<uuid>`）；联机冒烟 `e2e/tools/world-ws.mjs` 14 项；**R3 已于 2026-12-19 在 Nginx + 真实网关环境重测通过**（`micro-frontend.conf` 增 `location ~ ^/im/(?:ws|world)(?=/|$)` 透传 WS 升级到网关；`world-ws.mjs` 直连网关 `ws://127.0.0.1:8080` 与经 Nginx `wss://app.localhost` 各 14/14）✅ 2026-12-19
 
 ### 14.2 权限中心扩展（Wave 6.x，2026-11-12 立项）
 
@@ -382,7 +382,7 @@
     （原为 `whale-services/whale-job|workflow`，与真实目录 `whale-service-job|workflow` 不符，镜像构建必失败）。
   - R9 前端欠账：续期路径已是 `/auth/v1/refresh`（`shared-packages/http`）；`@RequireReauth` 端点仅在 auth 管理端，
     admin 已接 `onReauthRequired`，其余子应用无 step-up 端点，不做空接线。
-- [ ] **M2 前置**：R3 3D 联机在 Nginx + 真实网关重测 WS 升级；R6 至少 1 个国产库跑通 auth + 一个业务域
+- [ ] **M2 前置**：~~R3 3D 联机在 Nginx + 真实网关重测 WS 升级~~（已完成 2026-12-19：`world-ws.mjs` 经 Nginx `wss://app.localhost` 与直连网关各 14/14）；R6 至少 1 个国产库跑通 auth + 一个业务域
 - [ ] 待拍板（蓝图 §十）：目标形态 / 目标行业 / 移动端口径 / 试点客户 / 商城是否停投
 
 ---

@@ -525,6 +525,7 @@ whale-bi：校验 dashboard 可见性 + 解析 auth data-scope
 11. 门禁：后端 41 单测 + Checkstyle；前端 lint / 48 单测 / build；API 漂移、权限映射、qiankun、
     长 ID、JSON ID、号段、Redis 绑定、文档一致性；真实 MySQL + Redis 端到端 38 项断言。
 
-> M3 已知边界：`bi_query_log` 审计落库、CSP `frame-ancestors` 下发、JS SDK（高度/主题透传）、
-> AppKey 换票留到后续；滑动窗口限流已在 M4 落地（Redis ZSET）。开放应用的数据集白名单当前填数据集 ID，管理页暂无下拉选择器。
+> M3 已知边界：`bi_query_log` 审计落库、JS SDK（高度/主题透传）、
+> AppKey 换票留到后续（CSP `frame-ancestors` 已按分享域名白名单动态下发，2026-12-19 收口：Nginx `auth_request` 子请求
+> `/_bi_embed_frame_ancestors` → `GET /bi/open/v1/embed/frame-ancestors` → `X-Bi-Frame-Ancestors` 响应头）；滑动窗口限流已在 M4 落地（Redis ZSET）。开放应用的数据集白名单当前填数据集 ID，管理页暂无下拉选择器。
 > 真实 MySQL + Redis 联调见 M3 交付记录 §三。

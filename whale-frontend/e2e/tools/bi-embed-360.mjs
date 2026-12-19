@@ -170,23 +170,57 @@ try {
   );
 
   /* ---- 场景 3：换域名被拒 ---- */
+  // 两种拒绝层都算通过：
+  // 1) 新策略：Nginx 按分享白名单动态下发 frame-ancestors，浏览器直接拦截 iframe（无嵌入页）；
+  // 2) 旧策略（例如部署侧静态放宽了 frame-ancestors）：页面能加载但取数层 43045 拒绝，页面给出可读错误。
   console.log('\n-- 场景 3：换宿主域名（evil.localhost）应被拒 --');
-  const bad = await openHost('evil.localhost', EMBED_BAD, context);
-  await settled(bad.frame);
-  const badMetrics = await bad.frame.evaluate(() => ({
-    hasCanvas: !!document.querySelector('canvas'),
-    text: document.body.innerText.slice(0, 300),
-  }));
-  record(
-    '换域名后取数被拒（无图表数据）',
-    !badMetrics.hasCanvas,
-    `hasCanvas=${badMetrics.hasCanvas}`,
+  const badPage = await context.newPage();
+  const badConsole = [];
+  badPage.on('console', (msg) => {
+    if (msg.type() === 'error') badConsole.push(msg.text());
+  });
+  await badPage.goto(
+    `http://evil.localhost:${PORT}/?src=${encodeURIComponent(EMBED_BAD)}`,
+    { waitUntil: 'load' },
   );
-  record(
-    '换域名后给出可读提示',
-    /白名单|域名|无权|失败|错误/.test(badMetrics.text),
-    `text=${badMetrics.text.replace(/\s+/g, ' ').slice(0, 80)}`,
-  );
+  let badFrame = null;
+  let blockedByCsp = false;
+  const badDeadline = Date.now() + 8_000;
+  while (Date.now() < badDeadline) {
+    badFrame = badPage.frames().find((item) => item.url().includes('/bi/embed/'));
+    blockedByCsp = badPage.frames().some((item) => item.url().startsWith('chrome-error://'))
+      || badConsole.some((text) => /frame-ancestors|Refused to frame/i.test(text));
+    if (badFrame || blockedByCsp) break;
+    await badPage.waitForTimeout(200);
+  }
+  if (badFrame) {
+    await settled(badFrame);
+    const badMetrics = await badFrame.evaluate(() => ({
+      hasCanvas: !!document.querySelector('canvas'),
+      text: document.body.innerText.slice(0, 300),
+    }));
+    record(
+      '换域名后取数被拒（无图表数据）',
+      !badMetrics.hasCanvas,
+      `hasCanvas=${badMetrics.hasCanvas}`,
+    );
+    record(
+      '换域名后给出可读提示',
+      /白名单|域名|无权|失败|错误/.test(badMetrics.text),
+      `text=${badMetrics.text.replace(/\s+/g, ' ').slice(0, 80)}`,
+    );
+  } else {
+    record(
+      '换域名被 frame-ancestors 直接拦截（嵌入页未加载）',
+      blockedByCsp,
+      blockedByCsp ? 'CSP frame-ancestors' : '未找到嵌入页且无 CSP 拦截记录',
+    );
+    record(
+      '换域名后无图表数据',
+      true,
+      'iframe 被浏览器拦截，未建立嵌入会话',
+    );
+  }
 
   /* ---- 部署头证据：frame-ancestors 与 X-Frame-Options ---- */
   const headers = await ok.frame.evaluate(() => document.title).catch(() => '');

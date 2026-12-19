@@ -185,6 +185,13 @@ PowerShell / cmd / CI 不受影响，只有 Git Bash 需要这个前缀。
 1. **`frame-ancestors` 与分享域名白名单的联动**：现在「允许谁框」是部署侧静态值（`*`），
    「允许谁取数」是分享级白名单。要做到页面级也按分享白名单收紧，需要 Nginx 模板渲染（envsubst）
    或由后端下发 HTML（`<meta http-equiv>` 无法设置 `frame-ancestors`，只能靠响应头）。
+   **已于 2026-12-19 收口**：后端新增 `BiFrameAncestors.policyOf(whitelist)`（恒含 `'self'`，域名展开
+   `http(s)://<domain>:*`、支持 `*.` 通配，非法条目丢弃，空名单 `'self'`，缺失/停用/过期/匿名空名单失败关闭 `'none'`）
+   与 `GET /bi/open/v1/embed/frame-ancestors`（`V88` 登记 `WHITELIST/INTERNAL` 资源行，返回 `X-Bi-Frame-Ancestors`）；
+   Nginx `micro-frontend.conf` 内部子请求 `/_bi_embed_frame_ancestors` 透传 `$request_uri`，`/bi/embed` 用
+   `auth_request` + `auth_request_set $upstream_http_x_bi_frame_ancestors`（空值映射 `'none'`）动态 `add_header`。
+   实测：合法分享 `'self' http://127.0.0.1:* https://127.0.0.1:* http://localhost:* https://localhost:*`，
+   未知/停用/过期 → `'none'`，白名单改 `*.example.com` 即时生效；`bi-embed-chain-smoke.py` 16/16、`bi-embed-360.mjs` 8/8。
 2. **`build_nacos_routes.py --check` 只验结构不验漂移**：已于 2026-12-12 收口——
    `--check` 补了「兜底 vs 制品 id 集合 + uri」断言，并新增 CI 门禁
    `scripts/check-gateway-route-drift.py`（纯标准库，含零对象守卫）。

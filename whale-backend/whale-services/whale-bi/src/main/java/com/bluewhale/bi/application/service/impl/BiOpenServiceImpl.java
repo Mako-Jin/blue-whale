@@ -38,6 +38,7 @@ import com.bluewhale.bi.domain.repository.BiDatasourceRepository;
 import com.bluewhale.bi.domain.repository.BiOpenAppRepository;
 import com.bluewhale.bi.domain.repository.BiShareRepository;
 import com.bluewhale.bi.domain.scope.BiScopeRules;
+import com.bluewhale.bi.domain.security.BiFrameAncestors;
 import com.bluewhale.bi.domain.security.BiHmacSigner;
 import com.bluewhale.bi.domain.security.BiSecretCipher;
 import com.bluewhale.bi.domain.security.BiTicketStore;
@@ -277,6 +278,24 @@ public class BiOpenServiceImpl implements BiOpenService {
             view.setDatasets(sanitizeDatasets(snapshot.path("datasets")));
             return view;
         });
+    }
+
+    @Override
+    public String embedFrameAncestors(String shareCode) {
+        if (!StringUtils.hasText(shareCode)) {
+            return BiFrameAncestors.NONE;
+        }
+        BiShare share = shareRepository.findByCode(shareCode.trim()).orElse(null);
+        if (share == null || share.getStatus() != STATUS_ENABLED) {
+            return BiFrameAncestors.NONE;
+        }
+        if (share.getExpireAt() != null && share.getExpireAt().isBefore(LocalDateTime.now())) {
+            return BiFrameAncestors.NONE;
+        }
+        if (share.getAnonymous() == 1 && !StringUtils.hasText(share.getDomainWhitelist())) {
+            return BiFrameAncestors.NONE;
+        }
+        return BiFrameAncestors.policyOf(share.getDomainWhitelist());
     }
 
     @Override

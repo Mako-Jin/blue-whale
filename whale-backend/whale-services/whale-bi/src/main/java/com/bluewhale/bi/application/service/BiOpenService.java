@@ -53,4 +53,15 @@ public interface BiOpenService {
      */
     DashboardDataView embedData(String shareCode, EmbedAccessCommand command, String clientIp,
                                 String userAgent, String headerOrigin);
+
+    /**
+     * 计算嵌入页 {@code frame-ancestors}（供 Nginx 子请求动态下发 CSP 响应头）。
+     *
+     * <p>分享不存在、已撤销、已过期或匿名配置缺少白名单时返回 {@code 'none'}（失败关闭）；
+     * 正常分享返回同源 + 域名白名单对应的 host-source 列表。</p>
+     *
+     * @param shareCode 分享编码
+     * @return CSP frame-ancestors 取值
+     */
+    String embedFrameAncestors(String shareCode);
 }
