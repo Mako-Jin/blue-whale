@@ -2,8 +2,9 @@
 # M1 压测基线 3/3：并发报工
 #
 # 口径：对同一个已派工的 MES 任务，按 1 / 5 / 20 三档并发持续调用
-#       POST /mes/execution/report（每档 20 次/并发），统计单次 HTTP 往返 P50/P95/P99
-#       与失败数。任务需满足：已派工且累计可报数量 ≥ 并发数 × 每并发次数 × 单次报工数量。
+#       POST /mes/v1/execution/report（每档 20 次/并发），统计单次 HTTP 往返 P50/P95/P99
+#       与失败数。任务需满足：已派工且累计可报数量 ≥ 各档并发之和 × 每并发次数 × 单次报工数量
+#       （默认并发 1+5+20=26，26×20×1=520——不是最大档 20×20=400）。
 #
 # 用法：
 #   pwsh -File scripts/perf/report-concurrent.ps1 -TaskId 123 -QuantityPerReport 1
@@ -33,7 +34,7 @@ if ($TaskId -le 0) {
     Write-Host 'SKIP 未提供 -TaskId。请先准备一张已派工的 MES 任务（可用 bw-chain-2 生成），再传入任务 ID。'
     exit 0
 }
-$required = ($ConcurrencyLevels | Measure-Object -Maximum).Maximum * $RunsPerWorker * $QuantityPerReport
+$required = ($ConcurrencyLevels | Measure-Object -Sum).Sum * $RunsPerWorker * $QuantityPerReport
 Write-Host "任务 $TaskId 需要累计可报数量不少于 $required（超报会按失败计入 errors）"
 
 $cred = Get-SmokeAdminCredential
@@ -71,7 +72,7 @@ foreach ($level in $ConcurrencyLevels) {
                 $watch = [System.Diagnostics.Stopwatch]::StartNew()
                 try {
                     $result = Invoke-RestMethod -Method Post `
-                        -Uri "$baseUri/mes/execution/report" `
+                        -Uri "$baseUri/mes/v1/execution/report" `
                         -Headers $headers `
                         -ContentType 'application/json;charset=utf-8' `
                         -Body ([System.Text.Encoding]::UTF8.GetBytes($body))

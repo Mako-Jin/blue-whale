@@ -1,7 +1,7 @@
 # M1 压测基线（P0 验收口径）
 
 > 立项：2026-11-19 ｜ 依据：[M1 制造链闭环执行计划](../plans/2026-11-19-m1-manufacturing-chain-closure.md) M-D
-> 状态：脚本与口径已落地；**2026-11-19 已在本机完整环境完成首轮实测**，数据见下表。
+> 状态：脚本与口径已落地；**2026-11-19 已在本机完整环境完成首轮实测**；**并发报工已于 2026-12-19 按原子累加修复后口径复测回填（§二.3）**。
 
 ## 一、口径
 
@@ -38,9 +38,9 @@
 
 ### 3. 并发报工
 
-- 接口：`POST /mes/execution/report`，同一已派工任务，并发 1 / 5 / 20，每并发 20 次
-- 脚本：`scripts/perf/report-concurrent.ps1 -TaskId <id> -QuantityPerReport 1`
-- 前置：任务已派工且累计可报数量 ≥ 20×20×单次报工数量（默认 400），否则超报失败会污染样本
+- 接口：`POST /mes/v1/execution/report`，同一已派工任务，并发 1 / 5 / 20，每并发 20 次
+- 脚本：`scripts/perf/prepare-report-task.ps1 -Planned 700`（造已派工任务）→ `scripts/perf/report-concurrent.ps1 -TaskId <id> -QuantityPerReport 1`
+- 前置：任务已派工且累计可报数量 ≥ 各档并发之和 × 每并发次数 × 单次报工数量（默认 `(1+5+20)×20×1=520`，不是最大档 `20×20=400`），否则超报失败会污染样本
 - 结果：
 
 | 场景 | 成功样本 | 失败 | P50(ms) | P95(ms) | P99(ms) | 均值(ms) |
@@ -58,20 +58,37 @@
 > （`MesWorkOrderTaskMapper#accumulateReport`），不再走「读-改-写 + 乐观锁」，冲突从根上消除，
 > 也不再需要客户端重试。SQL 层 A/B（20 并发 × 20 次、每次 1 件、已派工 400）：
 > 旧写法成功 22/400（5.5%），新写法 400/400（100%）。
-> 上表的 HTTP 并发档数据仍是修复前实测，需在完整环境用 `scripts/perf/report-concurrent.ps1` 复测后另行回填，
-> 不要把 SQL 层探针结果直接当成 HTTP 基线。
+> 上表为修复前实测（乐观锁冲突口径），保留作对照。SQL 层探针结果不替代 HTTP 基线；
+> **2026-12-19 已在完整环境按修复后口径完成 HTTP 全链路复测**，结果如下（当前基线）：
+>
+> | 场景 | 成功样本 | 失败 | P50(ms) | P95(ms) | P99(ms) | 均值(ms) |
+> | --- | --- | --- | --- | --- | --- | --- |
+> | 并发报工 concurrency=1（2026-12-19） | 20 | 0 | 49.0 | 63.5 | 142.8 | 55.2 |
+> | 并发报工 concurrency=5（2026-12-19） | 100 | 0 | 73.8 | 166.3 | 334.4 | 89.6 |
+> | 并发报工 concurrency=20（2026-12-19） | 400 | 0 | 423.5 | 739.5 | 915.1 | 397.3 |
+>
+> 复测说明：同一已派工任务（`-Planned 700`，共 520 次报工 `520 成功 / 0 失败`，库内 `mes_ex_production_report`
+> 520 行、累计 520 件），并发 20 档成功率由 26% → **100%**，不再出现乐观锁冲突。
+> 复测同时修掉脚本两处缺陷（不修则测不出有效数据，见工作空间总账 §八 第 40 条）：
+> ① 报工路径缺版本段（`/mes/execution/report` → `/mes/v1/execution/report`；控制器为 `/mes/v{version}/execution` + `version=1`，
+> 旧路径 0/520 全 404「资源不存在」）；② 前置容量校验按最大档 `20×20=400` 而非各档之和 `(1+5+20)×20=520`，
+> 首跑 500 件任务因此触顶产生 22 个假失败。另新增 `scripts/perf/prepare-report-task.ps1` 专造已派工任务
+> （`bw-chain-2` 会把任务跑成 COMPLETED，无法留给压测）。
 
 ### 执行环境
 
 - 2026-11-19，本机 Docker Desktop（VM 6GB）+ 宿主机 MySQL 8 / Nacos；
 - 容器：gateway(8080)、auth(8081)、ERP(9001)、MES(9002)，均由当前源码重建镜像；
+- 2026-12-19 复测环境：Windows + Docker Desktop（VM 可用内存 ~5.9GB，各服务 `mem_limit` 900m）+ 宿主 MySQL **8.0.45** +
+  宿主 Nacos + `bw-redis` 容器；gateway(8080) / auth(8081) / ERP(9001) / MES(9002) 均由当日源码 `clean package`
+  重打镜像（ERP 68 / MES 12 迁移，空库首建）；同机单任务串行压测，未清空宿主其它负载；
 - 数据来源：链上冒烟与压测同环境，非生产库。
 
 ## 三、执行步骤
 
 1. 起服 gateway / auth / ERP / MES，准备一名管理员（`SMOKE_PASSWORD`）。
 2. 执行权限判定与分页两组读压测（互不影响，可连续执行）。
-3. 用 `scripts/smoke/bw-chain-2-erp-mes-erp.ps1` 生成一张已派工任务，取任务 ID 后执行并发报工。
+3. 准备一张已派工且累计可报数量 ≥ 520 的 MES 任务：`scripts/perf/prepare-report-task.ps1 -Planned 700`（走 ERP 建单/下达/领料到 MES 拆分/派工/开工，不报工完工），取输出 `TASK_ID` 后执行 `report-concurrent.ps1`。
 4. 把脚本输出的 Markdown 行替换上表「待回填」行，并在提交信息中注明机器规格与中间件版本。
 5. 任一组出现失败样本或 P95 明显高于历史基线时，先排查环境（连接池、GC、锁等待），不要直接改基线数字。
 
