@@ -123,8 +123,13 @@ if ((Test-Path -LiteralPath $catalogPath) -and $serviceRoots.Count -gt 0) {
         ''
     }
 
+    # 仅统计含 pom.xml 的真实模块目录：mvn 在工作区根/父目录误跑留下的 target/ 残留、
+    # 改名后遗留的纯构建输出目录（如旧 whale-map/target）不是服务，否则门禁会误报
+    # 「service-catalog 缺少 target 的主表行」这类假红（2026-12-15 起实际发生）。
     foreach ($svcRoot in $serviceRoots) {
-    foreach ($svcDir in (Get-ChildItem -LiteralPath $svcRoot -Directory)) {
+    foreach ($svcDir in (Get-ChildItem -LiteralPath $svcRoot -Directory | Where-Object {
+        Test-Path -LiteralPath (Join-Path $_.FullName 'pom.xml')
+    })) {
         $svcName = $svcDir.Name                          # 例：whale-mes
         $catalogName = if ($catalogAliases.ContainsKey($svcName)) { $catalogAliases[$svcName] } else { $svcName }
         $migrationDir = Join-Path $svcDir.FullName 'src/main/resources/db/migration'

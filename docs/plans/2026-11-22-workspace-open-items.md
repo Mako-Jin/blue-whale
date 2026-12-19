@@ -990,3 +990,10 @@
     D5 回执日志误导由 `7fafaaadf`（2026-12-07）修复：`receiptClient.reportDelivered` 已移出投递 try，独立 catch
     记「送达回执上报失败（消息已投递）」。两处均在 HEAD 中且有单测守卫
     （`WsSessionRegistryTest` 8/8、`ImNotifyServiceTest` 7/7，2026-12-19 离线复跑通过），仅总账 §三 未随修复回填。
+
+39. **文档一致性门禁因构建残留目录假红（2026-12-19）**。
+    现象：`scripts/check-doc-consistency.ps1` 报 3 项 `service-catalog.md 缺少 target / whale-map 的主表行`。
+    真因：`whale-apps/target`、`whale-services/target`（12-15 mvn 误在父目录运行留下的 checkstyle 输出）与改名后
+    遗留的纯 `target/` 目录 `whale-services/whale-map`（303 个类/配置全在 target 下，零跟踪文件）被当成服务模块。
+    修法：清理三处残留目录；门禁枚举收紧为「含 `pom.xml` 的目录」。验证：清理后 `DOC-CONSISTENCY-PASS`（rc=0）；
+    负向临时新增无目录行的 `zz-doc-gate-probe/pom.xml` 模块 → `FAIL（1 项）` rc=1，移除后恢复 PASS。
