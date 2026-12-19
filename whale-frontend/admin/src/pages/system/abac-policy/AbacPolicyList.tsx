@@ -293,10 +293,7 @@ export default function AbacPolicyList() {
                 name: 'keyword',
                 label: t('systemOps.common.keyword'),
                 element: (
-                  <Input
-                    allowClear
-                    placeholder={t('systemOps.abacPolicy.search.placeholder')}
-                  />
+                  <Input allowClear placeholder={t('systemOps.abacPolicy.search.placeholder')} />
                 ),
               },
               {
@@ -373,9 +370,7 @@ export default function AbacPolicyList() {
           <Form.Item
             name="resourcePattern"
             label={t('systemOps.abacPolicy.field.pattern')}
-            rules={[
-              { required: true, message: t('systemOps.abacPolicy.field.patternRequired') },
-            ]}
+            rules={[{ required: true, message: t('systemOps.abacPolicy.field.patternRequired') }]}
             extra={t('systemOps.abacPolicy.field.patternExtra')}
           >
             <Input maxLength={191} placeholder="data:crm:customer" style={{ width: 280 }} />
@@ -426,10 +421,7 @@ export default function AbacPolicyList() {
           >
             <InputNumber min={0} style={{ width: 120 }} />
           </Form.Item>
-          <Form.Item
-            name="status"
-            label={t('systemOps.abacPolicy.field.status')}
-          >
+          <Form.Item name="status" label={t('systemOps.abacPolicy.field.status')}>
             <Select options={statusOptions} style={{ width: 120 }} />
           </Form.Item>
         </Space>
@@ -440,10 +432,7 @@ export default function AbacPolicyList() {
         >
           <Input.TextArea rows={3} placeholder='{"deptScope":"SELF"}' />
         </Form.Item>
-        <Form.Item
-          name="description"
-          label={t('systemOps.abacPolicy.field.description')}
-        >
+        <Form.Item name="description" label={t('systemOps.abacPolicy.field.description')}>
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
       </FormModal>

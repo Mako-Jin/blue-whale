@@ -104,9 +104,7 @@ function normalizePath(path?: string): string {
     return '';
   }
   const normalized = path.replace(/v\{version\}/g, 'v1');
-  return normalized.length > 1 && normalized.endsWith('/')
-    ? normalized.slice(0, -1)
-    : normalized;
+  return normalized.length > 1 && normalized.endsWith('/') ? normalized.slice(0, -1) : normalized;
 }
 
 function formatSchema(schema?: Record<string, unknown>): string {
@@ -287,13 +285,19 @@ export default function OpenApiDocDrawer({
   };
 
   const paramColumns: TableProps<OpenApiParameter>['columns'] = [
-    { title: t('resource.docView.paramName'), dataIndex: 'name', width: 150, render: (v) => v || '-' },
+    {
+      title: t('resource.docView.paramName'),
+      dataIndex: 'name',
+      width: 150,
+      render: (v) => v || '-',
+    },
     { title: t('resource.docView.paramIn'), dataIndex: 'in', width: 90, render: (v) => v || '-' },
     {
       title: t('resource.docView.paramRequired'),
       dataIndex: 'required',
       width: 80,
-      render: (v: boolean | undefined) => (v ? t('resource.docView.yes') : t('resource.docView.no')),
+      render: (v: boolean | undefined) =>
+        v ? t('resource.docView.yes') : t('resource.docView.no'),
     },
     {
       title: t('resource.docView.paramType'),

@@ -53,9 +53,7 @@ export interface AbacPolicyPageParams {
 }
 
 /** 分页查询数据策略 */
-export function pageAbacPolicies(
-  params: AbacPolicyPageParams,
-): Promise<PageResult<AbacPolicyVO>> {
+export function pageAbacPolicies(params: AbacPolicyPageParams): Promise<PageResult<AbacPolicyVO>> {
   return get<PageResult<AbacPolicyVO>>('/auth/v1/abac/policy/page', { ...params });
 }
 

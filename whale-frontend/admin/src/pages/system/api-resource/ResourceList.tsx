@@ -378,7 +378,10 @@ export default function ResourceList() {
         </Col>
         <Col span={8}>
           <Card size="small">
-            <Statistic title={t('resource.stats.neverReported')} value={stats?.neverReported ?? 0} />
+            <Statistic
+              title={t('resource.stats.neverReported')}
+              value={stats?.neverReported ?? 0}
+            />
           </Card>
         </Col>
       </Row>
@@ -388,7 +391,10 @@ export default function ResourceList() {
           <Select
             value={docMode}
             style={{ width: 280 }}
-            options={DOC_MODES.map((mode) => ({ value: mode, label: t(`resource.doc.mode.${mode}`) }))}
+            options={DOC_MODES.map((mode) => ({
+              value: mode,
+              label: t(`resource.doc.mode.${mode}`),
+            }))}
             onChange={(value) => setDocMode(value)}
             disabled={!canSync}
           />
@@ -421,9 +427,7 @@ export default function ResourceList() {
               {
                 name: 'serviceName',
                 label: t('resource.search.service'),
-                element: (
-                  <Input allowClear placeholder={t('resource.search.servicePlaceholder')} />
-                ),
+                element: <Input allowClear placeholder={t('resource.search.servicePlaceholder')} />,
               },
               {
                 name: 'resourceType',
@@ -464,9 +468,7 @@ export default function ResourceList() {
               {
                 name: 'keyword',
                 label: t('resource.search.keyword'),
-                element: (
-                  <Input allowClear placeholder={t('resource.search.keywordPlaceholder')} />
-                ),
+                element: <Input allowClear placeholder={t('resource.search.keywordPlaceholder')} />,
               },
               {
                 name: 'docView',
@@ -533,10 +535,7 @@ export default function ResourceList() {
             label={t('resource.whitelist.remark')}
             rules={[{ required: true, message: t('resource.whitelist.remarkRequired') }]}
           >
-            <Input.TextArea
-              rows={3}
-              placeholder={t('resource.whitelist.remarkPlaceholder')}
-            />
+            <Input.TextArea rows={3} placeholder={t('resource.whitelist.remarkPlaceholder')} />
           </Form.Item>
         </Form>
       </Modal>

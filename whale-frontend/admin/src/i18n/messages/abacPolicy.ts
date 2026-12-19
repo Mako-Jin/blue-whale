@@ -14,7 +14,8 @@ export const abacPolicyMessages = defineMessages(
     'systemOps.abacPolicy.deleteSuccess': '数据策略已删除',
     'systemOps.abacPolicy.loadFailed': '加载数据策略失败',
     'systemOps.abacPolicy.search.placeholder': '策略编码 / 名称 / 主体值',
-    'systemOps.abacPolicy.confirm.delete': '确认删除该数据策略？删除后对应数据对象将失去该条授权或拒绝规则。',
+    'systemOps.abacPolicy.confirm.delete':
+      '确认删除该数据策略？删除后对应数据对象将失去该条授权或拒绝规则。',
     'systemOps.abacPolicy.col.code': '策略编码',
     'systemOps.abacPolicy.col.name': '策略名称',
     'systemOps.abacPolicy.col.pattern': '资源模式',
@@ -31,7 +32,8 @@ export const abacPolicyMessages = defineMessages(
     'systemOps.abacPolicy.field.nameRequired': '请输入策略名称',
     'systemOps.abacPolicy.field.pattern': '资源模式',
     'systemOps.abacPolicy.field.patternRequired': '请输入资源模式',
-    'systemOps.abacPolicy.field.patternExtra': '如 data:crm:customer、data:crm:* 或 *（全部数据资源）',
+    'systemOps.abacPolicy.field.patternExtra':
+      '如 data:crm:customer、data:crm:* 或 *（全部数据资源）',
     'systemOps.abacPolicy.field.action': '动作',
     'systemOps.abacPolicy.field.actionRequired': '请选择动作',
     'systemOps.abacPolicy.field.actionExtra': '* 表示任意动作',
@@ -39,7 +41,8 @@ export const abacPolicyMessages = defineMessages(
     'systemOps.abacPolicy.field.subjectTypeRequired': '请选择主体类型',
     'systemOps.abacPolicy.field.subjectValue': '主体值',
     'systemOps.abacPolicy.field.subjectValueRequired': '请输入主体值',
-    'systemOps.abacPolicy.field.subjectValueExtra': '角色编码 / 用户 ID / 部门 ID；* 表示该类型下任意主体',
+    'systemOps.abacPolicy.field.subjectValueExtra':
+      '角色编码 / 用户 ID / 部门 ID；* 表示该类型下任意主体',
     'systemOps.abacPolicy.field.effect': '效果',
     'systemOps.abacPolicy.field.effectRequired': '请选择效果',
     'systemOps.abacPolicy.field.effectExtra': 'DENY 优先于 ALLOW；无任何 ALLOW 命中时默认拒绝',
@@ -71,7 +74,8 @@ export const abacPolicyMessages = defineMessages(
     'systemOps.abacPolicy.deleteSuccess': 'Data policy deleted',
     'systemOps.abacPolicy.loadFailed': 'Failed to load data policies',
     'systemOps.abacPolicy.search.placeholder': 'Policy code / name / subject value',
-    'systemOps.abacPolicy.confirm.delete': 'Delete this data policy? The data object will lose this allow/deny rule.',
+    'systemOps.abacPolicy.confirm.delete':
+      'Delete this data policy? The data object will lose this allow/deny rule.',
     'systemOps.abacPolicy.col.code': 'Policy Code',
     'systemOps.abacPolicy.col.name': 'Policy Name',
     'systemOps.abacPolicy.col.pattern': 'Resource Pattern',
@@ -83,12 +87,14 @@ export const abacPolicyMessages = defineMessages(
     'systemOps.abacPolicy.col.updateTime': 'Updated At',
     'systemOps.abacPolicy.field.code': 'Policy Code',
     'systemOps.abacPolicy.field.codeRequired': 'Please enter a policy code',
-    'systemOps.abacPolicy.field.codeExtra': 'Globally unique and immutable; letters, digits and underscores only',
+    'systemOps.abacPolicy.field.codeExtra':
+      'Globally unique and immutable; letters, digits and underscores only',
     'systemOps.abacPolicy.field.name': 'Policy Name',
     'systemOps.abacPolicy.field.nameRequired': 'Please enter a policy name',
     'systemOps.abacPolicy.field.pattern': 'Resource Pattern',
     'systemOps.abacPolicy.field.patternRequired': 'Please enter a resource pattern',
-    'systemOps.abacPolicy.field.patternExtra': 'e.g. data:crm:customer, data:crm:* or * (all data resources)',
+    'systemOps.abacPolicy.field.patternExtra':
+      'e.g. data:crm:customer, data:crm:* or * (all data resources)',
     'systemOps.abacPolicy.field.action': 'Action',
     'systemOps.abacPolicy.field.actionRequired': 'Please select an action',
     'systemOps.abacPolicy.field.actionExtra': '* means any action',
@@ -96,12 +102,15 @@ export const abacPolicyMessages = defineMessages(
     'systemOps.abacPolicy.field.subjectTypeRequired': 'Please select a subject type',
     'systemOps.abacPolicy.field.subjectValue': 'Subject Value',
     'systemOps.abacPolicy.field.subjectValueRequired': 'Please enter a subject value',
-    'systemOps.abacPolicy.field.subjectValueExtra': 'Role code / user ID / dept ID; * means any subject of this type',
+    'systemOps.abacPolicy.field.subjectValueExtra':
+      'Role code / user ID / dept ID; * means any subject of this type',
     'systemOps.abacPolicy.field.effect': 'Effect',
     'systemOps.abacPolicy.field.effectRequired': 'Please select an effect',
-    'systemOps.abacPolicy.field.effectExtra': 'DENY wins over ALLOW; default deny when no ALLOW matches',
+    'systemOps.abacPolicy.field.effectExtra':
+      'DENY wins over ALLOW; default deny when no ALLOW matches',
     'systemOps.abacPolicy.field.conditionJson': 'Condition JSON',
-    'systemOps.abacPolicy.field.conditionJsonExtra': 'Reserved condition expression (M2/M3, optional)',
+    'systemOps.abacPolicy.field.conditionJsonExtra':
+      'Reserved condition expression (M2/M3, optional)',
     'systemOps.abacPolicy.field.priority': 'Priority',
     'systemOps.abacPolicy.field.priorityExtra': 'Smaller number wins',
     'systemOps.abacPolicy.field.status': 'Status',
