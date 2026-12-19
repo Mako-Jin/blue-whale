@@ -17,7 +17,7 @@
 | 进行中主线 | 0 | 3D 王城 S0–S9、支付阶段 1–6、自建 BI M0–M7a 均已收官（2026-12-13 复核） |
 | 待做事项 | 按条目见 §一 | 3D 0、支付 0、文件 0、ERP 0、**BI 0**（M0–M7a 与部署侧接入均已实测）；其余：制造线 2（CI 触发/并发档复测）、PDM 4（外部依赖）、视频/CRM 浏览器联调、OA M6 运营验证、达梦实机验证。**12-06～12-13 增量见 §1.2.7**（im/mail 全量重命名、王城 P5.x 拆分与视觉主题双线、i18n 27 应用全绿、12-13 CI 三处存量红灯收口） |
 | 阻塞 | 3 项开放（B6/B7/B8） | B1–B5、B9 已收口；B8 已由 12-09 真机门禁大幅缓解，**2026-12-19 Nginx/真实网关下 WS 升级重测已通过（`world-ws.mjs` 14/14 × 2 路径）**，只剩「1080p/独显档 ≥30fps 实测」 |
-| 已知 Bug / 缺陷 | 2 项已知未修 + 2 项长期限制（L1/L4） | D4/D5 为 12-07 新识别的 whale-im 日志/在线态问题（不影响功能，已定性）；D6（`world-perf-gate` 四项红）已于 12-09 收口；L2/L3/L5 均已核实 |
+| 已知 Bug / 缺陷 | 0 项已知未修 + 2 项长期限制（L1/L4） | D4/D5 已于 12-07/12-08 修复（总账漏回填，2026-12-19 复核销账，见 §八 第 38 条）；D6（`world-perf-gate` 四项红）已于 12-09 收口；L2/L3/L5 均已核实 |
 | 工作区未提交 | 0（2026-12-13 复核） | HEAD `663cd5a3e`，`origin/main..HEAD`=0；12-06～12-13 重命名批次、王城拆分、BI 接入、CI 收口均已成批提交推送 |
 
 ---
@@ -158,8 +158,8 @@
 | L3 | 报表计划调度为固定间隔扫描（默认 60s、默认关闭） | 触发精度受扫描间隔影响（≤60s 延迟） | **已收口（2026-12-02）**：Redisson 分布式锁（§16.21）+ 精确 Cron（§16.22） | ERP 计划 §16.16/§16.21/§16.22 |
 | L4 | ~~多维仓库维度显示「仓库 #id」，未关联仓库主数据名称~~ → **已收口（2026-12-03）**：`V68__bi_fact_warehouse_name.sql` 为 `v_erp_bi_sales_fact` / `v_erp_bi_cost_fact` 末尾追加 `warehouse_name`（只读左连接 `erp_warehouse`，不建表、不改交易表），`AnalyticsAppServiceImpl` 仓库维度改展示仓库名称、未关联主数据回落「仓库 #id」；外部 BI 列契约同步。**剩余**：四维钻取仅前端跳转，无浏览器点击自动化用例 | 可读性已解决，回归覆盖不足（非功能缺陷） | 长期限制（仅剩浏览器点击自动化） | ERP 计划 §16.11/§16.12 |
 | L5 | ~~报表计划通知无重试队列，失败仅告警~~ → **已收口（2026-12-02）**：V65 `erp_bi_report_notify_task` 落表重试队列（指数退避 30s→30min、次数耗尽置 FAILED、人工重投、Redisson 锁互斥、终态清理）。~~剩余：后台调度线程无租户上下文时回落平台默认租户~~ → **已收口（2026-12-03）**：计划与通知任务快照均携带 `tenant_id`，后台扫描/重试投递前按任务租户还原 `TenantContext`、结束后恢复，不再把其他租户的通知写进默认租户 | 多租户后台推送未按行隔离（已修复） | 已收口（2026-12-03） | ERP 计划 §16.17 / §16.24 |
-| D4 | whale-im 在线状态存在 ≤90s「幽灵在线」：推送失败路径已摘会话，但随后 `afterConnectionClosed` 拿不到 `true` 不清 presence | 仅联机在线态展示可见；TTL 自愈，不影响投递 | 已知未修（2026-12-07 定性，presence 只做展示 + TTL 兜底） | 12-07 devlog |
-| D5 | `ImNotifyService` 把 `receiptClient.reportDelivered` 放在投递 try 内 | 回执异常被记成「投递失败」，排查时日志误导 | 已知未修（缺陷只在日志口径，不改投递语义） | 12-07 devlog |
+| D4 | ~~whale-im 在线状态存在 ≤90s「幽灵在线」：推送失败路径已摘会话，但随后 `afterConnectionClosed` 拿不到 `true` 不清 presence~~ | 仅联机在线态展示可见；TTL 自愈，不影响投递 | **已修正（2026-12-08，`e7cff3f2e`）**：`WsSessionRegistry.unregister` 摘除最后连接时同步 `presenceService.offline(userId)`（推送失败与正常断开两条路径统一经此），单测 `sendFailureOnLastSessionShouldClearPresence` / `sendFailureWithOtherSessionShouldKeepPresence`（2026-12-19 复核 8/8 通过） | 12-07 devlog、12-08 devlog |
+| D5 | ~~`ImNotifyService` 把 `receiptClient.reportDelivered` 放在投递 try 内~~ | 回执异常被记成「投递失败」，排查时日志误导 | **已修正（2026-12-07，`7fafaaadf`）**：回执移出投递 try、独立 catch 记「送达回执上报失败（消息已投递）」，单测「送达回执失败：不影响投递计数与后续接收人」（2026-12-19 复核 7/7 通过） | 12-07 devlog |
 | D6 | ~~`world-perf-gate` 四项红：tri 742k>600k、DC 534>500、DC>基线×1.08、期望清单缺 `dianji-pavilion*`~~ | 3D 性能门禁无法全绿 | **已消除（2026-12-09，`043c0461f`）**：树冠/树干降面 748k→640k、门线并回 `performance-budget.json`（700k）、流水线样板移出运行时期望清单；真机复跑 438 DC / 649,963 tri / 37.0fps 全绿 | 12-09 devlog |
 
 ---
@@ -983,3 +983,10 @@
     镜像内 `spring.application.name=whale-im`，网关 `lb:ws://whale-service-im` 无实例，WS 握手超时）；发布 Nacos 网关路由制品；
     `world-ws.mjs` 直连 `ws://127.0.0.1:8080` 与经 Nginx `wss://app.localhost` 各 14/14 PASS（连前清空残留 `whale:im:ticket:*`）。
     注：Windows 不解析 `*.localhost`，本机验证用 `curl --resolve` / Node `--require dns_patch.js`。
+
+38. **总账 D4/D5 两条「已知未修」实为已修复未回填（2026-12-19）**。
+    D4「幽灵在线」由 `e7cff3f2e`（2026-12-08）修复：`WsSessionRegistry.unregister` 摘除最后连接时调用
+    `presenceService.offline(userId)`，推送失败与 `afterConnectionClosed` 两条路径统一经该方法（已摘除后再回调为幂等空操作）；
+    D5 回执日志误导由 `7fafaaadf`（2026-12-07）修复：`receiptClient.reportDelivered` 已移出投递 try，独立 catch
+    记「送达回执上报失败（消息已投递）」。两处均在 HEAD 中且有单测守卫
+    （`WsSessionRegistryTest` 8/8、`ImNotifyServiceTest` 7/7，2026-12-19 离线复跑通过），仅总账 §三 未随修复回填。
