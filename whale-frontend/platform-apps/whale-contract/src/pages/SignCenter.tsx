@@ -31,7 +31,7 @@ import {
 
 /** 签署表单值 */
 interface SignFormValues {
-  sealId: number;
+  sealId: string;
   page?: number;
   x?: number;
   y?: number;
@@ -292,7 +292,7 @@ export default function SignCenter() {
           >
             <Select
               placeholder={t('sign.sealPlaceholder')}
-              options={seals.map((seal) => ({ value: Number(seal.id), label: seal.name }))}
+              options={seals.map((seal) => ({ value: seal.id, label: seal.name }))}
             />
           </Form.Item>
           <Form.Item name="crossPage" label={t('sign.crossPage')} valuePropName="checked">

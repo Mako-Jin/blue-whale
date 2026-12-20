@@ -89,7 +89,7 @@ export default function GradePage() {
       return;
     }
     const items = Object.entries(scores).map(([questionId, score]) => ({
-      questionId: Number(questionId),
+      questionId,
       score,
     }));
     if (items.length === 0) {

@@ -42,8 +42,8 @@ import {
 interface SealFormValues {
   name: string;
   sealType?: string;
-  imageFileId?: number;
-  keeperUserId?: number;
+  imageFileId?: string;
+  keeperUserId?: string;
   validFrom?: dayjs.Dayjs;
   validTo?: dayjs.Dayjs;
   status?: string;
@@ -51,7 +51,7 @@ interface SealFormValues {
 
 /** 授权表单值 */
 interface GrantFormValues {
-  granteeUserId: number;
+  granteeUserId: string;
   contractCategory?: string;
   maxAmount?: number;
   validFrom?: dayjs.Dayjs;
@@ -156,8 +156,8 @@ export default function SealList() {
     form.setFieldsValue({
       name: record.name,
       sealType: record.sealType ?? undefined,
-      imageFileId: record.imageFileId ? Number(record.imageFileId) : undefined,
-      keeperUserId: record.keeperUserId ? Number(record.keeperUserId) : undefined,
+      imageFileId: record.imageFileId ?? undefined,
+      keeperUserId: record.keeperUserId ?? undefined,
       validFrom: record.validFrom ? dayjs(record.validFrom) : undefined,
       validTo: record.validTo ? dayjs(record.validTo) : undefined,
       status: record.status,
@@ -477,7 +477,7 @@ export default function SealList() {
             <SealImageField sealId={editing?.id} />
           </Form.Item>
           <Form.Item name="keeperUserId" label={t('common.keeperUserLabel')}>
-            <InputNumber min={1} style={{ width: 160 }} />
+            <Input style={{ width: 200 }} />
           </Form.Item>
           <Space size={12} style={{ width: '100%' }}>
             <Form.Item name="validFrom" label={t('common.validFrom')}>
@@ -520,7 +520,7 @@ export default function SealList() {
             label={t('common.granteeUserId')}
             rules={[{ required: true, message: t('runtime.granteeRequired') }]}
           >
-            <InputNumber min={1} style={{ width: 200 }} />
+            <Input style={{ width: 200 }} />
           </Form.Item>
           <Form.Item name="contractCategory" label={t('seal.grantCategoryLabel')}>
             <Select

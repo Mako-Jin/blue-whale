@@ -2,6 +2,7 @@
 // 播放走 /music/stream 票据代理（M2），文件 ID 不暴露给前端。
 
 import { App, Button, Card, Descriptions, Result, Space, Spin, Typography } from 'antd';
+import { parseEntityId } from '@bluewhale/whale-common-tools';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -32,8 +33,8 @@ export default function SongDetailPage() {
   const [albums, setAlbums] = useState<AlbumView[]>([]);
 
   useEffect(() => {
-    const id = Number(params.id);
-    if (!Number.isFinite(id)) {
+    const id = parseEntityId(params.id);
+    if (!id) {
       setNotFound(true);
       setLoading(false);
       return;

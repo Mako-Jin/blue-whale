@@ -86,7 +86,7 @@ export default function SprintPage() {
   const handleSubmit = async () => {
     const values = await form.validateFields();
     const payload = {
-      projectId: Number(projectId),
+      projectId,
       name: values.name,
       goal: values.goal,
       startDate: values.dates?.[0]?.format('YYYY-MM-DD'),

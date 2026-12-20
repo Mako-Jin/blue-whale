@@ -1,4 +1,5 @@
 // 订单详情：单据信息、金额构成、行明细与状态动作
+import { parseEntityId } from '@bluewhale/whale-common-tools';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Button,
@@ -107,7 +108,8 @@ function netOf(row: OrderLineView): number {
 
 export default function OrderDetailPage() {
   const { t } = useI18n();
-  const { id } = useParams<{ id: string }>();
+  const { id: idParam } = useParams<{ id: string }>();
+  const id = parseEntityId(idParam);
   const navigate = useNavigate();
   const [order, setOrder] = useState<OrderView | null>(null);
   const [loading, setLoading] = useState(false);
@@ -150,7 +152,7 @@ export default function OrderDetailPage() {
     }
     setLoading(true);
     try {
-      const data = await getOrder(Number(id));
+      const data = await getOrder(id);
       setOrder(data);
       // 发货单单独查：列表视图不带明细，详情页要看到每个包裹发了哪几件
       setShipments(await listShipmentsByOrder(data.orderNo).catch(() => []));

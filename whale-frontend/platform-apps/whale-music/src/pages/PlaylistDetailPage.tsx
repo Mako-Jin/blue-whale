@@ -16,6 +16,7 @@ import {
   Typography,
   type TableProps,
 } from 'antd';
+import { parseEntityId } from '@bluewhale/whale-common-tools';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getCurrentUser, hasPermission } from '../api/client';
@@ -46,7 +47,7 @@ export default function PlaylistDetailPage() {
   const params = useParams<{ id: string }>();
   const player = usePlayer();
 
-  const playlistId = Number(params.id);
+  const playlistId = parseEntityId(params.id);
 
   const [playlist, setPlaylist] = useState<PlaylistView | null>(null);
   const [songs, setSongs] = useState<PlaylistSongView[]>([]);
@@ -66,7 +67,7 @@ export default function PlaylistDetailPage() {
   const [addingId, setAddingId] = useState<number | undefined>(undefined);
 
   const loadDetail = useCallback(
-    (id: number) => {
+    (id: string) => {
       setLoading(true);
       getPlaylist(id)
         .then((data) => {
@@ -84,7 +85,7 @@ export default function PlaylistDetailPage() {
   );
 
   useEffect(() => {
-    if (!Number.isFinite(playlistId)) {
+    if (!playlistId) {
       setNotFound(true);
       setLoading(false);
       return;
@@ -198,7 +199,7 @@ export default function PlaylistDetailPage() {
     try {
       await removePlaylistSong(playlist.id, songId);
       message.success(t('runtime.removedFromPlaylist'));
-      loadDetail(playlist.id);
+      loadDetail(String(playlist.id));
     } catch (error) {
       message.error(error instanceof Error ? error.message : t('runtime.removeFailed'));
     }

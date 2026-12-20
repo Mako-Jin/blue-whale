@@ -317,7 +317,7 @@ export interface TwinAlertNotifySettingsRequest {
   /** HH:mm；空字符串 = 清除 */
   quietStart?: string | null;
   quietEnd?: string | null;
-  userIds?: number[] | null;
+  userIds?: string[] | null;
 }
 
 /** 接收人候选项（6.11 M2，来自 auth 内网通讯录） */

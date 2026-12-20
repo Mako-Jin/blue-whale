@@ -74,7 +74,7 @@ export default function BoardPage() {
     const values = await boardForm.validateFields();
     try {
       await boardApi.create({
-        projectId: Number(projectId),
+        projectId,
         name: values.name,
         boardType: values.boardType,
       });
@@ -93,7 +93,7 @@ export default function BoardPage() {
     const values = await columnForm.validateFields();
     try {
       await boardApi.addColumn(activeBoardId, {
-        statusId: Number(values.statusId),
+        statusId: values.statusId,
         name: values.name,
         wipLimit: values.wipLimit ?? 0,
         sortNo: values.sortNo,
@@ -125,8 +125,8 @@ export default function BoardPage() {
     }
     try {
       await boardApi.drag(activeBoardId, {
-        workItemId: Number(item.id),
-        targetStatusId: Number(targetStatusId),
+        workItemId: item.id,
+        targetStatusId,
       });
       message.success(t('runtime.cardMoved'));
       await loadView();

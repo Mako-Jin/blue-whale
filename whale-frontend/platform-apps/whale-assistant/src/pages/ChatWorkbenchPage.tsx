@@ -30,7 +30,7 @@ export default function ChatWorkbenchPage() {
   const { t } = useI18n();
 
   const [definitions, setDefinitions] = useState<DefinitionVO[]>([]);
-  const [assistantId, setAssistantId] = useState<number | undefined>();
+  const [assistantId, setAssistantId] = useState<string | undefined>();
   const [sessions, setSessions] = useState<SessionVO[]>([]);
   const [current, setCurrent] = useState<SessionVO | null>(null);
   const [items, setItems] = useState<ChatItem[]>([]);
@@ -59,7 +59,7 @@ export default function ChatWorkbenchPage() {
       .then((list) => {
         setDefinitions(list);
         if (list.length > 0) {
-          setAssistantId(Number(list[0].id));
+          setAssistantId(list[0].id);
         }
       })
       .catch(() => setDefinitions([]));
@@ -207,7 +207,7 @@ export default function ChatWorkbenchPage() {
               value={assistantId}
               onChange={setAssistantId}
               options={definitions.map((item) => ({
-                value: Number(item.id),
+                value: item.id,
                 label: item.name,
               }))}
               notFoundContent={t('assistant.pick.empty')}

@@ -1,4 +1,5 @@
 // MES 人员绩效页：班组成员 / 排班分配 / 交接班 / 工时管理 / 绩效统计 / 技能矩阵
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
@@ -159,10 +160,10 @@ function toDateTimeString(value?: Dayjs): string | undefined {
   return value ? value.format('YYYY-MM-DDTHH:mm:ss') : undefined;
 }
 
-/** 主数据下拉选项（ID 为后端 Long，统一转数字） */
+/** 主数据下拉选项（ID 为后端 Long，按字符串透传，禁止 Number 丢精度） */
 function masterDataOptions(items: MesMasterData[]) {
   return items.map((item) => ({
-    value: Number(item.id),
+    value: item.id,
     label: `${item.code} ${item.name}`.trim(),
   }));
 }
@@ -178,7 +179,7 @@ function codeOptions(items: MesMasterData[]) {
 /** 任务下拉选项 */
 function taskOptions(tasks: MesTask[]) {
   return tasks.map((task) => ({
-    value: Number(task.id),
+    value: task.id,
     label: `${task.taskNo} ${task.operationName}`.trim(),
   }));
 }
@@ -211,8 +212,8 @@ function paginationConfig(
 
 /** 班组成员表单值 */
 interface TeamMemberFormValues {
-  teamId: number;
-  employeeId: number;
+  teamId: EntityId;
+  employeeId: EntityId;
   employeeName: string;
   primaryOperator?: number;
   skillLevel?: string;
@@ -518,10 +519,10 @@ function TeamMemberPanel() {
 interface ShiftFormValues {
   shiftDate: Dayjs;
   shiftCode: string;
-  teamId: number;
-  stationId: number;
-  workCenterId?: number;
-  employeeId: number;
+  teamId: EntityId;
+  stationId: EntityId;
+  workCenterId?: EntityId;
+  employeeId: EntityId;
   employeeName: string;
   primaryOperator?: number;
   startAt?: Dayjs;
@@ -872,13 +873,13 @@ function ShiftPanel() {
 /** 交接班表单值 */
 interface HandoverFormValues {
   handoverNo?: string;
-  teamId: number;
+  teamId: EntityId;
   fromShiftCode: string;
   toShiftCode: string;
   handoverDate: Dayjs;
-  fromEmployeeId?: number;
+  fromEmployeeId?: EntityId;
   fromEmployeeName?: string;
-  toEmployeeId?: number;
+  toEmployeeId?: EntityId;
   toEmployeeName?: string;
   content: string;
   pendingIssues?: string;
@@ -1210,10 +1211,10 @@ function HandoverPanel() {
 
 /** 工时登记表单值 */
 interface WorkHourFormValues {
-  employeeId: number;
+  employeeId: EntityId;
   employeeName: string;
   workDate: Dayjs;
-  taskId: number;
+  taskId: EntityId;
   startAt: Dayjs;
   endAt: Dayjs;
   pauseSeconds?: number;
@@ -1795,7 +1796,7 @@ function PerformancePanel() {
 
 /** 技能矩阵表单值 */
 interface SkillFormValues {
-  employeeId: number;
+  employeeId: EntityId;
   employeeName: string;
   skillCode: string;
   skillName: string;

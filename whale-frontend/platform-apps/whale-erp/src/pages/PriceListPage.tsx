@@ -1,4 +1,5 @@
 // ERP 价格表页：销售价 / 采购价两个页签，维护往来方 + 物料唯一价目、有效期与启停
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Button,
@@ -63,7 +64,7 @@ function PriceListTab({ priceType }: { priceType: PriceType }) {
   const [version, setVersion] = useState(0);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<PriceListView | null>(null);
-  const [partners, setPartners] = useState<{ value: number; label: string }[]>([]);
+  const [partners, setPartners] = useState<{ value: EntityId; label: string }[]>([]);
   const [items, setItems] = useState<ErpItem[]>([]);
   const [form] = Form.useForm<PriceListFormValues>();
 
@@ -116,7 +117,7 @@ function PriceListTab({ priceType }: { priceType: PriceType }) {
           )
         : listErpSuppliers().then((list) =>
             list.map((item) => ({
-              value: Number(item.id),
+              value: item.id,
               label: `${item.code} ${item.name}`,
             })),
           ),
@@ -144,7 +145,7 @@ function PriceListTab({ priceType }: { priceType: PriceType }) {
     const input = {
       priceType,
       partnerId: values.partnerId,
-      itemId: Number(values.itemId),
+      itemId: values.itemId,
       itemCode: item?.code,
       price: Number(values.price ?? 0),
       currency: values.currency,

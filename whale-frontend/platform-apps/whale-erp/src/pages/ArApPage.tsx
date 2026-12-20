@@ -357,7 +357,7 @@ function PayableTab() {
   const handleCreate = async () => {
     const values = await form.validateFields().catch(() => null);
     if (!values) return;
-    const supplier = suppliers.find((item) => Number(item.id) === values.supplierId);
+    const supplier = suppliers.find((item) => String(item.id) === String(values.supplierId));
     await createPayable({
       supplierId: values.supplierId,
       supplierName: supplier?.name,
@@ -464,7 +464,7 @@ function PayableTab() {
               showSearch
               optionFilterProp="label"
               options={suppliers.map((item) => ({
-                value: Number(item.id),
+                value: item.id,
                 label: `${item.code} ${item.name}`,
               }))}
             />

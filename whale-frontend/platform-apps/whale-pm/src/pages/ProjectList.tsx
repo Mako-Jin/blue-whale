@@ -75,7 +75,7 @@ export default function ProjectList() {
     try {
       const payload = {
         ...values,
-        leadUserId: values.leadUserId ? Number(values.leadUserId) : undefined,
+        leadUserId: values.leadUserId || undefined,
       };
       if (editing) {
         await projectApi.update(editing.id, payload);

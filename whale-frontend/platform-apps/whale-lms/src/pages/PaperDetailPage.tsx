@@ -4,6 +4,7 @@
 // 填新 seed 才重新洗牌。候选不足时后端直接报错，不会少抽补齐。
 // 发布后题目冻结（仅草稿可增删题目）。
 
+import { parseEntityId } from '@bluewhale/whale-common-tools';
 import {
   Button,
   Descriptions,
@@ -48,12 +49,13 @@ interface GenerateValues {
 
 /** 加题表单值 */
 interface AddValues {
-  questionId: number;
+  questionId: string;
   score?: number;
 }
 
 export default function PaperDetailPage() {
-  const { id = '' } = useParams();
+  const { id: idParam = '' } = useParams();
+  const id = parseEntityId(idParam);
   const navigate = useNavigate();
   const { t } = useI18n();
   const [generateForm] = Form.useForm<GenerateValues>();
@@ -68,6 +70,9 @@ export default function PaperDetailPage() {
   const canPublish = hasPermission('sys:lms:paper:publish');
 
   const load = useCallback(async () => {
+    if (!id) {
+      return;
+    }
     setDetail(await paperDetail(id));
   }, [id]);
 
@@ -83,9 +88,12 @@ export default function PaperDetailPage() {
   const statusTag = tagOf(PUBLISH_STATUS, detail.status, t);
 
   const onGenerate = async (values: GenerateValues) => {
+    if (!id) {
+      return;
+    }
     setBusy(true);
     try {
-      const result = await generatePaper(Number(id), {
+      const result = await generatePaper(id, {
         seed: values.seed || undefined,
         rules: [
           {
@@ -114,9 +122,12 @@ export default function PaperDetailPage() {
   };
 
   const onAdd = async (values: AddValues) => {
+    if (!id) {
+      return;
+    }
     setBusy(true);
     try {
-      await addPaperQuestion(Number(id), { questionId: values.questionId, score: values.score });
+      await addPaperQuestion(id, { questionId: values.questionId, score: values.score });
       message.success(t('paper.questionAdded'));
       setAddOpen(false);
       addForm.resetFields();
@@ -126,20 +137,29 @@ export default function PaperDetailPage() {
     }
   };
 
-  const onRemove = async (questionId: number) => {
-    await removePaperQuestion(Number(id), questionId);
+  const onRemove = async (questionId: number | string) => {
+    if (!id) {
+      return;
+    }
+    await removePaperQuestion(id, questionId);
     message.success(t('paper.questionRemoved'));
     await load();
   };
 
   const onPublish = async () => {
-    await publishPaper(Number(id));
+    if (!id) {
+      return;
+    }
+    await publishPaper(id);
     message.success(t('paper.published'));
     await load();
   };
 
   const onArchive = async () => {
-    await archivePaper(Number(id));
+    if (!id) {
+      return;
+    }
+    await archivePaper(id);
     message.success(t('paper.archivedMsg'));
     await load();
   };
@@ -307,7 +327,7 @@ export default function PaperDetailPage() {
             label={t('paper.questionId')}
             rules={[{ required: true, message: t('paper.questionIdRequired') }]}
           >
-            <InputNumber min={1} style={{ width: '100%' }} />
+            <Input style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item name="score" label={t('paper.questionScore')}>
             <InputNumber min={0.1} step={0.5} style={{ width: '100%' }} />

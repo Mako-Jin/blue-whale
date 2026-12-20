@@ -65,7 +65,7 @@ export default function Setting() {
     const values = await memberForm.validateFields();
     try {
       await memberApi.add(project.id, {
-        userId: Number(values.userId),
+        userId: values.userId,
         projectRole: values.projectRole,
       });
       message.success(t('runtime.memberAdded'));

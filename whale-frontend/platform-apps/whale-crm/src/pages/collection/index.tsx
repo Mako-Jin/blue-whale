@@ -1,4 +1,5 @@
 // 回款计划：分期维护、逾期与催收优先级、承诺还款、催收记录
+import { toEntityIdString, type EntityId } from '@bluewhale/whale-common-tools';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Button,
@@ -45,8 +46,8 @@ import {
 
 /** 筛选条件 */
 interface CollectionFilterValues {
-  contractId?: number | null;
-  customerId?: number | null;
+  contractId?: EntityId | null;
+  customerId?: EntityId | null;
   status?: string;
   overdueOnly?: boolean;
 }
@@ -61,7 +62,7 @@ interface InstallmentFormValues {
 
 /** 计划表单值 */
 interface PlanFormValues {
-  contractId: number;
+  contractId: EntityId;
   installments: InstallmentFormValues[];
 }
 
@@ -93,7 +94,7 @@ function formatAmount(value?: number | string | null): string {
 
 interface PlanEditorProps {
   open: boolean;
-  contractId?: number | null;
+  contractId?: EntityId | null;
   onCancel: () => void;
   onSaved: () => void;
 }
@@ -126,7 +127,7 @@ function PlanEditorModal({ open, contractId, onCancel, onSaved }: PlanEditorProp
     }
   }, [open, contractId, form]);
 
-  const loadContract = async (id: number) => {
+  const loadContract = async (id: EntityId) => {
     setLoadingAmount(true);
     try {
       const contract = await getContract(id);
@@ -184,14 +185,12 @@ function PlanEditorModal({ open, contractId, onCancel, onSaved }: PlanEditorProp
           label={t('col.contractLedgerId')}
           rules={[{ required: true, message: t('col.requiredContractId') }]}
         >
-          <InputNumber
-            min={1}
-            precision={0}
+          <Input
             style={{ width: 240 }}
             onBlur={() => {
-              const id = form.getFieldValue('contractId');
+              const id = toEntityIdString(form.getFieldValue('contractId') as EntityId | undefined);
               if (id) {
-                void loadContract(Number(id));
+                void loadContract(id);
               }
             }}
           />
@@ -657,20 +656,10 @@ export default function CollectionPage() {
         style={{ marginBottom: 16, rowGap: 12 }}
       >
         <Form.Item name="contractId">
-          <InputNumber
-            min={1}
-            precision={0}
-            placeholder={t('col.contractId')}
-            style={{ width: 130 }}
-          />
+          <Input placeholder={t('col.contractId')} style={{ width: 160 }} allowClear />
         </Form.Item>
         <Form.Item name="customerId">
-          <InputNumber
-            min={1}
-            precision={0}
-            placeholder={t('col.customerIdShort')}
-            style={{ width: 130 }}
-          />
+          <Input placeholder={t('col.customerIdShort')} style={{ width: 160 }} allowClear />
         </Form.Item>
         <Form.Item name="status">
           <Select

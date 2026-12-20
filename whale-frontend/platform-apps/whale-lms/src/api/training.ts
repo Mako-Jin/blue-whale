@@ -2,6 +2,7 @@
 //
 // 后端：whale-lms 9008，网关自持 /lms 一级前缀（REQ-ARCH-003）。
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { http } from './client';
 
 /** 培训班 */
@@ -138,7 +139,7 @@ export function updateTrainingClass(id: number, body: TrainingClassPayload) {
 }
 
 /** 发布 / 结课 */
-export function changeTrainingClassStatus(id: number, action: 'PUBLISH' | 'CLOSE') {
+export function changeTrainingClassStatus(id: EntityId, action: 'PUBLISH' | 'CLOSE') {
   return http.put<void>(`/lms/v1/training/${id}/status`, { action });
 }
 
@@ -149,7 +150,7 @@ export function deleteTrainingClass(id: number) {
 
 /** 新增场次（仅草稿） */
 export function addSession(
-  classId: number,
+  classId: EntityId,
   body: {
     sessionNo?: number;
     title: string;
@@ -164,14 +165,14 @@ export function addSession(
 }
 
 /** 删除场次（仅草稿） */
-export function removeSession(sessionId: number) {
+export function removeSession(sessionId: EntityId) {
   return http.del<void>(`/lms/v1/training/session/${sessionId}`);
 }
 
 /** 批量必修分配（幂等） */
 export function assignLearners(
-  classId: number,
-  body: { scopeType?: string; scopeValue?: string; userIds: number[] },
+  classId: EntityId,
+  body: { scopeType?: string; scopeValue?: string; userIds: EntityId[] },
 ) {
   return http.post<AssignmentResult>(`/lms/v1/training/${classId}/assign`, body);
 }
@@ -182,20 +183,20 @@ export function lecturerHours(classId: number | string) {
 }
 
 /** 自助签到（时间窗内） */
-export function checkin(sessionId: number) {
+export function checkin(sessionId: EntityId) {
   return http.post<CheckinItem>(`/lms/v1/training/session/${sessionId}/checkin`);
 }
 
 /** 补签（需留原因） */
 export function supplementCheckin(
-  sessionId: number,
-  body: { userId: number; username?: string; remark: string },
+  sessionId: EntityId,
+  body: { userId: EntityId; username?: string; remark: string },
 ) {
   return http.post<CheckinItem>(`/lms/v1/training/session/${sessionId}/checkin/supplement`, body);
 }
 
 /** 签到明细 */
-export function listCheckins(classId: number | string, sessionId?: number) {
+export function listCheckins(classId: EntityId, sessionId?: EntityId) {
   return http.get<CheckinItem[]>(`/lms/v1/training/${classId}/checkin`, { sessionId });
 }
 

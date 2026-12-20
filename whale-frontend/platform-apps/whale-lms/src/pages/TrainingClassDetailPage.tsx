@@ -3,6 +3,7 @@
 // 规则提示与后端一致：发布前需至少 1 个场次；发布后场次与头信息冻结；
 // 学时台账由场次课时自动累加，合计等于各场次之和。
 
+import { parseEntityId } from '@bluewhale/whale-common-tools';
 import {
   Button,
   DatePicker,
@@ -80,13 +81,14 @@ interface AssignValues {
 
 /** 补签表单值 */
 interface SupplementValues {
-  userId: number;
+  userId: string;
   username?: string;
   remark: string;
 }
 
 export default function TrainingClassDetailPage() {
-  const { id = '' } = useParams();
+  const { id: idParam = '' } = useParams();
+  const id = parseEntityId(idParam);
   const navigate = useNavigate();
   const { t } = useI18n();
   const [sessionForm] = Form.useForm<SessionValues>();
@@ -111,6 +113,9 @@ export default function TrainingClassDetailPage() {
   const canCompletion = hasPermission('sys:lms:training:completion');
 
   const load = useCallback(async () => {
+    if (!id) {
+      return;
+    }
     const data = await trainingClassDetail(id);
     setDetail(data);
     if (hasPermission('sys:lms:training:hours')) {
@@ -128,9 +133,12 @@ export default function TrainingClassDetailPage() {
   const isDraft = detail?.status === 'DRAFT';
 
   const onAddSession = async (values: SessionValues) => {
+    if (!id) {
+      return;
+    }
     setBusy(true);
     try {
-      await addSession(Number(id), {
+      await addSession(id, {
         title: values.title,
         startTime: values.range[0].format('YYYY-MM-DDTHH:mm:ss'),
         endTime: values.range[1].format('YYYY-MM-DDTHH:mm:ss'),
@@ -154,17 +162,20 @@ export default function TrainingClassDetailPage() {
   };
 
   const onAssign = async (values: AssignValues) => {
+    if (!id) {
+      return;
+    }
     const userIds = values.userIds
       .split(/[\s,;]+/)
-      .map((raw) => Number(raw.trim()))
-      .filter((value) => Number.isFinite(value) && value > 0);
+      .map((raw) => parseEntityId(raw))
+      .filter((value): value is string => Boolean(value));
     if (userIds.length === 0) {
       message.warning(t('training.assignNoUser'));
       return;
     }
     setBusy(true);
     try {
-      const result = await assignLearners(Number(id), {
+      const result = await assignLearners(id, {
         scopeType: values.scopeType,
         scopeValue: values.scopeValue,
         userIds,
@@ -181,7 +192,10 @@ export default function TrainingClassDetailPage() {
   };
 
   const onStatus = async (action: 'PUBLISH' | 'CLOSE') => {
-    await changeTrainingClassStatus(Number(id), action);
+    if (!id) {
+      return;
+    }
+    await changeTrainingClassStatus(id, action);
     message.success(action === 'PUBLISH' ? t('training.published') : t('training.closedMsg'));
     await load();
   };
@@ -192,6 +206,9 @@ export default function TrainingClassDetailPage() {
   };
 
   const openCheckins = async (session: SessionItem | null) => {
+    if (!id) {
+      return;
+    }
     setCheckinSession(session);
     setCheckins(await listCheckins(id, session?.id));
   };
@@ -537,7 +554,7 @@ export default function TrainingClassDetailPage() {
             label={t('training.userIds')}
             rules={[{ required: true, message: t('training.supplementUserIdRequired') }]}
           >
-            <InputNumber min={1} style={{ width: '100%' }} />
+            <Input style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item name="username" label={t('training.username')}>
             <Input />

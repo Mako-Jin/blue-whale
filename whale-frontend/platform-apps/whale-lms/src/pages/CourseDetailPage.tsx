@@ -2,6 +2,7 @@
 //
 // 发布态课程内容冻结（后端强校验），界面在 PUBLISHED 态隐藏编辑入口。
 
+import { parseEntityId } from '@bluewhale/whale-common-tools';
 import {
   Button,
   Card,
@@ -35,7 +36,8 @@ import { useI18n } from '../i18n';
 import { PUBLISH_STATUS, tagOf } from '../utils/tag';
 
 export default function CourseDetailPage() {
-  const { id } = useParams();
+  const { id: idParam } = useParams();
+  const id = parseEntityId(idParam);
   const navigate = useNavigate();
   const { t } = useI18n();
   const [detail, setDetail] = useState<CourseDetail | null>(null);
@@ -64,7 +66,10 @@ export default function CourseDetailPage() {
   const editable = detail ? detail.course.status === 'DRAFT' : false;
 
   const onAddChapter = async (values: { title: string; remark?: string }) => {
-    await addChapter(Number(id), values);
+    if (!id) {
+      return;
+    }
+    await addChapter(id, values);
     message.success(t('course.addedChapter'));
     setChapterOpen(false);
     chapterForm.resetFields();
@@ -88,13 +93,19 @@ export default function CourseDetailPage() {
   };
 
   const onEnroll = async () => {
-    const view = await enroll(Number(id));
+    if (!id) {
+      return;
+    }
+    const view = await enroll(id);
     message.success(t('course.enrolled', { percent: view.overallPercent ?? 0 }));
     await load();
   };
 
   const onReport = async (chapterId: number) => {
-    await reportProgress(Number(id), chapterId, 100);
+    if (!id) {
+      return;
+    }
+    await reportProgress(id, chapterId, 100);
     message.success(t('course.progressReported'));
     await load();
   };

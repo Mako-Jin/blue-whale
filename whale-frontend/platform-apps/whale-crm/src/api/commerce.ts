@@ -8,6 +8,7 @@
 // 合同正文与签署归 whale-contract；实收与记账归 ERP，本层只读写 CRM 投影与计划；
 // 商务订单审批归 whale-workflow，履约 / 发货 / 库存 / 应收归 ERP，CRM 只保留下发与回写。
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { http } from './client';
 import type { PageResult } from './client';
 
@@ -41,7 +42,7 @@ export interface ContractView {
 /** 合同台账分页查询 */
 export interface ContractPageQuery {
   keyword?: string;
-  customerId?: number | null;
+  customerId?: EntityId | null;
   status?: string;
   renewalStatus?: string;
   expireFrom?: string;
@@ -60,8 +61,8 @@ export interface ContractRenewalInput {
 /** 回款计划视图（CollectionPlanView） */
 export interface CollectionPlanView {
   id: number;
-  contractId: number;
-  customerId: number;
+  contractId: EntityId;
+  customerId: EntityId;
   installmentNo: number;
   plannedAmount: number | string;
   plannedDate: string;
@@ -80,8 +81,8 @@ export interface CollectionPlanView {
 
 /** 回款计划分页查询 */
 export interface CollectionPageQuery {
-  contractId?: number | null;
-  customerId?: number | null;
+  contractId?: EntityId | null;
+  customerId?: EntityId | null;
   status?: string;
   overdueOnly?: boolean;
   plannedFrom?: string;
@@ -100,7 +101,7 @@ export interface CollectionInstallmentInput {
 
 /** 回款计划整批保存入参 */
 export interface CollectionPlanSaveInput {
-  contractId: number;
+  contractId: EntityId;
   installments: CollectionInstallmentInput[];
 }
 
@@ -141,7 +142,7 @@ export function pageContracts(query: ContractPageQuery): Promise<PageResult<Cont
 }
 
 /** 合同台账详情 */
-export function getContract(id: number): Promise<ContractView> {
+export function getContract(id: EntityId): Promise<ContractView> {
   return http.get<ContractView>(`/crm/v1/contract/${id}`);
 }
 
@@ -151,13 +152,13 @@ export function expiringContracts(days?: number): Promise<ContractView[]> {
 }
 
 /** 按客户同步合同投影 */
-export function syncContracts(customerId: number): Promise<number> {
+export function syncContracts(customerId: EntityId): Promise<number> {
   return http.post<number>('/crm/v1/contract/sync', undefined, { customerId });
 }
 
 /** 标记合同续约 */
 export function markContractRenewal(
-  id: number,
+  id: EntityId,
   payload: ContractRenewalInput,
 ): Promise<ContractView> {
   return http.put<ContractView>(`/crm/v1/contract/${id}/renewal`, payload);

@@ -146,7 +146,7 @@ export default function SalesOrderPage() {
   };
 
   /** 选择客户后加载信用占用（应收 + 在途预占 + 可用额度） */
-  const loadCreditUsage = async (customerId: number) => {
+  const loadCreditUsage = async (customerId: string) => {
     if (!hasPermission('sys:erp:credit-usage:view')) return;
     setCreditUsage(await getCreditUsage(customerId));
   };
@@ -430,7 +430,7 @@ export default function SalesOrderPage() {
           form={form}
           layout="vertical"
           onValuesChange={(changed: Partial<OrderFormValues>) => {
-            if (changed.customerId) void loadCreditUsage(Number(changed.customerId));
+            if (changed.customerId) void loadCreditUsage(String(changed.customerId));
           }}
         >
           <Space size="large" wrap>

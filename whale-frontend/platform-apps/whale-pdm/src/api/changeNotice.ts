@@ -1,4 +1,5 @@
 // PDM 变更通知（ECN）API 层：经网关代理到 whale-pdm（/pdm/change/notice/**）
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { http, type PageResult } from './client';
 import type { ChgImpactObject } from './change';
 
@@ -14,7 +15,7 @@ export interface ChgNotice {
   title: string;
   content?: string;
   impactObjects: ChgImpactObject[];
-  notifyTargets: number[];
+  notifyTargets: EntityId[];
   notifyChannels: string[];
   effectiveFrom: string;
   status: ChgNoticeStatus;
@@ -35,10 +36,10 @@ export interface ChgNoticeQuery {
 
 /** 新建/编辑入参 */
 export interface ChgNoticeInput {
-  ecoId: string | number;
+  ecoId: EntityId;
   title: string;
   content?: string;
-  notifyTargets?: number[];
+  notifyTargets?: EntityId[];
   notifyChannels?: string[];
   effectiveFrom: string;
 }

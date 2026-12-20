@@ -1,4 +1,5 @@
 // 商品详情：主信息 + 规格（价目与库存）一览
+import { parseEntityId } from '@bluewhale/whale-common-tools';
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Card, Descriptions, Space, Spin, Table, Tag, Typography, message } from 'antd';
 import type { TableProps } from 'antd';
@@ -29,7 +30,8 @@ function errorText(error: unknown): string {
 
 export default function ProductDetailPage() {
   const { t } = useI18n();
-  const { id } = useParams<{ id: string }>();
+  const { id: idParam } = useParams<{ id: string }>();
+  const id = parseEntityId(idParam);
   const navigate = useNavigate();
   const [detail, setDetail] = useState<SpuDetailView | null>(null);
   const [loading, setLoading] = useState(false);
@@ -40,7 +42,7 @@ export default function ProductDetailPage() {
     }
     setLoading(true);
     try {
-      setDetail(await getProduct(Number(id)));
+      setDetail(await getProduct(id));
     } catch (error) {
       message.error(errorText(error));
     } finally {

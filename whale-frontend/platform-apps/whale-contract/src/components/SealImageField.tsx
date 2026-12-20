@@ -10,9 +10,9 @@ import SignaturePadModal from './SignaturePadModal';
 
 interface SealImageFieldProps {
   /** 文件ID（Form.Item 注入） */
-  value?: number;
+  value?: string;
   /** 变更回调（Form.Item 注入） */
-  onChange?: (value?: number) => void;
+  onChange?: (value?: string) => void;
   /** 已有印章ID：用于加载预览图 */
   sealId?: string;
 }
@@ -82,7 +82,7 @@ export default function SealImageField({ value, onChange, sealId }: SealImageFie
       const processed = await processSignatureImage(blob);
       const fileId = await sealApi.uploadImage(processed);
       replacePreview(processed);
-      onChange?.(Number(fileId));
+      onChange?.(fileId);
       message.success(t('seal.imageUploaded'));
     } catch (error) {
       message.error((error as Error).message || t('seal.imageUploadFailed'));

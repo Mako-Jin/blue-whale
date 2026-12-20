@@ -373,7 +373,7 @@ export default function DocumentCenter() {
           ) : null}
           {hasPermission('sys:pdm:doc:version') &&
           record.checkedOutBy !== undefined &&
-          record.checkedOutBy === currentUserId ? (
+          String(record.checkedOutBy) === currentUserId ? (
             <Button type="link" size="small" onClick={() => openUpload(record, 'checkin')}>
               {t('doc.checkin')}
             </Button>

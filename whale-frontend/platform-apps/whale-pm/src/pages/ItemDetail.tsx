@@ -153,7 +153,7 @@ export default function ItemDetail() {
     const values = await attachmentForm.validateFields();
     try {
       await itemApi.addAttachment(item.id, {
-        fileId: Number(values.fileId),
+        fileId: values.fileId,
         fileName: values.fileName,
       });
       message.success(t('runtime.attachmentRegistered'));
@@ -181,7 +181,7 @@ export default function ItemDetail() {
     const values = await linkForm.validateFields();
     try {
       await itemApi.addLink(item.id, {
-        targetItemId: Number(values.targetItemId),
+        targetItemId: values.targetItemId,
         linkType: values.linkType,
       });
       message.success(t('runtime.linkAdded'));

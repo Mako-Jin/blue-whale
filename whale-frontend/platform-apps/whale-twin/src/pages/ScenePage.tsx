@@ -497,7 +497,7 @@ export default function ScenePage({ onOpenViewer }: Props) {
       minLevel: minLevelOverride === 'critical' ? 'critical' : null,
       quietStart: start || null,
       quietEnd: end || null,
-      userIds: recipientIds.length > 0 ? recipientIds.map((id) => Number(id)) : null,
+      userIds: recipientIds.length > 0 ? recipientIds : null,
     };
     setNotifySaving(true);
     try {

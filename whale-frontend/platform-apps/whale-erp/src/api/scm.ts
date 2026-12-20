@@ -1,4 +1,5 @@
 // ERP 供应链 API：采购订单、销售订单、库存余额/流水、库存调拨与盘点（经网关代理到 whale-erp）
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { http } from './client';
 import type { PageResult } from './masterdata';
 
@@ -325,7 +326,7 @@ export interface CreditUsageView {
 }
 
 /** 查询客户信用占用（未结应收 + 在途预占、可用额度） */
-export function getCreditUsage(customerId: number): Promise<CreditUsageView> {
+export function getCreditUsage(customerId: EntityId): Promise<CreditUsageView> {
   return http.get<CreditUsageView>(`/erp/v1/scm/sales-order/credit-usage?customerId=${customerId}`);
 }
 
@@ -734,8 +735,8 @@ export interface PriceListView {
 /** 价目新增/编辑入参 */
 export interface PriceListInput {
   priceType: PriceType;
-  partnerId: number;
-  itemId: number;
+  partnerId: EntityId;
+  itemId: EntityId;
   /** 物料编码：后端新建价目按编码校验并快照物料 */
   itemCode?: string;
   price: number;
@@ -748,8 +749,8 @@ export interface PriceListInput {
 /** 价目分页查询参数 */
 export interface PriceListQuery {
   priceType?: PriceType;
-  partnerId?: number;
-  itemId?: number;
+  partnerId?: EntityId;
+  itemId?: EntityId;
   keyword?: string;
   status?: string;
   pageNo?: number;

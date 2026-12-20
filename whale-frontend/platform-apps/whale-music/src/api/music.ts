@@ -1,6 +1,7 @@
 // 音乐服务 API（经网关 → whale-music /music）
 // 运营接口使用运营权限码，用户侧接口使用 sys:music:browse / sys:music:upload。
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { http, type PageResult } from './client';
 
 /** 分页请求公共参数 */
@@ -234,7 +235,7 @@ export function pagePublicSongs(params: SongQuery): Promise<PageResult<PublicSon
 }
 
 /** 用户侧公开歌曲详情 */
-export function getPublicSong(id: number): Promise<PublicSongView> {
+export function getPublicSong(id: EntityId): Promise<PublicSongView> {
   return http.get<PublicSongView>(`/music/v1/public/song/${id}`);
 }
 
@@ -433,7 +434,7 @@ export function pagePlayHistory(params: PageQuery): Promise<PageResult<PlayHisto
 }
 
 /** 收藏歌曲（幂等） */
-export function likeSong(id: number): Promise<void> {
+export function likeSong(id: EntityId): Promise<void> {
   return http.post<void>(`/music/v1/song/${id}/like`);
 }
 
@@ -537,22 +538,22 @@ export function pagePlaylists(params: PlaylistQuery): Promise<PageResult<Playlis
 }
 
 /** 歌单详情（含歌曲与排序号） */
-export function getPlaylist(id: number): Promise<PlaylistView> {
+export function getPlaylist(id: EntityId): Promise<PlaylistView> {
   return http.get<PlaylistView>(`/music/v1/playlist/${id}`);
 }
 
 /** 向歌单加歌（重复加入幂等） */
-export function addPlaylistSong(id: number, songId: number): Promise<PlaylistView> {
+export function addPlaylistSong(id: EntityId, songId: EntityId): Promise<PlaylistView> {
   return http.post<PlaylistView>(`/music/v1/playlist/${id}/song`, { songId });
 }
 
 /** 从歌单移除歌曲（幂等） */
-export function removePlaylistSong(id: number, songId: number): Promise<void> {
+export function removePlaylistSong(id: EntityId, songId: EntityId): Promise<void> {
   return http.del<void>(`/music/v1/playlist/${id}/song/${songId}`);
 }
 
 /** 重排歌单内歌曲（songIds 为歌单内全部歌曲的有序列表） */
-export function reorderPlaylist(id: number, songIds: number[]): Promise<PlaylistView> {
+export function reorderPlaylist(id: EntityId, songIds: EntityId[]): Promise<PlaylistView> {
   return http.put<PlaylistView>(`/music/v1/playlist/${id}/sort`, { songIds });
 }
 

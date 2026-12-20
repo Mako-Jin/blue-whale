@@ -7,6 +7,7 @@
 // 3. 分页统一为 { records, total, current, size }。
 // 4. 可见性规则整体替换（PUT /scene/{id}/visibility），请求体为 { rules: [...] }。
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { http } from './client';
 
 /** 场景状态：草稿 / 已发布 / 已下线 */
@@ -204,7 +205,7 @@ export function fetchScenePage(query: SceneQuery = {}): Promise<{
 }
 
 /** 场景详情 */
-export function fetchSceneDetail(id: number): Promise<SceneDetailView> {
+export function fetchSceneDetail(id: EntityId): Promise<SceneDetailView> {
   return http.get<SceneDetailView>(`/scene/v1/${id}`);
 }
 
@@ -214,23 +215,23 @@ export function createScene(command: SceneSaveCommand): Promise<SceneView> {
 }
 
 /** 编辑场景 */
-export function updateScene(id: number, command: SceneSaveCommand): Promise<SceneView> {
+export function updateScene(id: EntityId, command: SceneSaveCommand): Promise<SceneView> {
   return http.put<SceneView>(`/scene/v1/${id}`, command);
 }
 
 /** 发布场景（服务端校验节点树与入口后生成布局快照） */
-export function publishScene(id: number): Promise<SceneView> {
+export function publishScene(id: EntityId): Promise<SceneView> {
   return http.post<SceneView>(`/scene/v1/${id}/publish`);
 }
 
 /** 下线场景 */
-export function offlineScene(id: number): Promise<SceneView> {
+export function offlineScene(id: EntityId): Promise<SceneView> {
   return http.post<SceneView>(`/scene/v1/${id}/offline`);
 }
 
 /** 新增节点 */
 export function createSceneNode(
-  sceneId: number,
+  sceneId: EntityId,
   command: SceneNodeSaveCommand,
 ): Promise<SceneNodeView> {
   return http.post<SceneNodeView>(`/scene/v1/${sceneId}/node`, command);
@@ -238,21 +239,21 @@ export function createSceneNode(
 
 /** 编辑节点 */
 export function updateSceneNode(
-  sceneId: number,
-  nodeId: number,
+  sceneId: EntityId,
+  nodeId: EntityId,
   command: SceneNodeSaveCommand,
 ): Promise<SceneNodeView> {
   return http.put<SceneNodeView>(`/scene/v1/${sceneId}/node/${nodeId}`, command);
 }
 
 /** 删除节点（存在子节点时服务端拒绝） */
-export function deleteSceneNode(nodeId: number): Promise<void> {
+export function deleteSceneNode(nodeId: EntityId): Promise<void> {
   return http.del<void>(`/scene/v1/node/${nodeId}`);
 }
 
 /** 设置节点入口绑定（同一节点重复调用即覆盖） */
 export function saveNodeBinding(
-  nodeId: number,
+  nodeId: EntityId,
   command: NodeBindingSaveCommand,
 ): Promise<NodeBindingView> {
   return http.put<NodeBindingView>(`/scene/v1/node/${nodeId}/binding`, command);
@@ -260,7 +261,7 @@ export function saveNodeBinding(
 
 /** 替换场景可见性规则（DENY 优先） */
 export function replaceVisibility(
-  sceneId: number,
+  sceneId: EntityId,
   rules: SceneVisibilityCommand[],
 ): Promise<SceneVisibilityView[]> {
   return http.put<SceneVisibilityView[]>(`/scene/v1/${sceneId}/visibility`, { rules });

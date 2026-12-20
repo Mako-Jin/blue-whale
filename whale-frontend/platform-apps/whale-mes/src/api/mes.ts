@@ -1,4 +1,5 @@
 // MES 业务 API 层：经网关 8080 代理到 whale-mes（/mes/**）
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { client, http } from './client';
 
 /** 工单生命周期状态 */
@@ -2307,9 +2308,9 @@ export interface MesTeamMember {
 
 /** 班组成员新增/编辑入参 */
 export interface MesTeamMemberInput {
-  id?: number;
-  teamId: number;
-  employeeId: number;
+  id?: EntityId;
+  teamId: EntityId;
+  employeeId: EntityId;
   employeeName: string;
   primaryOperator?: number;
   skillLevel?: string;
@@ -2321,8 +2322,8 @@ export interface MesTeamMemberInput {
 
 /** 班组成员查询条件 */
 export interface MesTeamMemberQuery {
-  teamId?: number;
-  employeeId?: number;
+  teamId?: EntityId;
+  employeeId?: EntityId;
   employeeName?: string;
   status?: string;
   primaryOperator?: number;
@@ -2345,31 +2346,31 @@ export function saveMesTeamMember(input: MesTeamMemberInput): Promise<MesTeamMem
 }
 
 /** 启停班组成员 */
-export function changeMesTeamMemberStatus(id: number, enabled: boolean): Promise<MesTeamMember> {
+export function changeMesTeamMemberStatus(id: EntityId, enabled: boolean): Promise<MesTeamMember> {
   return http.post<MesTeamMember>(`/mes/v1/workforce/team-member/${id}/status`, { enabled });
 }
 
 /** 排班分配 */
 export interface MesShiftAssignment {
-  id: number;
+  id: EntityId;
   /** 排班日期 */
   shiftDate: string;
   /** 班次编码 */
   shiftCode: string;
   /** 班组 ID */
-  teamId: number;
+  teamId: EntityId;
   /** 班组编码 */
   teamCode?: string;
   /** 工位 ID */
-  stationId: number;
+  stationId: EntityId;
   /** 工位编码 */
   stationCode?: string;
   /** 工作中心 ID */
-  workCenterId?: number;
+  workCenterId?: EntityId;
   /** 工作中心编码 */
   workCenterCode?: string;
   /** 员工 ID */
-  employeeId: number;
+  employeeId: EntityId;
   /** 员工姓名 */
   employeeName: string;
   /** 是否主操作：0 否 / 1 是 */
@@ -2388,13 +2389,13 @@ export interface MesShiftAssignment {
 
 /** 排班分配新增/编辑入参 */
 export interface MesShiftAssignmentInput {
-  id?: number;
+  id?: EntityId;
   shiftDate: string;
   shiftCode: string;
-  teamId: number;
-  stationId: number;
-  workCenterId?: number;
-  employeeId: number;
+  teamId: EntityId;
+  stationId: EntityId;
+  workCenterId?: EntityId;
+  employeeId: EntityId;
   employeeName: string;
   primaryOperator?: number;
   startAt?: string;
@@ -2406,9 +2407,9 @@ export interface MesShiftAssignmentInput {
 export interface MesShiftAssignmentQuery {
   shiftDate?: string;
   shiftCode?: string;
-  teamId?: number;
-  stationId?: number;
-  employeeId?: number;
+  teamId?: EntityId;
+  stationId?: EntityId;
+  employeeId?: EntityId;
   status?: string;
   current?: number;
   size?: number;
@@ -2431,17 +2432,17 @@ export function saveMesShiftAssignment(
 }
 
 /** 取消排班分配 */
-export function cancelMesShiftAssignment(id: number): Promise<MesShiftAssignment> {
+export function cancelMesShiftAssignment(id: EntityId): Promise<MesShiftAssignment> {
   return http.post<MesShiftAssignment>(`/mes/v1/workforce/shift-assignment/${id}/cancel`, {});
 }
 
 /** 交接班 */
 export interface MesHandover {
-  id: number;
+  id: EntityId;
   /** 交接单号 */
   handoverNo: string;
   /** 班组 ID */
-  teamId: number;
+  teamId: EntityId;
   /** 班组编码 */
   teamCode?: string;
   /** 交班班次编码 */
@@ -2451,11 +2452,11 @@ export interface MesHandover {
   /** 交接日期 */
   handoverDate: string;
   /** 交班人 ID */
-  fromEmployeeId?: number;
+  fromEmployeeId?: EntityId;
   /** 交班人姓名 */
   fromEmployeeName?: string;
   /** 接班人 ID */
-  toEmployeeId?: number;
+  toEmployeeId?: EntityId;
   /** 接班人姓名 */
   toEmployeeName?: string;
   /** 交接内容 */
@@ -2477,13 +2478,13 @@ export interface MesHandover {
 /** 交接班新建入参 */
 export interface MesHandoverInput {
   handoverNo?: string;
-  teamId: number;
+  teamId: EntityId;
   fromShiftCode: string;
   toShiftCode: string;
   handoverDate: string;
-  fromEmployeeId?: number;
+  fromEmployeeId?: EntityId;
   fromEmployeeName?: string;
-  toEmployeeId?: number;
+  toEmployeeId?: EntityId;
   toEmployeeName?: string;
   content: string;
   pendingIssues?: string;
@@ -2493,7 +2494,7 @@ export interface MesHandoverInput {
 /** 交接班查询条件 */
 export interface MesHandoverQuery {
   handoverNo?: string;
-  teamId?: number;
+  teamId?: EntityId;
   handoverDate?: string;
   status?: string;
   current?: number;
@@ -2513,25 +2514,25 @@ export function createMesHandover(input: MesHandoverInput): Promise<MesHandover>
 }
 
 /** 确认交接班（DRAFT → CONFIRMED） */
-export function confirmMesHandover(id: number, confirmedBy: string): Promise<MesHandover> {
+export function confirmMesHandover(id: EntityId, confirmedBy: string): Promise<MesHandover> {
   return http.post<MesHandover>(`/mes/v1/workforce/handover/${id}/confirm`, { confirmedBy });
 }
 
 /** 工时记录 */
 export interface MesWorkHour {
-  id: number;
+  id: EntityId;
   /** 员工 ID */
-  employeeId: number;
+  employeeId: EntityId;
   /** 员工姓名 */
   employeeName: string;
   /** 工作日期 */
   workDate: string;
   /** 任务 ID */
-  taskId: number;
+  taskId: EntityId;
   /** 任务编号 */
   taskNo?: string;
   /** 工单 ID */
-  workOrderId?: number;
+  workOrderId?: EntityId;
   /** 工单编码 */
   workOrderCode?: string;
   /** 开始时间 */
@@ -2554,10 +2555,10 @@ export interface MesWorkHour {
 
 /** 工时登记入参 */
 export interface MesWorkHourInput {
-  employeeId: number;
+  employeeId: EntityId;
   employeeName: string;
   workDate: string;
-  taskId: number;
+  taskId: EntityId;
   startAt: string;
   endAt: string;
   pauseSeconds?: number;
@@ -2567,9 +2568,9 @@ export interface MesWorkHourInput {
 
 /** 工时查询条件 */
 export interface MesWorkHourQuery {
-  employeeId?: number;
+  employeeId?: EntityId;
   workDate?: string;
-  taskId?: number;
+  taskId?: EntityId;
   source?: string;
   status?: string;
   current?: number;
@@ -2589,7 +2590,7 @@ export function registerMesWorkHour(input: MesWorkHourInput): Promise<MesWorkHou
 }
 
 /** 作废工时记录 */
-export function voidMesWorkHour(id: number): Promise<MesWorkHour> {
+export function voidMesWorkHour(id: EntityId): Promise<MesWorkHour> {
   return http.post<MesWorkHour>(`/mes/v1/workforce/work-hour/${id}/void`, {});
 }
 
@@ -2598,15 +2599,15 @@ export type MesPerformanceLevel = 'DAILY' | 'MONTHLY';
 
 /** 绩效统计记录 */
 export interface MesPerformanceStat {
-  id: number;
+  id: EntityId;
   /** 统计层级 */
   statLevel: string;
   /** 员工 ID */
-  employeeId: number;
+  employeeId: EntityId;
   /** 员工姓名 */
   employeeName?: string;
   /** 班组 ID */
-  teamId?: number;
+  teamId?: EntityId;
   /** 班组编码 */
   teamCode?: string;
   /** 统计日期 */
@@ -2640,8 +2641,8 @@ export interface MesPerformanceStat {
 /** 绩效统计查询条件 */
 export interface MesPerformanceQuery {
   statLevel?: string;
-  employeeId?: number;
-  teamId?: number;
+  employeeId?: EntityId;
+  teamId?: EntityId;
   periodCode?: string;
   workDate?: string;
   locked?: number;
@@ -2653,14 +2654,14 @@ export interface MesPerformanceQuery {
 export interface MesPerformanceAggregateInput {
   statLevel?: string;
   periodCode: string;
-  teamId?: number;
+  teamId?: EntityId;
 }
 
 /** 月度绩效锁定入参 */
 export interface MesPerformanceLockInput {
   periodCode: string;
   lockedBy: string;
-  teamId?: number;
+  teamId?: EntityId;
 }
 
 /** 月度绩效锁定结果 */
@@ -2696,9 +2697,9 @@ export function lockMesPerformance(
 
 /** 技能矩阵记录 */
 export interface MesSkillMatrix {
-  id: number;
+  id: EntityId;
   /** 员工 ID */
-  employeeId: number;
+  employeeId: EntityId;
   /** 员工姓名 */
   employeeName: string;
   /** 技能编码 */
@@ -2721,8 +2722,8 @@ export interface MesSkillMatrix {
 
 /** 技能矩阵新增/编辑入参 */
 export interface MesSkillMatrixInput {
-  id?: number;
-  employeeId: number;
+  id?: EntityId;
+  employeeId: EntityId;
   employeeName: string;
   skillCode: string;
   skillName: string;
@@ -2735,7 +2736,7 @@ export interface MesSkillMatrixInput {
 
 /** 技能矩阵查询条件 */
 export interface MesSkillMatrixQuery {
-  employeeId?: number;
+  employeeId?: EntityId;
   skillCode?: string;
   skillLevel?: string;
   status?: string;

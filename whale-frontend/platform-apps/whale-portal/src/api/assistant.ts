@@ -32,7 +32,7 @@ export function listPublishedAssistants(): Promise<AssistantDef[]> {
 /** 创建 embed 来源会话（门户内嵌入口） */
 export function createEmbedSession(assistantId: string): Promise<AssistantSession> {
   return http.post<AssistantSession>('/assistant/v1/sessions', {
-    assistantId: Number(assistantId),
+    assistantId,
     source: 'embed',
     channelRef: 'portal-embed',
   });

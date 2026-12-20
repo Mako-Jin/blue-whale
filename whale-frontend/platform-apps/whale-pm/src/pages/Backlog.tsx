@@ -116,15 +116,15 @@ export default function Backlog() {
   const handleSubmit = async () => {
     const values = await form.validateFields();
     const payload = {
-      projectId: Number(projectId),
+      projectId,
       type: values.type,
       title: values.title,
       description: values.description,
-      statusId: values.statusId ? Number(values.statusId) : undefined,
+      statusId: values.statusId || undefined,
       priority: values.priority,
-      assigneeId: values.assigneeId ? Number(values.assigneeId) : undefined,
-      parentId: values.parentId ? Number(values.parentId) : undefined,
-      sprintId: values.sprintId ? Number(values.sprintId) : undefined,
+      assigneeId: values.assigneeId || undefined,
+      parentId: values.parentId || undefined,
+      sprintId: values.sprintId || undefined,
       storyPoints: values.storyPoints ?? undefined,
       dueDate: values.dueDate ? dayjs(values.dueDate).format('YYYY-MM-DD') : undefined,
       version: editing?.version,

@@ -2,6 +2,7 @@
 //
 // 后端：whale-lms 9008，网关自持 /lms 一级前缀（REQ-ARCH-003）。
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { http } from './client';
 
 /** 课程 */
@@ -108,7 +109,7 @@ export function deleteCourse(id: number) {
 
 /** 新增章节 */
 export function addChapter(
-  courseId: number,
+  courseId: EntityId,
   body: { title: string; sortNo?: number; remark?: string },
 ) {
   return http.post<number>(`/lms/v1/course/${courseId}/chapter`, body);
@@ -121,7 +122,7 @@ export function removeChapter(chapterId: number) {
 
 /** 新增课件 */
 export function addWare(
-  chapterId: number,
+  chapterId: EntityId,
   body: { name: string; wareType: string; fileRefId?: string; linkUrl?: string },
 ) {
   return http.post<number>(`/lms/v1/course/chapter/${chapterId}/ware`, body);

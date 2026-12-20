@@ -6,6 +6,7 @@
 //    学员「刷新一次题就变」，体验上像作弊）；
 // 3. 成绩按版本留存，人工判分后学员看到的是最新版本。
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { http } from './client';
 
 /** 分页信封 */
@@ -240,7 +241,7 @@ export function attemptPaper(attemptId: number | string) {
 /** 保存答案（整卷或增量） */
 export function saveAnswers(
   attemptId: number | string,
-  body: { answers: { questionId: number; answer?: string }[]; switchCount?: number },
+  body: { answers: { questionId: EntityId; answer?: string }[]; switchCount?: number },
 ) {
   return http.put<number>(`/lms/v1/attempt/${attemptId}/answers`, body);
 }
@@ -283,7 +284,7 @@ export function gradeDetail(attemptId: number | string) {
 /** 提交判分 */
 export function submitGrade(
   attemptId: number | string,
-  body: { items: { questionId: number; score: number }[]; remark?: string },
+  body: { items: { questionId: EntityId; score: number }[]; remark?: string },
 ) {
   return http.post<ScoreItem>(`/lms/v1/grade/${attemptId}`, body);
 }

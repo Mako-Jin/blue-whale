@@ -21,6 +21,7 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { parseEntityId } from '@bluewhale/whale-common-tools';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { hasPermission } from '../api/client';
@@ -103,7 +104,7 @@ export default function SceneEditorPage() {
   const { t } = useI18n();
   const { message, modal } = App.useApp();
   const params = useParams<{ id: string }>();
-  const sceneId = Number(params.id);
+  const sceneId = parseEntityId(params.id);
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = normalizeTab(searchParams.get('tab'));
 
@@ -129,6 +130,10 @@ export default function SceneEditorPage() {
   const canVisibility = hasPermission('sys:scene:visibility:manage');
 
   const load = useCallback(() => {
+    if (!sceneId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     fetchSceneDetail(sceneId)
       .then((data) => {
@@ -169,6 +174,9 @@ export default function SceneEditorPage() {
   );
 
   const handleSceneSave = async () => {
+    if (!sceneId) {
+      return;
+    }
     const values = await sceneForm.validateFields();
     try {
       await updateScene(sceneId, values);
@@ -237,6 +245,9 @@ export default function SceneEditorPage() {
   };
 
   const handleSaveRules = async () => {
+    if (!sceneId) {
+      return;
+    }
     setSavingRules(true);
     try {
       await replaceVisibility(

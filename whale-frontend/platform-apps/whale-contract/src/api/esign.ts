@@ -1,5 +1,6 @@
 // Whale Contract 电子签章接口：印章 / 用章授权 / 签署任务 / 证据链 / 验签
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { http, request, requestBlob, type PageResult } from './client';
 
 /** 印章 */
@@ -118,8 +119,8 @@ export interface SignResult {
 export interface SealSaveInput {
   name: string;
   sealType?: string;
-  imageFileId?: number;
-  keeperUserId?: number;
+  imageFileId?: EntityId;
+  keeperUserId?: EntityId;
   validFrom?: string;
   validTo?: string;
   status?: string;
@@ -127,7 +128,7 @@ export interface SealSaveInput {
 
 /** 用章授权入参 */
 export interface SealGrantInput {
-  granteeUserId: number;
+  granteeUserId: EntityId;
   contractCategory?: string;
   maxAmount?: number;
   validFrom?: string;
@@ -138,16 +139,16 @@ export interface SealGrantInput {
 export interface SignStartInput {
   provider?: string;
   tasks?: Array<{
-    signerUserId?: number;
+    signerUserId?: EntityId;
     signerParty?: string;
     signerName?: string;
-    workflowTaskId?: number;
+    workflowTaskId?: EntityId;
   }>;
 }
 
 /** 本地签署入参 */
 export interface SignExecuteInput {
-  sealId: number;
+  sealId: EntityId;
   page?: number;
   x?: number;
   y?: number;

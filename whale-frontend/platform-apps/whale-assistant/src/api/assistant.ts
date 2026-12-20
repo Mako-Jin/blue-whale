@@ -1,5 +1,6 @@
 // AI 助手平台 API 封装（whale-assistant 8087，经网关 /assistant 前缀）
 
+import { toEntityIdString, type EntityId } from '@bluewhale/whale-common-tools';
 import { tt } from '../i18n/t';
 import { http, postStream } from './client';
 
@@ -76,9 +77,9 @@ export function pageSessions(current = 1, size = 20) {
 }
 
 /** 创建会话 */
-export function createSession(assistantId: number, source = 'platform', channelRef?: string) {
+export function createSession(assistantId: EntityId, source = 'platform', channelRef?: string) {
   return http.post<SessionVO>('/assistant/v1/sessions', {
-    assistantId,
+    assistantId: toEntityIdString(assistantId),
     source,
     channelRef,
   });

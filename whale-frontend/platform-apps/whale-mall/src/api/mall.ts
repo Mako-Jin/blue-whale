@@ -4,6 +4,7 @@
 // 价格字段后端为 BigDecimal，JSON 序列化为数字；统一用 Money 类型（number）承载，
 // 展示前经 utils/dict.ts 的 formatMoney 处理，避免页面各自 toFixed。
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { tt } from '../i18n/t';
 import { http, type PageResult, request } from './client';
 
@@ -159,7 +160,7 @@ export function pageProducts(query: ProductQuery): Promise<PageResult<SpuView>> 
 }
 
 /** 商品详情（含 SKU 与库存） */
-export function getProduct(id: number): Promise<SpuDetailView> {
+export function getProduct(id: EntityId): Promise<SpuDetailView> {
   return http.get<SpuDetailView>(`/mall/v1/product/${id}`);
 }
 
@@ -486,7 +487,7 @@ export function pageOrders(query: {
 }
 
 /** 订单详情 */
-export function getOrder(id: number): Promise<OrderView> {
+export function getOrder(id: EntityId): Promise<OrderView> {
   return http.get<OrderView>(`/mall/v1/order/${id}`);
 }
 
@@ -882,7 +883,7 @@ export function pageShipments(query: {
 }
 
 /** 发货单详情 */
-export function getShipment(id: number): Promise<ShipmentView> {
+export function getShipment(id: EntityId): Promise<ShipmentView> {
   return http.get<ShipmentView>(`/mall/v1/shipment/${id}`);
 }
 

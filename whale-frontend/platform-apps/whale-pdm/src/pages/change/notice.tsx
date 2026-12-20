@@ -1,4 +1,5 @@
 // PDM 变更通知（ECN）页面：草稿 → 通知 → 生效（旧版本作废） → 关闭
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
@@ -50,7 +51,7 @@ const STATUS_META: Record<ChgNoticeStatus, { labelKey: MessageKey; color: string
 
 /** 表单值 */
 interface NoticeFormValues {
-  ecoId: number;
+  ecoId: EntityId;
   title: string;
   content?: string;
   notifyTargets?: string[];
@@ -66,9 +67,7 @@ function toInput(values: NoticeFormValues): ChgNoticeInput {
     ecoId: values.ecoId,
     title: values.title.trim(),
     content: values.content,
-    notifyTargets: (values.notifyTargets ?? [])
-      .map((item) => Number(item))
-      .filter((item) => !Number.isNaN(item)),
+    notifyTargets: values.notifyTargets ?? [],
     notifyChannels: values.notifyChannels ?? [],
     effectiveFrom,
   };
@@ -136,7 +135,7 @@ export default function ChangeNoticePage() {
     setFormOpen(true);
     if (row) {
       form.setFieldsValue({
-        ecoId: Number(row.ecoId),
+        ecoId: row.ecoId,
         title: row.title,
         content: row.content,
         notifyTargets: (row.notifyTargets ?? []).map((item) => String(item)),
@@ -369,7 +368,7 @@ export default function ChangeNoticePage() {
               optionFilterProp="label"
               placeholder={t('ecn.sourceOrderPlaceholder')}
               options={orders.map((item) => ({
-                value: Number(item.id),
+                value: item.id,
                 label: `${item.ecoNo} ${item.title}`,
               }))}
             />

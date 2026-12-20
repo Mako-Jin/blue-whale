@@ -22,6 +22,7 @@ import {
   message,
 } from 'antd';
 import type { TableProps } from 'antd';
+import { parseEntityId } from '@bluewhale/whale-common-tools';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   createAddress,
@@ -118,7 +119,7 @@ interface FollowUpFormValues {
 
 interface ContactModalProps {
   open: boolean;
-  customerId: number;
+  customerId: string;
   initial: ContactView | null;
   onCancel: () => void;
   onSaved: () => void;
@@ -249,7 +250,7 @@ function ContactModal({ open, customerId, initial, onCancel, onSaved }: ContactM
 
 interface AddressModalProps {
   open: boolean;
-  customerId: number;
+  customerId: string;
   initial: CustomerAddressView | null;
   onCancel: () => void;
   onSaved: () => void;
@@ -367,7 +368,7 @@ function AddressModal({ open, customerId, initial, onCancel, onSaved }: AddressM
 
 interface FollowUpModalProps {
   open: boolean;
-  customerId: number;
+  customerId: string;
   onCancel: () => void;
   onSaved: () => void;
 }
@@ -460,7 +461,7 @@ export default function CustomerDetail() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const params = useParams<{ id: string }>();
-  const customerId = Number(params.id);
+  const customerId = parseEntityId(params.id);
 
   const [detail, setDetail] = useState<CustomerDetailView | null>(null);
   const [overview, setOverview] = useState<Customer360View | null>(null);
@@ -482,7 +483,7 @@ export default function CustomerDetail() {
   const reload = useCallback(() => setRefreshKey((key) => key + 1), []);
 
   useEffect(() => {
-    if (!Number.isFinite(customerId)) {
+    if (!customerId) {
       return;
     }
     let cancelled = false;
@@ -514,7 +515,7 @@ export default function CustomerDetail() {
   }, [customerId, refreshKey]);
 
   useEffect(() => {
-    if (!Number.isFinite(customerId) || !hasPermission('sys:crm:follow-up:list')) {
+    if (!customerId || !hasPermission('sys:crm:follow-up:list')) {
       return;
     }
     let cancelled = false;
@@ -541,7 +542,7 @@ export default function CustomerDetail() {
     };
   }, [customerId, followPage, followRefresh]);
 
-  if (!Number.isFinite(customerId)) {
+  if (!customerId) {
     return (
       <Card>
         <Alert type="error" message={t('custDetail.invalidId')} showIcon />

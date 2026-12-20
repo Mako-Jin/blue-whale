@@ -1,5 +1,6 @@
 // Whale Contract 接口定义：合同主流程 / 相对方 / 版本 / 流程记录
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { http, type PageResult } from './client';
 
 /** 合同状态 */
@@ -100,7 +101,7 @@ export interface ContractSaveInput {
   currency?: string;
   ownerId?: number;
   deptId?: number;
-  fileId?: number;
+  fileId?: EntityId;
   effectiveDate?: string;
   expireDate?: string;
   bizType?: string;
@@ -122,6 +123,6 @@ export const contractApi = {
   effective: (id: string) => http.post<Contract>(`/contract/v1/${id}/effective`),
   archive: (id: string) => http.post<Contract>(`/contract/v1/${id}/archive`),
   versions: (id: string) => http.get<ContractVersion[]>(`/contract/v1/${id}/versions`),
-  createVersion: (id: string, input: { fileId?: number; sha256?: string; changeNote?: string }) =>
+  createVersion: (id: string, input: { fileId?: EntityId; sha256?: string; changeNote?: string }) =>
     http.post<ContractVersion>(`/contract/v1/${id}/versions`, input),
 };

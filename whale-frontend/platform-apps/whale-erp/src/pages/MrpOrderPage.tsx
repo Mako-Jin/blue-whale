@@ -432,7 +432,7 @@ export default function MrpOrderPage() {
                 optionFilterProp="label"
                 style={{ width: 240 }}
                 options={suppliers.map((item) => ({
-                  value: Number(item.id),
+                  value: item.id,
                   label: `${item.code} ${item.name}`,
                 }))}
               />

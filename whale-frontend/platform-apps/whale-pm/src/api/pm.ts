@@ -1,5 +1,6 @@
 // Whale PM 接口定义：项目 / 成员 / 状态 / 流转 / 工作项 / 迭代 / 看板 / 报表
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { http, type PageResult } from './client';
 
 /** 工作项类型 */
@@ -280,7 +281,7 @@ export const projectApi = {
 /** 项目成员 */
 export const memberApi = {
   list: (projectId: string) => http.get<ProjectMember[]>(`/pm/v1/project/${projectId}/member`),
-  add: (projectId: string, body: { userId: number; projectRole: string }) =>
+  add: (projectId: string, body: { userId: EntityId; projectRole: string }) =>
     http.post<ProjectMember>(`/pm/v1/project/${projectId}/member`, body),
   updateRole: (id: string, projectRole: string) =>
     http.put<ProjectMember>(`/pm/v1/member/${id}`, { projectRole }),
@@ -323,11 +324,11 @@ export const itemApi = {
     http.post<Comment>(`/pm/v1/work-item/${id}/comment`, body),
   removeComment: (commentId: string) => http.del<void>(`/pm/v1/comment/${commentId}`),
   attachments: (id: string) => http.get<Attachment[]>(`/pm/v1/work-item/${id}/attachment`),
-  addAttachment: (id: string, body: { fileId: number; fileName: string }) =>
+  addAttachment: (id: string, body: { fileId: EntityId; fileName: string }) =>
     http.post<Attachment>(`/pm/v1/work-item/${id}/attachment`, body),
   removeAttachment: (attachmentId: string) => http.del<void>(`/pm/v1/attachment/${attachmentId}`),
   links: (id: string) => http.get<WorkItemLink[]>(`/pm/v1/work-item/${id}/link`),
-  addLink: (id: string, body: { targetItemId: number; linkType: string }) =>
+  addLink: (id: string, body: { targetItemId: EntityId; linkType: string }) =>
     http.post<WorkItemLink>(`/pm/v1/work-item/${id}/link`, body),
   removeLink: (linkId: string) => http.del<void>(`/pm/v1/work-item/link/${linkId}`),
 };
@@ -345,9 +346,7 @@ export const sprintApi = {
   close: (id: string) => http.put<Sprint>(`/pm/v1/sprint/${id}/close`),
   items: (id: string) => http.get<WorkItem[]>(`/pm/v1/sprint/${id}/item`),
   addItems: (id: string, itemIds: string[]) =>
-    http.post<number>(`/pm/v1/sprint/${id}/item`, {
-      itemIds: itemIds.map((value) => Number(value)),
-    }),
+    http.post<number>(`/pm/v1/sprint/${id}/item`, { itemIds }),
   removeItem: (id: string, itemId: string) => http.del<void>(`/pm/v1/sprint/${id}/item/${itemId}`),
 };
 
@@ -356,9 +355,9 @@ export const boardApi = {
   list: (projectId: string) => http.get<Board[]>('/pm/v1/board', { projectId }),
   detail: (id: string) => http.get<Board>(`/pm/v1/board/${id}`),
   view: (id: string) => http.get<BoardView>(`/pm/v1/board/${id}/view`),
-  create: (body: { projectId: number; name: string; boardType?: string }) =>
+  create: (body: { projectId: EntityId; name: string; boardType?: string }) =>
     http.post<Board>('/pm/v1/board', body),
-  update: (id: string, body: { projectId: number; name: string; boardType?: string }) =>
+  update: (id: string, body: { projectId: EntityId; name: string; boardType?: string }) =>
     http.put<Board>(`/pm/v1/board/${id}`, body),
   remove: (id: string) => http.del<void>(`/pm/v1/board/${id}`),
   addColumn: (id: string, body: Record<string, unknown>) =>
@@ -367,7 +366,7 @@ export const boardApi = {
     http.put<Board>(`/pm/v1/board/${id}/column/${columnId}`, body),
   removeColumn: (id: string, columnId: string) =>
     http.del<void>(`/pm/v1/board/${id}/column/${columnId}`),
-  drag: (id: string, body: { workItemId: number; targetStatusId: number; comment?: string }) =>
+  drag: (id: string, body: { workItemId: EntityId; targetStatusId: EntityId; comment?: string }) =>
     http.put<BoardView>(`/pm/v1/board/${id}/drag`, body),
 };
 

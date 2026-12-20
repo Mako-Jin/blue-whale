@@ -9,6 +9,7 @@
 //
 // 后端统一分页返回 PageResult（records / total / size / current）。
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { http } from './client';
 import type { PageResult } from './client';
 
@@ -274,7 +275,7 @@ export interface AddressSaveInput {
 
 /** 跟进记录新增命令（FollowUpCreateCommand，append-only） */
 export interface FollowUpCreateInput {
-  customerId: number;
+  customerId: EntityId;
   opportunityId?: number | null;
   channel: string;
   content: string;
@@ -331,12 +332,12 @@ export function duplicateCheck(params: {
 }
 
 /** 客户详情（档案 + 联系人 + 地址 + 画像） */
-export function getCustomerDetail(id: number): Promise<CustomerDetailView> {
+export function getCustomerDetail(id: EntityId): Promise<CustomerDetailView> {
   return http.get<CustomerDetailView>(`/crm/v1/customer/${id}`);
 }
 
 /** 客户 360 视图 */
-export function getCustomer360(id: number): Promise<Customer360View> {
+export function getCustomer360(id: EntityId): Promise<Customer360View> {
   return http.get<Customer360View>(`/crm/v1/customer/${id}/360`);
 }
 
@@ -366,46 +367,46 @@ export function deleteCustomer(id: number): Promise<void> {
 }
 
 /** 查询客户画像 */
-export function getCustomerProfile(id: number): Promise<CustomerProfileView> {
+export function getCustomerProfile(id: EntityId): Promise<CustomerProfileView> {
   return http.get<CustomerProfileView>(`/crm/v1/customer/${id}/profile`);
 }
 
 /** 保存客户画像 */
 export function saveCustomerProfile(
-  id: number,
+  id: EntityId,
   input: ProfileSaveInput,
 ): Promise<CustomerProfileView> {
   return http.put<CustomerProfileView>(`/crm/v1/customer/${id}/profile`, input);
 }
 
 /** 查询客户联系人 */
-export function listContacts(customerId: number): Promise<ContactView[]> {
+export function listContacts(customerId: EntityId): Promise<ContactView[]> {
   return http.get<ContactView[]>(`/crm/v1/customer/${customerId}/contact`);
 }
 
 /** 新建联系人 */
-export function createContact(customerId: number, input: ContactSaveInput): Promise<ContactView> {
+export function createContact(customerId: EntityId, input: ContactSaveInput): Promise<ContactView> {
   return http.post<ContactView>(`/crm/v1/customer/${customerId}/contact`, input);
 }
 
 /** 编辑联系人 */
-export function updateContact(contactId: number, input: ContactSaveInput): Promise<ContactView> {
+export function updateContact(contactId: EntityId, input: ContactSaveInput): Promise<ContactView> {
   return http.put<ContactView>(`/crm/v1/customer/contact/${contactId}`, input);
 }
 
 /** 删除联系人 */
-export function deleteContact(contactId: number): Promise<void> {
+export function deleteContact(contactId: EntityId): Promise<void> {
   return http.del<void>(`/crm/v1/customer/contact/${contactId}`);
 }
 
 /** 查询客户地址 */
-export function listAddresses(customerId: number): Promise<CustomerAddressView[]> {
+export function listAddresses(customerId: EntityId): Promise<CustomerAddressView[]> {
   return http.get<CustomerAddressView[]>(`/crm/v1/customer/${customerId}/address`);
 }
 
 /** 新建客户地址 */
 export function createAddress(
-  customerId: number,
+  customerId: EntityId,
   input: AddressSaveInput,
 ): Promise<CustomerAddressView> {
   return http.post<CustomerAddressView>(`/crm/v1/customer/${customerId}/address`, input);
@@ -413,20 +414,20 @@ export function createAddress(
 
 /** 编辑客户地址 */
 export function updateAddress(
-  addressId: number,
+  addressId: EntityId,
   input: AddressSaveInput,
 ): Promise<CustomerAddressView> {
   return http.put<CustomerAddressView>(`/crm/v1/customer/address/${addressId}`, input);
 }
 
 /** 删除客户地址 */
-export function deleteAddress(addressId: number): Promise<void> {
+export function deleteAddress(addressId: EntityId): Promise<void> {
   return http.del<void>(`/crm/v1/customer/address/${addressId}`);
 }
 
 /** 客户跟进分页（后端 append-only：仅分页与新增，无修改 / 删除接口） */
 export function pageFollowUps(
-  customerId: number,
+  customerId: EntityId,
   current: number,
   size: number,
 ): Promise<PageResult<FollowUpView>> {

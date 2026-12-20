@@ -3,6 +3,7 @@
 // 抽题可复现：seed 不传时服务端用试卷编码派生，重复生成结果一致；
 // 传新 seed 才会重新洗牌。候选不足时后端直接报错，不会悄悄少抽。
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { http } from './client';
 
 /** 试卷 */
@@ -112,26 +113,26 @@ export function deletePaper(id: number) {
 }
 
 /** 手工加题 */
-export function addPaperQuestion(id: number, body: { questionId: number; score?: number }) {
+export function addPaperQuestion(id: EntityId, body: { questionId: EntityId; score?: number }) {
   return http.post<void>(`/lms/v1/paper/${id}/question`, body);
 }
 
 /** 移出题目 */
-export function removePaperQuestion(id: number, questionId: number) {
+export function removePaperQuestion(id: EntityId, questionId: EntityId) {
   return http.del<void>(`/lms/v1/paper/${id}/question/${questionId}`);
 }
 
 /** 规则抽题（同 seed 可复现） */
-export function generatePaper(id: number, body: { seed?: string; rules: PaperRule[] }) {
+export function generatePaper(id: EntityId, body: { seed?: string; rules: PaperRule[] }) {
   return http.post<PaperGenerateResult>(`/lms/v1/paper/${id}/generate`, body);
 }
 
 /** 发布试卷 */
-export function publishPaper(id: number) {
+export function publishPaper(id: EntityId) {
   return http.put<void>(`/lms/v1/paper/${id}/publish`);
 }
 
 /** 归档试卷 */
-export function archivePaper(id: number) {
+export function archivePaper(id: EntityId) {
   return http.put<void>(`/lms/v1/paper/${id}/archive`);
 }

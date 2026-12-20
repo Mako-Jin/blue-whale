@@ -28,14 +28,14 @@ export function getCurrentUser(): CachedUser | null {
   }
 }
 
-/** 读取当前用户 ID（无法解析时返回 null） */
-export function getCurrentUserId(): number | null {
+/** 读取当前用户 ID（原样字符串，禁止 Number 以免雪花 ID 丢精度；无值时返回 null） */
+export function getCurrentUserId(): string | null {
   const userId = getCurrentUser()?.userId;
   if (userId === undefined || userId === null) {
     return null;
   }
-  const parsed = Number(userId);
-  return Number.isNaN(parsed) ? null : parsed;
+  const text = String(userId).trim();
+  return text === '' ? null : text;
 }
 
 /** 读取当前用户权限码（无缓存或解析失败时返回空数组） */

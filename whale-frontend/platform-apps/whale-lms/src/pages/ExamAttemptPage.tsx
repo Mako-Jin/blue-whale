@@ -113,7 +113,7 @@ export default function ExamAttemptPage() {
     setSubmitting(true);
     try {
       const payload = Object.entries(answers).map(([questionId, answer]) => ({
-        questionId: Number(questionId),
+        questionId,
         answer,
       }));
       await saveAnswers(attemptId, { answers: payload });
@@ -164,7 +164,7 @@ export default function ExamAttemptPage() {
     setSaving(true);
     try {
       const payload = Object.entries(answers).map(([questionId, answer]) => ({
-        questionId: Number(questionId),
+        questionId,
         answer,
       }));
       const saved = await saveAnswers(attemptId, { answers: payload });
