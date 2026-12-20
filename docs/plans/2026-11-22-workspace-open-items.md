@@ -1015,7 +1015,7 @@
     现象：11 个详情页入口全部报「内容不存在 / 视频不存在 / 系列不存在 / 电影不存在 / 片单不存在」；
     抓包见 `/video/v1/shorts/2134253179261898754` 实际发出 `/video/v1/shorts/2134253179261898800`。
     真因：后端雪花 ID 超出 JS 安全整数（2^53-1）以字符串返回，而 5 个详情页都写了 `Number(params.id)`
-    （系统里 music/crm/scene 也有同写法，另行排查）。修法：`api/video.ts` 新增 `EntityId` 与
+    （同类写法已在 2026-12-20 全站排查收口，见 §八第 42 条）。修法：`api/video.ts` 新增 `EntityId` 与
     `parseEntityId()`（纯数字且非 0 才原样返回字符串），ID 入参类型统一改 `EntityId`，5 个详情页改用
     `parseEntityId(params.id)`；组件 `ContentPlayer`/`ContentComments` 的 contentId 同改。
     同时修掉点赞/收藏计数运算：后端 `likeCount` 等计数同样是字符串，`"1" + (-1)` → `Math.max(NaN, 0)`，
@@ -1025,3 +1025,27 @@
     `whale-frontend/e2e/tools/video-ui-check.mjs`（11 页 + 页签/查询/编辑弹窗/评论抽屉/点赞切换还原/表单校验/非法 ID 兜底）。
     验证：逐页点检 **43/43 PASS**（0 页面异常、0 接口失败）；`whale-video` 单测 27/27（新增 `parseEntityId` 12 例 +
     `toCount` 2 例）、lint 0、`tsc --noEmit` 通过；截图见 `.toolchains/tmp/video-ui-shots/`。
+
+42. **雪花 ID 在前端被 Number() 数值化：全站同类排查收口 + 新增门禁（2026-12-20）**。
+    第 41 条点检暴露的 `Number(params.id)` 不是视频单点：全前端扫描命中 **13 个应用 30+ 处**，
+    同样是「后端 Long 字符串 → JS Number 丢精度 → 详情 404 / 选中错对象 / 计数 NaN」。分四类：
+    ① 路由参数：music 歌单/歌曲详情、crm 客户详情、scene 场景编辑、lms 课程/试卷/培训班详情、
+    mall 订单/商品详情、doc 空间工作台（`spaceIdParam`/`pageId`）；② 下拉选项：assistant 助手切换、
+    portal 建会话、contract 印章/授权/签署、erp 供应商/客户/物料（应收应付、MRP、价目、采购单/申请、销售单）、
+    mes 劳动力（班组/排班/交接/工时/技能）、pdm 变更通知、pm 看板拖拽/成员/项目/迭代/附件/关联、twin 通知接收人；
+    ③ 表单 ID 数字控件（`InputNumber`）：crm 收款合同号与筛选、lms 题目号/补签学员号、contract 印章保管人/被授权人、
+    doc 页面 ACL 用户、pdm 通知目标 tags；④ 其它：lms 判分/作答 questionId、批量指派学员 userIds、
+    crm/mall/pdm `getCurrentUserId()` 返回 Number、pm `sprintApi.addItems` 把 itemIds 逐个 Number。
+    修法：共享工具 `@bluewhale/whale-common-tools` 新增 `src/entityId.ts`（`EntityId`、`parseEntityId`、
+    `toEntityIdString`），所有受影响路由改用 `parseEntityId`；API/DTO/组件/类型声明的 ID 统一改 `EntityId`
+    （doc 28 文件 138 处 `*Id: number`）；ID 输入控件改 `Input`；`getCurrentUserId()` 返回原样字符串；
+    所有 `Number(...)` 直接拆除，字符串原样透传（Jackson 对 Long 兼容数字字符串）。
+    新门禁 `scripts/check-snowflake-number-casts.py`（CI `code-quality.yml` 新增 `snowflake-number-casts`）：
+    扫 `platform-apps/*/src` 全部 ts/tsx（去注释/字符串后解析 `Number()/parseInt()` 调用），
+    命中「路由参数（useParams 解构名/params.x）」或「参数含 id/ids/*Id/*Ids 标识符或成员」即 FAIL；
+    唯一豁免 `whale-world/src/world/`（屏幕 mock 行 id 是 7000+ 小整数）。
+    验证：门禁 **PASS**（扫描 1070 文件、useParams 32 文件、Number/parseInt 447 处、0 违规）；
+    负向验证：空 root → `rc=1`（未扫描到源码）、在 `SongDetailPage.tsx` 注入 `Number(params.id)` 与
+    `Number(item.id)` 两处 → `rc=1` 且两条都列出 → cp 备份回拷后恢复 PASS；14 个应用
+    `tsc --noEmit` + `eslint --max-warnings 0` 全绿、`vitest` 全通过（assistant/contract/crm/doc/erp/lms/mall/mes/
+    music/pdm/pm/portal/scene/twin）；改动文件 prettier 检查通过（`--end-of-line auto`，不夹带行尾批量重写）。
