@@ -15,7 +15,7 @@
 | 类别 | 数量 | 说明 |
 |---|---|---|
 | 进行中主线 | 0 | 3D 王城 S0–S9、支付阶段 1–6、自建 BI M0–M7a 均已收官（2026-12-13 复核） |
-| 待做事项 | 按条目见 §一 | 3D 0、支付 0、文件 0、ERP 0、**BI 0**（M0–M7a 与部署侧接入均已实测）；其余：制造线 1（CI 触发）、PDM 4（外部依赖）、视频/CRM 浏览器联调、OA M6 运营验证、达梦实机验证。**12-06～12-13 增量见 §1.2.7**（im/mail 全量重命名、王城 P5.x 拆分与视觉主题双线、i18n 27 应用全绿、12-13 CI 三处存量红灯收口） |
+| 待做事项 | 按条目见 §一 | 3D 0、支付 0、文件 0、ERP 0、**BI 0**（M0–M7a 与部署侧接入均已实测）；其余：制造线 1（CI 触发）、PDM 4（外部依赖）、CRM 浏览器联调（视频逐页点检 12-20 已完成 43/43，见 §八第 41 条）、OA M6 运营验证、达梦实机验证。**12-06～12-13 增量见 §1.2.7**（im/mail 全量重命名、王城 P5.x 拆分与视觉主题双线、i18n 27 应用全绿、12-13 CI 三处存量红灯收口） |
 | 阻塞 | 3 项开放（B6/B7/B8） | B1–B5、B9 已收口；B8 已由 12-09 真机门禁大幅缓解，**2026-12-19 Nginx/真实网关下 WS 升级重测已通过（`world-ws.mjs` 14/14 × 2 路径）**，只剩「1080p/独显档 ≥30fps 实测」 |
 | 已知 Bug / 缺陷 | 0 项已知未修 + 2 项长期限制（L1/L4） | D4/D5 已于 12-07/12-08 修复（总账漏回填，2026-12-19 复核销账，见 §八 第 38 条）；D6（`world-perf-gate` 四项红）已于 12-09 收口；L2/L3/L5 均已核实 |
 | 工作区未提交 | 0（2026-12-13 复核） | HEAD `663cd5a3e`，`origin/main..HEAD`=0；12-06～12-13 重命名批次、王城拆分、BI 接入、CI 收口均已成批提交推送 |
@@ -88,7 +88,7 @@
 | MES | ~~数据范围上下文过滤（依赖 auth `data-scope`）~~ → **2026-12-03 已交付**：映射口径定为「车间是部门在 MES 的唯一映射点」（`mes_md_workshop.dept_id`，V12 迁移；产线/工作中心/班组经 `workshop_id` 派生，不逐层加部门字段）。`common.scope` 六个类落地（`MesDataScope`、`AuthDataScopeResolver` 带 TTL/负缓存、`MesDataScopeFilter`、`MesScopeQuery`、`MesScopeHolder`、`MesOrgScopeProvider`）+ `masterdata` 侧 `MesOrgScopeProviderImpl`（部门→车间→下级，租户级 TTL 缓存、主数据变更显式失效）。**20 处列表/看板收口**：工单、任务、生产看板、报工、在制品、检验计划/任务、NCR、返工、设备台账与状态/停机/保养/维修/OEE、线边库存/流水/叫料、排程计划、班组成员/排班/交接/工时/绩效；派工写入校验目标产线与班组在范围内。未绑定部门的车间只对全量角色可见（失败关闭）；前端车间主数据加「归属部门」下拉（auth `/dept/v1/tree`）。MES 单测 163 → **185 项**全绿。**运行期验证（2026-12-03，Docker 可用后补做）**：真实 MySQL 8.4 上 `V1`–`V12` 十二个迁移一次全通（含 `V12` 车间归属部门），服务 13.9s 启动；实测失败关闭——不带用户身份时工单列表不过滤（返回样本行），带 `X-User-Id` 且 auth 不可达时返回 0 条并打 WARN「降级为无可见车间」，不是 500 也不是放大权限。**已知边界**：~~① 明细与写操作仍按功能权限控制；② `MesDashboardService` 与主数据列表仍为租户级口径~~ → **2026-12-03 已收口**：综合看板设备域（台账/停机/OEE）与人员域（报工/工时/排班/交接/绩效）全部经 `MesScopeQuery` 按可见车间收口；主数据列表/选项对车间树相关类型（车间/产线/工作中心/工位/班组）按范围过滤，明细与上下级校验按「不可见即 404」处理，共享字典（班次/工序/缺陷码/原因码）保持租户级。MES 188 项测试全绿。归档物理清理（依赖 D14 分区/对象存储）不变 |
 | OA | ~~M1A-6 移动端适配~~ → **2026-12-02 已完成**（375/768 抽屉导航、表格横向滚动、表单/详情弹层自适应，Playwright 实测无横向溢出、弹层 345px 内）；M6 安全/性能加固与试点部门验证仍为运营事项 |
 | PDM | 6 项外部依赖中 **下载票据、DEPT ACL 已收口（2026-12-03）**：下载改为登录态绑定的无状态 HMAC 短时票据（前端先取票再下载，绑定用户/文档/版本），DEPT 主体 ACL 复用 auth 内网数据范围（`PdmDeptScopeFilter`，失败降级为不命中）。剩余真实外部依赖：CAD 插件本体、3D/Office 转换、ngram/OCR、真实联调（均需外部工程或部署单元） |
-| whale-video | ~~建库与迁移实跑~~ → **2026-12-03 已实跑**（MySQL 8.4，Flyway V1–V5 全部 success，20 张表，含 `flyway_schema_history` 核对）；~~实机起服与 M1–M5 冒烟~~ → **2026-12-03 已实跑全绿**：本机 MySQL 8.0.26（3306）+ Redis + Nacos 上起服，Flyway V1–V5 重放至 21 张表；`bw-video-m1..m5` 五条功能脚本 + `bw-video-m5-load` 全部 `SMOKE-ALL-PASS`（M2 带真实文件与内容补跑票据 / 批量票据 / 互动 / 流式 Range / 私密作品 / 运营下架闭环；M3/M4 带造数文件跑系列加集与电影/片单闭环；M5 覆盖上传白名单、越权矩阵、指标直方图与清理；负载 50 并发 P95：home 11.3ms、detail 113.8ms、stream TTFB 305.7ms，均低于阈值）。剩余：浏览器联调；~~授权到期任务~~ → **2026-12-03 已实测**：造一条授权已过期的已发布电影，经受管任务端点触发 `video.license-expiry.offline`，返回 `scanned=1, offline=1, failed=0`，内容由 `PUBLISHED` 转 `OFFLINE`，重跑 `scanned=0`（幂等），播放票据随即返回 40303；~~备份恢复实测~~ → **2026-12-03 已演练 PASSED**（mysqldump `--single-transaction` → 独立校验库恢复 → 表数/索引/关键列/行数校验，校验库自动删除）；~~429 限流~~ → **2026-12-03 已实机取证**：修复限流器 Integer 参数与规则路径缺 `/v1` 两处缺陷后，`/music/stream/**` 121、`/music/v1/song/*/comment` 21、`/music/v1/play/ticket` 61、`/music/v1/song/*/like` 31 及视频侧同口径均首个越界即 429，规则键隔离有效；~~海报封面、流式网关鉴权方案~~ → **2026-12-02 已收口**：图片改为登录态取 blob（不放开匿名白名单），流式沿用 V13 `/video/stream/**` 白名单 + 播放票据 + 120/60s 独立限流 |
+| whale-video | ~~建库与迁移实跑~~ → **2026-12-03 已实跑**（MySQL 8.4，Flyway V1–V5 全部 success，20 张表，含 `flyway_schema_history` 核对）；~~实机起服与 M1–M5 冒烟~~ → **2026-12-03 已实跑全绿**：本机 MySQL 8.0.26（3306）+ Redis + Nacos 上起服，Flyway V1–V5 重放至 21 张表；`bw-video-m1..m5` 五条功能脚本 + `bw-video-m5-load` 全部 `SMOKE-ALL-PASS`（M2 带真实文件与内容补跑票据 / 批量票据 / 互动 / 流式 Range / 私密作品 / 运营下架闭环；M3/M4 带造数文件跑系列加集与电影/片单闭环；M5 覆盖上传白名单、越权矩阵、指标直方图与清理；负载 50 并发 P95：home 11.3ms、detail 113.8ms、stream TTFB 305.7ms，均低于阈值）；~~浏览器联调~~ → **2026-12-20 已完成**（`e2e/tools/video-ui-check.mjs` 逐页点检 43/43，覆盖 11 页 + 交互；修复详情页雪花 ID 丢精度、计数 NaN 两处真缺陷，见 §八第 41 条）；~~授权到期任务~~ → **2026-12-03 已实测**：造一条授权已过期的已发布电影，经受管任务端点触发 `video.license-expiry.offline`，返回 `scanned=1, offline=1, failed=0`，内容由 `PUBLISHED` 转 `OFFLINE`，重跑 `scanned=0`（幂等），播放票据随即返回 40303；~~备份恢复实测~~ → **2026-12-03 已演练 PASSED**（mysqldump `--single-transaction` → 独立校验库恢复 → 表数/索引/关键列/行数校验，校验库自动删除）；~~429 限流~~ → **2026-12-03 已实机取证**：修复限流器 Integer 参数与规则路径缺 `/v1` 两处缺陷后，`/music/stream/**` 121、`/music/v1/song/*/comment` 21、`/music/v1/play/ticket` 61、`/music/v1/song/*/like` 31 及视频侧同口径均首个越界即 429，规则键隔离有效；~~海报封面、流式网关鉴权方案~~ → **2026-12-02 已收口**：图片改为登录态取 blob（不放开匿名白名单），流式沿用 V13 `/video/stream/**` 白名单 + 播放票据 + 120/60s 独立限流 |
 | whale-music | ~~起服与 M2–M5 冒烟~~ → **2026-12-03 已实跑全绿**：本机 MySQL 8.0.26（3306）+ Redis + Nacos 起服，Flyway V1–V2 重放至 16 张表；`bw-music-m2..m5` 四条功能脚本 + `bw-music-m5-load` 全部 `SMOKE-ALL-PASS`（M2 票据绑定 + 200/206/416 + 进度与收藏 + 版权下架；M3 首页/榜单/搜索/歌单；M4 评论审核；M5 上传白名单/协议前置/越权矩阵/申诉闭环；负载 50 并发 P95：home 10.6ms、detail 34.2ms、stream TTFB 169.1ms）。浏览器逐页点检 B-09、`comment-pre-audit` 先审后发切换；~~备份恢复演练~~ → **2026-12-03 已演练 PASSED**（备份 → 独立库恢复 → 14 表 / `idx_mu_history_played` / 申诉列 3 / `mu_song` 行数校验）；~~建库与迁移~~ → **2026-12-03 已实跑**（MySQL 8.4，Flyway V1–V2 全部 success，15 张表）；~~通知链路实机验证 B-10~~ → **2026-11-29 已打通**：修掉服务名 `whale-message`→`whale-service-message` 与渠道码 `IN_APP`→`INAPP` 两个静默缺陷，`msg_record`/`msg_delivery` 实机可见（见第 24 条），并补两道门禁 |
 | whale-gateway | ① ~~38 条静态路由迁入 Nacos（需运维协调发布，本机做不了）~~ → **2026-12-03 已实测发布**：`deploy/nacos/whale-gateway-routes.yaml`（实际 **55 条**，order 按路径具体度补齐）、`scripts/gateway/build_nacos_routes.py`（结构校验/生成）、`scripts/gateway/publish_nacos_routes.py`（dry-run/发布/回读校验）；在临时 Nacos 2.4.0 上真实发布并回读 448 行一致，验证后已清理；② ~~DB 覆盖层「停用 ≤60s 生效」真机取证~~ → **已取证（2026-11-28）**：停用白名单条目 26s 生效（转 401）、恢复 52s 生效，均在 60s 快照周期内；取证过程还挖出代理层的真缺陷（见 §八 第 10 条） |
 | i18n（跨服务） | ① 概览语义键：**P3b 已收口（2026-11-27）**——696 条语义键三包齐备、中文原文键与 `overview-dynamic-templates.txt` 全删、本地化只认语义键（过程见 `2026-11-19-i18n-remediation.md` §P3b）；② **通知按接收者语言渲染已收口（2026-11-28）**：`msg_template` 加 locale 维度（V10）、发送链路按接收者语言分组渲染、重试/补偿按落库语言重渲染、admin 模板页可维护中英文；已知边界：站内信多语言广播按记录层语言展示（逐人本地化需投递记录存正文快照，未做）；③ **语言偏好落库已收口（2026-11-28）**：`ui.locale` 闭环下沉共享包 `createLocalePreference`，admin / 基座 / mail 三处接入（唯三自带切换器的应用），其余 23 个子应用由基座一次切换广播全局、不复制落库代码 |
@@ -256,7 +256,7 @@
 
 1. **制造线 M1 残留 1 项动作**：`chain-smoke.yml` 待完整环境 Runner 触发（并发档复测已于 2026-12-19 完成回填，见 §八 第 40 条）。熔断冒烟已于 2026-12-04 本机实跑 PASS。
 2. **PDM 4 项外部依赖**：CAD 插件本体、3D/Office 转换、ngram/OCR、真实联调（均需外部工程或部署单元）。
-3. **浏览器联调与运营验证**：whale-video 逐页点检、CRM 实机联调；OA M6 安全/性能加固与试点部门验证（音乐已逐页点检 + 先审后发切换）。
+3. **浏览器联调与运营验证**：~~whale-video 逐页点检~~（2026-12-20 已完成 43/43，见 §八第 41 条）、CRM 实机联调；OA M6 安全/性能加固与试点部门验证（音乐已逐页点检 + 先审后发切换）。
 4. **ERP 外部 BI**：已转自建 `whale-bi`（REQ-FUNC-096），M0–M7a 与部署接入全部交付；`/bi/embed` 的 `frame-ancestors` 按分享级动态下发已于 2026-12-19 收口（网关 `/bi/open/v1/embed/frame-ancestors` + Nginx `auth_request` 子请求动态下发，见 §八 第 37 条），无剩余项。
 5. **三员历史归档补签**：配签名密钥之前的历史批次不可追溯补签，审计时只做哈希与链值校验。
 6. **3D 准入门槛（受 B8 约束，已降级）**：1080p/独显档 ≥30fps 实测（仍未取证）；Nginx/真实网关下 WS 升级重测已于 2026-12-19 完成（直连网关与 `wss://app.localhost` 各 14/14）；集显门禁与首屏预算已真机取证。
@@ -1010,3 +1010,18 @@
     库内 `mes_ex_production_report` 520 行 / 累计 520 件），P50/P95/P99 = 49.0/63.5/142.8、73.8/166.3/334.4、
     423.5/739.5/915.1 ms；基线已回填 `docs/ops/m1-perf-baseline.md`（修复前旧表保留对照），
     临时创建 `bluewhale_erp` / `bluewhale_mes` 空库（Flyway ERP 68 / MES 12 迁移）并重建 erp/mes 镜像。
+
+41. **视频子应用逐页点检：详情页雪花 ID 丢精度、计数运算 NaN（2026-12-20）**。
+    现象：11 个详情页入口全部报「内容不存在 / 视频不存在 / 系列不存在 / 电影不存在 / 片单不存在」；
+    抓包见 `/video/v1/shorts/2134253179261898754` 实际发出 `/video/v1/shorts/2134253179261898800`。
+    真因：后端雪花 ID 超出 JS 安全整数（2^53-1）以字符串返回，而 5 个详情页都写了 `Number(params.id)`
+    （系统里 music/crm/scene 也有同写法，另行排查）。修法：`api/video.ts` 新增 `EntityId` 与
+    `parseEntityId()`（纯数字且非 0 才原样返回字符串），ID 入参类型统一改 `EntityId`，5 个详情页改用
+    `parseEntityId(params.id)`；组件 `ContentPlayer`/`ContentComments` 的 contentId 同改。
+    同时修掉点赞/收藏计数运算：后端 `likeCount` 等计数同样是字符串，`"1" + (-1)` → `Math.max(NaN, 0)`，
+    取消点赞后按钮变「点赞 0」、再次点赞计数停在 0。`utils/videoDisplay.tsx` 新增 `toCount()`，
+    ShortsPage / 三个详情页 / ContentComments 的 6 处加减统一 `toCount()` 归一。
+    新增脚本：`scripts/video-ui-seed.py`（内联 3 秒 VP9 WebM——原伪造 mp4 头无法解码会让播放器一直报加载失败）、
+    `whale-frontend/e2e/tools/video-ui-check.mjs`（11 页 + 页签/查询/编辑弹窗/评论抽屉/点赞切换还原/表单校验/非法 ID 兜底）。
+    验证：逐页点检 **43/43 PASS**（0 页面异常、0 接口失败）；`whale-video` 单测 27/27（新增 `parseEntityId` 12 例 +
+    `toCount` 2 例）、lint 0、`tsc --noEmit` 通过；截图见 `.toolchains/tmp/video-ui-shots/`。
