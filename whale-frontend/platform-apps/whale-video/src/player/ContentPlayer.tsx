@@ -6,7 +6,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { buildStreamUrl, createPlayTicket, reportProgress, type EntityId, type PlayTicket } from '../api/video';
+import {
+  buildStreamUrl,
+  createPlayTicket,
+  reportProgress,
+  type EntityId,
+  type PlayTicket,
+} from '../api/video';
 import { useI18n } from '../i18n';
 import { tt } from '../i18n/t';
 import { formatDuration } from '../utils/videoDisplay';
