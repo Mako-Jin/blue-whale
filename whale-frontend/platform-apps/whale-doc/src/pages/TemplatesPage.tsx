@@ -1,5 +1,6 @@
 // 文档模板管理页（M3）：列表、创建、编辑、删除与从模板建页
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   App,
@@ -30,7 +31,7 @@ const { Text } = Typography;
 
 /** 模板表单值 */
 interface TemplateFormValues {
-  spaceId: number;
+  spaceId: EntityId;
   name: string;
   description?: string;
   icon?: string;
@@ -39,15 +40,15 @@ interface TemplateFormValues {
 
 /** 应用模板表单值 */
 interface ApplyFormValues {
-  spaceId: number;
-  parentId: number;
+  spaceId: EntityId;
+  parentId: EntityId;
   title?: string;
 }
 
 /** 树选择节点 */
 interface ParentOption {
   title: string;
-  value: number;
+  value: EntityId;
   children?: ParentOption[];
 }
 
@@ -116,7 +117,7 @@ export default function TemplatesPage() {
   );
 
   const load = useCallback(
-    async (spaceId?: number) => {
+    async (spaceId?: EntityId) => {
       setLoading(true);
       try {
         setTemplates(await templateApi.list(spaceId));
@@ -207,7 +208,7 @@ export default function TemplatesPage() {
     }
   };
 
-  const loadTree = async (spaceId: number) => {
+  const loadTree = async (spaceId: EntityId) => {
     try {
       setApplyTree(await pageApi.tree(spaceId));
     } catch {

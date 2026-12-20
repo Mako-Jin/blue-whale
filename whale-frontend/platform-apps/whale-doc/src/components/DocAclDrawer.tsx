@@ -1,11 +1,12 @@
 // 页面级权限配置：受限开关 + ACL 授权列表（M2-4）
 
+import { toEntityIdString, type EntityId } from '@bluewhale/whale-common-tools';
 import { useCallback, useEffect, useState } from 'react';
 import {
   App,
   Button,
   Divider,
-  InputNumber,
+  Input,
   List,
   Modal,
   Select,
@@ -24,13 +25,13 @@ const { Text } = Typography;
 
 /** 页面 ACL 编辑行 */
 interface AclRow {
-  userId: number;
+  userId: EntityId;
   aclRole: DocAclRole;
 }
 
 /** 组件属性 */
 interface DocAclDrawerProps {
-  pageId: number;
+  pageId: EntityId;
   pageTitle: string;
   open: boolean;
   onClose: () => void;
@@ -57,7 +58,7 @@ export default function DocAclDrawer({
     try {
       const acl = await aclApi.get(pageId);
       setRestricted(acl.restricted);
-      setRows(acl.items.map((item) => ({ userId: Number(item.userId), aclRole: item.aclRole })));
+      setRows(acl.items.map((item) => ({ userId: item.userId, aclRole: item.aclRole })));
     } catch (error) {
       message.error((error as Error).message);
     } finally {
@@ -80,9 +81,13 @@ export default function DocAclDrawer({
   };
 
   const save = async () => {
-    const valid = rows.filter((row) => Number.isFinite(row.userId) && row.userId > 0);
-    const unique = new Map<number, DocAclRole>();
-    valid.forEach((row) => unique.set(row.userId, row.aclRole));
+    const unique = new Map<string, DocAclRole>();
+    rows.forEach((row) => {
+      const userId = toEntityIdString(row.userId);
+      if (userId && /^\d+$/.test(userId)) {
+        unique.set(userId, row.aclRole);
+      }
+    });
     if (restricted && unique.size === 0) {
       message.warning(t('acl.requireUser'));
       return;
@@ -139,12 +144,10 @@ export default function DocAclDrawer({
                 ]}
               >
                 <Space>
-                  <InputNumber
-                    min={1}
-                    precision={0}
+                  <Input
                     placeholder={t('acl.userIdPlaceholder')}
                     value={row.userId}
-                    onChange={(value) => updateRow(index, { userId: Number(value ?? 0) })}
+                    onChange={(event) => updateRow(index, { userId: event.target.value.trim() })}
                   />
                   <Select<DocAclRole>
                     style={{ width: 120 }}

@@ -1,5 +1,6 @@
 // 页面级业务操作 hook：发布/审批、导入导出、复制、模板、归档、删除、收藏
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { App } from 'antd';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { Editor, JSONContent } from '@tiptap/react';
@@ -12,7 +13,7 @@ import { tt } from '../../i18n/t';
 
 /** 页面操作 hook 选项 */
 interface UseDocPageActionsOptions {
-  pageId: number;
+  pageId: EntityId;
   page: DocPage | null;
   approvalEnabled: boolean;
   /** 保存当前页面（发布/归档/导出前先落盘本地修改） */

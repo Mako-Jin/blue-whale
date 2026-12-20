@@ -1,5 +1,6 @@
 // 页面登录内分享抽屉（M3）：创建、复制链接、撤销
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { useCallback, useEffect, useState } from 'react';
 import {
   App,
@@ -28,7 +29,7 @@ const EXPIRE_DAYS = [7, 30, 90, 0];
 
 /** 分享抽屉属性 */
 interface ShareDrawerProps {
-  pageId: number;
+  pageId: EntityId;
   open: boolean;
   onClose: () => void;
 }
@@ -44,7 +45,7 @@ export default function ShareDrawer({ pageId, open, onClose }: ShareDrawerProps)
   const [loading, setLoading] = useState(false);
   const [creating, setCreating] = useState(false);
   const [expireDays, setExpireDays] = useState(7);
-  const [revoking, setRevoking] = useState<number | null>(null);
+  const [revoking, setRevoking] = useState<EntityId | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);

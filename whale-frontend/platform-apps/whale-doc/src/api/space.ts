@@ -1,5 +1,6 @@
 // 文档空间与成员 API
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import type { PageResult } from '@bluewhale/http';
 import { http } from './client';
 import type { DocMember, DocMemberRole, DocSpace, DocVisibility } from './types';
@@ -27,16 +28,16 @@ export const spaceApi = {
   page: (query: SpaceQuery) =>
     http.get<PageResult<DocSpace>>('/doc/v1/space/page', query as Record<string, unknown>),
   my: () => http.get<DocSpace[]>('/doc/v1/space/my'),
-  detail: (id: number) => http.get<DocSpace>(`/doc/v1/space/${id}`),
+  detail: (id: EntityId) => http.get<DocSpace>(`/doc/v1/space/${id}`),
   create: (payload: SpaceSavePayload) => http.post<DocSpace>('/doc/v1/space', payload),
-  update: (id: number, payload: SpaceSavePayload) =>
+  update: (id: EntityId, payload: SpaceSavePayload) =>
     http.put<DocSpace>(`/doc/v1/space/${id}`, payload),
-  archive: (id: number) => http.del<void>(`/doc/v1/space/${id}`),
-  members: (id: number) => http.get<DocMember[]>(`/doc/v1/space/${id}/member`),
-  addMembers: (id: number, userIds: number[], role: DocMemberRole) =>
+  archive: (id: EntityId) => http.del<void>(`/doc/v1/space/${id}`),
+  members: (id: EntityId) => http.get<DocMember[]>(`/doc/v1/space/${id}/member`),
+  addMembers: (id: EntityId, userIds: EntityId[], role: DocMemberRole) =>
     http.post<DocMember[]>(`/doc/v1/space/${id}/member`, { userIds, role }),
-  updateMember: (spaceId: number, memberId: number, role: DocMemberRole) =>
+  updateMember: (spaceId: EntityId, memberId: EntityId, role: DocMemberRole) =>
     http.put<DocMember>(`/doc/v1/space/${spaceId}/member/${memberId}`, { role }),
-  removeMember: (spaceId: number, memberId: number) =>
+  removeMember: (spaceId: EntityId, memberId: EntityId) =>
     http.del<void>(`/doc/v1/space/${spaceId}/member/${memberId}`),
 };

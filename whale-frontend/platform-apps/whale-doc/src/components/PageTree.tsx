@@ -1,5 +1,6 @@
 // 页面树：展示空间内的页面/目录层级，支持拖拽移动
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { App, Tag, Tree, Typography } from 'antd';
 import type { TreeDataNode, TreeProps } from 'antd';
 import { FileTextOutlined, FolderOutlined, LockOutlined } from '@ant-design/icons';
@@ -36,7 +37,7 @@ function toTreeData(pages: DocPageTree[]): TreeDataNode[] {
 }
 
 /** 按 ID 查找节点 */
-function findNode(pages: DocPageTree[], id: number): DocPageTree | undefined {
+function findNode(pages: DocPageTree[], id: EntityId): DocPageTree | undefined {
   for (const page of pages) {
     if (page.id === id) {
       return page;
@@ -52,9 +53,9 @@ function findNode(pages: DocPageTree[], id: number): DocPageTree | undefined {
 /** 页面树属性 */
 interface PageTreeProps {
   pages: DocPageTree[];
-  selectedId?: number;
+  selectedId?: EntityId;
   canEdit: boolean;
-  onSelect: (pageId: number) => void;
+  onSelect: (pageId: string) => void;
   onRefresh: () => void;
 }
 
@@ -72,11 +73,11 @@ export default function PageTree({
     if (!canEdit) {
       return;
     }
-    const dragId = Number(info.dragNode.key);
-    const targetId = Number(info.node.key);
+    const dragId = String(info.dragNode.key);
+    const targetId = String(info.node.key);
     const target = findNode(pages, targetId);
     const parentId = info.dropPosition === 0 ? targetId : (target?.parentId ?? 0);
-    if (dragId === parentId) {
+    if (dragId === String(parentId)) {
       return;
     }
     try {
@@ -102,7 +103,7 @@ export default function PageTree({
       onSelect={(keys) => {
         const key = keys[0];
         if (key) {
-          onSelect(Number(key));
+          onSelect(String(key));
         }
       }}
       onDrop={handleDrop}

@@ -1,5 +1,6 @@
 // 信息面板基础页签：页面详情 / 标签 / 反向链接 / 动态
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { useCallback, useEffect, useState } from 'react';
 import {
   App,
@@ -71,7 +72,7 @@ export function TagTab({ page }: { page: DocPage }) {
   const { message } = App.useApp();
   const { t } = useI18n();
   const [tags, setTags] = useState<DocTag[]>([]);
-  const [selected, setSelected] = useState<number[]>([]);
+  const [selected, setSelected] = useState<EntityId[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const canManage = page.canEdit && hasPermission('sys:doc:tag:manage');

@@ -1,5 +1,6 @@
 // 页面编辑器容器：页面加载、REST 保存与自动保存、冲突处理；工具栏/头部视图/协作会话/页面操作拆分至 DocEditor/ 子目录
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { App, Divider, Spin, Typography, theme } from 'antd';
 import { EditorContent, useEditor, type JSONContent } from '@tiptap/react';
@@ -26,7 +27,7 @@ const { Text, Title } = Typography;
 
 /** 编辑器属性 */
 interface DocEditorProps {
-  pageId: number;
+  pageId: EntityId;
   onTreeChange: () => void;
   /** 页面删除后的回调，用于清理当前选中项 */
   onDeleted?: () => void;

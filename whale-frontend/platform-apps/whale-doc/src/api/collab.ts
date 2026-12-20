@@ -3,6 +3,7 @@
 // 浏览器 WebSocket 无法携带 Authorization 头，因此先用标准 JWT 换取 60 秒一次性 ticket，
 // 再以 `/doc/ws?ticket=...&clientId=...` 升级连接；JWT 不出现在 URL 中。
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { http } from './client';
 
 /** WS ticket 响应（对齐后端 DocWsTicketVO） */
@@ -13,7 +14,7 @@ export interface DocWsTicket {
 
 export const collabApi = {
   /** 申请页面协作一次性凭证 */
-  ticket: (pageId: number) => http.post<DocWsTicket>('/doc/v1/ws-ticket', { pageId }),
+  ticket: (pageId: EntityId) => http.post<DocWsTicket>('/doc/v1/ws-ticket', { pageId }),
 };
 
 /** 构造协作 WS 地址（与网关 /doc/ws 路由一致） */

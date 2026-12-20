@@ -1,3 +1,4 @@
+import type { EntityId } from '@bluewhale/whale-common-tools';
 // 文档中心前端类型：与 whale-doc 后端 VO / DTO 字段保持一致
 
 /** 空间可见性 */
@@ -26,13 +27,13 @@ export type DocJson = Record<string, unknown>;
 
 /** 文档空间 */
 export interface DocSpace {
-  id: number;
+  id: EntityId;
   spaceKey: string;
   name: string;
   description?: string | null;
   icon?: string | null;
   visibility: DocVisibility;
-  ownerId: number;
+  ownerId: EntityId;
   status: number;
   memberRole?: DocMemberRole | null;
   memberCount?: number | null;
@@ -42,26 +43,26 @@ export interface DocSpace {
 
 /** 空间成员 */
 export interface DocMember {
-  id: number;
-  spaceId: number;
-  userId: number;
+  id: EntityId;
+  spaceId: EntityId;
+  userId: EntityId;
   memberRole: DocMemberRole;
   createTime?: string | null;
 }
 
 /** 页面面包屑 */
 export interface DocBreadcrumb {
-  id: number;
+  id: EntityId;
   title: string;
 }
 
 /** 页面详情 */
 export interface DocPage {
-  id: number;
-  spaceId: number;
+  id: EntityId;
+  spaceId: EntityId;
   spaceName: string;
   spaceVisibility: DocVisibility;
-  parentId: number;
+  parentId: EntityId;
   title: string;
   slug: string;
   pageType: DocPageType;
@@ -72,8 +73,8 @@ export interface DocPage {
   publishedRevision?: number | null;
   sortNo: number;
   icon?: string | null;
-  authorId: number;
-  lastEditorId: number;
+  authorId: EntityId;
+  lastEditorId: EntityId;
   publishedAt?: string | null;
   archivedAt?: string | null;
   createTime?: string | null;
@@ -89,7 +90,7 @@ export interface DocPage {
   /** 审批状态（M3） */
   approvalStatus?: DocApprovalStatus | null;
   /** 审批流程实例ID（M3） */
-  approvalInstanceId?: number | null;
+  approvalInstanceId?: EntityId | null;
   /** 审批提交时间（M3） */
   approvalSubmittedAt?: string | null;
   /** 档案条目ID（M3） */
@@ -100,18 +101,18 @@ export interface DocPage {
 
 /** 发布审批状态（M3） */
 export interface DocApprovalInfo {
-  pageId: number;
+  pageId: EntityId;
   pageStatus: DocPageStatus;
   approvalStatus: DocApprovalStatus;
-  approvalInstanceId?: number | null;
+  approvalInstanceId?: EntityId | null;
   submittedAt?: string | null;
   approvalEnabled: boolean;
 }
 
 /** 文档模板（M3） */
 export interface DocTemplate {
-  id: number;
-  spaceId: number;
+  id: EntityId;
+  spaceId: EntityId;
   name: string;
   description?: string | null;
   pageType: DocPageType;
@@ -119,15 +120,15 @@ export interface DocTemplate {
   contentJson?: string | null;
   status: number;
   sortNo: number;
-  authorId?: number | null;
+  authorId?: EntityId | null;
   createTime?: string | null;
   updateTime?: string | null;
 }
 
 /** 页面分享记录（M3） */
 export interface DocPageShare {
-  id: number;
-  pageId: number;
+  id: EntityId;
+  pageId: EntityId;
   shareToken: string;
   sharePath: string;
   shareRole: DocMemberRole;
@@ -140,7 +141,7 @@ export interface DocPageShare {
 
 /** 文档导入结果（M3） */
 export interface DocImportResult {
-  pageId: number;
+  pageId: EntityId;
   revision: number;
   status: DocPageStatus;
   format: string;
@@ -148,8 +149,8 @@ export interface DocImportResult {
 
 /** 页面树节点 */
 export interface DocPageTree {
-  id: number;
-  parentId: number;
+  id: EntityId;
+  parentId: EntityId;
   title: string;
   slug: string;
   pageType: DocPageType;
@@ -163,7 +164,7 @@ export interface DocPageTree {
 
 /** 保存结果 */
 export interface DocPageSaveResult {
-  id: number;
+  id: EntityId;
   revision: number;
   status: DocPageStatus;
   savedAt?: string | null;
@@ -171,13 +172,13 @@ export interface DocPageSaveResult {
 
 /** 版本快照 */
 export interface DocVersion {
-  id: number;
-  pageId: number;
+  id: EntityId;
+  pageId: EntityId;
   revisionNo: number;
   title: string;
   versionKind: DocVersionKind;
   changeSummary?: string | null;
-  editorId: number;
+  editorId: EntityId;
   /** 正文 JSON 字符串（仅详情返回） */
   contentJson?: string | null;
   createTime?: string | null;
@@ -185,8 +186,8 @@ export interface DocVersion {
 
 /** 页面附件引用 */
 export interface DocAttachment {
-  id: number;
-  fileId: number;
+  id: EntityId;
+  fileId: EntityId;
   originalName: string;
   contentType: string;
   fileSize: number;
@@ -197,13 +198,13 @@ export interface DocAttachment {
 
 /** 页面评论（replies 为一级回复） */
 export interface DocComment {
-  id: number;
-  pageId: number;
-  parentId: number;
+  id: EntityId;
+  pageId: EntityId;
+  parentId: EntityId;
   anchorBlockId?: string | null;
   anchorText?: string | null;
   content: string;
-  authorId: number;
+  authorId: EntityId;
   resolved: boolean;
   resolvedBy?: number | null;
   resolvedAt?: string | null;
@@ -213,10 +214,10 @@ export interface DocComment {
 
 /** 回收站条目（M2） */
 export interface DocRecycleItem {
-  pageId: number;
+  pageId: EntityId;
   title: string;
   pageType: DocPageType;
-  parentId: number;
+  parentId: EntityId;
   parentTitle?: string | null;
   deletedBy?: number | null;
   deletedAt?: string | null;
@@ -226,8 +227,8 @@ export interface DocRecycleItem {
 
 /** 搜索结果 */
 export interface DocSearchItem {
-  pageId: number;
-  spaceId: number;
+  pageId: EntityId;
+  spaceId: EntityId;
   spaceName: string;
   title: string;
   slug: string;
@@ -239,7 +240,7 @@ export interface DocSearchItem {
 
 /** 空间标签（M2-5） */
 export interface DocTag {
-  id: number;
+  id: EntityId;
   name: string;
   color?: string | null;
   /** 当前用户可读的页面数量（空间标签列表返回） */
@@ -251,23 +252,23 @@ export type DocAclRole = 'READ' | 'EDIT';
 
 /** 页面级权限授权项 */
 export interface DocAclItem {
-  userId: number;
+  userId: EntityId;
   aclRole: DocAclRole;
   createTime?: string | null;
 }
 
 /** 页面级权限配置 */
 export interface DocPageAcl {
-  pageId: number;
+  pageId: EntityId;
   restricted: boolean;
   items: DocAclItem[];
 }
 
 /** 反向链接（M2-5） */
 export interface DocBacklink {
-  pageId: number;
+  pageId: EntityId;
   title: string;
-  spaceId: number;
+  spaceId: EntityId;
   spaceName: string;
   slug: string;
   linkText?: string | null;
@@ -276,18 +277,18 @@ export interface DocBacklink {
 
 /** 页面动态（M2-5） */
 export interface DocActivity {
-  id: number;
+  id: EntityId;
   action: string;
-  actorId?: number | null;
+  actorId?: EntityId | null;
   detail?: string | null;
   createTime?: string | null;
 }
 
 /** 最近访问（M2-5） */
 export interface DocRecent {
-  pageId: number;
+  pageId: EntityId;
   title: string;
-  spaceId: number;
+  spaceId: EntityId;
   spaceName: string;
   slug: string;
   visitedAt?: string | null;
@@ -297,13 +298,13 @@ export interface DocRecent {
 /** 评论未读状态（M2-7） */
 export interface DocCommentUnread {
   unread: number;
-  lastReadCommentId: number;
+  lastReadCommentId: EntityId;
 }
 
 /** 收藏条目 */
 export interface DocStarItem {
-  pageId: number;
-  spaceId: number;
+  pageId: EntityId;
+  spaceId: EntityId;
   spaceName: string;
   title: string;
   slug: string;

@@ -1,5 +1,6 @@
 // 协作会话管理 hook：provider 生命周期、协作编辑器挂载、leader 周期快照与协作保存路径
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { App } from 'antd';
@@ -26,7 +27,7 @@ import { EMPTY_DOC, SNAPSHOT_ACK_TIMEOUT_MS, collabColor, isPageEditable } from 
 
 /** 协作 hook 选项：容器与协作会话共享的页面编辑状态 */
 interface UseDocCollabOptions {
-  pageId: number;
+  pageId: EntityId;
   /** M1 基础编辑器实例（用于 schema 与协作开关判定） */
   editor: Editor | null;
   /** 标记本地修改（协作更新回调使用） */

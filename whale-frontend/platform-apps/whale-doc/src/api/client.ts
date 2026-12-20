@@ -3,6 +3,7 @@
 // 后端统一返回 `Result` 信封：{ code, message, data }，code === 0 表示成功。
 // 所有请求走相对路径（如 `/doc/v1/meta`），由基座 / Nginx 经网关 8080 代理。
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { ApiError, createHttpClient, type HttpOptions } from '@bluewhale/http';
 
 /** 基座用户缓存 key */
@@ -14,7 +15,7 @@ const USER_STORAGE_KEY = PLATFORM_USER_KEY;
 
 /** 基座缓存的当前用户 */
 export interface DocUser {
-  userId?: number | string;
+  userId?: EntityId;
   username?: string;
   nickname?: string;
   permissions?: string[];

@@ -7,6 +7,7 @@
 // 选择自定义 provider 而非 y-websocket 标准二进制协议，是为了复用现有 JWT/ticket、
 // JSON 帧与后端跨实例广播，同时保持与 y-prosemirror / TipTap Collaboration 兼容。
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import * as Y from 'yjs';
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate } from 'y-protocols/awareness';
 import { prosemirrorJSONToYDoc } from 'y-prosemirror';
@@ -36,7 +37,7 @@ const MAX_RECONNECT = 3;
 /** 在线用户（对齐后端 DocPresenceUser） */
 export interface CollabUser {
   clientId: string;
-  userId: number;
+  userId: EntityId;
   name: string;
   color: string;
   lastSeen: number;
@@ -44,7 +45,7 @@ export interface CollabUser {
 
 /** ready 帧（对齐后端 DocCollabFrames.ready） */
 export interface CollabReadyPayload {
-  pageId: number;
+  pageId: EntityId;
   clientId: string;
   username?: string;
   title: string;
@@ -145,7 +146,7 @@ export class DocCollabProvider {
   private failedNotified = false;
 
   constructor(
-    private readonly pageId: number,
+    private readonly pageId: EntityId,
     private readonly user: { name: string; color: string },
     private readonly callbacks: CollabCallbacks,
   ) {

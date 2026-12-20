@@ -1,5 +1,6 @@
 // 空间成员管理：查看成员、批量添加、调整角色、移除
 
+import { parseEntityId } from '@bluewhale/whale-common-tools';
 import { useCallback, useEffect, useState } from 'react';
 import {
   App,
@@ -73,8 +74,8 @@ export default function MemberPanel({ space, open, onClose }: MemberPanelProps) 
     const values = await form.validateFields();
     const userIds = values.userIds
       .split(/[,，\s]+/)
-      .map((text) => Number(text.trim()))
-      .filter((value) => Number.isFinite(value) && value > 0);
+      .map((text) => parseEntityId(text.trim()))
+      .filter((value): value is string => Boolean(value));
     if (userIds.length === 0) {
       message.warning(t('member.userIdEmpty'));
       return;

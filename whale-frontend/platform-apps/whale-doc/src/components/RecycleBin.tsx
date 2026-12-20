@@ -1,5 +1,6 @@
 // 空间回收站：子树列表、恢复、彻底删除与清空（M2）
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   App,
@@ -28,7 +29,7 @@ const PAGE_SIZE = 10;
 
 /** 回收站抽屉属性 */
 interface RecycleBinProps {
-  spaceId: number;
+  spaceId: EntityId;
   open: boolean;
   onClose: () => void;
   /** 恢复或清除后刷新页面树 */
@@ -42,7 +43,7 @@ export default function RecycleBin({ spaceId, open, onClose, onChanged }: Recycl
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
   const [loading, setLoading] = useState(false);
-  const [actionId, setActionId] = useState<number | null>(null);
+  const [actionId, setActionId] = useState<EntityId | null>(null);
 
   const canRestore = hasPermission('sys:doc:page:edit');
   const canPurge = hasPermission('sys:doc:page:delete');

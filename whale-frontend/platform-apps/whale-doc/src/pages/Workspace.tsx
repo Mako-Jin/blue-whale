@@ -1,5 +1,6 @@
 // 空间工作台：左侧页面树与新建入口，右侧页面编辑器
 
+import { parseEntityId, type EntityId } from '@bluewhale/whale-common-tools';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   App,
@@ -45,13 +46,13 @@ const { Sider, Content } = Layout;
 /** 新建页面表单项 */
 interface CreateFormValues {
   title: string;
-  parentId: number;
+  parentId: EntityId;
 }
 
 /** 树选择节点 */
 interface ParentOption {
   title: string;
-  value: number;
+  value: EntityId;
   children?: ParentOption[];
 }
 
@@ -88,7 +89,7 @@ export default function Workspace() {
   const { t } = useI18n();
   const { spaceId: spaceIdParam } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
-  const spaceId = Number(spaceIdParam);
+  const spaceId = parseEntityId(spaceIdParam);
 
   const [form] = Form.useForm<CreateFormValues>();
   const [space, setSpace] = useState<DocSpace | null>(null);
@@ -103,8 +104,8 @@ export default function Workspace() {
   const [recentItems, setRecentItems] = useState<DocRecent[]>([]);
   const [recentLoading, setRecentLoading] = useState(false);
 
-  const selectedId = Number(searchParams.get('pageId')) || undefined;
-  const selectedRef = useRef<number | undefined>(selectedId);
+  const selectedId = parseEntityId(searchParams.get('pageId')) ?? undefined;
+  const selectedRef = useRef<string | undefined>(selectedId);
 
   useEffect(() => {
     selectedRef.current = selectedId;
@@ -133,7 +134,7 @@ export default function Workspace() {
 
   /** 切换当前页面（写入 URL，便于分享与刷新恢复） */
   const selectPage = useCallback(
-    (pageId: number) => {
+    (pageId: string) => {
       selectedRef.current = pageId;
       setSearchParams(
         (prev) => {
@@ -168,13 +169,16 @@ export default function Workspace() {
       }
       const target = findFirstPage(tree) ?? findFirstNode(tree);
       if (target) {
-        selectPage(target.id);
+        selectPage(String(target.id));
       }
     },
     [selectPage],
   );
 
   const loadTree = useCallback(async () => {
+    if (!spaceId) {
+      return;
+    }
     setTreeLoading(true);
     try {
       const tree = await pageApi.tree(spaceId);
@@ -188,6 +192,9 @@ export default function Workspace() {
   }, [spaceId, autoSelect, message]);
 
   const load = useCallback(async () => {
+    if (!spaceId) {
+      return;
+    }
     setLoading(true);
     try {
       setSpace(await spaceApi.detail(spaceId));
@@ -200,7 +207,7 @@ export default function Workspace() {
   }, [spaceId, loadTree, message]);
 
   useEffect(() => {
-    if (Number.isFinite(spaceId) && spaceId > 0) {
+    if (spaceId) {
       void load();
     }
   }, [spaceId, load]);
@@ -226,7 +233,7 @@ export default function Workspace() {
   };
 
   const submitCreate = async () => {
-    if (!createType) {
+    if (!createType || !spaceId) {
       return;
     }
     const values = await form.validateFields();
@@ -243,7 +250,7 @@ export default function Workspace() {
       );
       setCreateType(null);
       await loadTree();
-      selectPage(created.id);
+      selectPage(String(created.id));
     } catch (error) {
       message.error((error as Error).message);
     } finally {
@@ -251,7 +258,7 @@ export default function Workspace() {
     }
   };
 
-  if (!Number.isFinite(spaceId) || spaceId <= 0) {
+  if (!spaceId) {
     return <Empty description={t('workspace.invalidSpace')} style={{ padding: 48 }} />;
   }
 

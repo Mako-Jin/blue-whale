@@ -1,5 +1,6 @@
 // 搜索 API
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import type { PageResult } from '@bluewhale/http';
 import { http } from './client';
 import type { DocSearchItem } from './types';
@@ -9,8 +10,8 @@ export interface DocSearchQuery {
   keyword: string;
   current?: number;
   size?: number;
-  spaceId?: number;
-  tagId?: number;
+  spaceId?: EntityId;
+  tagId?: EntityId;
 }
 
 /** 文档搜索接口 */

@@ -1,5 +1,6 @@
 // 页面登录内分享 API（M3）
 
+import type { EntityId } from '@bluewhale/whale-common-tools';
 import { http } from './client';
 import type { DocPage, DocPageShare } from './types';
 
@@ -11,10 +12,10 @@ export interface ShareCreatePayload {
 
 /** 页面分享接口 */
 export const shareApi = {
-  list: (pageId: number) => http.get<DocPageShare[]>(`/doc/v1/page/${pageId}/share`),
-  create: (pageId: number, payload: ShareCreatePayload) =>
+  list: (pageId: EntityId) => http.get<DocPageShare[]>(`/doc/v1/page/${pageId}/share`),
+  create: (pageId: EntityId, payload: ShareCreatePayload) =>
     http.post<DocPageShare>(`/doc/v1/page/${pageId}/share`, payload),
-  revoke: (pageId: number, shareId: number) =>
+  revoke: (pageId: EntityId, shareId: EntityId) =>
     http.del<void>(`/doc/v1/page/${pageId}/share/${shareId}`),
   resolve: (token: string) => http.get<DocPage>(`/doc/v1/share/${encodeURIComponent(token)}`),
 };
