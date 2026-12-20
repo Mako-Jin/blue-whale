@@ -8,6 +8,7 @@ import {
   fetchSeriesDetail,
   fetchVideoDetail,
   likeContent,
+  parseEntityId,
   type ContentDetailView,
   type SeriesDetailView,
 } from '../api/video';
@@ -17,14 +18,14 @@ import ContentCover from '../components/ContentCover';
 import ContentPlayer from '../player/ContentPlayer';
 import { useI18n } from '../i18n';
 import { tt } from '../i18n/t';
-import { formatCount, formatDateTime, formatDuration } from '../utils/videoDisplay';
+import { formatCount, formatDateTime, formatDuration, toCount } from '../utils/videoDisplay';
 
 export default function VideoDetailPage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
   const { t } = useI18n();
   const params = useParams<{ id: string }>();
-  const contentId = Number(params.id);
+  const contentId = parseEntityId(params.id);
 
   const [detail, setDetail] = useState<ContentDetailView | null>(null);
   const [series, setSeries] = useState<SeriesDetailView | null>(null);
@@ -37,7 +38,7 @@ export default function VideoDetailPage() {
   const canComment = hasPermission('sys:video:comment:create');
 
   const load = useCallback(() => {
-    if (!Number.isFinite(contentId) || contentId <= 0) {
+    if (!contentId) {
       setError(tt('runtime.contentNotFound'));
       setLoading(false);
       return;
@@ -47,7 +48,7 @@ export default function VideoDetailPage() {
       .then((data) => {
         setDetail(data);
         setError(null);
-        if (data.seriesId && data.seriesId > 0) {
+        if (data.seriesId && String(data.seriesId) !== '0') {
           fetchSeriesDetail(data.seriesId)
             .then(setSeries)
             .catch(() => setSeries(null));
@@ -78,7 +79,7 @@ export default function VideoDetailPage() {
       setDetail({
         ...detail,
         liked: !detail.liked,
-        likeCount: Math.max((detail.likeCount ?? 0) + (detail.liked ? -1 : 1), 0),
+        likeCount: Math.max(toCount(detail.likeCount) + (detail.liked ? -1 : 1), 0),
       });
     } catch (reason) {
       message.error(reason instanceof Error ? reason.message : t('runtime.likeFailed'));
@@ -98,7 +99,7 @@ export default function VideoDetailPage() {
       setDetail({
         ...detail,
         favorited: !detail.favorited,
-        favoriteCount: Math.max((detail.favoriteCount ?? 0) + (detail.favorited ? -1 : 1), 0),
+        favoriteCount: Math.max(toCount(detail.favoriteCount) + (detail.favorited ? -1 : 1), 0),
       });
     } catch (reason) {
       message.error(reason instanceof Error ? reason.message : t('runtime.favoriteFailed'));
@@ -189,7 +190,7 @@ export default function VideoDetailPage() {
               <Descriptions.Item label={t('common.publishTime')}>
                 {formatDateTime(detail.publishedAt)}
               </Descriptions.Item>
-              {detail.seriesId && detail.seriesId > 0 ? (
+              {detail.seriesId && String(detail.seriesId) !== '0' ? (
                 <Descriptions.Item label={t('upload.series')}>
                   <Button
                     type="link"

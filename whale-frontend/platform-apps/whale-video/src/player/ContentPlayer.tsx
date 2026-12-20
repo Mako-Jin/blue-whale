@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { buildStreamUrl, createPlayTicket, reportProgress, type PlayTicket } from '../api/video';
+import { buildStreamUrl, createPlayTicket, reportProgress, type EntityId, type PlayTicket } from '../api/video';
 import { useI18n } from '../i18n';
 import { tt } from '../i18n/t';
 import { formatDuration } from '../utils/videoDisplay';
@@ -21,8 +21,8 @@ const SEEK_STEP_MS = 5000;
 const VOLUME_STEP = 0.1;
 
 export interface ContentPlayerProps {
-  /** 内容 ID */
-  contentId: number;
+  /** 内容 ID（雪花 ID 按字符串透传） */
+  contentId: EntityId;
   /** 是否处于激活状态（滑播非当前页时暂停并停止刷新） */
   active?: boolean;
   /** feed 预取的票据（可选，命中且未过期时直接使用） */

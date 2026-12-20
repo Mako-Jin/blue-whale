@@ -2,13 +2,19 @@
 
 import { App, Button, Drawer, Empty, Input, List, Space, Spin, Typography } from 'antd';
 import { useEffect, useState } from 'react';
-import { fetchComments, likeComment, submitComment, type CommentView } from '../api/video';
+import {
+  fetchComments,
+  likeComment,
+  submitComment,
+  type CommentView,
+  type EntityId,
+} from '../api/video';
 import { useI18n } from '../i18n';
 import { tt } from '../i18n/t';
-import { formatCount, formatDateTime } from '../utils/videoDisplay';
+import { formatCount, formatDateTime, toCount } from '../utils/videoDisplay';
 
 export interface ContentCommentsProps {
-  contentId: number | null;
+  contentId: EntityId | null;
   open: boolean;
   commentable?: boolean;
   onClose: () => void;
@@ -93,7 +99,7 @@ export default function ContentComments({
             ? {
                 ...item,
                 liked: !item.liked,
-                likeCount: Math.max(item.likeCount + (item.liked ? -1 : 1), 0),
+                likeCount: Math.max(toCount(item.likeCount) + (item.liked ? -1 : 1), 0),
               }
             : item,
         ),

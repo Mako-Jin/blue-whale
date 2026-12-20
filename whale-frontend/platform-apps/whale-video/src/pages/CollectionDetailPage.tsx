@@ -3,7 +3,7 @@
 import { App, Button, Card, Col, Empty, Result, Row, Space, Spin, Tag, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { fetchCollectionDetail, type MovieCollectionDetailView } from '../api/video';
+import { fetchCollectionDetail, parseEntityId, type MovieCollectionDetailView } from '../api/video';
 import { hasPermission } from '../api/client';
 import ContentCover from '../components/ContentCover';
 import { useI18n } from '../i18n';
@@ -15,7 +15,7 @@ export default function CollectionDetailPage() {
   const navigate = useNavigate();
   const { t } = useI18n();
   const params = useParams<{ id: string }>();
-  const collectionId = Number(params.id);
+  const collectionId = parseEntityId(params.id);
 
   const canBrowse = hasPermission('sys:video:browse');
   const [collection, setCollection] = useState<MovieCollectionDetailView | null>(null);
@@ -26,7 +26,7 @@ export default function CollectionDetailPage() {
     if (!canBrowse) {
       return;
     }
-    if (!Number.isFinite(collectionId) || collectionId <= 0) {
+    if (!collectionId) {
       setError(tt('runtime.collectionNotFound'));
       setLoading(false);
       return;

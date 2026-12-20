@@ -3,7 +3,7 @@
 import { App, Button, Card, Col, Empty, Result, Row, Space, Spin, Tag, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { fetchSeriesDetail, type SeriesDetailView } from '../api/video';
+import { fetchSeriesDetail, parseEntityId, type SeriesDetailView } from '../api/video';
 import { hasPermission } from '../api/client';
 import ContentCover from '../components/ContentCover';
 import { useI18n } from '../i18n';
@@ -15,7 +15,7 @@ export default function SeriesDetailPage() {
   const navigate = useNavigate();
   const { t } = useI18n();
   const params = useParams<{ id: string }>();
-  const seriesId = Number(params.id);
+  const seriesId = parseEntityId(params.id);
 
   const canBrowse = hasPermission('sys:video:browse');
   const [series, setSeries] = useState<SeriesDetailView | null>(null);
@@ -26,7 +26,7 @@ export default function SeriesDetailPage() {
     if (!canBrowse) {
       return;
     }
-    if (!Number.isFinite(seriesId) || seriesId <= 0) {
+    if (!seriesId) {
       setError(tt('runtime.seriesNotFound'));
       setLoading(false);
       return;

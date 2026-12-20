@@ -78,6 +78,7 @@ vi.mock('./api/video', () => ({
   offlineShortVideo: vi.fn(),
   publishVideo: vi.fn(),
   offlineVideo: vi.fn(),
+  parseEntityId: vi.fn(),
 }));
 
 vi.mock('./api/file', () => ({
@@ -191,6 +192,10 @@ beforeEach(() => {
   vi.mocked(videoApi.fetchSeriesPage).mockResolvedValue(page() as never);
   vi.mocked(videoApi.fetchCollectionPage).mockResolvedValue(page() as never);
   vi.mocked(videoApi.fetchRankings).mockResolvedValue({ hot: [], latest: [] } as never);
+  vi.mocked(videoApi.parseEntityId).mockImplementation((raw: string | undefined | null) => {
+    const id = raw?.trim() ?? '';
+    return /^\d+$/.test(id) && !/^0+$/.test(id) ? id : null;
+  });
   vi.mocked(videoApi.createPlayTickets).mockResolvedValue({
     tickets: [],
     rejectedContentIds: [],

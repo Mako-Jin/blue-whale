@@ -20,7 +20,7 @@ import ContentComments from '../components/ContentComments';
 import ContentPlayer from '../player/ContentPlayer';
 import { useI18n } from '../i18n';
 import { tt } from '../i18n/t';
-import { formatCount } from '../utils/videoDisplay';
+import { formatCount, toCount } from '../utils/videoDisplay';
 
 /** 每批条数 */
 const PAGE_SIZE = 10;
@@ -189,7 +189,7 @@ export default function ShortsPage() {
       setRecords((previous) =>
         previous.map((item) =>
           item.id === content.id
-            ? { ...item, likeCount: Math.max((item.likeCount ?? 0) + (current ? -1 : 1), 0) }
+            ? { ...item, likeCount: Math.max(toCount(item.likeCount) + (current ? -1 : 1), 0) }
             : item,
         ),
       );
@@ -215,7 +215,7 @@ export default function ShortsPage() {
           item.id === content.id
             ? {
                 ...item,
-                favoriteCount: Math.max((item.favoriteCount ?? 0) + (current ? -1 : 1), 0),
+                favoriteCount: Math.max(toCount(item.favoriteCount) + (current ? -1 : 1), 0),
               }
             : item,
         ),

@@ -3,21 +3,27 @@
 import { Alert, App, Button, Card, Descriptions, Result, Space, Spin, Tag, Typography } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { favoriteContent, fetchMovieDetail, likeContent, type MovieDetailView } from '../api/video';
+import {
+  favoriteContent,
+  fetchMovieDetail,
+  likeContent,
+  parseEntityId,
+  type MovieDetailView,
+} from '../api/video';
 import { hasPermission } from '../api/client';
 import ContentComments from '../components/ContentComments';
 import ContentCover from '../components/ContentCover';
 import ContentPlayer from '../player/ContentPlayer';
 import { useI18n } from '../i18n';
 import { tt } from '../i18n/t';
-import { formatCount, formatDateTime, formatDuration } from '../utils/videoDisplay';
+import { formatCount, formatDateTime, formatDuration, toCount } from '../utils/videoDisplay';
 
 export default function MovieDetailPage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
   const { t } = useI18n();
   const params = useParams<{ id: string }>();
-  const movieId = Number(params.id);
+  const movieId = parseEntityId(params.id);
 
   const [detail, setDetail] = useState<MovieDetailView | null>(null);
   const [loading, setLoading] = useState(true);
@@ -29,7 +35,7 @@ export default function MovieDetailPage() {
   const canComment = hasPermission('sys:video:comment:create');
 
   const load = useCallback(() => {
-    if (!Number.isFinite(movieId) || movieId <= 0) {
+    if (!movieId) {
       setError(tt('runtime.movieNotFound'));
       setLoading(false);
       return;
@@ -63,7 +69,7 @@ export default function MovieDetailPage() {
       setDetail({
         ...detail,
         liked: !detail.liked,
-        likeCount: Math.max((detail.likeCount ?? 0) + (detail.liked ? -1 : 1), 0),
+        likeCount: Math.max(toCount(detail.likeCount) + (detail.liked ? -1 : 1), 0),
       });
     } catch (reason) {
       message.error(reason instanceof Error ? reason.message : t('runtime.likeFailed'));
@@ -83,7 +89,7 @@ export default function MovieDetailPage() {
       setDetail({
         ...detail,
         favorited: !detail.favorited,
-        favoriteCount: Math.max((detail.favoriteCount ?? 0) + (detail.favorited ? -1 : 1), 0),
+        favoriteCount: Math.max(toCount(detail.favoriteCount) + (detail.favorited ? -1 : 1), 0),
       });
     } catch (reason) {
       message.error(reason instanceof Error ? reason.message : t('runtime.favoriteFailed'));

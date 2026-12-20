@@ -34,6 +34,12 @@ export function formatDateTime(value?: string): string {
   )}`;
 }
 
+/** 计数归一：后端 Long 计数以字符串返回，参与加减前必须转成数值，避免字符串拼接/NaN */
+export function toCount(value?: number | string | null): number {
+  const n = Number(value ?? 0);
+  return Number.isFinite(n) ? n : 0;
+}
+
 /** 计数格式化：超过 1 万显示为 x.x 万 */
 export function formatCount(value?: number): string {
   if (!value || value <= 0) {

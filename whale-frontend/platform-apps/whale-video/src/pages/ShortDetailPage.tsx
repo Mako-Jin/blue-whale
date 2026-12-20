@@ -6,6 +6,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import {
   favoriteContent,
   fetchShortDetail,
+  parseEntityId,
   likeContent,
   type ContentDetailView,
 } from '../api/video';
@@ -14,14 +15,14 @@ import ContentComments from '../components/ContentComments';
 import ContentPlayer from '../player/ContentPlayer';
 import { useI18n } from '../i18n';
 import { tt } from '../i18n/t';
-import { formatCount, formatDateTime, formatDuration } from '../utils/videoDisplay';
+import { formatCount, formatDateTime, formatDuration, toCount } from '../utils/videoDisplay';
 
 export default function ShortDetailPage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
   const { t } = useI18n();
   const params = useParams<{ id: string }>();
-  const contentId = Number(params.id);
+  const contentId = parseEntityId(params.id);
 
   const [detail, setDetail] = useState<ContentDetailView | null>(null);
   const [loading, setLoading] = useState(true);
@@ -33,7 +34,7 @@ export default function ShortDetailPage() {
   const canComment = hasPermission('sys:video:comment:create');
 
   const load = useCallback(() => {
-    if (!Number.isFinite(contentId) || contentId <= 0) {
+    if (!contentId) {
       setError(tt('runtime.contentNotFound'));
       setLoading(false);
       return;
@@ -67,7 +68,7 @@ export default function ShortDetailPage() {
       setDetail({
         ...detail,
         liked: !detail.liked,
-        likeCount: Math.max((detail.likeCount ?? 0) + (detail.liked ? -1 : 1), 0),
+        likeCount: Math.max(toCount(detail.likeCount) + (detail.liked ? -1 : 1), 0),
       });
     } catch (reason) {
       message.error(reason instanceof Error ? reason.message : t('runtime.likeFailed'));
@@ -87,7 +88,7 @@ export default function ShortDetailPage() {
       setDetail({
         ...detail,
         favorited: !detail.favorited,
-        favoriteCount: Math.max((detail.favoriteCount ?? 0) + (detail.favorited ? -1 : 1), 0),
+        favoriteCount: Math.max(toCount(detail.favoriteCount) + (detail.favorited ? -1 : 1), 0),
       });
     } catch (reason) {
       message.error(reason instanceof Error ? reason.message : t('runtime.favoriteFailed'));

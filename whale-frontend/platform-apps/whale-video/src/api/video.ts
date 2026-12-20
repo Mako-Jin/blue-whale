@@ -34,6 +34,21 @@ export async function fetchAssetObjectUrl(url: string): Promise<string> {
 /** 内容类型 */
 export type ContentType = 'SHORT_VIDEO' | 'VIDEO' | 'MOVIE';
 
+/**
+ * 实体 ID：后端雪花 ID 超出 JS 安全整数（2^53-1），JSON 中以字符串返回。
+ * 路由参数与接口入参一律原样按字符串透传，禁止 Number()/parseInt()（会静默丢精度）。
+ */
+export type EntityId = number | string;
+
+/** 校验路由中的实体 ID（纯数字且非 0）：合法时原样返回字符串，否则返回 null */
+export function parseEntityId(raw: string | undefined | null): string | null {
+  const id = raw?.trim() ?? '';
+  if (!/^\d+$/.test(id) || /^0+$/.test(id)) {
+    return null;
+  }
+  return id;
+}
+
 /** 发布状态：草稿 / 待审核 / 已发布 / 已下架 */
 export type PublishState = 'DRAFT' | 'PENDING_REVIEW' | 'PUBLISHED' | 'OFFLINE';
 
@@ -350,7 +365,7 @@ export interface ContentSaveInput {
 
 /** 观看进度上报入参（时长由服务端按内容记录校验，无需前端上报） */
 export interface PlayProgressInput {
-  contentId: number;
+  contentId: EntityId;
   progressMs: number;
   source?: string;
   device?: string;
@@ -372,7 +387,7 @@ export function fetchShortFeed(query: FeedQuery): Promise<FeedView> {
 }
 
 /** 短视频详情（不可见内容按不存在返回 40401） */
-export function fetchShortDetail(id: number): Promise<ContentDetailView> {
+export function fetchShortDetail(id: EntityId): Promise<ContentDetailView> {
   return http.get<ContentDetailView>(`/video/v1/shorts/${id}`);
 }
 
@@ -387,7 +402,7 @@ export function fetchVideoPage(query: PageQuery): Promise<{
 }
 
 /** 视频详情 */
-export function fetchVideoDetail(id: number): Promise<ContentDetailView> {
+export function fetchVideoDetail(id: EntityId): Promise<ContentDetailView> {
   return http.get<ContentDetailView>(`/video/v1/videos/${id}`);
 }
 
@@ -402,7 +417,7 @@ export function fetchMoviePage(query: PageQuery): Promise<{
 }
 
 /** 电影详情（含海报 / 背景图代理地址与收录本片的已上架片单） */
-export function fetchMovieDetail(id: number): Promise<MovieDetailView> {
+export function fetchMovieDetail(id: EntityId): Promise<MovieDetailView> {
   return http.get<MovieDetailView>(`/video/v1/movies/${id}`);
 }
 
@@ -417,7 +432,7 @@ export function fetchCollectionPage(query?: PageQuery): Promise<{
 }
 
 /** 片单详情（未上架片单按不存在返回 40405） */
-export function fetchCollectionDetail(id: number): Promise<MovieCollectionDetailView> {
+export function fetchCollectionDetail(id: EntityId): Promise<MovieCollectionDetailView> {
   return http.get<MovieCollectionDetailView>(`/video/v1/collections/${id}`);
 }
 
@@ -427,12 +442,12 @@ export function fetchRankings(query?: { type?: ContentType; size?: number }): Pr
 }
 
 /** 片单封面代理地址（响应为二进制图片） */
-export function buildCollectionCoverUrl(id: number): string {
+export function buildCollectionCoverUrl(id: EntityId): string {
   return `/video/v1/collections/${id}/cover`;
 }
 
 /** 电影海报代理地址（响应为二进制图片） */
-export function buildMoviePosterUrl(id: number): string {
+export function buildMoviePosterUrl(id: EntityId): string {
   return `/video/v1/movies/${id}/poster`;
 }
 
@@ -447,17 +462,17 @@ export function fetchSeriesPage(query?: PageQuery): Promise<{
 }
 
 /** 系列详情（未上架系列按不存在返回 40404） */
-export function fetchSeriesDetail(id: number): Promise<SeriesDetailView> {
+export function fetchSeriesDetail(id: EntityId): Promise<SeriesDetailView> {
   return http.get<SeriesDetailView>(`/video/v1/series/${id}`);
 }
 
 /** 系列封面代理地址（响应为二进制图片） */
-export function buildSeriesCoverUrl(id: number): string {
+export function buildSeriesCoverUrl(id: EntityId): string {
   return `/video/v1/series/${id}/cover`;
 }
 
 /** 统一内容详情 */
-export function fetchContentDetail(id: number): Promise<ContentDetailView> {
+export function fetchContentDetail(id: EntityId): Promise<ContentDetailView> {
   return http.get<ContentDetailView>(`/video/v1/content/${id}`);
 }
 
@@ -482,22 +497,22 @@ export function searchContent(query: PageQuery & { contentType?: ContentType }):
 }
 
 /** 签发单个播放票据 */
-export function createPlayTicket(contentId: number): Promise<PlayTicket> {
+export function createPlayTicket(contentId: EntityId): Promise<PlayTicket> {
   return http.post<PlayTicket>('/video/v1/play/ticket', { contentId });
 }
 
 /** 批量签发播放票据（feed 预取，单次最多 20 个） */
-export function createPlayTickets(contentIds: number[]): Promise<PlayTicketBatch> {
+export function createPlayTickets(contentIds: EntityId[]): Promise<PlayTicketBatch> {
   return http.post<PlayTicketBatch>('/video/v1/play/tickets', { contentIds });
 }
 
 /** 流式播放地址（只携带短时票据，不含 fileId） */
-export function buildStreamUrl(contentId: number, ticket: string): string {
+export function buildStreamUrl(contentId: EntityId, ticket: string): string {
   return `/video/stream/${contentId}?ticket=${encodeURIComponent(ticket)}`;
 }
 
 /** 封面代理地址（响应为二进制图片） */
-export function buildCoverUrl(contentId: number): string {
+export function buildCoverUrl(contentId: EntityId): string {
   return `/video/v1/content/${contentId}/cover`;
 }
 
@@ -517,19 +532,19 @@ export function fetchHistory(query?: PageQuery): Promise<{
 }
 
 /** 删除最近观看记录 */
-export function deleteHistory(contentId: number): Promise<void> {
+export function deleteHistory(contentId: EntityId): Promise<void> {
   return http.del<void>(`/video/v1/history/${contentId}`);
 }
 
 /** 点赞 / 取消点赞（幂等） */
-export function likeContent(contentId: number, liked: boolean): Promise<void> {
+export function likeContent(contentId: EntityId, liked: boolean): Promise<void> {
   return liked
     ? http.post<void>(`/video/v1/content/${contentId}/like`)
     : http.del<void>(`/video/v1/content/${contentId}/like`);
 }
 
 /** 收藏 / 取消收藏（幂等） */
-export function favoriteContent(contentId: number, favorited: boolean): Promise<void> {
+export function favoriteContent(contentId: EntityId, favorited: boolean): Promise<void> {
   return favorited
     ? http.post<void>(`/video/v1/content/${contentId}/favorite`)
     : http.del<void>(`/video/v1/content/${contentId}/favorite`);
@@ -557,7 +572,7 @@ export function fetchMyFavorites(query?: PageQuery): Promise<{
 
 /** 评论分页 */
 export function fetchComments(
-  contentId: number,
+  contentId: EntityId,
   query?: PageQuery,
 ): Promise<{
   records: CommentView[];
@@ -570,14 +585,14 @@ export function fetchComments(
 
 /** 发表评论（parentId 非空时为回复） */
 export function submitComment(
-  contentId: number,
-  input: { content: string; parentId?: number },
+  contentId: EntityId,
+  input: { content: string; parentId?: EntityId },
 ): Promise<number> {
   return http.post<number>(`/video/v1/content/${contentId}/comment`, input);
 }
 
 /** 评论点赞 / 取消 */
-export function likeComment(commentId: number, liked: boolean): Promise<void> {
+export function likeComment(commentId: EntityId, liked: boolean): Promise<void> {
   return liked
     ? http.post<void>(`/video/v1/comment/${commentId}/like`)
     : http.del<void>(`/video/v1/comment/${commentId}/like`);
@@ -618,7 +633,7 @@ export function fetchMyVideos(query?: PageQuery): Promise<{
 
 /** 读取本人作品编辑视图（含 videoFileId / coverFileId，供编辑回填） */
 export function fetchOwnerContent(
-  id: number,
+  id: EntityId,
   contentType: Extract<ContentType, 'SHORT_VIDEO' | 'VIDEO'>,
 ): Promise<ContentEditView> {
   const path = contentType === 'SHORT_VIDEO' ? 'shorts' : 'videos';
@@ -636,41 +651,41 @@ export function createVideo(input: ContentSaveInput): Promise<number> {
 }
 
 /** 编辑本人短视频 */
-export function updateShortVideo(id: number, input: ContentSaveInput): Promise<void> {
+export function updateShortVideo(id: EntityId, input: ContentSaveInput): Promise<void> {
   return http.put<void>(`/video/v1/user/shorts/${id}`, input);
 }
 
 /** 编辑本人视频 */
-export function updateVideo(id: number, input: ContentSaveInput): Promise<void> {
+export function updateVideo(id: EntityId, input: ContentSaveInput): Promise<void> {
   return http.put<void>(`/video/v1/user/videos/${id}`, input);
 }
 
 /** 删除本人短视频（逻辑删除） */
-export function deleteShortVideo(id: number): Promise<void> {
+export function deleteShortVideo(id: EntityId): Promise<void> {
   return http.del<void>(`/video/v1/user/shorts/${id}`);
 }
 
 /** 删除本人视频（逻辑删除） */
-export function deleteVideo(id: number): Promise<void> {
+export function deleteVideo(id: EntityId): Promise<void> {
   return http.del<void>(`/video/v1/user/videos/${id}`);
 }
 
 /** 发布本人短视频 */
-export function publishShortVideo(id: number): Promise<void> {
+export function publishShortVideo(id: EntityId): Promise<void> {
   return http.post<void>(`/video/v1/user/shorts/${id}/publish`);
 }
 
 /** 下架本人短视频 */
-export function offlineShortVideo(id: number): Promise<void> {
+export function offlineShortVideo(id: EntityId): Promise<void> {
   return http.post<void>(`/video/v1/user/shorts/${id}/offline`);
 }
 
 /** 发布本人视频 */
-export function publishVideo(id: number): Promise<void> {
+export function publishVideo(id: EntityId): Promise<void> {
   return http.post<void>(`/video/v1/user/videos/${id}/publish`);
 }
 
 /** 下架本人视频 */
-export function offlineVideo(id: number): Promise<void> {
+export function offlineVideo(id: EntityId): Promise<void> {
   return http.post<void>(`/video/v1/user/videos/${id}/offline`);
 }
